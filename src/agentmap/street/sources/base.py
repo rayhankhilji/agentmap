@@ -58,7 +58,7 @@ class Source(Protocol):
     def index(self, area: Area) -> Found: ...
 
     def detail(self, views: list[View]) -> list[View]:
-        """The same views with licence, exact pose and `renditions` filled in. Unavailable ones are left out."""
+        """The same views with licence, exact pose and `renditions`. Unavailable ones are left out."""
         ...
 
 
