@@ -32,3 +32,7 @@ Two more places are sealed, so that nobody can tune to the public three. SHA-256
 Judges are fresh agents that see no arm label, tool name or run name. They are the same kind of model as the agents, so
 they can share blind spots; survey numbers do not have this problem and win any conflict. Photos used for judging are
 chosen afterwards from those a run never downloaded.
+
+## Changes to the rules
+- 25 December 2026: the Paris coordinate lay 58 m south of the named corner. Corrected. The one rebuild run that had
+  started with the wrong coordinate was stopped before anybody saw a result and started afresh.

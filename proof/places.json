@@ -1,7 +1,7 @@
 {
   "paris": {
-    "name": "the corner of Rue Saint-Honoré and Rue de l'Arbre-Sec in Paris (around 48.8609, 2.3424)",
-    "origin": [48.8609, 2.3424],
+    "name": "the corner of Rue Saint-Honoré and Rue de l'Arbre-Sec in Paris (around 48.8614, 2.3425)",
+    "origin": [48.8614, 2.3425],
     "building": "the building with the Fontaine du Trahoir on it, at the corner of Rue Saint-Honoré and Rue de l'Arbre-Sec in Paris",
     "square": "the corner of Rue Saint-Honoré and Rue de l'Arbre-Sec in Paris, with the Fontaine du Trahoir",
     "truth": "IGN LiDAR HD, flown 2023-03-03, Licence Ouverte 2.0"
