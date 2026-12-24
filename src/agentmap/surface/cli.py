@@ -16,6 +16,7 @@ from agentmap.core import AgentMapError
 COMMANDS = {
     "tools": "list the tools; --cost for their context tokens, --json for full schemas",
     "setup": "add Agent Map to the agents on this machine; --print only shows what would change",
+    "feedback": "read drafts of feedback an agent wrote and decide what happens to them",
     "mcp": "run the MCP server on stdin and stdout",
     "serve": "run the HTTP API on this machine; --port 8765",
 }
@@ -62,6 +63,10 @@ def _main(argv: list[str]) -> int:
 
         return listen(rest)
     settle()
+    if command == "feedback":
+        from .feedback import main as feedback
+
+        return feedback(rest)
     if command == "tools":
         return _tools(rest)
     return _call(command, rest)
