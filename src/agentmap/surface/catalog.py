@@ -5,8 +5,6 @@ from __future__ import annotations
 import asyncio
 import difflib
 import functools
-import importlib
-import importlib.util
 import inspect
 import json
 import re
@@ -15,25 +13,15 @@ from typing import Annotated, Any, get_args, get_origin, get_type_hints
 
 from pydantic import BaseModel, ConfigDict, ValidationError, create_model
 
-from agentmap.core import AgentMapError, Tool, Workspace
-from agentmap.core import registry as _registry
+from agentmap.core import AgentMapError, Tool, Workspace, discover
 
 REPOSITORY = "https://github.com/rayhankhilji/agentmap"
-
-broken: dict[str, str] = {}  # area -> why its tools could not be loaded
 
 
 @functools.cache
 def tools() -> dict[str, Tool]:
-    """All tools by name. An area that fails to import is noted in `broken` and takes no other with it."""
-    for area in _registry.AREAS:
-        module = f"agentmap.{area}.tools"
-        try:
-            if importlib.util.find_spec(module):
-                importlib.import_module(module)
-        except Exception as e:
-            broken[area] = f"{type(e).__name__}: {e}"
-    return {t.name: t for t in sorted(_registry._tools.values(), key=lambda t: t.name) if t.area != "custom"}
+    """All tools by name; areas that could not be loaded are in `broken`."""
+    return {t.name: t for t in discover() if t.area != "custom"}
 
 
 def find(name: str) -> Tool:

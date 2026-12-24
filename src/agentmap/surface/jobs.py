@@ -198,7 +198,7 @@ def _alive(ws: Workspace, id: str) -> bool:
 
 
 def resume(id: str, ws: Workspace | None = None) -> Job | Shown | dict[str, Any]:
-    """The live job, or its finished result, or its status if another process runs it. Restarts broken ones."""
+    """The live job, or its finished result, or its status if another process runs it. Restarts a dead one."""
     ws = ws or Workspace()
     if job := _running.get((str(ws.root), id)):
         return job

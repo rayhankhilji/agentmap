@@ -112,9 +112,9 @@ def _home() -> str:
 
 
 def _say_broken() -> None:
-    from . import catalog
+    from agentmap.core import broken
 
-    for area, why in catalog.broken.items():
+    for area, why in broken.items():
         print(f"the {area} tools could not be loaded: {why}", file=sys.stderr)
 
 

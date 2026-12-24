@@ -124,18 +124,3 @@ def test_our_own_tools_follow_the_guide():
     for t in catalog.tools().values():
         if t.area == "surface":
             assert not catalog.remarks(t), t.name
-
-
-def test_one_broken_area_leaves_the_rest(monkeypatch):
-    real = catalog.importlib.import_module
-
-    def load(name, *a):
-        if name == "agentmap.surface.tools":
-            raise ImportError("no such library")
-        return real(name, *a)
-
-    monkeypatch.setattr(catalog.importlib, "import_module", load)
-    catalog.tools.cache_clear()
-    catalog.tools()
-    assert catalog.broken.pop("surface") == "ImportError: no such library"
-    catalog.tools.cache_clear()
