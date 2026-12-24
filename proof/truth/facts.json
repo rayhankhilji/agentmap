@@ -2,20 +2,66 @@
   "written": "2026-12-25, before the first agent answer was read",
   "paris": {
     "building": "Fontaine du Trahoir house, 111 rue Saint-Honoré, OpenStreetMap way 53773783",
-    "eaves_m": [13.3, 13.9], "top_m": [15.3, 16.3],
+    "eaves_m": [
+      12.3,
+      12.9
+    ],
+    "top_m": [
+      16.0,
+      17.0
+    ],
     "floors": "3 full storeys (ground plus two); small windows in the frieze light a low attic. OpenStreetMap says 5, the photos do not show that.",
-    "street_m": {"rue Saint-Honoré, wall to wall": [9, 10], "rue de l'Arbre-Sec, at the mouth": [14, 17], "rue de l'Arbre-Sec, 15 m further south": [12, 13.5]},
+    "street_m": {
+      "rue Saint-Honoré, wall to wall": [
+        10.4,
+        11.3
+      ],
+      "rue de l'Arbre-Sec, at the mouth": [
+        14,
+        17
+      ],
+      "rue de l'Arbre-Sec, 15 m further south": [
+        12,
+        13.5
+      ]
+    },
     "walls": "dressed limestone, banded ground floor, rusticated pilasters carved as icicles",
     "roof": "low roof behind the cornice and a balustrade; material not visible from the street",
     "from": "IGN LiDAR HD 2023-03-03; Panoramax 583b19fd, 5d8bdca5, 2c8f2c17",
-    "weak": "13 points per m2; the party wall next door disturbs the roof edge"
+    "weak": "13 points per m2; the party wall next door disturbs the roof edge",
+    "balustrade_top_m": [
+      13.9,
+      14.5
+    ],
+    "corrected": "2026-12-25, after the first Paris answer was read. It gave 12.5 m for the cornice and disagreed with this file. The raw points side with the answer: 74 returns on the projecting cornice at 12.50 to 12.75 m, 68 on the balustrade at 14.00 to 14.25 m, highest part of the roof slope 15 to 16.5 m. The first version (13.3 to 13.9, 15.3 to 16.3) had mixed cornice and balustrade, and the Saint-Honoré width (9 to 10) was measured from a point 1.5 m in front of the wall."
   },
   "strasbourg": {
     "building": "Maison des Tanneurs, OpenStreetMap way 40029889",
-    "eaves_m": {"street, lower part by the corner": [5.4, 6.1], "street, taller part": [7.5, 8.4], "canal side above the quay": [9.2, 10.0]},
-    "top_m": [13.4, 13.8],
+    "eaves_m": {
+      "street, lower part by the corner": [
+        5.4,
+        6.1
+      ],
+      "street, taller part": [
+        7.5,
+        8.4
+      ],
+      "canal side above the quay": [
+        9.2,
+        10.0
+      ]
+    },
+    "top_m": [
+      13.4,
+      13.8
+    ],
     "floors": "ground floor plus one upper floor to the street eaves, then attic floors with dormers in a steep roof",
-    "street_m": {"facade to the building opposite, north-east": [10, 11.5]},
+    "street_m": {
+      "facade to the building opposite, north-east": [
+        10,
+        11.5
+      ]
+    },
     "walls": "ground floor rendered masonry with sandstone window frames; above, dark brown oak timber frame with white rendered panels, jettied",
     "roof": "steep, clay plain tiles",
     "from": "Strasbourg LiDAR 2025 and IGN LiDAR HD 2022-02-28, which agree within 0.2 m on every wall used; Panoramax 6bd2a013, cdbce93f, 8d805b18",

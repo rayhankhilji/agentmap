@@ -36,3 +36,7 @@ chosen afterwards from those a run never downloaded.
 ## Changes to the rules
 - 25 December 2026: the Paris coordinate lay 58 m south of the named corner. Corrected. The one rebuild run that had
   started with the wrong coordinate was stopped before anybody saw a result and started afresh.
+- 25 December 2026: the survey truth for the Paris building was wrong in two values and was corrected after an agent's
+  answer disagreed with it. What changed and why is in `truth/facts.json`. The scan decides, not the answer; the raw
+  returns are listed there. Answers for that building are therefore not blind to the reference any more, and it is
+  marked in the results.
