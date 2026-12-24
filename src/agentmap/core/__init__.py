@@ -1,7 +1,7 @@
 """Shared contracts. Every area builds on these; only the lead changes them."""
 
 from .geo import Frame, LatLon, bearing, distance
-from .registry import Tool, discover, tool
+from .registry import Tool, broken, discover, tool
 from .store import Workspace
 from .types import (
     AgentMapError,
@@ -30,6 +30,7 @@ __all__ = [
     "View",
     "Workspace",
     "bearing",
+    "broken",
     "discover",
     "distance",
     "tool",
