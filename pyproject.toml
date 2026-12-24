@@ -1,0 +1,48 @@
+[project]
+name = "agentmap"
+version = "0.0.1"
+description = "The real world, as tools for agents: reference imagery, measurements and 3D for any place."
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+  "httpx>=0.27",
+  "mcp>=1.10,<2",
+  "numpy>=1.26",
+  "pillow>=10",
+  "pydantic>=2.7",
+]
+
+# Heavy dependencies go in an extra named after the area that needs them, so the base install stays small.
+[project.optional-dependencies]
+street = []
+finds = []
+ground = []
+recon = []
+forge = []
+atmosphere = []
+surface = []
+
+[project.scripts]
+agentmap = "agentmap.surface.cli:main"
+
+[dependency-groups]
+dev = ["pytest>=8", "pytest-xdist>=3.6", "ruff>=0.6"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/agentmap"]
+
+[tool.ruff]
+line-length = 110
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-m 'not live'"
+markers = ["live: talks to real services; run with -m live"]

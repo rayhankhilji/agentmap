@@ -1,0 +1,59 @@
+import math
+
+import pytest
+
+from agentmap.core import AgentMapError, Camera, Frame, LatLon, License, Provenance, View, Workspace, tool
+from agentmap.core.geo import bearing, distance
+
+
+@pytest.mark.parametrize("lat,lon", [(25.3575, 55.388), (-54.8, -68.3), (0, 180), (89.999, 10), (-90, 0)])
+def test_local_frame_round_trip(lat, lon):
+    frame = Frame(origin=LatLon(lat=lat, lon=lon, alt=12))
+    for xyz in ([0, 0, 0], [350, -120, 45], [-2000, 1500, -3]):
+        assert frame.to_local(frame.to_world(xyz)) == pytest.approx(xyz, abs=1e-5)
+
+
+def test_axes_and_known_length():
+    here = LatLon(lat=0, lon=0)
+    assert bearing(here, LatLon(lat=0, lon=0.001)) == pytest.approx(90)
+    assert bearing(here, LatLon(lat=-0.001, lon=0)) == pytest.approx(180)
+    # One degree of longitude on the equator is the WGS84 radius times pi/180.
+    assert distance(here, LatLon(lat=0, lon=0.001)) == pytest.approx(6378137 * math.radians(0.001), rel=1e-6)
+
+
+def view(id, heading=None):
+    p = Provenance(source="test", license=License(id="CC0-1.0"))
+    return View(id=id, camera=Camera(heading=heading), provenance=p)
+
+
+def test_last_record_wins(tmp_path):
+    ws = Workspace(tmp_path)
+    ws.put("views", view("a"), view("b"))
+    ws.put("views", view("a", heading=90))
+    assert len(ws.all("views", View)) == 2
+    assert ws.get("views", View, "a").camera.heading == 90
+    with pytest.raises(AgentMapError):
+        ws.get("views", View, "missing")
+
+
+def test_files_stay_inside_the_workspace(tmp_path):
+    ws = Workspace(tmp_path / "ws")
+    relative = ws.write("street", "a/b.bin", b"x")
+    assert ws.path(relative).read_bytes() == b"x"
+    for bad in ("../../../out.bin", "/etc/out.bin"):
+        with pytest.raises(AgentMapError):
+            ws.path(bad)
+    with pytest.raises(AgentMapError):
+        ws.write("street", "../../../out.bin", b"x")
+
+
+def test_tool_names_are_unique():
+    @tool("unique_name_for_test")
+    def one():
+        """One."""
+
+    with pytest.raises(ValueError):
+
+        @tool("unique_name_for_test")
+        def two():
+            """Two."""

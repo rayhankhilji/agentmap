@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# Everything that must hold before a push.
+set -euo pipefail
+cd "$(dirname "$0")"
+uv sync -q --all-extras
+uv run ruff check src tests
+uv run pytest -q -n auto
