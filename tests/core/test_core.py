@@ -2,7 +2,20 @@ import math
 
 import pytest
 
-from agentmap.core import AgentMapError, Camera, Frame, LatLon, License, Provenance, View, Workspace, tool
+from agentmap.core import (
+    AgentMapError,
+    Camera,
+    Frame,
+    LatLon,
+    License,
+    Provenance,
+    View,
+    Workspace,
+    broken,
+    discover,
+    registry,
+    tool,
+)
 from agentmap.core.geo import bearing, distance
 
 
@@ -57,3 +70,22 @@ def test_tool_names_are_unique():
         @tool("unique_name_for_test")
         def two():
             """Two."""
+
+
+def test_every_area_loads():
+    discover()
+    assert broken == {}
+
+
+def test_one_broken_area_does_not_hide_the_rest(monkeypatch):
+    real = registry.importlib.import_module
+
+    def load(name):
+        if name == "agentmap.surface.tools":
+            raise ImportError("missing extra")
+        return real(name)
+
+    monkeypatch.setattr(registry.importlib, "import_module", load)
+    monkeypatch.setattr(registry, "broken", {})
+    assert isinstance(registry.discover(), list)
+    assert registry.broken == {"surface": "ImportError: missing extra"}

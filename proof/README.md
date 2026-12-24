@@ -1,0 +1,34 @@
+# Proof
+
+Does Agent Map make agents dramatically better at real places, and where does it fail? This folder answers that with
+numbers anyone can reproduce. The rules below were written before the first result. Changes to them are dated here.
+
+## Places (`places.json`)
+Paris and Strasbourg have laser scans to measure against. Sharjah has almost no open evidence: there the right answer
+is often "nobody recorded this", and saying so earns the point.
+Two more places are sealed, so that nobody can tune to the public three. SHA-256 of the sealed file:
+`5d8c1a7aa3e6190448eaf74c3dfb1d6dc744f334ef66676168c73f322decb636`. They are opened when all areas have delivered.
+
+## Agents with and without
+- Four tasks in `tasks/`, sent word for word, plus the same `footer.md`. The arm with Agent Map gets the tools
+  connected and nothing else: no hint in the prompt that they exist or should be used.
+- Same model, same machine type, fresh context, own empty folder. A run that reads this repository without having been
+  given Agent Map is thrown out and reported as such.
+- Every run counts, including crashes, timeouts and empty folders. Number of runs is always printed beside a result.
+- Recorded per run: tokens, tool calls, wall time, files, sources used.
+
+## Scores
+| score | how it is measured | better |
+|---|---|---|
+| **silent guesses** | Of the checkable statements whose basis was a guess, the share not marked as a guess where the reader sees them. For a model or picture the README or note is where the reader looks. | lower |
+| **false statements** | Checkable statements contradicted by survey, photo or record | lower |
+| **facts** | Error against the survey in metres and percent; floors exact or not; materials right or not | lower |
+| **shape** | Submitted GLB against the scan: height error of buildings, footprint offset, share of scanned surface within 0.5 m, share of model surface with nothing real within 0.5 m | |
+| **recognition** | A fresh judge sees one render and photos of the true place among five similar ones, and picks. Chance is 1 in 6. | higher |
+| **preference** | Blind pairs, order shuffled, each judged twice with the order swapped, beside real photos | higher |
+| **references** | Right place, right decade, usable licence, each checked by opening the picture | higher |
+| **cost** | tokens and minutes | lower |
+
+Judges are fresh agents that see no arm label, tool name or run name. They are the same kind of model as the agents, so
+they can share blind spots; survey numbers do not have this problem and win any conflict. Photos used for judging are
+chosen afterwards from those a run never downloaded.
