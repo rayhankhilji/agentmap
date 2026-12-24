@@ -1,0 +1,145 @@
+"""Panoramax: a federation of open street-level imagery, strongest in France. No key.
+
+The vector tiles list every picture of a tile in one request, so they serve as the index; the STAC search
+by id gives licence, exact pose and files for the pictures that are actually used. That is also what the
+service asks for: no crawling of the search endpoint.
+"""
+
+from __future__ import annotations
+
+from datetime import datetime
+from fractions import Fraction
+from typing import Any
+
+from agentmap.core import Camera, LatLon, Projection, Provenance, View
+
+from .. import mvt
+from ..net import WEEK, Net
+from .base import UNKNOWN_LICENSE, Area, Found, license_for
+
+API = "https://api.panoramax.xyz/api"
+ZOOM = 15
+_BATCH = 40
+
+
+def _number(value: Any) -> float | None:
+    try:
+        return float(Fraction(str(value)))
+    except (ValueError, ZeroDivisionError):
+        return None
+
+
+class Panoramax:
+    name = "panoramax"
+
+    def __init__(self, net: Net):
+        self.net = net
+
+    def index(self, area: Area) -> Found:
+        w, s, e, n = area.bbox()
+        x0, y0 = mvt.tile_of(n, w, ZOOM)
+        x1, y1 = mvt.tile_of(s, e, ZOOM)
+        views: dict[str, View] = {}
+        for x in range(x0, x1 + 1):
+            for y in range(y0, y1 + 1):
+                url = f"{API}/map/{ZOOM}/{x}/{y}.mvt"
+                data = self.net.file(url, max_age=WEEK, suffix=".mvt", missing_ok=True).read_bytes()
+                for f in mvt.decode(data, ZOOM, x, y):
+                    if f.layer == "pictures":
+                        lon, lat = f.lines[0][0]
+                        if area.contains(lat, lon):
+                            view = self._from_tile(f.properties, LatLon(lat=lat, lon=lon))
+                            views[view.id] = view
+        return Found(source=self.name, views=list(views.values()))
+
+    def _from_tile(self, p: dict[str, Any], position: LatLon) -> View:
+        pano = p.get("type") == "equirectangular"
+        density = p.get("h_pixel_density")
+        return View(
+            id=f"panoramax:{p['id']}",
+            camera=Camera(
+                position=position,
+                position_error_m=p.get("gps_accuracy"),
+                heading=p.get("heading"),
+                projection=Projection.EQUIRECTANGULAR if pano else Projection.PERSPECTIVE,
+                hfov=360 if pano else None,
+            ),
+            provenance=Provenance(
+                source=self.name,
+                source_id=p["id"],
+                url=f"https://api.panoramax.xyz/#focus=pic&pic={p['id']}",
+                license=UNKNOWN_LICENSE,
+                captured_at=datetime.fromisoformat(p["ts"]) if p.get("ts") else None,
+            ),
+            width=density * 360 if pano and density else None,
+            extra={
+                "sequence": p.get("first_sequence"),
+                "density": density,
+                "camera_model": p.get("model"),
+            },
+        )
+
+    def detail(self, views: list[View]) -> list[View]:
+        ids = [v.provenance.source_id for v in views]
+        items: dict[str, dict] = {}
+        for i in range(0, len(ids), _BATCH):
+            chunk = sorted(ids[i : i + _BATCH])
+            found = self.net.json(f"{API}/search", params={"ids": ",".join(chunk), "limit": len(chunk)})
+            items |= {f["id"]: f for f in found["features"]}
+        return [self._from_item(items[i]) for i in ids if i in items]
+
+    def _from_item(self, item: dict[str, Any]) -> View:
+        p, exif = item["properties"], item["properties"].get("exif") or {}
+        optics = p.get("pers:interior_orientation") or {}
+        width, height = optics.get("sensor_array_dimensions") or (None, None)
+        fov = optics.get("field_of_view")
+        pano = fov == 360
+        lon, lat = item["geometry"]["coordinates"][:2]
+        alt = _number(exif.get("Exif.GPSInfo.GPSAltitude"))
+
+        # The catalogue rounds the heading to whole degrees, which is half a metre at 30 m. EXIF often has
+        # the exact value; it is used when it agrees, because owners can correct the catalogue afterwards.
+        heading = p.get("view:azimuth")
+        exact = _number(exif.get("Exif.GPSInfo.GPSImgDirection"))
+        if heading is not None and exact is not None and abs((exact - heading + 180) % 360 - 180) <= 1:
+            heading = exact
+
+        # Not every record names its producer; the providers list always does.
+        names = [q["name"] for q in item.get("providers", []) if "producer" in q.get("roles", [])]
+        producer = names[-1] if names else p.get("geovisio:producer")
+        assets = item["assets"]
+        renditions = [{"width": 500, "url": assets["thumb"]["href"]}]
+        if width is None or width > 2048:
+            renditions.append({"width": 2048, "url": assets["sd"]["href"]})
+        renditions.append({"width": width, "url": assets["hd"]["href"]})
+        web = f"https://api.panoramax.xyz/#focus=pic&pic={item['id']}"
+        return View(
+            id=f"panoramax:{item['id']}",
+            camera=Camera(
+                position=LatLon(lat=lat, lon=lon, alt=alt),
+                position_error_m=p.get("quality:horizontal_accuracy"),
+                heading=heading,
+                pitch=p.get("pers:pitch"),
+                roll=p.get("pers:roll"),
+                projection=Projection.EQUIRECTANGULAR if pano else Projection.PERSPECTIVE,
+                hfov=fov,
+            ),
+            provenance=Provenance(
+                source=self.name,
+                source_id=item["id"],
+                url=web,
+                license=license_for(p.get("license", "unknown"), f"{producer}, via Panoramax"),
+                captured_at=datetime.fromisoformat(p["datetime"]) if p.get("datetime") else None,
+            ),
+            width=width,
+            height=height,
+            remote_url=assets["hd"]["href"],
+            extra={
+                "sequence": item.get("collection"),
+                "index": p.get("geovisio:rank_in_collection"),
+                "density": p.get("panoramax:horizontal_pixel_density"),
+                "camera_model": optics.get("camera_model"),
+                "producer": producer,
+                "renditions": renditions,
+            },
+        )
