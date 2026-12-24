@@ -49,7 +49,7 @@ def test_errors_are_not_cached_and_oversized_files_leave_nothing(tmp_path):
         c.json("https://x.test/a")
     with pytest.raises(h.Unavailable):
         c.download("https://x.test/f", tmp_path / "out" / "f", limit=10)
-    assert not list((tmp_path / "out").iterdir())
+    assert not (tmp_path / "out").exists() or not list((tmp_path / "out").iterdir())
 
 
 def test_user_agent_carries_a_contact_only_when_the_user_sets_one(monkeypatch):
