@@ -3,8 +3,8 @@
     uv run --no-project --with 'laspy[lazrs]' --with requests --with pyproj --with numpy \
         python proof/truth/fetch_scan.py <paris|strasbourg|strasbourg_ign> <folder>
 
-Reads only the needed parts of the cloud-optimised files. Writes <name>.npz with metres east, north (local grid turned
-to true north) and height above the survey's own zero, class, intensity, colour if present.
+Reads only the needed parts of the cloud-optimised files. Writes <name>.npz: metres east and north of the
+origin (turned to true north), height above the survey's own zero, class, and colour if present.
 """
 
 import math
@@ -53,18 +53,21 @@ def main(name: str, folder: str) -> None:
     true = a * (1 - e2) / (1 - e2 * math.sin(phi) ** 2) ** 1.5 * math.radians(1e-3)
     scale = true / math.hypot(x1 - x0, y1 - y0)
     with laspy.CopcReader.open(url) as r:
-        p = r.query(Bounds(mins=np.array([x0 - RADIUS, y0 - RADIUS]), maxs=np.array([x0 + RADIUS, y0 + RADIUS])))
+        low, high = np.array([x0 - RADIUS, y0 - RADIUS]), np.array([x0 + RADIUS, y0 + RADIUS])
+        p = r.query(Bounds(mins=low, maxs=high))
         dims = set(p.point_format.dimension_names)
     dx, dy = np.asarray(p.x) - x0, np.asarray(p.y) - y0
     e = (dx * math.cos(turn) - dy * math.sin(turn)) * scale
     n = (dx * math.sin(turn) + dy * math.cos(turn)) * scale
-    out = {"xyz": np.stack([e, n, np.asarray(p.z)], 1).astype(np.float32), "cls": np.asarray(p.classification)}
+    xyz = np.stack([e, n, np.asarray(p.z)], 1).astype(np.float32)
+    out = {"xyz": xyz, "cls": np.asarray(p.classification)}
     if "red" in dims:
         out["rgb"] = (np.stack([p.red, p.green, p.blue], 1) >> 8).astype(np.uint8)
     np.savez_compressed(Path(folder) / f"{name}.npz", **out)
     ground = out["xyz"][(out["cls"] == 2) & (np.hypot(e, n) < 15)]
-    print(name, len(e), "points", f"{len(e) / (2 * RADIUS) ** 2:.0f}/m2", "grid turn", round(math.degrees(turn), 3),
-          "scale", round(scale, 6), "ground near origin", np.percentile(ground[:, 2], [5, 50, 95]).round(2),
+    print(name, len(e), "points", f"{len(e) / (2 * RADIUS) ** 2:.0f}/m2",
+          "grid turn", round(math.degrees(turn), 3), "scale", round(scale, 6),
+          "ground near origin", np.percentile(ground[:, 2], [5, 50, 95]).round(2),
           dict(zip(*[v.tolist() for v in np.unique(out["cls"], return_counts=True)], strict=True)))
 
 

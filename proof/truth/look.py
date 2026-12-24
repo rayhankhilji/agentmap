@@ -1,8 +1,9 @@
-"""Open street pictures that look at a point, cut to a normal perspective. For checking facts and as judging photos.
+"""Open street pictures that look at a point, cut to a normal perspective.
 
     python proof/truth/look.py <lat> <lon> <up m> <hfov> <count> <folder> <prefix>
 
-Takes 360 degree pictures from Panoramax, nearest first, at most one per capture sequence, and writes source notes.
+Takes 360 degree pictures from Panoramax, nearest first, one per capture sequence,
+and writes source notes. Used to check facts and as judging photos.
 """
 
 import io
