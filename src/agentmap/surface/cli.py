@@ -1,22 +1,278 @@
-"""Command line entry point."""
+"""Command line: `agentmap <tool> --lat 48.86 --lon 2.34`. JSON on stdout, everything else on stderr."""
 
 from __future__ import annotations
 
-import argparse
+import json
+import os
+import shutil
+import sys
+import textwrap
+import time
+from pathlib import Path
+from typing import Any
 
-from agentmap.core import discover
+from agentmap.core import AgentMapError
+
+COMMANDS = {
+    "tools": "list the tools; --cost for their context tokens, --json for full schemas",
+    "setup": "add Agent Map to the agents on this machine; --print only shows what would change",
+    "mcp": "run the MCP server on stdin and stdout",
+    "serve": "run the HTTP API on this machine; --port 8765",
+}
 
 
 def main(argv: list[str] | None = None) -> None:
-    parser = argparse.ArgumentParser(prog="agentmap", description="The real world, as tools for agents.")
-    sub = parser.add_subparsers(dest="command", required=True)
-    sub.add_parser("mcp", help="run the MCP server over stdio")
-    sub.add_parser("tools", help="list the available tools")
-    args = parser.parse_args(argv)
-    if args.command == "mcp":
-        from .server import build
+    argv = list(sys.argv[1:] if argv is None else argv)
+    try:
+        sys.exit(_main(argv))
+    except AgentMapError as e:
+        print(f"error: {e}", file=sys.stderr)
+        sys.exit(1)
+    except BrokenPipeError:
+        os._exit(0)
+    except KeyboardInterrupt:
+        print(
+            "stopped; what was finished is in the workspace, and the same command continues", file=sys.stderr
+        )
+        sys.exit(130)
 
-        build().run()
+
+def _main(argv: list[str]) -> int:
+    command, rest = (argv[0], argv[1:]) if argv else ("--help", [])
+    if command in ("-h", "--help", "help") and not rest:
+        return _overview()
+    if command in ("-V", "--version"):
+        from agentmap import __version__
+
+        print(__version__)
+        return 0
+    if command == "help":
+        command, rest = rest[0], ["--help"]
+    if command == "mcp":
+        from .server import serve
+
+        serve()
+        return 0
+    if command == "setup":
+        from .install import main as setup
+
+        return setup(rest)
+    if command == "serve":
+        from .http import main as listen
+
+        return listen(rest)
+    settle()
+    if command == "tools":
+        return _tools(rest)
+    return _call(command, rest)
+
+
+def settle() -> None:
+    """Without AGENTMAP_HOME, use the nearest .agentmap at or above the working directory, as git does."""
+    if os.environ.get("AGENTMAP_HOME"):
+        return
+    here = Path.cwd()
+    for folder in (here, *here.parents):
+        if (folder / ".agentmap").is_dir():
+            os.environ["AGENTMAP_HOME"] = str(folder / ".agentmap")
+            return
+
+
+def _first(text: str) -> str:
+    return " ".join(text.split("\n\n")[0].split())
+
+
+def _overview() -> int:
+    from . import catalog
+
+    print("agentmap: the real world, usable by agents\n\nTools: agentmap <tool> --help")
+    known = catalog.tools()
+    wide = max(map(len, [*known, *COMMANDS])) + 2
+    columns = max(60, min(shutil.get_terminal_size((100, 24)).columns, 120))
+    for name, about in [
+        *((t.name, _first(t.description)) for t in known.values()),
+        ("", ""),
+        *COMMANDS.items(),
+    ]:
+        lines = textwrap.wrap(about, columns - wide - 2) or [""]
+        print(f"  {name:<{wide}}{lines[0]}".rstrip())
+        for line in lines[1:]:
+            print(" " * (wide + 2) + line)
+    print(f"\nResults are JSON on stdout, long lists shortened (--full for everything), files in {_home()}")
+    print(f"Python: {sys.executable} -c 'import agentmap; help(agentmap)'")
+    _say_broken()
+    return 0
+
+
+def _home() -> str:
+    from agentmap.core import Workspace
+
+    settle()
+    return str(Workspace().root)
+
+
+def _say_broken() -> None:
+    from . import catalog
+
+    for area, why in catalog.broken.items():
+        print(f"the {area} tools could not be loaded: {why}", file=sys.stderr)
+
+
+def _tools(rest: list[str]) -> int:
+    from . import catalog
+
+    known = catalog.tools()
+    if "--json" in rest:
+        print(
+            json.dumps(
+                [
+                    {"name": t.name, "description": t.description, "parameters": catalog.schema(t)}
+                    for t in known.values()
+                ],
+                ensure_ascii=False,
+                indent=1,
+            )
+        )
+    elif "--cost" in rest:
+        for t in known.values():
+            print(f"{catalog.cost(t):6}  {t.area:<11} {t.name}")
+            for remark in catalog.remarks(t):
+                print(f"{'':20}{remark}")
+        print(f"{sum(map(catalog.cost, known.values())):6}  total, approximate context tokens")
     else:
-        for t in discover():
-            print(f"{t.name}\t{t.area}\t{t.description.splitlines()[0]}")
+        for t in known.values():
+            print(f"{t.name}\t{_first(t.description)}")
+    _say_broken()
+    return 0
+
+
+def _usage(tool) -> str:
+    from . import catalog
+
+    schema = catalog.schema(tool)
+    required = schema.get("required", [])
+    lines = [f"agentmap {tool.name} " + " ".join(f"--{n} …" for n in required), "", tool.description]
+    if schema["properties"]:
+        lines += ["", "Parameters:"]
+    for name, p in schema["properties"].items():
+        kind = "|".join(map(str, p["enum"])) if "enum" in p else p.get("type", "json")
+        if kind == "array":
+            item = p.get("items", {})
+            kind = ("|".join(map(str, item["enum"])) if "enum" in item else item.get("type", "json")) + " …"
+        limits = {
+            "minimum": "≥ {}",
+            "exclusiveMinimum": "> {}",
+            "maximum": "≤ {}",
+            "exclusiveMaximum": "< {}",
+        }
+        notes = [words.format(p[k]) for k, words in limits.items() if k in p]
+        if name in required:
+            notes.append("required")
+        elif p.get("default") not in (None, [], ""):
+            notes.append(f"default {p['default']}")
+        about = "; ".join(x for x in (p.get("description", ""), ", ".join(notes)) if x)
+        lines.append(f"  --{name} <{kind}>  {about}".rstrip())
+    lines += ["", "  --json '{…}'  all parameters as one JSON object", "  --full  do not shorten long lists"]
+    return "\n".join(lines)
+
+
+def _parse(tool, rest: list[str]) -> tuple[dict[str, Any], bool]:
+    """Turn --name value … into arguments, typed by the tool's schema."""
+    from . import catalog
+
+    kinds = catalog.schema(tool)["properties"]
+    given: dict[str, Any] = {}
+    full, i = False, 0
+    while i < len(rest):
+        word = rest[i]
+        i += 1
+        if not word.startswith("--"):
+            raise AgentMapError(f"unexpected {word!r}; parameters are written --name value")
+        name, eq, value = word[2:].partition("=")
+        name = name.replace("-", "_")
+        values = [value] if eq else []
+        # A negative number is a value, not the next option.
+        while not eq and i < len(rest) and not rest[i].startswith("--"):
+            values.append(rest[i])
+            i += 1
+        if name == "full" and "full" not in kinds:
+            full = True
+            continue
+        if name == "json" and "json" not in kinds:
+            text = sys.stdin.read() if values in ([], ["-"]) else values[0]
+            try:
+                given |= json.loads(text)
+            except (ValueError, TypeError) as e:
+                raise AgentMapError(f"--json takes one JSON object: {e}") from None
+            continue
+        kind = kinds.get(name, {}).get("type")
+        if name not in kinds and name.startswith("no_") and kinds.get(name[3:], {}).get("type") == "boolean":
+            given[name[3:]] = False
+        elif kind == "boolean" and not values:
+            given[name] = True
+        elif kind == "array":
+            if len(values) == 1 and values[0][:1] == "[":
+                given[name] = values[0]
+            else:
+                parts = (
+                    values
+                    if kinds[name].get("items", {}).get("type") == "string"
+                    else ",".join(values).split(",")
+                )
+                given[name] = [*given.get(name, []), *(p for p in parts if p)]
+        elif len(values) > 1:
+            raise AgentMapError(f"--{name} takes one value, got {len(values)}: {' '.join(values)}")
+        else:
+            given[name] = values[0] if values else ""
+    return given, full
+
+
+def _call(name: str, rest: list[str]) -> int:
+    from . import catalog, jobs
+    from .present import LIMIT, show
+
+    if name.replace("-", "_") not in catalog.tools() and name.startswith("-"):
+        raise AgentMapError(f"unknown option {name}; agentmap --help lists tools and commands")
+    try:
+        tool = catalog.find(name)
+    except AgentMapError:
+        _say_broken()
+        raise
+    if "--help" in rest or "-h" in rest:
+        print(_usage(tool))
+        return 0
+    given, full = _parse(tool, rest)
+    args = catalog.validate(tool, given)
+
+    # Libraries print to stdout as they please; an agent parses it. Keep the real one for the result.
+    real = os.fdopen(os.dup(1), "w", encoding="utf-8")
+    sys.stdout.flush()
+    os.dup2(2, 1)
+    out, sys.stdout = sys.stdout, sys.stderr
+    jobs.reporting(_printer())
+    try:
+        shown = show(tool.name, catalog.run(tool, args), limit=None if full else LIMIT)
+        real.write(
+            (shown.data if isinstance(shown.data, str) else json.dumps(shown.data, ensure_ascii=False)) + "\n"
+        )
+        real.flush()
+    finally:
+        sys.stderr.flush()
+        sys.stdout = out
+        os.dup2(real.fileno(), 1)
+        real.close()
+    return 0
+
+
+def _printer():
+    """Progress as whole lines, at most one every two seconds: an agent's terminal keeps every one of them."""
+    last = [time.monotonic()]
+
+    def report(done: float, total: float | None, note: str) -> None:
+        now = time.monotonic()
+        if now - last[0] >= 2:
+            last[0] = now
+            count = f"{done:g}/{total:g}" if total else f"{done:g}"
+            print(f"{count} {note}".rstrip(), file=sys.stderr, flush=True)
+
+    return report
