@@ -1,6 +1,6 @@
 """Open street pictures that look at a point, cut to a normal perspective.
 
-    python proof/truth/look.py <lat> <lon> <up m> <hfov> <count> <folder> <prefix>
+    python proof/truth/look.py <lat> <lon> <up m> <hfov> <count> <folder> <prefix> [nearest m, default 7]
 
 Takes 360 degree pictures from Panoramax, nearest first, one per capture sequence,
 and writes source notes. Used to check facts and as judging photos.
@@ -19,6 +19,7 @@ from scipy.ndimage import map_coordinates
 
 lat, lon, up, fov = map(float, sys.argv[1:5])
 count, folder, prefix = int(sys.argv[5]), sys.argv[6], sys.argv[7]
+nearest = float(sys.argv[8]) if len(sys.argv) > 8 else 7
 
 
 def get(url):
@@ -32,7 +33,7 @@ rows = []
 for f in found["features"]:
     p, (x, y) = f["properties"], f["geometry"]["coordinates"][:2]
     e, n = (lon - x) * 111320 * math.cos(math.radians(lat)), (lat - y) * 111200
-    if p.get("pers:interior_orientation", {}).get("field_of_view") == 360 and math.hypot(e, n) > 7:
+    if p.get("pers:interior_orientation", {}).get("field_of_view") == 360 and math.hypot(e, n) > nearest:
         rows.append((math.hypot(e, n), math.degrees(math.atan2(e, n)) % 360, f))
 rows.sort(key=lambda r: r[0])
 picked, seen = [], set()
