@@ -23,7 +23,7 @@ One lead and nine owners, each in a session and on a machine of their own. Read 
 | recon | `src/agentmap/recon/` | from images to camera poses, metric depth, point clouds and meshes |
 | forge | `src/agentmap/forge/` | from facts and reconstructions to production-ready 3D for engines and tools |
 | atmosphere | `src/agentmap/atmosphere/` | sun, night, rain, fog, season on real pictures and scenes, by algorithm |
-| surface | `src/agentmap/surface/` | MCP, command line, HTTP, Python: how it feels to an agent; installation; feedback |
+| surface | `src/agentmap/surface/`, `src/agentmap/__init__.py`, `src/agentmap/core/http.py` | MCP, command line, HTTP, Python: how it feels to an agent; installation; feedback |
 | proof | `proof/` | whether it works: agents with and without us, ground-truth error, the three places |
 | site | `web/` | the public site and the explorer |
 | lead | `src/agentmap/core/`, `docs/*.md`, `pyproject.toml` base, `check`, `README.md` | contracts, direction, review |
