@@ -17,11 +17,11 @@ def rect(width: float, height: float, x: float = 0.0, y: float = 0.0) -> np.ndar
     return np.array([[a, y], [b, y], [b, y + height], [a, y + height]], float)
 
 
-def arc(cx: float, cy: float, r: float, start: float, end: float, step: float = 0.04) -> np.ndarray:
-    """Points on a circle from one angle to another (degrees). `step` is the largest gap from the true curve
-    as a share of the radius, so every arc looks equally round."""
-    turn = 2 * math.acos(max(-1.0, 1 - step * step))
-    n = max(2, math.ceil(abs(math.radians(end - start)) / (2 * turn)))
+def arc(cx: float, cy: float, r: float, start: float, end: float, tolerance: float = 0.002) -> np.ndarray:
+    """Points on a circle from one angle to another (degrees). `tolerance` is the largest gap between the
+    chords and the true curve, as a share of the radius, so arcs of any size look equally round."""
+    turn = 2 * math.acos(1 - tolerance)
+    n = max(2, math.ceil(abs(math.radians(end - start)) / turn))
     a = np.radians(np.linspace(start, end, n + 1))
     return np.column_stack([cx + r * np.cos(a), cy + r * np.sin(a)])
 

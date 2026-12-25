@@ -75,3 +75,27 @@ def rectify(
     img = shot.sample(px.reshape(nv, nu, 2), shrink)
     img[(depth <= 0).reshape(nv, nu)] = 0
     return img
+
+
+def ruled(image: np.ndarray, u: tuple[float, float], v: tuple[float, float], step: float = 1.0) -> np.ndarray:
+    """An elevation with metre rulers around it and a faint grid over it, for reading off dimensions."""
+    from PIL import Image, ImageDraw, ImageFont
+
+    h, w = image.shape[:2]
+    m = 46
+    sheet = Image.new("RGB", (w + m, h + m), (250, 250, 248))
+    sheet.paste(Image.fromarray(image), (m, 0))
+    over = Image.new("RGBA", sheet.size)
+    pen, ink = ImageDraw.Draw(over), ImageDraw.Draw(sheet)
+    font = ImageFont.load_default(14)
+    digits = 0 if step >= 1 else 1 if step >= 0.1 else 2
+    for lo, hi, size, flat in ((*u, w, True), (*v, h, False)):
+        for k in range(int(np.ceil(lo / step - 1e-6)), int(np.floor(hi / step + 1e-6)) + 1):
+            t = (k * step - lo) / (hi - lo) * size
+            line = [(m + t, 0), (m + t, h)] if flat else [(m, h - t), (m + w, h - t)]
+            pen.line(line, fill=(255, 0, 80, 150 if k % 5 == 0 else 70), width=1)
+            where = (m + t, h + 6) if flat else (m - 5, h - t)
+            ink.text(
+                where, f"{k * step:.{digits}f}", fill=(20, 20, 20), font=font, anchor="mt" if flat else "rm"
+            )
+    return np.asarray(Image.alpha_composite(sheet.convert("RGBA"), over).convert("RGB"))
