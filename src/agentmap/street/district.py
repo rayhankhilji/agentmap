@@ -45,9 +45,9 @@ class Piece:
     target: np.ndarray  # the wall, or a point beside the road
     normal: np.ndarray  # from there towards the street
     building: int | None
-    options: list[tuple[float, int, float, float]] = field(
+    options: list[tuple[float, int, float, float, float]] = field(
         default_factory=list
-    )  # quality, picture, metres, angle
+    )  # quality, picture, metres, angle to the wall, and off the middle of the picture as a share of its half width
 
 
 @dataclass
@@ -141,9 +141,10 @@ def match(vp: plan.Viewpoints, place: Place, all_pieces: Sequence[Piece]) -> Non
         toward = targets - vp.xy[i]
         away = np.linalg.norm(toward, axis=1)
         near = np.flatnonzero((away > 2.5) & (away < REACH))
+        aside = np.zeros(len(targets))
         if not vp.pano[i]:
-            off = plan.turn(plan.heading_of(toward[near]), vp.heading[i])
-            near = near[off < vp.hfov[i] / 2 - 3]
+            aside = plan.turn(plan.heading_of(toward), vp.heading[i]) / (vp.hfov[i] / 2)
+            near = near[aside[near] < 0.9]
         if not len(near):
             continue
         square = -(toward[near] * normals[near]).sum(1) / away[near]
@@ -156,22 +157,22 @@ def match(vp: plan.Viewpoints, place: Place, all_pieces: Sequence[Piece]) -> Non
             if sees:
                 px = vp.density[i] * 57.3 / away[k]
                 detail = min(1.0, math.log2(1 + px / 10) / 4)
-                value = detail * (0.25 + 0.75 * s) * doubt * age
+                value = detail * (0.25 + 0.75 * s) * doubt * age * (1 - 0.5 * float(aside[k]))
                 angle = math.degrees(math.acos(min(1.0, s)))
-                all_pieces[k].options.append((float(value), int(i), float(away[k]), angle))
+                all_pieces[k].options.append((float(value), int(i), float(away[k]), angle, float(aside[k])))
 
 
-def choose(all_pieces: Sequence[Piece], limit: int) -> dict[int, tuple[int, float, float]]:
-    """For each piece that any picture shows: (picture, metres, angle), from as few pictures as do well.
+def choose(all_pieces: Sequence[Piece], limit: int) -> dict[int, tuple[int, float, float, float]]:
+    """For each piece that any picture shows: (picture, metres, angle, off the middle), from as few pictures as do well.
 
     Greedy: always the picture that adds most to what the ones before it show.
     """
-    shows: dict[int, list[tuple[int, float, float, float]]] = {}
+    shows: dict[int, list[tuple[int, float, float, float, float]]] = {}
     for k, p in enumerate(all_pieces):
-        for value, i, away, angle in p.options:
-            shows.setdefault(i, []).append((k, value, away, angle))
+        for value, i, *how in p.options:
+            shows.setdefault(i, []).append((k, value, *how))
     best = np.zeros(len(all_pieces))
-    result: dict[int, tuple[int, float, float]] = {}
+    result: dict[int, tuple[int, float, float, float]] = {}
     gain = {i: sum(v for _, v, *_ in rows) for i, rows in shows.items()}
     taken = 0
     while gain and taken < limit:
@@ -185,22 +186,35 @@ def choose(all_pieces: Sequence[Piece], limit: int) -> dict[int, tuple[int, floa
         if now < WORTH and not fresh:  # the last picture of a piece is worth having however poor
             continue
         taken += 1
-        for k, value, away, angle in shows[i]:
+        for k, value, *how in shows[i]:
             if value > best[k]:
                 best[k] = value
-                result[k] = i, away, angle
+                result[k] = i, *how
     return result
+
+
+def label(piece: Piece, away: float, angle: float, aside: float) -> str:
+    """What a picture is for this piece. A front is one that a person would say they see, not glimpse in passing."""
+    if piece.building is None:
+        return "no building"
+    return "front" if angle <= 45 and aside <= 0.5 and away <= 30 else "partly"
 
 
 def shots(
     vp: plan.Viewpoints, place: Place, ways: Sequence[Way], all_pieces: Sequence[Piece], chosen: dict
 ) -> list[tuple[Shot, list[int]]]:
-    """One view per picture, street and side, aimed at the pieces it is to show; in order of street, side, metres."""
+    """One view per panorama, street and side, aimed at the pieces it is to show, and one of each flat picture.
+
+    In order of street, side, metres.
+    """
     groups: dict[tuple[int, int, str], list[int]] = {}
     for k in sorted(chosen):
-        groups.setdefault((chosen[k][0], all_pieces[k].street, all_pieces[k].side), []).append(k)
+        i = chosen[k][0]
+        towards = (all_pieces[k].street, all_pieces[k].side) if vp.pano[i] else ()
+        groups.setdefault((i, *towards), []).append(k)
     out = []
-    for (i, street, side), members in groups.items():
+    for (i, *_), members in groups.items():
+        street, side = all_pieces[members[0]].street, all_pieces[members[0]].side
         mine = [all_pieces[k] for k in members]
         toward = np.array([p.target for p in mine]) - vp.xy[i]
         away = np.linalg.norm(toward, axis=1)
@@ -218,15 +232,7 @@ def shots(
             hfov = min(max(2 * half, 60.0), 105.0)
             shot = Shot(view, name, middle % 360, round(min(max(pitch, 2.0), 25.0), 1), hfov, 1000, 750)
         else:
-            lens = float(vp.hfov[i])
-            hfov = min(max(2 * half + 10, 40.0), lens)  # headings of flat pictures are off by some degrees
-            if hfov > 0.8 * lens or view.camera.hfov is None:
-                shot = Shot(view, name, width=1200)
-            else:
-                room = (lens - hfov) / 2
-                off = (middle - vp.heading[i] + 180) % 360 - 180
-                heading = vp.heading[i] + min(max(off, -room), room)
-                shot = Shot(view, name, heading % 360, view.camera.pitch or 0.0, hfov, 1000, 750)
+            shot = Shot(view, name, width=1200)
         out.append((street, side, mine[0].from_m, shot, members))
     out.sort(key=lambda t: t[:3])
     return [(shot, members) for *_, shot, members in out]

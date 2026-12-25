@@ -1,4 +1,5 @@
 import json
+from datetime import date
 from pathlib import Path
 
 import httpx
@@ -129,3 +130,26 @@ def test_live(tmp_path):
     assert found.complete and len(found.views) > 100
     some = found.views[:6]
     assert 0 < len(amsterdam.detail(some)) <= len(some)
+
+
+def test_an_id_alone_is_looked_up(tmp_path):
+    from agentmap.street.api import _bare
+
+    def handler(request):
+        if "/panoramas/" in request.url.path:
+            return httpx.Response(200, json=ITEMS[0])
+        return httpx.Response(200, content=b"jpeg")
+
+    (found,) = source(tmp_path, handler).detail([_bare("amsterdam", ITEMS[0]["pano_id"])])
+    assert found.provenance.source_id == ITEMS[0]["pano_id"] and found.extra["renditions"]
+
+
+def test_a_day_is_asked_for_and_not_searched_among_the_newest(tmp_path):
+    seen = []
+
+    def handler(request):
+        seen.append(request.url.params)
+        return answer(HERE)
+
+    source(tmp_path, handler).index(DAM, since=date(2019, 1, 15), until=date(2019, 1, 15))
+    assert seen[0]["timestamp_after"] == "2019-01-14" and seen[0]["timestamp_before"] == "2019-01-17"

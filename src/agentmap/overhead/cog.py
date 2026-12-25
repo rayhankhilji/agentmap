@@ -243,7 +243,9 @@ class Cog:
             a = np.asarray(im)
             return a[..., None] if a.ndim == 2 else a
         if how == 50001:
-            return np.asarray(Image.open(io.BytesIO(data)))
+            # WebP leaves the transparency out of tiles that have none: every tile gets what the file promises.
+            im = Image.open(io.BytesIO(data)).convert("RGBA" if bands == 4 else "RGB")
+            return np.asarray(im)
         if how in (8, 32946):
             data = zlib.decompress(data)
         elif how == 5:

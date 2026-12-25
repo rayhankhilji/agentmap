@@ -303,3 +303,29 @@ def test_medians_agree_with_the_textbook():
 
     z = np.random.default_rng(1).normal(size=(40, 50)).astype(np.float32)
     assert np.array_equal(median(z, 5), median_filter(z, 5, mode="nearest"))
+
+
+def test_new_zealand_sheets_by_place():
+    from agentmap.overhead import proj, stac
+
+    for lat, lon, sheet in (
+        (-36.8485, 174.7633, "BA32"),
+        (-41.2866, 174.7756, "BQ31"),
+        (-43.5321, 172.6362, "BX24"),
+    ):
+        x, y = proj.project(2193, np.array(lat), np.array(lon))
+        assert stac.name(float(x), float(y), 50000) == sheet
+    assert stac.name(988000 + 32 * 24000 + 1, 6234000 - 1, 1000) == "AS32_1000_0101"
+    assert stac.name(988000 + 33 * 24000 - 1, 6234000 - 36000 + 1, 500) == "AS32_500_100100"
+
+
+def test_webp_tiles_get_the_channels_the_file_promises():
+    from PIL import Image
+
+    from agentmap.overhead.cog import Cog, Level
+
+    data = io.BytesIO()
+    Image.new("RGB", (16, 16), (200, 10, 10)).save(data, "WEBP")
+    level = Level(16, 16, 16, 16, {259: (50001,), 277: (4,), 324: (0,)})
+    tile = Cog.__new__(Cog)._decode(level, data.getvalue(), 0)
+    assert tile.shape == (16, 16, 4) and (tile[..., 3] == 255).all()
