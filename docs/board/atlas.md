@@ -116,7 +116,7 @@ Not covered by the list, the founder decides: `atlas.open()` on demand reads Pan
 | Norway, Vegbilder | 28,398,550 in 360, 2021 to 2026 | NLOD 2.0 | complete. No sizes stated; an address is one call (`extra["look_up"]`), valid ten hours |
 | Chania, Crete | 205,562 in 360 | CC BY 4.0 | complete; no sizes stated |
 | Mapillary | about 3 billion by its own account | CC BY-SA | reader of single tiles ready; no token, no planet run without a written yes |
-| KartaView | being established | CC BY-SA 4.0 | |
+| KartaView | about 450 million (300 to 600), of them about 2 % in 360; estimated from 65 random ids | CC BY-SA 4.0 | on demand only: no export, 100 questions an hour. Its terms forbid storing content in an "information retrieval system" without consent; whether an index is meant is open |
 
 - An index that holds the CC BY-SA half of Panoramax has to be published under Licence Ouverte 2.0, CC BY 4.0 or ODbL if
   it is ever published (https://api.panoramax.xyz/llms.txt). Every row keeps its licence. Nothing is published now.

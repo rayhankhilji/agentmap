@@ -145,7 +145,7 @@ SOURCES = (
 # Known, and left alone until somebody outside this program has said yes.
 WAITING = {
     "mapillary": "no planet run without a written yes",
-    "kartaview": "size and access are being established",
+    "kartaview": "no list to download; at 100 questions an hour it would take years; an export or consent is needed",
     "kentucky": "asked for a bulk export; nothing is read in bulk before the answer",
 }
 
