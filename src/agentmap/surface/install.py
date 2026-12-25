@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import copy
+import importlib.util
 import json
 import os
 import re
@@ -617,6 +618,10 @@ def _claude_cli(m: Machine, path: Path, entry: dict[str, Any] | None) -> tuple[s
 # --- the command that gets registered ---------------------------------------------------------------------------------
 
 
+# Several packages come ready-made only for Python versions that have been out for a while, so not simply the newest.
+UV_INSTALL = ["tool", "install", "--quiet", "--upgrade", "--python", "3.13"]
+
+
 def _source() -> str:
     """Where this copy was installed from, so that a permanent copy comes from the same place."""
     try:
@@ -631,9 +636,9 @@ def _source() -> str:
 
 
 def complete(source: str) -> str:
-    """The same source with every area's packages. Reconstruction stays out: it is large and wants a GPU."""
+    """The same source with the packages of every area that offers tools."""
     extras = metadata.metadata(NAME).get_all("Provides-Extra") or []
-    wanted = ",".join(sorted(e for e in extras if e != "recon"))
+    wanted = ",".join(sorted(e for e in extras if importlib.util.find_spec(f"agentmap.{e}.tools")))
     return f"{NAME}[{wanted}] @ {source}" if wanted else source
 
 
@@ -648,7 +653,7 @@ def _script(folder: Path, system: str) -> Path:
     return folder / (f"{NAME}.exe" if system == "win32" else NAME)
 
 
-def server_command(m: Machine, *, install: bool, small: bool = False) -> tuple[Path, list[str] | None]:
+def server_command(m: Machine, *, install: bool) -> tuple[Path, list[str] | None]:
     """The program to register, by its full path, and the install command it takes if this copy is temporary.
 
     Apps started from a desktop do not see ~/.local/bin in PATH, so a bare name or `uvx` is not found there.
@@ -671,18 +676,15 @@ def server_command(m: Machine, *, install: bool, small: bool = False) -> tuple[P
     program = (m.env.get("UV") if tool == "uv" else None) or m.program(tool)
     if not program:
         raise SetupError(f"this is a temporary copy and {tool} was not found to install a permanent one")
-    source = _source() if small else complete(_source())
+    source = _source()
     if tool == "uv":
-        command = [program, "tool", "install", "--quiet", "--upgrade", source]
+        command = [program, *UV_INSTALL, source]
         where = [program, "tool", "dir", "--bin"]
     else:
         command = [program, "install", "--force", source]
         where = [program, "environment", "--value", "PIPX_BIN_DIR"]
     if install:
-        size = (
-            "about 110 MB" if small else "about 1.1 GB on disk, --small for 110 MB without surveying and 3D"
-        )
-        print(f"Installing the program ({size}): {' '.join([tool, *command[1:]])}", flush=True)
+        print(f"Installing the program, about 110 MB: {' '.join([tool, *command[1:]])}", flush=True)
         done = _run(command)
         if done.returncode:
             raise SetupError(f"the installation failed:\n{done.stderr.strip()[-1500:]}")
@@ -693,6 +695,27 @@ def server_command(m: Machine, *, install: bool, small: bool = False) -> tuple[P
     if install and not script.exists():
         raise SetupError(f"{tool} finished, but {script} is not there")
     return script, command
+
+
+def add_rest(m: Machine) -> str:
+    """Add the packages for surveying and 3D to the installed program, and say how that went.
+
+    It comes last and may be interrupted: the program works without them, except for the tools that need them.
+    """
+    prefix = Path(sys.prefix)
+    tool = _temporary(prefix)
+    if tool is None:
+        in_uv = (prefix / "uv-receipt.toml").exists()
+        tool = "uv" if in_uv else "pipx" if "venvs" in prefix.parts else None
+    program = tool and ((m.env.get("UV") if tool == "uv" else None) or m.program(tool))
+    if not program:
+        return f"Not added: this copy was not installed by uv or pipx. The packages: {complete(NAME)}"
+    options = UV_INSTALL if tool == "uv" else ["install", "--force"]
+    begin = time.monotonic()
+    done = _run([program, *options, complete(_source())], timeout=3600)
+    if done.returncode:
+        return f"Not added, the rest works without them:\n{done.stderr.strip()[-800:]}"
+    return f"Added in {time.monotonic() - begin:.0f} s."
 
 
 def network(m: Machine) -> tuple[dict[str, str], list[str]]:
@@ -746,7 +769,7 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--project", action="store_true", help="write the files of the project in this folder instead"
     )
-    parser.add_argument("--small", action="store_true", help="only the base program, about 110 MB")
+    parser.add_argument("--small", action="store_true", help="leave out the packages for surveying and 3D")
     action = parser.add_mutually_exclusive_group()
     action.add_argument(
         "--print", action="store_true", dest="show", help="show what would be added, change nothing"
@@ -788,7 +811,7 @@ def main(argv: list[str]) -> int:
         elif args.project:  # a shared file cannot hold a path on one person's machine
             command = ["uvx", "--from", _source(), NAME, "mcp"]
         else:
-            program, needs = server_command(m, install=not args.show, small=args.small)
+            program, needs = server_command(m, install=not args.show)
             command = [str(program), "mcp"]
             if args.show and needs:
                 print(f"First: {' '.join([Path(needs[0]).stem, *needs[1:]])}\n")
@@ -832,6 +855,12 @@ def main(argv: list[str]) -> int:
             print(f"  backup: {m.short(saved)}")
         if what in ("added", "updated", "removed"):
             print(f"  takes effect {client.after}")
+    if not (args.remove or args.project or args.small):
+        print("\nReady to use. Adding the packages for surveying and 3D, several hundred MB.", flush=True)
+        try:
+            print(add_rest(m))
+        except KeyboardInterrupt:
+            print("Stopped. `agentmap setup` adds them later.")
     if args.remove:
         print(f"\nThe program itself stays until `uv tool uninstall {NAME}`.")
     return int(failed)

@@ -36,6 +36,7 @@ class Look(BaseModel):
     lon: float | None = None
     position_error_m: float | None = None
     heading: float | None = None
+    heading_error_deg: float | None = Field(default=None, description="if worked out from the drive")
     pitch: float | None = None
     hfov: float | None = None
     street: str | None = None

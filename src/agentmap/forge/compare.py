@@ -14,7 +14,7 @@ import numpy as np
 
 from agentmap.core import AgentMapError, Projection
 
-from .camera import Pose, Shot
+from .camera import Pose, Shot, rotation
 from .glb import linear
 from .plane import Plane, ruled
 from .render import OVERCAST, Light, Picture, Scene
@@ -200,11 +200,12 @@ class Comparison:
         return base
 
     def blend(self) -> np.ndarray:
-        """Vertical strips, alternately photo and model: lines that run on unbroken are right."""
+        """Vertical strips, alternately photo and model on the photo: lines that run on unbroken are right."""
         w = self.photo.shape[1]
         strip = (np.arange(w) // max(1, w // 12)) % 2 == 1
         out = self.photo.copy()
-        out[:, strip] = self.render[:, strip]
+        on = self.picture.mask & strip
+        out[on] = self.render[on]
         return out
 
     def sheet(self) -> np.ndarray:
@@ -330,6 +331,7 @@ def compare(
     from .render import srgb
 
     toned = (srgb(table[pic.color] * gain) * 255 + 0.5).astype(np.uint8)
+    toned[~pic.mask] = 225
     colors = {}
     for i, name in enumerate(pic.materials):
         s = pic.material == i
@@ -351,6 +353,130 @@ def compare(
                       float(np.median(cm[good])) if good.any() else np.inf, float(good.mean()), notes)  # fmt: skip
 
 
+def _edge_distance(photo: np.ndarray, turns: int, far: float) -> np.ndarray:
+    """For each edge direction, the distance of every pixel to the nearest photo edge running that way."""
+    import cv2
+
+    gray = cv2.GaussianBlur(cv2.cvtColor(photo, cv2.COLOR_RGB2GRAY), (0, 0), 1.2)
+    gray = cv2.createCLAHE(2.0, (8, 8)).apply(gray)
+    gx, gy = cv2.Sobel(gray, cv2.CV_16S, 1, 0), cv2.Sobel(gray, cv2.CV_16S, 0, 1)
+    edges = cv2.Canny(gx, gy, 40, 100, L2gradient=True) > 0
+    angle = np.degrees(np.arctan2(gy, gx)) % 180
+    out = []
+    for i in range(turns):
+        off = np.abs((angle - i * 180 / turns + 90) % 180 - 90)
+        near = edges & (off < 120 / turns)
+        out.append(cv2.distanceTransform((~near).astype(np.uint8), cv2.DIST_L2, 3))
+    return np.minimum(np.stack(out), far)
+
+
+def _rotations(heading, pitch, roll) -> np.ndarray:
+    """`rotation` for many cameras at once."""
+    h, p, r = (np.radians(a) for a in (heading, pitch, roll))
+    forward = np.stack([np.sin(h) * np.cos(p), np.cos(h) * np.cos(p), np.sin(p)], -1)
+    right = np.stack([np.cos(h), -np.sin(h), np.zeros_like(h)], -1)
+    down = np.cross(forward, right)
+    c, s = np.cos(r)[:, None], np.sin(r)[:, None]
+    return np.stack([c * right + s * down, c * down - s * right, forward], 1)
+
+
+# When a found camera counts as found. Set on 17 street views of one Paris building, checked by eye, and the same
+# views turned 20 or 25 degrees away on purpose. A start that far off can still pass on a very regular front.
+CERTAIN_APART, CERTAIN_ABOVE, CERTAIN_RIVAL = 5.0, 2.5, 0.97
+
+
+def _search(
+    scene: Scene, shot: Shot, cam: Pose, sigma: np.ndarray, rounds: int = 7, tries: int = 450, times: int = 3
+) -> tuple[np.ndarray, float, float, float]:
+    """A rough camera: the correction (x, y, z, heading, pitch, roll) under which most of the model's outline
+    lies near photo edges of the same direction. Tries many cameras at once and narrows down on the best.
+
+    It does so several times, each on its own share of the outline. The second result is how far, in pixels, the
+    answers place the model apart: a camera that is really determined by the picture comes out the same. The third
+    is how many standard deviations the answer explains more than cameras drawn at random do. The
+    fourth is how well the best quite different camera fits, as a share of this one."""
+    turns = 8
+    pic = scene.render(cam, OVERCAST, sky_rays=0, mirror=False)
+    if pic.mask.mean() < 0.01:
+        raise AgentMapError("the model is not visible from this camera; check position, heading and frame")
+    strength, normal = model_edges(pic)
+    # Outline and creases of the shape count, painted or shaded edges less.
+    ys, xs = np.nonzero((strength > 0.6) & pic.mask)
+    rng = np.random.default_rng(0)
+    if len(ys) < 200:
+        raise AgentMapError("too few edges of the model are in view to find the camera")
+    tile = (ys // 24) * 10000 + xs // 24
+    _, which, count = np.unique(tile, return_inverse=True, return_counts=True)
+    p = 1 / np.sqrt(count[which])  # railings and shutters must not outvote the rest
+    pick = rng.choice(len(ys), min(1500 * times, len(ys)), replace=False, p=p / p.sum())
+    ys, xs, n = ys[pick], xs[pick], normal[ys[pick], xs[pick]]
+    pts = cam.rays(np.column_stack([xs, ys]) + 0.5) * np.minimum(pic.depth[ys, xs], 1e4)[:, None]
+    turn = np.round(np.degrees(np.arctan2(n[:, 1], n[:, 0])) % 180 / 180 * turns).astype(int) % turns
+    far = 0.06 * cam.width
+    field_ = _edge_distance(shot.seen_from(cam), turns, far)
+    base, crop = shot.pose, cam.rotation.astype(np.float32)
+
+    def land(c: np.ndarray, k) -> tuple[np.ndarray, np.ndarray]:
+        """Where the points k would appear in the photo if the camera were corrected by c."""
+        new = rotation(base.heading + c[3], base.pitch + c[4], base.roll + c[5])
+        d = (pts[k] - c[:3]) @ (new.T @ base.rotation @ crop.T)
+        return d[:, :2] / np.maximum(d[:, 2:], 1e-6) * cam.focal + (cam.width / 2, cam.height / 2), d[
+            :, 2
+        ] > 0
+
+    near: dict[float, np.ndarray] = {}
+    cell = turn * (cam.height * cam.width)
+    old = base.rotation @ crop.T
+
+    def score(x: np.ndarray, soft: float, k, hold: bool = True) -> np.ndarray:
+        """How much of the outline is explained, for each of many corrections."""
+        if soft not in near:
+            near[soft] = np.append(np.exp(-0.5 * (field_ / soft) ** 2).astype(np.float32).ravel(), 0)
+        table, start, p, out = near[soft], cell[k], pts[k].astype(np.float32), []
+        for c in np.array_split(x, max(1, len(x) * len(p) // 300_000)):
+            m = _rotations(base.heading + c[:, 3], base.pitch + c[:, 4], base.roll + c[:, 5])
+            m = (np.swapaxes(m, 1, 2) @ old).astype(np.float32)
+            d = p @ m - (c[:, None, :3].astype(np.float32) @ m)
+            z = np.maximum(d[..., 2], 1e-6)
+            u = d[..., 0] / z * cam.focal + cam.width / 2
+            v = d[..., 1] / z * cam.focal + cam.height / 2
+            ok = (d[..., 2] > 0) & (u >= 0) & (u < cam.width) & (v >= 0) & (v < cam.height)
+            u, v = np.where(ok, u, 0).astype(np.int64), np.where(ok, v, 0).astype(np.int64)
+            out.append(table[np.where(ok, start + v * cam.width + u, -1)].mean(1))
+        s = np.concatenate(out).astype(float)
+        return s - 0.01 * ((x / sigma) ** 2).sum(1) if hold else s
+
+    every = np.arange(len(pts))
+
+    def climb(k, start: np.ndarray, tries: int, hold: bool = True) -> np.ndarray:
+        mean, spread = np.zeros(6), start.copy()
+        for i in range(rounds):
+            # A wide search needs most of its tries at the start, on few points.
+            x = mean + rng.normal(size=(tries if hold or i else 6 * tries, 6)) * spread
+            x[0] = mean
+            s = score(x, max(far * 0.35 * 0.65**i, 1.5), k[:: 1 if hold or i else 4], hold)
+            top = np.argsort(-s)[: max(12, tries // 25)]
+            mean, spread = x[top].mean(0), np.maximum(x[top].std(0) * 1.3, sigma * 0.004)
+        return mean
+
+    found = [climb(every[t::times], sigma, tries) for t in range(times)]
+    best = found[int(np.argmax(score(np.array(found), 3.0, every)))]
+    here = land(best, every)[0]
+
+    def away(o) -> float:
+        return float(np.median(np.linalg.norm(land(o, every)[0] - here, axis=1)))
+
+    chance = score(rng.normal(size=(300, 6)) * sigma, 3.0, every)
+    above = (score(best[None], 3.0, every)[0] - chance.mean()) / max(float(chance.std()), 1e-6)
+    # Fronts repeat: one bay further along everything fits again. So look for other places on purpose, much wider.
+    wide = sigma * (4, 4, 1.5, 7, 2, 1.5)
+    others = [climb(every[t::6], wide, tries, hold=False) for t in range(4)]
+    others = [o for o in others if away(o) > 8]
+    fits = score(np.array([best, *others]), 3.0, every, False)
+    rival = float(fits[1:].max() / fits[0]) if others else 0.0
+    return best, max(away(o) for o in found), float(above), rival
+
+
 def fit_camera(
     model: Model | Scene,
     shot: Shot,
@@ -362,8 +488,11 @@ def fit_camera(
     position_sigma: float = 0.5,
     angle_sigma: float = 1.0,
     reach_cm: float = 60.0,
+    search: bool = False,
 ) -> tuple[Shot, dict]:
     """Refine the camera so that the model's lines fall on the photo's. Returns the shot and what changed.
+
+    `search` first looks for the camera within about two sigmas, for poses that are off by metres or degrees.
 
     The sigmas hold the camera near its start, so a wrong model cannot drag it away unnoticed: read `moved`.
     A model that is wrong in the same direction everywhere cannot be told from a wrong camera.
@@ -374,7 +503,12 @@ def fit_camera(
     start = shot.pose
     x0 = np.array([*start.position, start.heading, start.pitch, start.roll])
     sigma = np.array([position_sigma] * 3 + [angle_sigma] * 3)
-    x, before, after = x0.copy(), None, None
+    x, before, after, apart = x0.copy(), None, None, None
+    if search:
+        cam = start.look(look_at, hfov, 800, 528) if look_at is not None else start.scaled(800)
+        found, apart, above, rival = _search(scene, shot, cam, sigma)
+        x = x0 + found
+        reach_cm = min(reach_cm, 40.0)
 
     def build(x):
         return replace(
@@ -443,4 +577,14 @@ def fit_camera(
         "median_miss_px_before": round(before, 2),
         "median_miss_px_after": round(after, 2),
         "moved": moved,
+        **(
+            {}
+            if apart is None
+            else {
+                "searches_apart_px": round(apart, 1),
+                "above_chance": round(above, 1),
+                "rival": round(rival, 2),
+                "certain": bool(apart < CERTAIN_APART and above > CERTAIN_ABOVE and rival < CERTAIN_RIVAL),
+            }
+        ),
     }
