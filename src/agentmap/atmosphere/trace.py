@@ -1,0 +1,228 @@
+"""Light transport through a place as one panorama saw it.
+
+The surroundings are a map of distances in every direction from the camera. A ray leaving a visible surface is
+followed through that map and blocked where it passes behind something seen. What the camera could not see is
+bounded by a thickness per pixel, so a lamp post hides a strip and a house hides everything behind it.
+"""
+
+from __future__ import annotations
+
+import math
+
+import numpy as np
+from numba import njit, prange
+
+FAR = np.float32(1e5)
+
+
+@njit(cache=True, fastmath=True, inline="always")
+def _pixel(x, y, z, w, h):
+    u = (math.atan2(x, y) / (2 * math.pi) + 0.5) * w
+    v = (0.5 - math.atan2(z, math.sqrt(x * x + y * y)) / math.pi) * h
+    i, j = int(u), int(v)
+    return min(max(j, 0), h - 1), i % w
+
+
+@njit(cache=True, fastmath=True)
+def _march(px, py, pz, dx, dy, dz, reach, near, jitter, dist, thick):
+    """Follow one ray. Returns (hit, row, column, length); row and column of the direction if it escapes."""
+    h, w = dist.shape
+    pixel = 2 * math.pi / w
+    t = near
+    before = near
+    for step in range(700):
+        qx, qy, qz = px + t * dx, py + t * dy, pz + t * dz
+        r2 = qx * qx + qy * qy + qz * qz
+        r = math.sqrt(r2)
+        j, i = _pixel(qx, qy, qz, w, h)
+        d = dist[j, i]
+        gap = 0.02 + 0.006 * d
+        if r > d + gap and r < d + gap + thick[j, i]:
+            a, b = before, t
+            for _ in range(5):
+                m = 0.5 * (a + b)
+                qx, qy, qz = px + m * dx, py + m * dy, pz + m * dz
+                jj, ii = _pixel(qx, qy, qz, w, h)
+                if math.sqrt(qx * qx + qy * qy + qz * qz) > dist[jj, ii] + gap:
+                    b, j, i = m, jj, ii
+                else:
+                    a = m
+            return True, j, i, b
+        # Advance by a set angle as seen from the camera, coarser the farther the ray has gone.
+        cx, cy, cz = dy * qz - dz * qy, dz * qx - dx * qz, dx * qy - dy * qx
+        turn = math.sqrt(cx * cx + cy * cy + cz * cz) / r2
+        angle = pixel * min(1.0 + 0.04 * step, 5.0)
+        dt = min(angle / (turn + 1e-9), 0.05 + 0.15 * t)
+        if step == 0:
+            dt *= jitter
+        before = t
+        t += max(dt, 0.004)
+        if t > reach:
+            break
+    j, i = _pixel(dx, dy, dz, w, h)
+    return False, j, i, t
+
+
+@njit(cache=True, fastmath=True, inline="always")
+def _hash(a, b, c):
+    n = (a * 73856093) ^ (b * 19349663) ^ (c * 83492791)
+    n = ((n ^ (n >> 13)) * 1274126177) & 0x7FFFFFFF
+    return (n ^ (n >> 16)) % 65536 / 65536.0
+
+
+@njit(cache=True, fastmath=True)
+def _basis(nx, ny, nz):
+    s = 1.0 if nz >= 0 else -1.0
+    a = -1.0 / (s + nz)
+    b = nx * ny * a
+    return 1 + s * nx * nx * a, s * b, -s * nx, b, s + ny * ny * a, -ny
+
+
+@njit(cache=True, parallel=True, fastmath=True)
+def shine(points, normals, lights, reach, dist, thick, near=0.03):
+    """How much of a light each surface sees, 0 to 1.
+
+    `points`, `normals`: (H, W, 3). `lights`: (S, 3) directions towards parts of a distant light, or, where
+    `reach` > 0, positions of parts of a near one, not searched for blockers closer than `reach` to the light.
+    """
+    h, w, _ = points.shape
+    out = np.zeros((h, w), np.float32)
+    count = len(lights)
+    for y in prange(h):
+        for x in range(w):
+            px, py, pz = points[y, x]
+            nx, ny, nz = normals[y, x]
+            if not px * px + py * py + pz * pz < 1e8:
+                continue
+            seen = 0.0
+            for s in range(count):
+                dx, dy, dz = lights[s]
+                far = 400.0
+                if reach > 0:
+                    dx, dy, dz = dx - px, dy - py, dz - pz
+                    length = math.sqrt(dx * dx + dy * dy + dz * dz)
+                    dx, dy, dz = dx / length, dy / length, dz / length
+                    far = length - reach
+                if dx * nx + dy * ny + dz * nz <= 0:
+                    continue
+                if far <= near:
+                    seen += 1
+                    continue
+                lift = 0.01 + 0.003 * math.sqrt(px * px + py * py + pz * pz)
+                hit, _, _, _ = _march(
+                    px + nx * lift, py + ny * lift, pz + nz * lift, dx, dy, dz, far, near,
+                    0.3 + _hash(x, y, s), dist, thick,
+                )  # fmt: skip
+                seen += not hit
+            out[y, x] = seen / count
+    return out
+
+
+@njit(cache=True, parallel=True, fastmath=True)
+def gather(points, normals, sky, glow, dist, thick, rays=128, seed=0):
+    """Light arriving at each surface from the sky and from everything seen around it, times pi: irradiance.
+
+    `sky` and `glow` are radiance panoramas, (h, w, 3): `sky` where a ray escapes, `glow` where it lands.
+    Returns (irradiance (H, W, 3), share of the light that a clear view of the sky would give (H, W)).
+    """
+    h, w, _ = points.shape
+    out = np.zeros((h, w, 3), np.float32)
+    opened = np.zeros((h, w), np.float32)
+    dh, dw = dist.shape
+    sh, sw, _ = sky.shape
+    gh, gw, _ = glow.shape
+    golden = 0.6180339887498949
+    for y in prange(h):
+        for x in range(w):
+            px, py, pz = points[y, x]
+            nx, ny, nz = normals[y, x]
+            if not px * px + py * py + pz * pz < 1e8:
+                continue
+            tx, ty, tz, bx, by, bz = _basis(nx, ny, nz)
+            shift, spin = _hash(x, y, seed), _hash(y, x, seed + 7)
+            lift = 0.01 + 0.003 * math.sqrt(px * px + py * py + pz * pz)
+            r = g = b = o = 0.0
+            for s in range(rays):
+                u = (s + shift) / rays
+                phi = 2 * math.pi * ((s * golden + spin) % 1.0)
+                c, q = math.sqrt(1 - u), math.sqrt(u)
+                e, f = q * math.cos(phi), q * math.sin(phi)
+                dx = tx * e + bx * f + nx * c
+                dy = ty * e + by * f + ny * c
+                dz = tz * e + bz * f + nz * c
+                hit, j, i, _ = _march(
+                    px + nx * lift, py + ny * lift, pz + nz * lift, dx, dy, dz, 150.0, 0.05,
+                    0.3 + shift, dist, thick,
+                )  # fmt: skip
+                if hit:
+                    p = glow[j * gh // dh, i * gw // dw]
+                else:
+                    p = sky[j * sh // dh, i * sw // dw]
+                    o += 1
+                r, g, b = r + p[0], g + p[1], b + p[2]
+            k = math.pi / rays
+            out[y, x, 0], out[y, x, 1], out[y, x, 2] = r * k, g * k, b * k
+            opened[y, x] = o / rays
+    return out, opened
+
+
+@njit(cache=True, parallel=True, fastmath=True)
+def mirror(points, normals, views, rough, sky, glow, dist, thick, rays=24, seed=0):
+    """Radiance reflected towards the camera by a rough surface, without Fresnel: GGX lobe, visible normals.
+
+    `views`: direction from the camera to each point. `rough`: GGX alpha per point.
+    """
+    h, w, _ = points.shape
+    out = np.zeros((h, w, 3), np.float32)
+    dh, dw = dist.shape
+    sh, sw, _ = sky.shape
+    gh, gw, _ = glow.shape
+    for y in prange(h):
+        for x in range(w):
+            a = rough[y, x]
+            px, py, pz = points[y, x]
+            if a < 0 or not px * px + py * py + pz * pz < 1e8:
+                continue
+            nx, ny, nz = normals[y, x]
+            vx, vy, vz = -views[y, x, 0], -views[y, x, 1], -views[y, x, 2]
+            tx, ty, tz, bx, by, bz = _basis(nx, ny, nz)
+            # View in the surface frame, stretched (Heitz 2018, sampling the visible normals).
+            ex = a * (vx * tx + vy * ty + vz * tz)
+            ey = a * (vx * bx + vy * by + vz * bz)
+            ez = max(vx * nx + vy * ny + vz * nz, 1e-3)
+            q = 1 / math.sqrt(ex * ex + ey * ey + ez * ez)
+            ex, ey, ez = ex * q, ey * q, ez * q
+            l2 = math.sqrt(ex * ex + ey * ey)
+            t1x, t1y = (-ey / l2, ex / l2) if l2 > 1e-6 else (1.0, 0.0)
+            t2x, t2y, t2z = -ez * t1y, ez * t1x, ex * t1y - ey * t1x
+            shift, spin = _hash(x, y, seed), _hash(y, x, seed + 3)
+            r = g = b = 0.0
+            n = 0
+            for s in range(rays):
+                u = math.sqrt((s + shift) / rays)
+                phi = 2 * math.pi * ((s * 0.6180339887498949 + spin) % 1.0)
+                p1, p2 = u * math.cos(phi), u * math.sin(phi)
+                k = 0.5 * (1 + ez)
+                p2 = (1 - k) * math.sqrt(max(0.0, 1 - p1 * p1)) + k * p2
+                p3 = math.sqrt(max(0.0, 1 - p1 * p1 - p2 * p2))
+                mx = a * (p1 * t1x + p2 * t2x + p3 * ex)
+                my = a * (p1 * t1y + p2 * t2y + p3 * ey)
+                mz = max(1e-6, p2 * t2z + p3 * ez)
+                q = 1 / math.sqrt(mx * mx + my * my + mz * mz)
+                mx, my, mz = mx * q, my * q, mz * q
+                hx = tx * mx + bx * my + nx * mz
+                hy = ty * mx + by * my + ny * mz
+                hz = tz * mx + bz * my + nz * mz
+                c = 2 * (vx * hx + vy * hy + vz * hz)
+                dx, dy, dz = c * hx - vx, c * hy - vy, c * hz - vz
+                if dx * nx + dy * ny + dz * nz <= 0:
+                    continue
+                hit, j, i, _ = _march(
+                    px + nx * 0.02, py + ny * 0.02, pz + nz * 0.02, dx, dy, dz, 300.0, 0.03,
+                    0.3 + shift, dist, thick,
+                )  # fmt: skip
+                p = glow[j * gh // dh, i * gw // dw] if hit else sky[j * sh // dh, i * sw // dw]
+                r, g, b, n = r + p[0], g + p[1], b + p[2], n + 1
+            if n:
+                out[y, x, 0], out[y, x, 1], out[y, x, 2] = r / n, g / n, b / n
+    return out
