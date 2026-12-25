@@ -167,6 +167,9 @@ class Front(BaseModel):
     oblique_part: tuple[float, float] | None = Field(
         default=None, description="between which fractions of that picture's width the front lies"
     )
+    empty_parts: list[int] = Field(
+        default_factory=list, description="parts, from the left, without a picture"
+    )
     roof_in_picture: bool | None = None
     captured: str | None = None
     license: str | None = None

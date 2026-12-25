@@ -8,12 +8,15 @@ Guaranteed, on the first request and on every redirect:
   SSL_CERT_DIR if set.
 - Per host and process, at most 4 open responses and 10 new requests a second; known slower
   services have an `Allowance`, and that and any pause a host asks for hold for all processes of this user. GET and HEAD are tried up to 4
-  times after connection errors and 429, 502, 503, 504. Retry-After is honoured; over 60 s it is an error.
+  times after connection errors and 502, 503, 504. Retry-After is honoured; over 60 s it is an error.
+- 429, too many requests, means stop. If the host says how long to wait, one more try follows after that; a second
+  429 ends it. If it does not say, there is no further try and the host is left alone for 60 s.
 - A body read into memory is limited to `max_bytes` after decompression. A streamed body is not limited.
 - The User-Agent is generic. A person may add a contact address or link for services that ask for one, with
   AGENTMAP_CONTACT, or replace all of it with AGENTMAP_USER_AGENT.
-- Failures are `AgentMapError`: no connection, timeouts, broken bodies, and a final 429, 502, 503 or 504 for
-  any method. Every other status is a normal response.
+- Failures are `HttpError`, an `AgentMapError`: no connection, timeouts, broken bodies, and a final 429, 502, 503
+  or 504 for any method. Every other status is a normal response. `status` is that of the answer, None without one;
+  `again_at` is the `time.time()` from which the host may be asked again, if it is resting.
 
 Not guaranteed:
 - Through a proxy (HTTPS_PROXY, HTTP_PROXY, ALL_PROXY, NO_PROXY) the proxy resolves names. Then literal
@@ -58,6 +61,7 @@ INTERVAL_S = 0.1
 ATTEMPTS = 4
 BACKOFF_S = 0.5
 LONGEST_WAIT_S = 60
+REST_S = 60  # after a 429 that does not say how long
 SLOT_WAIT_S = 600
 DAY = 86400
 PER_HOST = 4
@@ -111,6 +115,14 @@ _ODD_V6 = [ipaddress.ip_network(n) for n in ("2001::/23", "2001:db8::/32", "2002
 _sleep = time.sleep
 
 
+class HttpError(AgentMapError):
+    """No usable answer. See the top of this file for `status` and `again_at`."""
+
+    def __init__(self, message: str, status: int | None = None, again_at: float | None = None) -> None:
+        super().__init__(message)
+        self.status, self.again_at = status, again_at
+
+
 def client(**httpx_kwargs) -> httpx.Client:
     """An `httpx.Client` with the guarantees above; `max_bytes` sets the in-memory limit. Thread-safe.
 
@@ -157,7 +169,8 @@ def get(
             "GET" if data is None else "POST", url, params=params, headers=headers, extensions=waits, **kind
         )
     if r.status_code != 200:
-        raise AgentMapError(f"{r.url.host} answered {r.status_code} {r.reason_phrase} for {r.url.path}")
+        what = f"{r.url.host} answered {r.status_code} {r.reason_phrase} for {r.url.path}"
+        raise HttpError(what, r.status_code)
     if check:
         check(r.content)
     with contextlib.suppress(OSError):  # a full or read-only disk costs the cache, not the answer
@@ -246,7 +259,8 @@ def _fetch(http: httpx.Client, url: str, f, note: Path, max_bytes: int) -> None:
                 validator = None
             note.write_text(json.dumps({"url": str(url), "validator": validator}))
         else:
-            raise AgentMapError(f"{host} answered {r.status_code} {r.reason_phrase}; no file was saved")
+            what = f"{host} answered {r.status_code} {r.reason_phrase}; no file was saved"
+            raise HttpError(what, r.status_code)
         announced = r.headers.get("Content-Length", "")
         size = offset + int(announced) if announced.isdigit() else offset
         if size <= max_bytes:
@@ -389,7 +403,7 @@ class _CheckedBackend(httpcore.SyncBackend):
         except socket.gaierror as e:
             if e.errno == socket.EAI_AGAIN:
                 raise httpcore.ConnectError("name resolution is not available at the moment") from e
-            raise AgentMapError(f"{name} has no address: {e.strerror}") from e
+            raise HttpError(f"{name} has no address: {e.strerror}") from e
         if not _is_allowed(name, port):
             _check_addresses(name, addresses)
         error: Exception = httpcore.ConnectError("the name has no addresses")
@@ -454,7 +468,7 @@ class _Gate:
     def enter(self, host: str, patience: float) -> None:
         if not self.slots.acquire(timeout=min(SLOT_WAIT_S, check_time())):
             check_time()
-            raise AgentMapError(
+            raise HttpError(
                 f"no request sent: {host} has had {self.open} responses open for {SLOT_WAIT_S} s"
             )
         try:
@@ -465,7 +479,8 @@ class _Gate:
                 wait = max(turn, self.paused_until - now)
                 if wait > patience:
                     why = "asked for a pause" if paused or turn < wait else "allows only so many requests"
-                    raise AgentMapError(f"no request sent: {host} {why}, {wait:.0f} s left")
+                    left = f"{wait:.0f} s left, until {_clock(wait)}"
+                    raise HttpError(f"no request sent: {host} {why}, {left}", again_at=time.time() + wait)
                 start = max(now + wait, self.next_at)
                 self.next_at = start + INTERVAL_S
             _sleep(start - now)
@@ -496,6 +511,10 @@ def _gate(host: str) -> _Gate:
         return _gates[name]
 
 
+def _clock(seconds: float) -> str:
+    return time.strftime("%H:%M:%S UTC", time.gmtime(time.time() + seconds))
+
+
 def _backoff(attempt: int) -> float:
     return BACKOFF_S * 2 ** (attempt - 1) * random.uniform(0.5, 1.5)
 
@@ -510,7 +529,7 @@ def _retry_after(value: str) -> float:
         return 0.0
 
 
-class _BrokenBody(AgentMapError):
+class _BrokenBody(HttpError):
     """The connection failed after the response had started."""
 
 
@@ -620,6 +639,7 @@ class _Transport(httpx.BaseTransport):
         gate = _gate(host)
         patience = request.extensions.get("patience", LONGEST_WAIT_S)
         attempts = ATTEMPTS if request.method in ("GET", "HEAD") else 1
+        refused = False
         for attempt in range(1, attempts + 1):
             left = check_time()
             limits = request.extensions.get("timeout", {})
@@ -628,19 +648,27 @@ class _Transport(httpx.BaseTransport):
                 response = self._send(pool, request, host, gate, patience)
             except (httpcore.NetworkError, httpcore.ConnectTimeout, httpcore.RemoteProtocolError) as e:
                 if attempt == attempts or isinstance(e.__cause__, ssl.SSLCertVerificationError):
-                    raise AgentMapError(_explain(host, e)) from e
+                    raise HttpError(_explain(host, e)) from e
             except (httpcore.TimeoutException, httpcore.ProtocolError, httpcore.ProxyError) as e:
-                raise AgentMapError(_explain(host, e)) from e
+                raise HttpError(_explain(host, e)) from e
             else:
                 if response.status_code not in _BUSY:
                     return response
                 response.close()
-                wait = _retry_after(response.headers.get("Retry-After", ""))
+                status = response.status_code
+                asked = _retry_after(response.headers.get("Retry-After", ""))
+                wait = asked or (REST_S if status == 429 else 0)
                 gate.pause(wait)
-                if attempt == attempts or wait > patience:
-                    asks = f"asks to wait {wait:.0f} s" if wait else "does not say how long to wait"
-                    status = f"{response.status_code} {response.reason_phrase}"
-                    raise AgentMapError(f"{host} answered {status} and {asks} (attempts made: {attempt})")
+                stop = status == 429 and (refused or not asked)
+                refused = refused or status == 429
+                if stop or attempt == attempts or wait > patience:
+                    asks = f"asks to wait {asked:.0f} s" if asked else "does not say how long to wait"
+                    rest = f"; no request goes there before {_clock(wait)}" if wait else ""
+                    raise HttpError(
+                        f"{host} answered {status} {response.reason_phrase} and {asks}{rest} (attempts made: {attempt})",
+                        status,
+                        time.time() + wait if wait else None,
+                    )
             _sleep(_backoff(attempt))
         raise AssertionError
 
@@ -701,4 +729,4 @@ class _Client(httpx.Client):
         try:
             return super().send(request, **kwargs)
         except httpx.HTTPError as e:
-            raise AgentMapError(f"the request to {request.url.host} failed: {e}") from e
+            raise HttpError(f"the request to {request.url.host} failed: {e}") from e
