@@ -52,11 +52,11 @@ class Viewpoints:
         return blur + age + 0.5 * self.error + np.where(self.outside, 0, 30)
 
 
-def _turn(a: np.ndarray | float, b: np.ndarray | float) -> np.ndarray:
+def turn(a: np.ndarray | float, b: np.ndarray | float) -> np.ndarray:
     return np.abs((np.asarray(a) - b + 180) % 360 - 180)
 
 
-def _heading(d: np.ndarray) -> np.ndarray:
+def heading_of(d: np.ndarray) -> np.ndarray:
     return np.degrees(np.arctan2(d[..., 0], d[..., 1])) % 360
 
 
@@ -154,7 +154,7 @@ def steps(line: np.ndarray, every: float) -> list[Step]:
     for i, p in enumerate(points):
         near = int(np.argmin(np.linalg.norm(fine - p, axis=1)))
         d = fine[min(near + 4, len(fine) - 1)] - fine[max(near - 4, 0)]
-        out.append(Step(i * every, p, float(_heading(d))))
+        out.append(Step(i * every, p, float(heading_of(d))))
     return out
 
 
@@ -176,7 +176,7 @@ def walk_shots(
             sideways = offset @ np.array([math.cos(h), -math.sin(h)])
             aim = (step.heading + SIDES[side]) % 360
             cost = base + 2 * np.abs(forward) + 0.7 * np.abs(sideways)
-            cost = cost + np.where(vp.pano, 0, np.where(_turn(vp.heading, aim) < 35, 6, FAR))
+            cost = cost + np.where(vp.pano, 0, np.where(turn(vp.heading, aim) < 35, 6, FAR))
             cost = np.where((np.abs(forward) <= reach) & (np.abs(sideways) <= 14), cost, FAR)
             for i in used:
                 cost[i] = FAR
@@ -237,6 +237,54 @@ def _stretches(at: list[float], every: float) -> list[tuple[float, float]]:
     return out
 
 
+def follow(vp: Viewpoints, place: Place, start: int, heading: float, length: float) -> list[int]:
+    """Go from picture to picture in a direction, round the bends of the street, until length or pictures end."""
+    path, done, ahead = [start], 0.0, heading
+    cost = vp.cost()
+    while done < length:
+        here = vp.xy[path[-1]]
+        d = vp.xy - here
+        far = np.linalg.norm(d, axis=1)
+        off = turn(heading_of(d), ahead)
+        near = np.flatnonzero((far > 2) & (far < 18) & (off < 50) & vp.outside)
+        # Steps of about 6 m keep the direction steady in spite of a few metres of position error.
+        rank = near[np.argsort(np.abs(far[near] - 6) + off[near] / 6 + cost[near] * 0.3)][:8]
+        step = next((i for i in rank if not place.crosses(here[None], vp.xy[i][None])[0]), None)
+        if step is None:
+            break
+        done += float(far[step])
+        path.append(int(step))
+        back = vp.xy[path[max(0, len(path) - 4)]]
+        ahead = float(heading_of(vp.xy[step] - back))
+    return path
+
+
+def directions(vp: Viewpoints, place: Place, here: int) -> list[tuple[float, int]]:
+    """The ways on from a picture: (heading, next picture), one per street arm."""
+    d = vp.xy - vp.xy[here]
+    far = np.linalg.norm(d, axis=1)
+    ring = np.flatnonzero((far > 5) & (far < 16) & vp.outside)
+    if not len(ring):
+        return []
+    ring = ring[~place.crosses(np.repeat(vp.xy[here][None], len(ring), 0), vp.xy[ring])]
+    if not len(ring):
+        return []
+    # Peaks in how many pictures lie in each direction; across the road there are few, along it many.
+    bearing = heading_of(d[ring])
+    bins = np.arange(0, 360, 5.0)
+    weight = np.array([np.exp(-((turn(bearing, b) / 14) ** 2)).sum() for b in bins])
+    out: list[tuple[float, int]] = []
+    cost = vp.cost()
+    while weight.max() > 0.6 and len(out) < 6:
+        b = bins[int(np.argmax(weight))]
+        arm = ring[turn(bearing, b) < 22]
+        if len(arm):
+            best = arm[np.argmin(np.abs(far[arm] - 8) + cost[arm] * 0.5 + turn(heading_of(d[arm]), b) / 5)]
+            out.append((float(heading_of(d[best])), int(best)))
+        weight[turn(bins, b) < 40] = 0
+    return sorted(out)
+
+
 # --- all angles on one thing ----------------------------------------------------------------------------
 
 
@@ -267,7 +315,7 @@ def sights(vp: Viewpoints, place: Place, facade: Facade, reach: float) -> list[S
         if vp.pano[i]:
             framed = np.ones(len(grid), bool)
         else:
-            framed = _turn(_heading(toward), vp.heading[i]) < vp.hfov[i] / 2
+            framed = turn(heading_of(toward), vp.heading[i]) < vp.hfov[i] / 2
         if framed.mean() < 0.3:
             continue
         seen = float((place.clear(vp.xy[i], grid, EYE) & framed).mean())
@@ -330,7 +378,7 @@ def facade_shot(vp: Viewpoints, facade: Facade, s: Sight, name: str) -> Shot:
     view, eye = vp.views[s.index], vp.xy[s.index]
     if not vp.pano[s.index]:
         return Shot(view, name, facts=_facts(s))
-    a, b = (_heading(p - eye) for p in (facade.left, facade.right))
+    a, b = (heading_of(p - eye) for p in (facade.left, facade.right))
     span = float((b - a + 180) % 360 - 180)
     aim = float(a + span / 2) % 360
     height = facade.height or 15.0

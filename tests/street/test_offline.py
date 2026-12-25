@@ -9,7 +9,7 @@ import pytest
 from PIL import Image
 
 from agentmap import street
-from agentmap.core import LatLon, Workspace, discover
+from agentmap.core import AgentMapError, LatLon, Workspace, discover
 from agentmap.street import api, mvt
 from agentmap.street.net import Net
 
@@ -179,5 +179,39 @@ def test_an_empty_place_is_answered_with_gaps_not_errors(ws):
     assert street.angles(nowhere, ws=ws).gaps
 
 
+def test_look_stands_on_the_street_and_knows_the_ways_on(ws):
+    r = street.look("48.86,2.341", ws=ws)
+    assert r.asked_distance_m < 2 and r.street == "Test Street"
+    assert sorted(round(w.heading / 180) % 2 for w in r.ways) == [0, 1]
+    assert min(abs(r.heading), abs(r.heading - 180), abs(r.heading - 360)) < 1  # along the street
+    with Image.open(ws.path(r.preview)) as im:
+        assert im.size == (1400, 1050)
+
+
+def test_look_goes_on_from_a_view_until_pictures_end(ws):
+    first = street.look("48.86,2.341", heading=0, ws=ws)
+    then = street.look(first.id, move_m=8, ws=ws)
+    assert 6 <= then.moved_m <= 12 and then.lat > first.lat and not then.gaps
+    end = street.look(first.id, move_m=200, ws=ws)
+    assert end.moved_m < 25 and "no picture further on" in end.gaps[0].why
+
+
+def test_look_faces_a_place(ws):
+    house = LatLon(lat=HERE.lat, lon=HERE.lon + 14 / 73_250)
+    assert street.look(house, ws=ws).heading == pytest.approx(90, abs=15)
+    assert street.look("48.86,2.341", toward=house, ws=ws).heading == pytest.approx(90, abs=15)
+
+
+def test_look_where_nobody_took_a_picture(ws):
+    r = street.look("10,10", ws=ws)
+    assert r.id is None and "2 km" in r.gaps[0].why
+
+
+def test_a_place_that_is_neither_id_nor_coordinates(ws, monkeypatch):
+    monkeypatch.setitem(__import__("sys").modules, "agentmap.finds.places", None)
+    with pytest.raises(AgentMapError, match="lat,lon"):
+        street.look("somewhere nice", ws=ws)
+
+
 def test_tools_are_registered():
-    assert {"street_coverage", "street_walk", "facade_views"} <= {t.name for t in discover()}
+    assert {"look", "collect", "street_coverage"} <= {t.name for t in discover()}

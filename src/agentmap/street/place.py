@@ -199,6 +199,11 @@ class Place:
         # Anticlockwise from above is left to right for someone standing outside.
         return corners[lo % count], corners[hi % count]
 
+    def street_at(self, p: np.ndarray, reach: float = 18.0) -> str | None:
+        """Name of the street a point is on, or None if no named one is near."""
+        best = min(((_away(line, p), name) for name, line in self.streets), default=(math.inf, None))
+        return best[1] if best[0] <= reach else None
+
     def street(self, name: str, near: np.ndarray) -> np.ndarray:
         """The centreline of a named street, its pieces joined, choosing the chain closest to a point."""
         wanted = _plain(name)

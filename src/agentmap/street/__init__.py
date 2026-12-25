@@ -1,5 +1,16 @@
-"""Street-level imagery: what exists, moving through it, and exact views out of it."""
+"""Street-level imagery: what exists, moving through it, and exact views out of it.
 
-from .api import Angles, Coverage, Views, Walk, angles, coverage, fetch, index, walk
+    from agentmap.street import look, walk, angles, coverage, index, fetch
 
-__all__ = ["Angles", "Coverage", "Views", "Walk", "angles", "coverage", "fetch", "index", "walk"]
+Loaded on first use, so that listing the tools stays fast.
+"""
+
+__all__ = ["angles", "coverage", "fetch", "index", "look", "walk"]
+
+
+def __getattr__(name: str):
+    if name in __all__:
+        from . import api
+
+        return getattr(api, name)
+    raise AttributeError(name)
