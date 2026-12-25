@@ -45,7 +45,7 @@ The first saves a photo and says where one can go from there. The second shows w
 | `collect` | a whole street, or one building from every angle, as hundreds of files |
 | `street_coverage` | which street photos exist around a place |
 | `survey_place`, `measure_place` | buildings, streets, terrain and trees in metres, with the error of each height |
-| `place_pictures`, `place_videos` | openly licensed pictures and videos from public archives, old ones included |
+| `place_pictures` | openly licensed pictures and videos from public archives, old ones included |
 | `footage_views` | your own videos and photos as ordered views, on the map where the files say so |
 
 The same tools work over MCP, as `agentmap <tool>` in a shell, as `agentmap.<tool>(...)` in Python and over HTTP on your

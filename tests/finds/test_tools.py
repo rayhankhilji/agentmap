@@ -3,7 +3,7 @@ import pytest
 from PIL import Image
 
 from agentmap.core import AgentMapError
-from agentmap.finds import pictures
+from agentmap.finds import pictures, videos
 from agentmap.finds.tools import footage_views, place_pictures
 
 
@@ -35,3 +35,14 @@ def test_years_are_one_or_a_span(tmp_path, monkeypatch, years, span):
     assert asked["years"] == span
     with pytest.raises(AgentMapError, match="years"):
         place_pictures("48.86,2.34", years="seventies")
+
+
+def test_videos_are_a_kind_and_refuse_what_only_photos_have(tmp_path, monkeypatch):
+    monkeypatch.setenv("AGENTMAP_HOME", str(tmp_path / "ws"))
+    link = videos.Link(what="YouTube", url="https://www.youtube.com/results?search_query=x")
+    found = videos.VideoSearch(videos=[], links=[link], left_out={"a": 2}, gaps=[], again_in_s=7)
+    monkeypatch.setattr(videos, "find_videos", lambda *a, **kw: found)
+    got = place_pictures("48.86,2.34", kind="videos")
+    assert (got.count, got.found, got.again_in_s, got.links[0]["what"]) == (0, 2, 7, "YouTube")
+    with pytest.raises(AgentMapError, match="photos only"):
+        place_pictures("48.86,2.34", kind="videos", years="1970")
