@@ -1,8 +1,8 @@
 # street: Street View for agents
 
 **State:** the loop runs live in Paris: go, look, move, collect. At 25.3575,55.3880 in Sharjah there are 33 KartaView
-dashcam pictures within 340 m (November 2022, both directions of one road) and no Panoramax. They carry no recorded
-direction, so `look` and `collect what=nearby` show them as taken, and walks and facades do not use them yet.
+dashcam pictures within 340 m (November 2022, one pass along one road) and no Panoramax. They carry no recorded
+direction; it is measured from consecutive photos (`motion.py`), so `look`, walks and facades can use them.
 Mapillary is written to its documentation and **has never been run against the real service**: it needs a token of
 our own in `MAPILLARY_TOKEN`. Without one the answers say it was not asked. Samples: `docs/board/street/`.
 
@@ -38,6 +38,8 @@ street.fetch(views, width=None)                           # untouched source pic
 - Panoramas: the image centre looks along `camera.heading`; pitch and roll are given where the source has them.
 
 ## Known limits
+- Headings measured from a drive (`extra["heading_from"]`, `heading_error_deg`) were checked by eye on the one Sharjah
+  drive only, where 6 pairs agree on 9 degrees right of travel. They need opencv (`street` extra).
 - Position error is what the source says (2 to 4 m typical), so the scale of rectified views carries that error.
 - Facade views that disagree with the others are marked `clear: false` and come last (a tree or a bus, usually). It is
   a comparison, not recognition: a view can be mostly vehicle and still pass.

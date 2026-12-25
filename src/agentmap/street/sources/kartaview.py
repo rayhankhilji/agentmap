@@ -145,6 +145,14 @@ class KartaView:
                 todo.append(page + 1)
         return views, "a KartaView drive goes on beyond what was read" if todo else None
 
+    def hfov(self, drive: str) -> float | None:
+        """Horizontal field of view the phone reported for a whole drive."""
+        try:
+            found = self.net.json(f"{API.removesuffix('photo/')}sequence/{drive}").get("result") or {}
+        except AgentMapError:
+            return None
+        return _known(((found.get("data") or {}).get("cameraParameters") or {}).get("hFoV"))
+
     def _page(self, disc: Area, page: int) -> dict[str, Any]:
         params = {
             "lat": f"{disc.center.lat:.6f}",

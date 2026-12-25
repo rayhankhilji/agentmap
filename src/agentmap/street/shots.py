@@ -54,7 +54,10 @@ class Shot:
     @property
     def id(self) -> str:
         look = (self.heading, self.pitch, self.hfov, self.width, self.height, self.wall)
-        text = repr(look if self.heading is not None or self.wall else self.width)
+        # As taken, the direction is the source's; it can become known, or better known, later.
+        text = repr(
+            look if self.heading is not None or self.wall else (self.width, self.source.camera.heading)
+        )
         return f"street:{self.source.id}:{hashlib.sha256(text.encode()).hexdigest()[:10]}"
 
 

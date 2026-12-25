@@ -26,7 +26,7 @@ from agentmap.core import (
     distance,
 )
 
-from . import agreement, plan
+from . import agreement, motion, plan
 from .models import Angles, Coverage, Drive, Look, OtherDate, Side, SourceCoverage, Views, Walk, Way
 from .net import Net
 from .place import Facade, Place, load
@@ -34,6 +34,7 @@ from .sheet import contact_sheet
 from .shots import KIND, Shot, source_file, take
 from .sources import all_sources
 from .sources.base import Area, Found
+from .sources.kartaview import KartaView
 from .sources.mapillary import NO_TOKEN
 
 # Half a minute for a neighbourhood each: Amsterdam's register answers slowly, and KartaView's drives have to be
@@ -55,18 +56,21 @@ def index(
     until: date | None = None,
     sources: Sequence[str] | None = None,
     quick: bool = False,
+    near_m: float | None = None,
     client: Net | None = None,
 ) -> list[Found]:
     """Every picture each source lists around a point, unfetched. A source that fails says so in `problem`.
 
-    `quick` asks sources that need many requests only if the others have little.
+    `quick` asks sources that need many requests only if the others have little,
+    or with `near_m`, only if they have nothing that close.
     """
     client = client or net()
     if quick and not sources:
         known = all_sources(client)
         fast = [s.name for s in known if s.name not in SLOW]
         found = index(center, radius_m, since=since, until=until, sources=fast, client=client)
-        if sum(len(f.views) for f in found) >= PLENTY:
+        views = [v for f in found for v in f.views]
+        if len(views) >= PLENTY or (near_m and _by_distance(views, center, near_m)):
             return found
         return found + index(center, radius_m, since=since, until=until, sources=list(SLOW), client=client)
     area = Area(center=center, radius_m=radius_m)
@@ -91,12 +95,22 @@ def index(
 
 
 def _around(
-    client: Net, center: LatLon, radius_m: float, since: date | None, until: date | None, quick: bool = True
+    client: Net,
+    center: LatLon,
+    radius_m: float,
+    since: date | None,
+    until: date | None,
+    quick: bool = True,
+    near_m: float | None = None,
 ) -> tuple[list[Found], Place]:
     """The listed pictures and the walls and streets, asked for at the same time."""
     with ThreadPoolExecutor(1) as pool:
         place = pool.submit(load, client, Area(center=center, radius_m=radius_m))
-        found = index(center, radius_m, since=since, until=until, quick=quick, client=client)
+        found = index(center, radius_m, since=since, until=until, quick=quick, near_m=near_m, client=client)
+        if sum(v.camera.heading is not None for f in found for v in f.views) < PLENTY:
+            for f in found:
+                if f.source == KartaView.name:
+                    f.views = motion.aim(client, f.views, KartaView(client).hfov)
         return found, place.result()
 
 
@@ -222,7 +236,7 @@ def _detailed(client: Net, shots: list[Shot]) -> tuple[list[Shot], list[str]]:
 
 def slug(text: str) -> str:
     plain = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode().lower()
-    return re.sub(r"[^a-z0-9]+", "-", plain).strip("-") or "place"
+    return re.sub(r"[^a-z0-9]+", "-", plain).strip("-")
 
 
 def _at(p: LatLon) -> str:
@@ -295,7 +309,7 @@ def walk(
         gaps.append(Gap(what=f"{len(shots) - limit} views at the end of the way", why=why, where=start))
         shots = shots[:limit]
     shots, lost = _detailed(client, shots)
-    name = f"walk_{slug(street) if street else _at(start)}"
+    name = f"walk_{slug(street or '') or _at(start)}"
     views, problems = take(client, ws, shots, name, progress)
     length = float(np.linalg.norm(np.diff(line, axis=0), axis=1).sum())
     end = place.xy(to) if to else None
@@ -308,15 +322,20 @@ def walk(
                 tried=tried,
             )
         )
-    for a, b in holes:
+    for sides, a, b in holes:
         where = place.world(plan.resample(line, 1.0)[min(int((a + b) / 2), int(length))])
         gaps.append(
-            Gap(what=f"views from {a:.0f} m to {b:.0f} m", why="no picture near", where=where, tried=tried)
+            Gap(
+                what=f"views {sides} from {a:.0f} m to {b:.0f} m",
+                why="no picture near that looks this way",
+                where=where,
+                tried=tried,
+            )
         )
     labels = [
         (v.path, f"{i}  {v.extra['at_m']:.0f} m {v.extra['side']}  {_month(v)}") for i, v in enumerate(views)
     ]
-    title = f"{street or 'Walk'}   {length:.0f} m, {len(views)} views"
+    title = f"{street if street and slug(street) else 'Walk'}   {length:.0f} m, {len(views)} views"
     pairs = len(look) if len(look) > 1 else None
     columns = None if not pairs else max(pairs, round(8 / pairs) * pairs)
     sheets = contact_sheet(ws, labels, name, title, columns=columns) if views else []
@@ -607,7 +626,7 @@ def look(
         heading = next((v.camera.heading for v in ws.all(KIND, View) if v.id == place), None)
 
     radius = 340.0  # as far as `ways` are followed, plus a little
-    found, ground = _around(client, where, radius, since, until)
+    found, ground = _around(client, where, radius, since, until, near_m=60)
     if picture and all(v.id != picture for f in found for v in f.views):
         # The dates asked for exclude the picture one stands on; then its spot counts, not the picture.
         picture = None
@@ -701,7 +720,7 @@ def look(
         )
     if not ways:
         gaps.append(
-            Gap(what="a way on from here", why="no other picture within 16 m", where=where, tried=tried)
+            Gap(what="a way on from here", why="no other picture within 45 m", where=where, tried=tried)
         )
     others: dict[str, int] = {}
     for k in np.flatnonzero((np.linalg.norm(vp.xy - at, axis=1) < 6) & vp.outside):
@@ -718,6 +737,7 @@ def look(
         lon=p.lon,
         position_error_m=v.camera.position_error_m,
         heading=round(v.camera.heading, 1),
+        heading_error_deg=view.extra.get("heading_error_deg"),
         pitch=v.camera.pitch,
         hfov=v.camera.hfov,
         street=ground.street_at(at),
