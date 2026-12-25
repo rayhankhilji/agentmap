@@ -7,9 +7,10 @@ Machine-readable records with licence quotes: [catalogue.json](catalogue.json). 
 ## Usable now, largest first
 | source | area | size | pictures | licence |
 |---|---|---|---|---|
-| Panoramax | 152 countries and territories, mostly France | 126.7 M, of which 56.8 M marked 360 (tested) | varies | per picture: Etalab 2.0, CC BY-SA 4.0 |
+| Panoramax | 151 countries and territories, 70% France | 126.9 M, of which 56.8 M in 360 (tested) | varies | per picture: Licence Ouverte (Etalab) 2.0 or CC BY-SA 4.0 with a rule on derived data, see below |
 | Vegbilder | Norway, state and county roads | 21.6 M in 360, 2021-2025, more in flat (tested) | up to 8192x4096 | NLOD |
 | OpenStreetView-5M | world, sparse | 5.1 M | about 910x512 | CC BY-SA 4.0 |
+| L2D driving set | Germany, 735 h, much of it repeated | 26.5 M frames per camera, six cameras (tested) | 1920x1080, position and heading | Apache-2.0 (stated); blur not stated |
 | KartaView | world | not established | varies | CC BY-SA 4.0 |
 | Amsterdam | city | see `sources/amsterdam.py` | 360, 8000x4000 | CC BY 4.0 |
 | Chania | Crete | 205,567 (tested) | 360, 8000x4000 and 8192x4096, full pose | CC BY 4.0 |
@@ -29,11 +30,16 @@ service behind the viewer is undocumented: a few small requests only, one at a t
 | Mapillary | "More than 3,000,000,000" pictures (stated) | free token; terms ask that an app not "substantially replicate" Mapillary, and forbid extraction methods it has not approved |
 | Hong Kong Streetscape 360 | 3,370,477 positions (tested) | free key; terms carry an indemnity clause |
 | Vienna, whole city, 2020 | every 3 m (stated) | order by area with e-mail confirmation; CC BY 4.0 |
-| Geograph, Britain and Ireland | 8.4 M photos | free key; CC BY-SA |
+| Geograph, Britain and Ireland | 8.4 M photos | free key; CC BY-SA 2.0; mostly 640 px single views |
 
 ## Panoramax by country
-From the public export of 20 December 2026, millions of pictures (tested). 46.9 M pictures record no field of view, so
-the 360 column is a lower bound.
+From the public export of 20 December 2026, millions of pictures (tested). 46.9 M pictures record no field of view;
+almost none of them has the 2:1 shape of a panorama, so they count as flat.
+
+**Two licences, two sets of duties.** 61.4 M pictures (48%), nearly all from the French mapping agency, carry Licence Ouverte 2.0:
+attribution only. 65.2 M (51%) carry CC BY-SA 4.0, and the federation adds: "CC-BY-SA derivatives (including derived databases,
+datasets and AI models) must be published back under LO 2.0, CC-BY 4.0 or ODbL 1.0"
+(https://api.panoramax.xyz/llms.txt). It asks bulk users to take the export and not to crawl the API.
 
 | country | pictures | marked 360 |
 |---|---|---|
@@ -73,6 +79,6 @@ the 360 column is a lower bound.
 - "MIT" copies of Google Street View on Hugging Face and Zenodo: the uploader cannot license them.
 
 ## Not searched, or barely
-Western Europe, Africa, the Gulf, Asia and research datasets are in progress. Light or failed searches: Canada,
+Western Europe, Africa, the Gulf, Asia and road agencies are in progress. Light or failed searches: Canada,
 Australia, New Zealand, Brazil, Poland, Czechia, Hungary, most of the Balkans, the Caucasus, Central Asia. No entry here
 means "not found yet", never "does not exist".
