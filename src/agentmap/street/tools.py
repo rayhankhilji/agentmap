@@ -49,15 +49,15 @@ def look(
     )
 
 
-@tool("collect", read_only=True)
+@tool("collect", read_only=True, within_s=300)
 def collect(
     place: Place,
     what: Annotated[
         Literal["sides", "all", "facade", "building", "nearby"],
         Field(description="sides of a street; also ahead, back; one front; whole building; photos as taken"),
     ] = "sides",
-    to: Annotated[str | None, Field(description="walk from place to here")] = None,
-    street: Annotated[str | None, Field(description="default: the one at place")] = None,
+    start: Annotated[str | None, Field(description="walk from here, such as a cross street")] = None,
+    to: Annotated[str | None, Field(description="walk to here")] = None,
     length_m: Annotated[float, Field(gt=0, le=1500)] = 120,
     every_m: Annotated[float, Field(ge=1, le=50)] = 5,
     heading: Annotated[float | None, Field(description="facade: which side, by the way one faces it")] = None,
@@ -72,18 +72,17 @@ def collect(
     Fronts come best view first, plus rectified. About 1 s per photo; the same call again continues."""
     from . import api
 
-    where, _ = api.locate(place)
     shared = {"limit": limit, "since": since, "until": until, "no_share_alike": no_share_alike}
     shared["progress"] = _progress()
+    if what in ("sides", "all"):
+        ways = ("left", "right") if what == "sides" else ("left", "right", "ahead", "back")
+        return api.walk(place, begin=start, to=to, length_m=length_m, every_m=every_m, look=ways, **shared)
+    where, _ = api.locate(place)
     if what == "facade":
         return api.angles(where, toward=heading, reach_m=reach_m, **shared)
     if what == "building":
         return api.around(where, reach_m=reach_m, **shared)
-    if what == "nearby":
-        return api.nearby(where, reach_m, **shared)
-    sides = ("left", "right") if what == "sides" else ("left", "right", "ahead", "back")
-    end = api.locate(to)[0] if to else None
-    return api.walk(where, to=end, street=street, length_m=length_m, every_m=every_m, look=sides, **shared)
+    return api.nearby(where, reach_m, **shared)
 
 
 @tool("street_coverage", read_only=True)

@@ -1,5 +1,6 @@
 """Shared contracts. Every area builds on these; only the lead changes them."""
 
+from .deadline import TimeUp, time_left
 from .geo import Frame, LatLon, bearing, distance
 from .registry import Tool, broken, discover, tool
 from .store import Workspace
@@ -26,6 +27,7 @@ __all__ = [
     "Measurement",
     "Projection",
     "Provenance",
+    "TimeUp",
     "Tool",
     "View",
     "Workspace",
@@ -33,5 +35,6 @@ __all__ = [
     "broken",
     "discover",
     "distance",
+    "time_left",
     "tool",
 ]

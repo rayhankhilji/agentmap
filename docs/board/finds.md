@@ -42,7 +42,7 @@ A video that states only where it began does not place its frames; that point is
 
 ### What a View from an archive carries
 Keys are listed in `finds/sources/__init__.py`. `extra.shows` names the landmarks and the grounds: `stated` (filed
-under it), `named` (in its text), `nearby` (camera position only). `extra.shot` is what a small vision model takes
+under it), `named` (in its text), `matched` (shares details with such a picture), `nearby` (camera position only). `extra.shot` is what a small vision model takes
 it for: a ranking aid, not a fact.
 
 ## Sources and access, measured 24 and 25 December 2026
@@ -63,9 +63,11 @@ No open archive tested has a picture of Sharjah around 1970.
 Known but not open: https://archive.org/details/elshandawily11020/page/n1485 (Al-Arabi, November 1971, no licence).
 
 ## Weak or untested
-- `place_pictures` first searches Commons alone: 84 s for 24 pictures around the Louvre colonnade on a loaded machine,
-  17 of them usable facades or streets by eye. `thorough` takes minutes while Wikimedia throttles our address. Answers
-  are cached. Commons has landmarks, hardly any ordinary streets.
+- `place_pictures` first searches Commons alone with three requests: 102 s for 24 pictures within 500 m of the Louvre
+  colonnade, a good part of it waiting for Wikimedia. By eye 7 show ordinary streets or squares, 14 landmarks, 3
+  neither. `thorough` takes minutes. Answers are cached. Elsewhere Commons has far fewer streets than landmarks.
+- `extra.same_subject` ties pictures that share details, checked by geometry: 18 ties among 40 Paris pictures, all
+  right. It misses many: no tie says nothing. Only in a thorough search, and with OpenCV installed.
 - The wording behind `extra.shot` was tuned on 61 pictures of one place and not yet measured on another.
 - Footage: heading checked on one real GoPro file; a full street walk is being tested now.
 - `finds/http.py` duplicates `core/http.py` until core has what is listed in the message to surface.

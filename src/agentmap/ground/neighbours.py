@@ -2,7 +2,8 @@
 
 `gather` asks the ICESat-2 satellite for the buildings its laser lines crossed within a few kilometres of any place
 on Earth and keeps them in the cache. The lines cross a city without regard to what stands there, so unlike map
-tags these buildings are not mostly towers. A line that crosses only the podium of a tower measures the podium.
+tags these buildings are not mostly towers. A line that crosses only the podium of a tower measures the podium:
+against airborne laser in Paris three of four such heights are within 3 m and most of the others far too low.
 
 A model fitted to a whole city says 5 m for a 40 m tower, because most of a city is low. Close by is better: this
 takes the measured buildings nearby, prefers those of similar ground area and similar modelled height, and returns
@@ -178,10 +179,10 @@ def claims(ids, lat, lon, area, model, where: Bounds) -> list[Quantity | None]:
                     id=f"{id}/height/icesat2",
                     what="height",
                     value=round(h, 1),
-                    error=round(max(3.0, 0.1 * h), 1),
+                    error=round(math.hypot(3.0, 0.2 * h), 1),
                     evidence=Evidence.MEASURED,
                     provenance=LASER,
-                    method="satellite laser line across the roof; reads low if it crossed only a lower part",
+                    method="satellite laser line across the building; too low where it crossed only a lower wing",
                 )
             )
         elif math.isfinite(middle):

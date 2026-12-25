@@ -312,9 +312,10 @@ def _failed(problems: list[str], where: LatLon) -> list[Gap]:
 
 
 def walk(
-    start: LatLon,
+    start: LatLon | str,
     *,
-    to: LatLon | None = None,
+    begin: str | None = None,
+    to: LatLon | str | None = None,
     street: str | None = None,
     length_m: float = 120,
     every_m: float = 5,
@@ -326,17 +327,28 @@ def walk(
     ws: Workspace | None = None,
     progress: Progress = lambda *_: None,
 ) -> Walk:
-    """Move from `start` to a point, or along a street centred on it, and look the given ways at every step."""
+    """Move from `start` to a point, or along a street centred on it, and look the given ways at every step.
+
+    `start` can be the name of a street ("Rue de l'Arbre Sec, Paris"); `begin` and `to` can be streets that cross
+    it. Names may differ from the mapped ones in accents, hyphens and abbreviations.
+    """
     ws, client = ws or Workspace(), net()
     client.no_share_alike = no_share_alike
-    if to:
+    given = str(start).split(",")[0] if isinstance(start, str) and _coordinates(start) is None else None
+    if isinstance(start, str):
+        start = locate(start)[0]
+    ends = [_coordinates(e) if isinstance(e, str) else e for e in (begin, to)]
+    names = [e if isinstance(e, str) and p is None else None for e, p in zip((begin, to), ends, strict=True)]
+    to = ends[1]
+    along = bool(street or begin or names[1])  # a street to follow, rather than any way between two points
+    if to and not along:
         span = distance(start, to)
         if span > 1500:
             raise AgentMapError(f"{span:.0f} m is too far for one walk; the limit is 1500 m")
         center = LatLon(lat=(start.lat + to.lat) / 2, lon=(start.lon + to.lon) / 2)
         radius = span / 2 + 80
     else:
-        center, radius = start, length_m + 60
+        center, radius = start, max(length_m, 600 if begin or to or names[1] else 0) + 60
     found, place = _around(client, center, min(radius, 2000), since, until)
     vp = plan.Viewpoints([v for f in found for v in f.views], place)
     gaps = _source_gaps(found, center) + place.gaps
@@ -344,12 +356,25 @@ def walk(
 
     origin = place.xy(start)
     line = None
-    if to:
+    if to and not along:
         line = plan.route(vp, place, origin, place.xy(to)) if len(vp) else None
     else:
-        street = street or place.street_at(origin, 40)
+        street = place.named(street) or street if street else None
+        street = street or (given and place.named(given)) or place.street_at(origin, 40)
         if street:
-            line = plan.cut(place.street(street, origin), origin, length_m)
+            line = place.street(street, origin)
+            points = [
+                place.xy(p) if p else _meets(place, line, street, n) if n else None
+                for p, n in zip(ends, names, strict=True)
+            ]
+            if points[0] is not None and points[1] is not None:
+                line = plan.between(line, *points)
+            elif points[0] is not None or points[1] is not None:
+                line = plan.between(line, *(origin if p is None else p for p in points))
+            else:
+                line = plan.cut(line, origin, length_m)
+            if _length(line) > 1500:
+                raise AgentMapError(f"{_length(line):.0f} m is too far for one walk; the limit is 1500 m")
     if line is None or not len(vp):
         gaps.append(
             Gap(
@@ -373,11 +398,24 @@ def walk(
     shots = _without_car(client, shots, vp.views)
     shots, lost = _detailed(client, shots)
     # Another walk along the same street gets its own folder, so its numbers mean its own steps.
-    options = repr((_at(start), to and _at(to), length_m, every_m, tuple(look), since, until, no_share_alike))
+    options = repr(
+        (
+            _at(start),
+            begin,
+            to and _at(to),
+            names,
+            length_m,
+            every_m,
+            tuple(look),
+            since,
+            until,
+            no_share_alike,
+        )
+    )
     name = f"walk_{slug(street or '') or _at(start)}_{hashlib.sha256(options.encode()).hexdigest()[:4]}"
     views, problems = take(client, ws, shots, name, progress)
     length = float(np.linalg.norm(np.diff(line, axis=0), axis=1).sum())
-    end = place.xy(to) if to else None
+    end = place.xy(to) if to and not along else None
     if end is not None and (short := float(np.linalg.norm(line[-1] - end))) > 20:
         gaps.append(
             Gap(
@@ -412,9 +450,29 @@ def walk(
         licenses=_licenses(views),
         gaps=gaps + _failed(lost + problems, start),
         views=views,
+        street=street,
         length_m=round(length, 1),
         route=[place.world(p) for p in plan.resample(line, max(every_m, 5))],
     )
+
+
+def _length(line: np.ndarray) -> float:
+    return float(np.linalg.norm(np.diff(line, axis=0), axis=1).sum())
+
+
+def _meets(place: Place, line: np.ndarray, street: str, name: str) -> np.ndarray:
+    """Where a street meets another one, or passes a landmark."""
+    other = place.named(name.split(",")[0])
+    if other:
+        point = place.crossing(line, other)
+        if point is None:
+            raise AgentMapError(f"{street} does not meet {other} within 600 m of the place given")
+        return point
+    try:
+        return place.xy(locate(name)[0])
+    except AgentMapError:
+        place.street(name, np.zeros(2))  # its message names the streets that are similar
+        raise
 
 
 def _under(v: View) -> str:
@@ -758,15 +816,23 @@ def fetch(views: Sequence[View], *, width: int | None = None, ws: Workspace | No
 # --- standing somewhere and looking ---------------------------------------------------------------------
 
 
-def locate(place: str) -> tuple[LatLon, str | None]:
-    """A place as coordinates, plus the id of the source picture if the place is a view."""
-    text = place.strip()
+def _coordinates(text: str) -> LatLon | None:
     parts = text.split(",")
     if len(parts) == 2:
         try:
-            return LatLon(lat=float(parts[0]), lon=float(parts[1])), None
+            return LatLon(lat=float(parts[0]), lon=float(parts[1]))
         except ValueError:
             pass
+    return None
+
+
+def locate(place: str) -> tuple[LatLon, str | None]:
+    """A place as coordinates, plus the id of the source picture if the place is a view."""
+    text = place.strip()
+    if point := _coordinates(text):
+        return point, None
+    if above := re.match(r"above:(-?[\d.]+)_(-?[\d.]+)_", text):  # come down where that picture was looking
+        return LatLon(lat=float(above[1]), lon=float(above[2])), None
     if re.match(r"(street:)?[a-z]+:[^\s:]+(:[0-9a-f]{10})?$", text):
         source, id = text.removeprefix("street:").split(":")[:2]
         for s in all_sources(net()):

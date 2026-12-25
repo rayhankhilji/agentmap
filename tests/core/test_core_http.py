@@ -1,5 +1,6 @@
 """Offline: local servers on 127.0.0.1, a replaced resolver and a tiny proxy that records what it is asked."""
 
+import contextlib
 import email.utils
 import gzip
 import http.server
@@ -15,6 +16,7 @@ import pytest
 
 from agentmap.core import AgentMapError
 from agentmap.core import http as net
+from agentmap.core.deadline import within
 
 PUBLIC = "93.184.215.14"
 PROXY_VARS = ("http_proxy", "https_proxy", "all_proxy", "no_proxy")
@@ -694,3 +696,22 @@ def test_an_error_inside_a_200_is_not_cached(serve):
         net.get_json(server.url, check=check)
     assert net.get_json(server.url, check=check) == {"ok": 1} == net.get_json(server.url, check=check)
     assert len(server.seen) == 3
+
+
+def test_nothing_is_fetched_after_the_time_of_a_call(serve):
+    def dribble(h):
+        h.send_response(200)
+        h.end_headers()
+        with contextlib.suppress(OSError):
+            for _ in range(100):
+                h.wfile.write(b"x")
+                h.wfile.flush()
+                time.sleep(0.05)
+
+    server, begin = serve(dribble), time.monotonic()
+    with within(0.4) as call:
+        with pytest.raises(AgentMapError):  # it arrives, but not in time
+            net.get(server.url)
+        with pytest.raises(AgentMapError, match="not reached in the time"):
+            net.get(server.url + "/second")
+    assert time.monotonic() - begin < 1.5 and len(server.seen) == 1 and call.ran_out
