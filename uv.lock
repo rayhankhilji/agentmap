@@ -74,6 +74,9 @@ recon = [
     { name = "scipy", version = "1.17.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
     { name = "scipy", version = "1.18.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
 ]
+street = [
+    { name = "opencv-python-headless" },
+]
 
 [package.dev-dependencies]
 dev = [
@@ -96,6 +99,7 @@ requires-dist = [
     { name = "opencv-python-headless", marker = "extra == 'atmosphere'", specifier = ">=4.9" },
     { name = "opencv-python-headless", marker = "extra == 'forge'", specifier = ">=4.9" },
     { name = "opencv-python-headless", marker = "extra == 'recon'", specifier = ">=4.10" },
+    { name = "opencv-python-headless", marker = "extra == 'street'", specifier = ">=4.10" },
     { name = "pillow", specifier = ">=10" },
     { name = "pyarrow", marker = "extra == 'ground'", specifier = ">=16" },
     { name = "pycolmap", marker = "extra == 'recon'", specifier = ">=4.2" },
