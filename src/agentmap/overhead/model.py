@@ -11,7 +11,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from agentmap.core import Gap, LatLon, License, View
+from agentmap.core import Gap, License, View
 
 
 class Terms(BaseModel):
@@ -117,7 +117,9 @@ class Source(BaseModel):
     )
     gsd_m: float = Field(gt=0, description="metres per pixel as flown and published, never the zoom level")
     captured: str | None = Field(default=None, description="'2023', '2021/2024': when the area was flown")
-    bands: Literal["rgb", "grey", "cir"] = "rgb"
+    bands: Literal["rgb", "grey", "cir", "relief"] = Field(
+        default="rgb", description="cir: near infrared as red; relief: a drawing of heights, not a photograph"
+    )
     kind: Literal["aerial", "satellite", "drone"] = "aerial"
     true_ortho: bool | None = Field(default=None, description="True: buildings do not lean")
     license: License
@@ -148,13 +150,21 @@ class Above(BaseModel):
 
     preview: str | None = None
     id: str | None = Field(default=None, description="this view; accepted wherever a place is")
-    lat: float | None = None
+    lat: float | None = Field(default=None, description="the place in the middle of the picture")
     lon: float | None = None
-    height_m: float | None = Field(default=None, description="of the camera above the ground")
+    camera_lat: float | None = Field(
+        default=None, description="where the camera hangs, if not above the place"
+    )
+    camera_lon: float | None = None
+    height_m: float | None = Field(default=None, description="of the camera above the ground at the place")
     heading: float | None = None
     pitch: float | None = None
     hfov: float | None = None
-    width_m: float | None = Field(default=None, description="ground from the left to the right edge")
+    width_m: float | None = Field(default=None, description="from the left to the right edge at the place")
+    evidence: str | None = Field(
+        default=None,
+        description="same picture in classes: white seen from above, grey painted wall, black sky",
+    )
     gsd_m: float | None = Field(default=None, description="metres per pixel as published by the source")
     captured: str | None = Field(default=None, description="day or period of the flight")
     captured_at: datetime | None = None
@@ -165,13 +175,15 @@ class Above(BaseModel):
     gaps: list[Gap] = Field(default_factory=list)
 
 
-class Shot(BaseModel):
-    """What the readers hand over: a picture in pixels plus where it lies."""
+class Flight(BaseModel):
+    """Views along a path or around a place, in order."""
 
-    model_config = ConfigDict(arbitrary_types_allowed=True)
-
-    source: Source
+    count: int
+    preview: list[str] = Field(default_factory=list, description="numbered contact sheets")
+    folder: str | None = None
+    source: str | None = None
     captured: str | None = None
-    gsd_m: float
-    center: LatLon
-    view: View | None = None
+    gsd_m: float | None = None
+    licenses: list[str] = Field(default_factory=list, description="everything that must be credited")
+    gaps: list[Gap] = Field(default_factory=list)
+    views: list[View] = Field(default_factory=list)
