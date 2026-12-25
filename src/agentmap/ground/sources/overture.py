@@ -1,6 +1,6 @@
 """Overture Maps, read straight from the public bucket.
 
-Each file has a STAC item with its box, each row group has min/max statistics of the boxes inside, so a place
+One small table lists every file with its box, and each row group has min/max statistics of the boxes inside, so a place
 costs a few range requests, not a download. Requests are unsigned: ambient AWS credentials are ignored.
 """
 
@@ -39,21 +39,26 @@ def latest_release() -> str:
 
 def _files(release: str, kind: str, where: Bounds) -> list[str]:
     """Bucket paths of the files whose box touches `where`."""
-    index = cache_dir() / "overture" / release / f"{kind}.json"
+    index = cache_dir() / "overture" / release / "index.json"
     if index.exists():
         boxes = json.loads(index.read_text())
     else:
-        base = f"{STAC}/{release}/{THEMES[kind]}/{kind}"
-        links = json.loads(fetch(f"{base}/collection.json"))["links"]
-        items = [x["href"] for x in links if x["rel"] == "item"]
-        with ThreadPoolExecutor(12) as pool:
-            boxes = []
-            for raw in pool.map(fetch, items):
-                item = json.loads(raw)
-                path = item["assets"]["aws"]["href"].split(".amazonaws.com/")[1]
-                boxes.append([path, item["bbox"]])
+        boxes = _index(fetch(f"{STAC}/{release}/collections.parquet"))
         put_atomic(index, json.dumps(boxes).encode())
-    return [path for path, (w, s, e, n) in boxes if where.intersects(Bounds(s, w, n, e))]
+    return [path for path, (w, s, e, n) in boxes.get(kind, []) if where.intersects(Bounds(s, w, n, e))]
+
+
+def _index(table: bytes) -> dict[str, list]:
+    """Type -> [bucket path, box] of every file, from the one table that lists them all."""
+    import pyarrow as pa
+    import pyarrow.parquet as pq
+
+    out: dict[str, list] = {}
+    for r in pq.read_table(pa.BufferReader(table), columns=["collection", "assets", "bbox"]).to_pylist():
+        path = r["assets"]["aws"]["href"].split(".amazonaws.com/")[1]
+        box = [r["bbox"][k] for k in ("xmin", "ymin", "xmax", "ymax")]
+        out.setdefault(r["collection"], []).append([path, box])
+    return out
 
 
 def read(kind: str, where: Bounds, release: str | None = None) -> list[dict]:

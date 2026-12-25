@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import importlib.util
 import math
 from collections import Counter
 
@@ -14,6 +13,7 @@ from agentmap.core import AgentMapError, LatLon, Workspace, tool
 class SurveySummary(BaseModel):
     scene_id: str
     scene_file: str = Field(description="Full scene as JSON, relative to the workspace")
+    buildings_geojson: str = Field(description="Outlines in degrees with height, error, evidence and name")
     plan_image: str
     oblique_image: str
     terrain_grid: str | None
@@ -42,36 +42,41 @@ class Answer(BaseModel):
     heading: float | None = None
 
 
-def _ready() -> None:
-    missing = [
-        m for m in ("pyarrow", "pyproj", "rasterio", "scipy", "shapely") if not importlib.util.find_spec(m)
-    ]
-    if missing:
-        raise AgentMapError(f"surveying needs {', '.join(missing)}: pip install 'agentmap[ground]'")
+def _find(place: str) -> LatLon:
+    from agentmap.street.api import locate
+
+    return locate(place)[0]
 
 
 def _say(q, digits: int = 1) -> str:
-    return "unknown" if q is None else f"{q.value:.{digits}f} ± {q.error:.{digits}f} {q.unit} ({q.evidence})"
+    if q is None:
+        return "unknown"
+    if q.range95:
+        low, high = q.range95
+        return f"{low:.0f} to {high:.0f} {q.unit}, middle {q.value:.0f} ({q.evidence})"
+    return f"{q.value:.{digits}f} ± {q.error:.{digits}f} {q.unit} ({q.evidence})"
 
 
-@tool("survey_place", read_only=True)
-def survey_place(lat: float, lon: float, size_m: float = 500) -> SurveySummary:
-    """Measure a square of the real world around a point: buildings, streets, terrain, trees, street furniture.
+@tool("survey_place", read_only=True, within_s=300)
+def survey_place(place: str, size_m: float = 500) -> SurveySummary:
+    """Measure a square of the real world around a place: buildings, streets, terrain, trees, street furniture.
+
+    `place` is an address or name, 'lat,lon', or the id of a street view.
 
     Every height and width carries a one-sigma error, a source and a kind of evidence: measured (laser survey),
-    observed (recorded in a map), derived (such as floors x storey height) or assumed (like comparable buildings).
+    observed (recorded in a map), derived (such as floors x storey height) or assumed (what buildings nearby are like, given as a range).
     Returns a summary and writes to the workspace: scene.json with all geometry in metres (x east, y north, z up,
-    origin at the centre), a north-up plan and an oblique view as PNG, and terrain and surface height grids (.npy).
+    origin at the centre), buildings.geojson, a north-up plan and an oblique view as PNG, and terrain and surface height grids (.npy).
 
-    size_m is 20 to 2000. Takes 5 to 60 seconds the first time. Laser surveys exist for some countries only;
+    size_m is 20 to 2000. Takes 15 to 40 seconds for new ground, up to 2 minutes in the United States.
+    For streets and outlines alone, map_around answers in a few seconds. Laser surveys exist for some countries only;
     elsewhere many heights are derived or assumed, and `gaps` says how many. Interiors and facades are not covered.
     """
-    _ready()
-    from .build import survey
+    from .build import geojson, survey
     from .render import oblique, plan
 
     ws = Workspace()
-    s = survey(LatLon(lat=lat, lon=lon), size_m, workspace=ws)
+    s = survey(_find(place), size_m, workspace=ws)
     known = [b for b in s.buildings if b.height]
     tall = sorted((b for b in known if not b.part_of), key=lambda b: -b.height.value)[:5]
     errors = sorted(b.height.error for b in known)
@@ -83,6 +88,7 @@ def survey_place(lat: float, lon: float, size_m: float = 500) -> SurveySummary:
     return SurveySummary(
         scene_id=s.id,
         scene_file=f"files/ground/{s.id}/scene.json",
+        buildings_geojson=geojson(s, ws),
         plan_image=plan(s, ws),
         oblique_image=oblique(s, ws),
         terrain_grid=s.terrain.path if s.terrain else None,
@@ -102,6 +108,121 @@ def survey_place(lat: float, lon: float, size_m: float = 500) -> SurveySummary:
     )
 
 
+class NearStreet(BaseModel):
+    name: str | None
+    kind: str
+    distance_m: float = Field(description="From the place to the centreline")
+    length_m: float
+    heading: float = Field(description="0 to 180 from north, at the point nearest to the place")
+    line: list[tuple[float, float]] = Field(description="Centreline as (lat, lon)")
+
+
+class NearBuilding(BaseModel):
+    id: str
+    name: str | None
+    use: str | None
+    distance_m: float = Field(description="To the nearest wall; 0 when the place is inside")
+    height: str
+
+
+class Around(BaseModel):
+    at: tuple[float, float] = Field(description="(lat, lon)")
+    buildings_total: int
+    streets_total: int
+    streets: list[NearStreet]
+    buildings: list[NearBuilding]
+    geojson: str = Field(description="Every outline and centreline in degrees, relative to the workspace")
+
+
+@tool("map_around", read_only=True)
+def map_around(place: str, radius_m: float = 200, limit: int = 12) -> Around:
+    """The map around a place: which streets run where, and which buildings stand there. The quick look.
+
+    Centrelines, outlines, names, use and recorded heights, nearest first; all of them in a GeoJSON file. A few
+    seconds. For measured heights, street widths, terrain and trees use survey_place, which takes longer.
+    radius_m up to 1000.
+    """
+    import json
+
+    import shapely
+
+    from .local import shape_of
+    from .locate import around
+
+    center = _find(place)
+    here = around(center, radius_m)
+    at = shapely.Point(0, 0)
+    streets, features = [], []
+    for s in here.streets:
+        line = shapely.LineString(s.line)
+        spot = line.project(at)
+        a, b = line.interpolate(max(0, spot - 5)), line.interpolate(min(line.length, spot + 5))
+        streets.append(
+            NearStreet(
+                name=s.name,
+                kind=s.kind,
+                distance_m=round(line.distance(at), 1),
+                length_m=round(line.length, 1),
+                heading=round(math.degrees(math.atan2(b.x - a.x, b.y - a.y)) % 180, 1),
+                line=[(round(y, 6), round(x, 6)) for y, x in s.points],
+            )
+        )
+        shape = {"type": "LineString", "coordinates": [[round(x, 7), round(y, 7)] for y, x in s.points]}
+        about = {"id": s.id, "street": s.name, "kind": s.kind}
+        features.append({"type": "Feature", "properties": about, "geometry": shape})
+    buildings = []
+    for b in here.buildings:
+        distance = round(shape_of(b.polygons).distance(at), 1)
+        buildings.append(
+            NearBuilding(id=b.id, name=b.name, use=b.use, distance_m=distance, height=_say(b.height))
+        )
+        ring = [[round(x, 7), round(y, 7)] for y, x in [*b.ring, b.ring[0]]]
+        h = b.height
+        about = {"id": b.id, "building": b.name, "use": b.use}
+        about |= {"height_m": h.value if h else None, "height_error_m": h.error if h else None}
+        features.append(
+            {"type": "Feature", "properties": about, "geometry": {"type": "Polygon", "coordinates": [ring]}}
+        )
+    sources = [x.provenance.license.attribution for x in (*here.streets, *here.buildings)]
+    credit = "; ".join(dict.fromkeys(x for x in sources if x))
+    file = {"type": "FeatureCollection", "attribution": credit, "features": features}
+    path = f"around_{center.lat:.5f}_{center.lon:.5f}_{radius_m:.0f}.geojson".replace("-", "m")
+    return Around(
+        at=(center.lat, center.lon),
+        buildings_total=len(buildings),
+        streets_total=len(streets),
+        streets=sorted(streets, key=lambda s: s.distance_m + (0 if s.name else 15))[:limit],
+        buildings=sorted(buildings, key=lambda b: b.distance_m)[:limit],
+        geojson=Workspace().write("ground", path, json.dumps(file, ensure_ascii=False).encode()),
+    )
+
+
+class HeightSamples(BaseModel):
+    buildings_measured: int
+    median_height_m: float
+    tallest_m: float
+    next_step: str
+
+
+@tool("sample_heights", read_only=True, within_s=900)
+def sample_heights(place: str, reach_m: float = 5000) -> HeightSamples:
+    """Measure buildings around a place with a satellite laser, for places without an open laser survey.
+
+    ICESat-2 crosses every city on Earth on narrow lines and measures the buildings under them, some in a hundred.
+    Afterwards survey_place gives those their measured height and every unknown building nearby a 95 % range instead
+    of nothing. Slow: 5 to 10 minutes, once per area of about 10 km. No use where survey_place reports a laser survey.
+    """
+    from .neighbours import gather
+
+    s = gather(_find(place), reach_m)
+    return HeightSamples(
+        buildings_measured=len(s.ids),
+        median_height_m=round(float(sorted(s.laser)[len(s.ids) // 2]), 1),
+        tallest_m=round(float(s.laser.max()), 1),
+        next_step="run survey_place again; it now uses these samples",
+    )
+
+
 @tool("measure_place", read_only=True)
 def measure_place(
     scene_id: str,
@@ -118,7 +239,6 @@ def measure_place(
     With `to`, also the horizontal distance, terrain height difference and heading. Works on scenes made by
     survey_place; it fetches nothing.
     """
-    _ready()
     import numpy as np
     import shapely
     from shapely.geometry import LineString, Point

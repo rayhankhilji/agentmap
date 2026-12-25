@@ -59,6 +59,11 @@ is handed to the agent as a job it can come back to; you do nothing for that. Tw
   and it is also where a cancelled job stops);
 - **the same call again continues.** Skip what is already in the workspace, so a broken run costs only what was missing.
 
+**A call ends in a set time.** 120 seconds, unless `@tool(..., within_s=300)` says otherwise. After that `core.http` sends
+nothing more, so a source not reached in time looks like one that did not answer: return what you have with a `Gap` for
+it. "The rest of this result ... the same call again continues" is added for you. A long computation without fetching
+asks `agentmap.core.time_left()` and stops by itself. Do not keep an unfinished result as if it were complete.
+
 **9. Errors name the way out.** `AgentMapError("no Panoramax pictures within 150 m of 25.3575, 55.3880; the nearest is
 2.1 km away")`. State what happened and what is possible; that text is all the agent gets. An empty result is not an
 error: return it with a `Gap`. A missing key or extra: name it, where it comes from, and what works without it.
@@ -70,6 +75,13 @@ redirects, limit size, honour Retry-After, keep a pace per host across processes
 
 **11. Import heavy packages inside the function.** The base install must start in under a second, with every tool
 listed, on a machine without your extra.
+
+**12. Waste is a fault of the tool.** Sixty nearly identical pictures, a hundred street names in an error, a repeated
+sentence in every gap: an agent pays for each. Spread pictures out, and offer the nearest three to five names. Errors over
+700 characters are cut.
+
+**13. Windows counts.** No `fcntl` at the top of a module, `encoding="utf-8"` whenever text is read or written, and close
+a file before renaming or deleting it.
 
     class StreetViews(BaseModel):
         count: int
@@ -96,6 +108,15 @@ the directions one can go on from there. An id plus a heading is the whole posit
 
 ## State
 Everything above is in place and tested. `docs/install.md` has the installer and what each client does with results.
+- Installing has two stages: 110 MB, registered and usable after 4 s on a fast connection; then the packages of the
+  areas that have tools (675 MB in all). First picture 4.5 s after asking, next step 3.1 s. Python 3.13 is chosen, as
+  onnxruntime had no build for 3.15. CI repeats install, registration and a first look on macOS and Windows.
+- `agentmap explore` opens web/ on the current workspace; `records/calls.jsonl` logs finished calls for it.
+- All tools together cost about 2,600 context tokens (`agentmap tools --cost`), plus about 300 for `job` and `feedback`.
+- Fresh agents without hints: Paris church by MCP only (toured it; names, height and "walk around" missing), Sharjah
+  by shell (usable block-out; wrong heights, a missing landmark), Paris street (cut off by a usage limit).
+- Names as places: a church 3.6 s with its picture; a street without a number is not found yet.
+- Next: the same three requests again.
 
 ## Known facts for others
 - The name `agentmap` on PyPI belongs to an unrelated project. `uvx agentmap` and `pip install agentmap` install that

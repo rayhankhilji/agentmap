@@ -2,6 +2,7 @@
 
 import io
 import json
+from types import SimpleNamespace
 
 import httpx
 import numpy as np
@@ -11,7 +12,11 @@ from PIL import Image
 from agentmap import street
 from agentmap.core import AgentMapError, LatLon, Workspace, discover
 from agentmap.street import api, mvt
+from agentmap.street.car import Outline
 from agentmap.street.net import Net
+from agentmap.street.sources import amsterdam, kartaview, mapillary
+from agentmap.street.sources.base import license_for
+from agentmap.street.sources.panoramax import Panoramax
 
 HERE = LatLon(lat=48.86, lon=2.341)
 N = 12
@@ -84,6 +89,8 @@ def city(request: httpx.Request) -> httpx.Response:
             content=_tile("building", [({"render_height": 12}, [houses])])
             + _tile("transportation_name", [({"name": "Test Street"}, [ring((0, -15), (0, 15))])]),
         )
+    if "api.kartaview.org" in url:
+        return httpx.Response(200, json={"result": {"data": []}})
     if "/map/15/" in url:
         x, y = mvt.tile_of(HERE.lat, HERE.lon, 15)
         if f"/{x}/{y}.mvt" not in url:
@@ -131,6 +138,7 @@ def city(request: httpx.Request) -> httpx.Response:
 
 @pytest.fixture
 def ws(tmp_path, monkeypatch):
+    monkeypatch.setattr("agentmap.street.seen.available", lambda: False)  # its model would be fetched
     monkeypatch.setattr(api, "net", lambda: Net(tmp_path / "cache", httpx.MockTransport(city)))
     return Workspace(tmp_path / "ws")
 
@@ -164,6 +172,28 @@ def test_all_angles_on_a_facade(ws):
     assert flat.width * flat.extra["metres_per_pixel"] == pytest.approx(60 * 1.08, rel=0.01)
 
 
+def test_every_side_of_a_building_is_shown_or_named_as_missing(ws):
+    r = street.around(LatLon(lat=HERE.lat, lon=HERE.lon + 14 / 73_250), limit=8, ws=ws)
+    facing = {round(v.extra["side_facing"] / 90) % 4 for v in r.views}
+    missing = [g.what for g in r.gaps if g.what.startswith("the side")]
+    # The wall is 8 m from the cameras, whichever point of the house was named.
+    assert min(v.extra["distance_m"] for v in r.views) == pytest.approx(8, abs=0.5)
+    assert 1 in facing and len(facing) + len(missing) == 4
+    assert any("facing 270" in m and "60 m wide" in m for m in missing)  # the back
+    for v in r.views:
+        if v.extra.get("rectified"):
+            assert v.camera.heading == pytest.approx(v.extra["side_facing"], abs=1) and v.camera.pitch == 0
+
+
+def test_a_picture_full_of_lorry_ranks_below_a_clear_one():
+    def view(**shows):
+        extra = {"quality": {"brightness": 0.5, "sharpness": 0.5, "foliage": 0}, "px_per_m": 40}
+        return SimpleNamespace(extra=extra | {"shows": {"vehicle": 0, "tree": 0, "wall": 0} | shows})
+
+    clear, half, full = view(wall=0.7), view(wall=0.6, vehicle=0.4), view(wall=0.2, vehicle=0.8)
+    assert api.usefulness(clear) > 2 * api.usefulness(half) > 4 * api.usefulness(full)
+
+
 def test_fetch_leads_from_a_cut_view_back_to_the_whole_panorama(ws):
     r = street.walk(HERE, street="Test Street", length_m=10, every_m=5, ws=ws)
     (whole,) = [v for v in street.fetch(r.views[:1], ws=ws)]
@@ -191,9 +221,9 @@ def test_look_stands_on_the_street_and_knows_the_ways_on(ws):
 def test_look_goes_on_from_a_view_until_pictures_end(ws):
     first = street.look("48.86,2.341", heading=0, ws=ws)
     then = street.look(first.id, move_m=8, ws=ws)
-    assert 6 <= then.moved_m <= 12 and then.lat > first.lat and not then.gaps
+    assert 6 <= then.moved_m <= 12 and then.lat > first.lat
     end = street.look(first.id, move_m=200, ws=ws)
-    assert end.moved_m < 25 and "no picture further on" in end.gaps[0].why
+    assert end.moved_m < 25 and any("no picture further on" in g.why for g in end.gaps)
 
 
 def test_look_faces_a_place(ws):
@@ -202,9 +232,112 @@ def test_look_faces_a_place(ws):
     assert street.look("48.86,2.341", toward=house, ws=ws).heading == pytest.approx(90, abs=15)
 
 
+def test_a_picture_faces_the_way_that_was_asked_even_after_a_move(ws):
+    r = street.look("48.86,2.341", heading=30, move_m=12, ws=ws)
+    assert r.heading == 30 and r.moved_heading in (0, 360)
+    assert any("straight on at heading 30" in g.what for g in r.gaps)
+    onward = street.look("48.86,2.341", move_m=12, ws=ws)
+    assert onward.heading == pytest.approx(onward.moved_heading, abs=1)
+
+
+def test_look_says_when_the_place_to_face_is_behind_a_building(ws):
+    front = LatLon(lat=HERE.lat, lon=HERE.lon + 8 / 73_250)
+    behind = LatLon(lat=HERE.lat, lon=HERE.lon + 40 / 73_250)
+    assert street.look("48.86,2.341", toward=front, ws=ws).target_visible
+    r = street.look("48.86,2.341", toward=behind, ws=ws)
+    assert r.target_visible is False and any("stands between" in g.why for g in r.gaps)
+
+
+def test_look_takes_the_next_picture_when_a_file_is_gone(ws, monkeypatch):
+    best = street.look("48.86,2.341", heading=0, ws=ws)
+    gone = best.id.split(":")[2]
+    detail = Panoramax.detail
+
+    def some(self, views):
+        return detail(self, [v for v in views if v.provenance.source_id != gone])
+
+    monkeypatch.setattr(Panoramax, "detail", some)
+    r = street.look("48.86,2.341", heading=0, ws=ws)
+    assert r.preview and r.id != best.id and r.asked_distance_m < 5
+    monkeypatch.setattr(Panoramax, "detail", lambda self, views: [])
+    r = street.look("48.86,2.341", heading=0, ws=ws)
+    assert r.id is None and "no longer has the files" in r.gaps[0].why
+
+
+def test_the_view_is_tilted_past_the_camera_car_unless_a_pitch_is_asked(ws, monkeypatch):
+    roof = Outline(bottom=[0.62] * 48, top=[0] * 48)  # begins 21.6 degrees below the horizon
+    monkeypatch.setattr("agentmap.street.car.of_drive", lambda *_: roof)
+    r = street.look("48.86,2.341", heading=0, ws=ws)
+    assert r.pitch == pytest.approx(36.9 - 21.6 + 1, abs=1) and "tilted up" in r.camera_car
+    r = street.look("48.86,2.341", heading=0, pitch=0, ws=ws)
+    assert r.pitch == 0 and r.camera_car is None
+
+
+def test_only_pictures_without_share_alike(ws, monkeypatch):
+    tile = Panoramax._from_tile
+
+    def licensed(id):
+        def make(self, p, at):
+            view = tile(self, p, at)
+            licence = license_for(id, "someone")
+            return view.model_copy(
+                update={"provenance": view.provenance.model_copy(update={"license": licence})}
+            )
+
+        return make
+
+    monkeypatch.setattr(Panoramax, "_from_tile", licensed("etalab-2.0"))
+    r = street.look("48.86,2.341", no_share_alike=True, ws=ws)
+    assert r.preview and r.license == "etalab-2.0"
+    for refused in ("CC-BY-SA-4.0", "something else"):
+        monkeypatch.setattr(Panoramax, "_from_tile", licensed(refused))
+        r = street.look("48.86,2.341", no_share_alike=True, ws=ws)
+        assert r.id is None and any(f"{N} from panoramax" in g.what for g in r.gaps)
+        c = street.coverage(HERE, no_share_alike=True)
+        assert c.pictures == 0 and any("left out" in g.what for g in c.gaps)
+        assert street.look("48.86,2.341", ws=ws).preview  # any licence is the default
+
+
+def test_which_sources_are_share_alike():
+    assert kartaview.LICENSE.share_alike and mapillary._license("x").share_alike
+    assert not amsterdam.LICENSE.share_alike
+    assert license_for("CC-BY-SA-4.0", None).share_alike and not license_for("etalab-2.0", None).share_alike
+
+
+def test_a_street_by_name_says_which_one_was_meant(ws):
+    r = street.walk(HERE, street="test-st.", length_m=30, every_m=10, ws=ws)
+    assert r.street == "Test Street" and r.count and len(r.route) > 1
+
+
+def test_a_picture_from_above_is_a_place(ws):
+    assert api.locate("above:48.8605_2.3424_150_0") == (LatLon(lat=48.8605, lon=2.3424), None)
+
+
+def test_two_walks_on_one_street_do_not_share_a_folder(ws):
+    first = street.walk(HERE, street="Test Street", length_m=30, every_m=10, ws=ws)
+    second = street.walk(HERE, street="Test Street", length_m=30, every_m=6, ws=ws)
+    assert first.folder != second.folder and not set(first.preview) & set(second.preview)
+
+
 def test_look_where_nobody_took_a_picture(ws):
     r = street.look("10,10", ws=ws)
-    assert r.id is None and "2 km" in r.gaps[0].why
+    assert r.id is None and "1 km" in r.gaps[0].why
+
+
+def test_a_picture_without_a_direction_is_shown_as_it_is(ws, monkeypatch):
+    full = Panoramax._from_item
+
+    def without(self, item):
+        view = full(self, item)
+        return view.model_copy(update={"camera": view.camera.model_copy(update={"heading": None})})
+
+    monkeypatch.setattr(Panoramax, "_from_item", without)
+    tile = Panoramax._from_tile
+    monkeypatch.setattr(Panoramax, "_from_tile", lambda self, p, at: tile(self, {**p, "heading": None}, at))
+    r = street.look("48.86,2.341", ws=ws)
+    assert r.preview and r.heading is None and "recorded none" in r.gaps[-1].why
+    everything = street.nearby(HERE, 100, ws=ws)
+    assert everything.count == N and everything.views[0].extra["distance_m"] < 2
 
 
 def test_a_place_that_is_neither_id_nor_coordinates(ws, monkeypatch):

@@ -7,7 +7,9 @@ data; `agentmap.ground` is for that.
 
 from __future__ import annotations
 
+import difflib
 import math
+import re
 import unicodedata
 from dataclasses import dataclass, field
 
@@ -47,6 +49,15 @@ class Facade:
         return np.array([y, -x])
 
     @property
+    def facing(self) -> float:
+        """The heading of someone who looks at it squarely."""
+        x, y = -self.outward
+        return math.degrees(math.atan2(x, y)) % 360
+
+    def at(self, t: float) -> np.ndarray:
+        return self.left + t * (self.right - self.left)
+
+    @property
     def middle(self) -> np.ndarray:
         return (self.left + self.right) / 2
 
@@ -60,7 +71,34 @@ class Place:
     owner: np.ndarray = field(default_factory=lambda: np.zeros(0, int))
     ring: np.ndarray = field(default_factory=lambda: np.zeros((0, 2), int))  # first wall and number of walls
     streets: list[tuple[str, np.ndarray]] = field(default_factory=list)  # name and centreline
+    roads: list[np.ndarray] = field(default_factory=list)  # carriageways above ground
+    tunnels: list[np.ndarray] = field(default_factory=list)
     gaps: list[Gap] = field(default_factory=list)
+
+    def below_street(self, xy: np.ndarray) -> list[str | None]:
+        """Which cameras seem to be in an underpass: nearer to a mapped tunnel, or the way down to it, than to any
+        other road. The map knows tunnels, not their ramps; 70 m is what five metres down usually take."""
+        if not self.tunnels or not len(xy):
+            return [None] * len(xy)
+        ramps = []
+        for line in self.tunnels:
+            for end, before in ((line[0], line[1]), (line[-1], line[-2])):
+                way = (end - before) / max(float(np.linalg.norm(end - before)), 0.1)
+                ramps.append(np.array([end, end + 70 * way]))
+        # Ramps are mapped as ordinary roads that touch the tunnel's end; those do not count as street level.
+        ends = np.array([e for line in self.tunnels for e in (line[0], line[-1])])
+        streets = [
+            r for r in self.roads if min(np.linalg.norm(ends - q, axis=1).min() for q in (r[0], r[-1])) > 2
+        ]
+        inside, ramp, street = (_apart(lines, xy) for lines in (self.tunnels, ramps, streets))
+        return [
+            "in a mapped road tunnel"
+            if t < 12 and t < s
+            else "probably on the way down to a road tunnel"
+            if r < 12 and r < s
+            else None
+            for t, r, s in zip(inside, ramp, street, strict=True)
+        ]
 
     def xy(self, p: LatLon) -> np.ndarray:
         return self.frame.to_local(LatLon(lat=p.lat, lon=p.lon))[:2]
@@ -186,6 +224,47 @@ class Place:
                 return Facade(left, right, top if math.isfinite(top) else None)
         return None
 
+    def sides(self, target: np.ndarray, most: int = 8) -> list[Facade]:
+        """The sides of the building at a point, longest first per direction, in order round the building.
+
+        Where several long walls face the same way, as in a wing with a courtyard, the outermost is taken.
+        """
+        if not len(self.a):
+            return []
+        s = self.b - self.a
+        t = np.clip(((target - self.a) * s).sum(1) / np.maximum((s**2).sum(1), 1e-9), 0, 1)
+        away = np.linalg.norm(self.a + t[:, None] * s - target, axis=1)
+        inside = self.building_at(target)
+        nearest = int(np.argmin(np.where(self.owner == inside, away, np.inf) if inside is not None else away))
+        if away[nearest] > 40 and inside is None:
+            return []
+        first, count = self.ring[nearest]
+        walls: list[Facade] = []
+        for i in range(first, first + count):
+            left, right = self._stretch(int(i))
+            if np.linalg.norm(right - left) >= 5 and not any(
+                np.allclose(left, w.left) and np.allclose(right, w.right) for w in walls
+            ):
+                top = float(self.top[i])
+                walls.append(Facade(left, right, top if math.isfinite(top) else None))
+        centre = self.a[first : first + count].mean(0)
+        walls.sort(key=lambda w: -(w.width + 0.5 * float((w.middle - centre) @ w.outward)))
+        chosen: list[Facade] = []
+        for w in walls:
+            if len(chosen) < most and all(float(w.outward @ c.outward) < 0.8 for c in chosen):
+                chosen.append(w)
+        return sorted(chosen, key=lambda w: w.facing)
+
+    def building_at(self, p: np.ndarray) -> int | None:
+        """Which building a point is in, by counting walls to the east of it."""
+        y0, y1 = self.a[:, 1], self.b[:, 1]
+        across = (y0 > p[1]) != (y1 > p[1])
+        with np.errstate(divide="ignore", invalid="ignore"):
+            x = self.a[:, 0] + (p[1] - y0) / (y1 - y0) * (self.b[:, 0] - self.a[:, 0])
+        hits = self.owner[across & (x > p[0])]
+        odd = [int(o) for o in np.unique(hits) if (hits == o).sum() % 2]
+        return odd[0] if odd else None
+
     def _stretch(self, i: int) -> tuple[np.ndarray, np.ndarray]:
         """Grow a wall along its outline for as long as everything stays close to one straight line."""
         first, count = self.ring[i]
@@ -222,15 +301,40 @@ class Place:
         best = min(((_away(line, p), name) for name, line in self.streets), default=(math.inf, None))
         return best[1] if best[0] <= reach else None
 
+    def named(self, name: str) -> str | None:
+        """The mapped name meant by one written differently, if exactly one fits."""
+        known = {_plain(n): n for n, _ in self.streets}
+        wanted = _plain(name)
+        if wanted in known:
+            return known[wanted]
+        close = difflib.get_close_matches(wanted, known, 2, 0.88)
+        same = [k for k in close if re.findall(r"\d+", k) == re.findall(r"\d+", wanted)]
+        return known[same[0]] if len(same) == 1 else None
+
+    def crossing(self, line: np.ndarray, name: str) -> np.ndarray | None:
+        """The point of a street nearest to another street, if they come within 40 m."""
+        others = [o for n, o in self.streets if n == name]
+        fine = np.vstack(
+            [a + (b - a) * np.linspace(0, 1, 40)[:, None] for a, b in zip(line, line[1:], strict=False)]
+        )
+        away = _apart(others, fine)
+        return fine[int(np.argmin(away))] if len(away) and away.min() < 40 else None
+
     def street(self, name: str, near: np.ndarray) -> np.ndarray:
         """The centreline of a named street, its pieces joined, choosing the chain closest to a point."""
-        wanted = _plain(name)
-        pieces = [line for n, line in self.streets if _plain(n) == wanted]
-        if not pieces:
-            known = sorted({n for n, _ in self.streets})
+        mapped = self.named(name)
+        if mapped is None:
+            known = {_plain(n): n for n, _ in self.streets}
+            close = difflib.get_close_matches(_plain(name), known, 3, 0.4)
             raise AgentMapError(
-                f"no street called {name!r} is mapped here; named streets: {', '.join(known) or 'none'}"
+                f"no street called {name!r} is mapped here; "
+                + (
+                    f"the nearest names are {', '.join(known[k] for k in close)}"
+                    if close
+                    else "none is similar"
+                )
             )
+        pieces = [line for n, line in self.streets if n == mapped]
         chains: list[np.ndarray] = []
         while pieces:
             chain = pieces.pop(0)
@@ -264,9 +368,31 @@ def _away(line: np.ndarray, p: np.ndarray) -> float:
     return float(np.linalg.norm(a + t[:, None] * s - p, axis=1).min())
 
 
+def _apart(lines: list[np.ndarray], xy: np.ndarray) -> np.ndarray:
+    """Distance of each point to the nearest of many lines."""
+    if not lines:
+        return np.full(len(xy), np.inf)
+    a = np.vstack([line[:-1] for line in lines])
+    s = np.vstack([np.diff(line, axis=0) for line in lines])
+    out = []
+    for part in np.array_split(xy, len(xy) // 500 + 1):
+        d = part[:, None] - a[None]
+        t = np.clip((d * s).sum(2) / np.maximum((s**2).sum(1), 1e-9), 0, 1)
+        out.append(np.linalg.norm(d - t[..., None] * s, axis=2).min(1))
+    return np.concatenate(out)
+
+
+_SHORT = {
+    "avenue": "av", "ave": "av", "boulevard": "bd", "blvd": "bd", "boul": "bd", "place": "pl", "rue": "r",
+    "road": "rd", "street": "st", "saint": "st", "sainte": "st", "ste": "st", "strasse": "str", "square": "sq",
+}  # fmt: skip
+
+
 def _plain(name: str) -> str:
-    text = unicodedata.normalize("NFKD", name.replace("’", "'")).casefold()
-    return " ".join("".join(c for c in text if not unicodedata.combining(c)).split())
+    """A street name without case, accents, punctuation and the choice between long and short forms."""
+    text = unicodedata.normalize("NFKD", name.casefold())
+    text = "".join(c if c.isalnum() else " " for c in text if not unicodedata.combining(c))
+    return " ".join(_SHORT.get(w, w) for w in text.split())
 
 
 def load(net: Net, area: Area) -> Place:
@@ -278,11 +404,11 @@ def load(net: Net, area: Area) -> Place:
     try:
         # The address carries the date of the data, so the index has to be asked for it now and then.
         template = net.json(TILES)["tiles"][0]
-        for x in range(x0, x1 + 1):
-            for y in range(y0, y1 + 1):
-                url = template.format(z=ZOOM, x=x, y=y)
-                data = net.file(url, suffix=".mvt", missing_ok=True).read_bytes()
-                features += mvt.decode(data, ZOOM, x, y, {"building", "transportation_name"}, (w, s, e, n))
+        tiles = [(x, y) for x in range(x0, x1 + 1) for y in range(y0, y1 + 1)]
+        urls = [template.format(z=ZOOM, x=x, y=y) for x, y in tiles]
+        for (x, y), file in zip(tiles, net.files(urls, suffix=".mvt", missing_ok=True), strict=True):
+            wanted = {"building", "transportation_name", "transportation"}
+            features += mvt.decode(file.read_bytes(), ZOOM, x, y, wanted, (w, s, e, n))
     except AgentMapError as problem:
         why = f"without them, nothing is known about what blocks a view: {problem}"
         what = "building outlines and street names"
@@ -296,7 +422,11 @@ def load(net: Net, area: Area) -> Place:
     a, b, top, owner, rings = [], [], [], [], []
     count = -1
     for f in features:
-        if f.layer == "transportation_name" and f.properties.get("name"):
+        if f.layer == "transportation":
+            if f.properties.get("class") not in ("path", "rail", "transit", "ferry", "pier"):
+                into = place.tunnels if f.properties.get("brunnel") == "tunnel" else place.roads
+                into += [local(line) for line in f.lines if len(line) > 1]
+        elif f.layer == "transportation_name" and f.properties.get("name"):
             for line in f.lines:
                 if len(line) > 1:
                     place.streets.append((f.properties["name"], local(line)))

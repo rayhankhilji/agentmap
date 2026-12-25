@@ -1,35 +1,85 @@
 # ground: the measured truth of a place
 
-**State:** `survey` works anywhere: Overture outlines, OpenStreetMap streets and furniture, Copernicus terrain;
-in France also the 0.5 m laser survey, in Paris the city's kerbs, trees and lamps. Paris takes 30 s fresh and 8 s
-cached, Sharjah 23 s and 4 s. Next: calibrated height errors, more countries' laser surveys, better heights where
-there is no laser (Sharjah today: most heights are `assumed`, treat them as such).
+**State:** `around` and `survey` work anywhere. Heights carry a tested error where a laser survey or map record exists.
+Where neither does, the height is `None` plus a `Gap`, or an `assumed` range where `sample_heights` has been run (below).
 
-## Interface
+## Light: what is around, what am I looking at
 ```python
-from agentmap.ground import survey, load
-scene = survey(LatLon(lat=48.860, lon=2.341), size_m=500)    # -> agentmap.ground.model.Scene
-scene = load(scene.id)                                      # from the workspace
+from agentmap.ground import around
+here = around(LatLon(lat=48.860, lon=2.341), radius_m=300)      # -> Surroundings; about 5 s fresh, 0.1 s after
+here.buildings    # Outline: id, name, ring [(lat, lon)], polygons [m], height (Quantity | None)
+here.streets      # Street: id, name, kind, points [(lat, lon)], line [m]
+here.looking_at(position, heading, fov=60, reach=150)           # -> Sight: facades by share of view, street ahead
+here.line_of_sight(a, b, height_a_m=2, height_b_m=2)            # -> clear, blocked_by, blocked_at_m, certain
+here.at(point); here.nearest_street(point)                      # -> Outline | None; (Street, metres) | None
 ```
-Needs `pip install agentmap[ground]`. `model.py` holds the types: `Scene`, `Building`, `Road`, `Tree`, `Thing`,
-`Area`, `Line`, `Raster`. Read its docstrings; they define every field.
+`Facade` gives the wall's ends, the direction it faces, distance and viewing angle: enough to rectify it.
+It works on the ground plan: trees and vehicles are unknown, the ground is taken as level. `radius_m` up to 1000.
 
+**Agent tool:** `map_around(place, radius_m)`: nearest streets with centreline, nearest buildings, all as GeoJSON; 2 to 5 s.
+
+## Full: the measured scene
+```python
+from agentmap.ground import survey, load, raster
+scene = survey(LatLon(lat=48.860, lon=2.341), size_m=500)       # Scene; 15 s with an empty cache, up to 2000 m
+```
+Needs `agentmap[ground]`. `model.py` defines the types; its docstrings define every field.
 - **Coordinates:** `scene.frame`, metres, x east, y north, z up, z = 0 at the terrain under the centre.
-  `frame.origin.alt` is an ellipsoidal height, so `Frame.to_world` gives GPS-comparable altitudes.
-- **Quantities** (`Quantity`, a core `Measurement` plus `method`): value, one-sigma error, evidence, source.
-  `building.height` is ground to roof top; `building.roof.eaves` is ground to roof edge. All competing values stay
-  in `height_claims`, disagreements in `conflicts`.
-- **Rasters:** `scene.terrain` (bare ground) and `scene.surface` (roofs and trees) are `.npy` grids in the scene
-  frame. Where a laser survey exists `surface` is 0.5 m: real roof shapes, use it rather than guessing a roof.
-- **Unknown stays visible:** a height nobody recorded has `evidence == "assumed"`, a wide error and a `Gap`, or is
-  `None`. Check `evidence` before you build on a number.
-- **Agent tools:** `survey_place`, `measure_place`. **Pictures:** `render.plan(scene)`, `render.oblique(scene)`.
-- **Arrays:** `build.raster(scene, "surface")`. `building.ground_z + building.height.value` is the roof top in z.
-- **Share-alike:** `scene.licenses`, `scene.share_alike`. Anything using OSM or Overture geometry is ODbL.
+- **Quantities:** value, one-sigma error, evidence, source, method. `building.height` is ground to roof top,
+  `building.roof.eaves` ground to roof edge; `ground_z + height.value` is the roof top in z. Every source's claim
+  stays in `height_claims`, disagreements in `conflicts`. Check `evidence` before building on a number.
+- **Rasters:** `raster(scene, "terrain")`, `raster(scene, "surface")`. With a laser survey `surface` is 0.5 m and
+  holds the real roofs.
+- **Files:** `files/ground/<id>/scene.json` (every key present, `null` where unknown), `buildings.geojson` (degrees), `terrain.npy`, `surface.npy`, `plan.png`, `oblique.png`.
+- **Agent tools:** `survey_place(place, size_m)`, `measure_place`. **Share-alike:** `scene.licenses`, `scene.share_alike`.
+
+## Measured height error
+What a scene says without a laser survey, against surveyed heights (airborne laser; in Japan the national 3D model) of
+20,285 buildings from 40 m2 on 26 sites of 1 km2: 14 in France, 6 in the US, 3 in Japan, 3 in New Zealand. Every number is for
+buildings the constants never saw. Repeat with `python -m agentmap.ground.validate collect DIR` and `score DIR`.
+
+| what was left out of the fit | sources | buildings | bias | mean error | within 1 sigma | within 2 sigma |
+|---|---|---|---|---|---|---|
+| the site | worldwide maps: tags, floors | 9,445 | -0.6 | 3.6 | 77 % | 93 % |
+| the whole country | worldwide maps | 9,445 | -0.3 | 3.7 | 80 % | 94 % |
+| ... said 30 to 60 m | | 797 | +0.8 | 7.2 | 62 % | 88 % |
+| ... said over 60 m | | 257 | -1.5 | 10.2 | 74 % | 92 % |
+| the site | with national records | 19,133 | 0.0 | 2.5 | 73 % | 92 % |
+
+Floors to height depends on use, not on country: homes 3.5 m + 3.07 m per floor, offices, shops and schools 3.2 + 3.97,
+use unknown 2.7 + 3.37 with a wider error. One rule for all, as before, read towers 20 m low.
+**Weak:** 30 to 60 m is still a little overconfident; single cities stay off (Strasbourg and an Alsatian village 44 % within 1 sigma
+for steep roofs, Minneapolis 55 %, Denver 56 %). No site in Africa, South America, or poor or informal districts. Some differences are
+buildings that changed between map and survey. US records named `usgs-lidar` come from the same surveys as the truth
+and flatter the last row.
+
+## Where nobody surveyed: heights from orbit
+`sample_heights(place)` reads the photons of NASA's ICESat-2 laser (CC0, no account) over 10 x 10 km anywhere on Earth.
+Its lines cross some buildings in a hundred. `survey_place` then gives those a measured height and every unknown
+building an `assumed` one with `height.range95`, from the crossed buildings nearby of similar area and modelled height.
+Slow, 5 to 10 minutes, once per area. Samples stay in the cache of the machine; none are in this repository.
+
+Left-out test in Sharjah, using only samples over 200 m away (`python -m agentmap.ground.neighbours`):
+
+| | buildings | mean error | guessing the median | inside the 95 % range | within the stated error |
+|---|---|---|---|---|---|
+| 10 x 13 km | 1,818 | 3.5 m | 4.4 m | 93 % | 77 % |
+| the centre, towers and shops mixed | 47 | 10.1 m | 13.6 m | 96 % | 70 % |
+
+So the range is honest but wide (often 3 to 50 m): it does not tell a tower from a shop. Use the range, not the middle
+value, and mark such a building when you draw it. Against airborne laser (Paris, 55
+crossings) the satellite height is within 3 m for 73 %, median -0.4 m; most of the rest crossed only a low wing and read
+5 to 22 m low. To do better: floors seen from the street, or shadows from above. The Sharjah scene: 178 buildings, 38 with a record.
 
 ## Wanted from others
-- street / finds: floor counts per facade, as `(building id or facing point, floors, view id)`.
+- forge: a GLB of the block-out from `scene.json`; agents ask for one file they can open.
+- street / finds: floor counts per facade, as `(building id, floors, view id)`.
 
 ## Sources and licences
-Overture buildings (ODbL), OpenStreetMap (ODbL), IGN LiDAR HD and BD TOPO (Etalab 2.0), Paris open data (ODbL),
-Copernicus GLO-30 (free, attribution).
+Overture and OpenStreetMap (ODbL), Copernicus GLO-30 (free with attribution), ICESat-2 (CC0), 3D-GloBFP (CC BY 4.0 on
+Zenodo), Paris open data (ODbL), IGN BD TOPO (Etalab 2.0), PLATEAU for Japan (ODC-BY; measured heights and floors).
+Open laser surveys, 0.5 to 1 m: France (IGN), United States (3DEP, public domain; slow, about 90 s fresh), Canada
+(HRDEM), New Zealand (LINZ), Netherlands (AHN), Flanders, Switzerland, Norway, England (its service turns busy callers
+away; then a gap says so). Each file in `surfaces/` states its licence, its error and where that error comes from.
+OpenStreetMap comes from public Overpass servers, which are often overloaded; the editing API is the last resort for
+small boxes.

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import importlib
 import io
+import json
 import math
 import pkgutil
 from concurrent.futures import ThreadPoolExecutor
@@ -55,6 +56,18 @@ THINGS = {
     ("historic", "memorial"): "memorial",
     ("tourism", "artwork"): "artwork",
 }
+LANDMARKS = {
+    "castle",
+    "fort",
+    "tower",
+    "ruins",
+    "citywalls",
+    "city_gate",
+    "monument",
+    "water_tower",
+    "lighthouse",
+    "minaret",
+}
 LINES = {"wall", "fence", "hedge", "retaining_wall", "city_wall", "guard_rail", "kerb"}
 
 
@@ -90,6 +103,42 @@ def load(id: str, workspace: Workspace | None = None) -> Scene:
     if not path.exists():
         raise AgentMapError(f"no scene {id!r} in {ws.root}")
     return Scene.model_validate_json(path.read_text(encoding="utf-8"))
+
+
+def geojson(scene: Scene, workspace: Workspace | None = None) -> str:
+    """Buildings as GeoJSON in degrees, for map software. Returns the path relative to the workspace."""
+    features = []
+    for b in scene.buildings:
+        polygons = [
+            [
+                np.round(np.column_stack(to_world(scene.frame, *np.array(ring, float)[:, :2].T)), 7).tolist()
+                for ring in (_closed(p.outer), *map(_closed, p.holes))
+            ]
+            for p in b.polygons
+        ]
+        h = b.height
+        about = {
+            "id": b.id,
+            "name": b.name,
+            "use": b.use,
+            "part_of": b.part_of,
+            "floors": b.floors.value if b.floors else None,
+            "base_m": b.base,
+            "height_m": h.value if h else None,
+            "height_error_m": h.error if h else None,
+            "height_range95_m": h.range95 if h else None,
+            "height_evidence": h.evidence if h else None,
+        }
+        shape = {"type": "MultiPolygon", "coordinates": polygons}
+        features.append({"type": "Feature", "id": b.id, "properties": about, "geometry": shape})
+    credit = "; ".join(dict.fromkeys(x.attribution for x in scene.licenses if x.attribution))
+    out = {"type": "FeatureCollection", "attribution": credit, "features": features}
+    path = f"{scene.id}/buildings.geojson"
+    return (workspace or Workspace()).write("ground", path, json.dumps(out, ensure_ascii=False).encode())
+
+
+def _closed(ring) -> list:
+    return [*ring, ring[0]] if list(ring[0]) != list(ring[-1]) else list(ring)
 
 
 def raster(scene: Scene, which: str = "surface", workspace: Workspace | None = None) -> np.ndarray:
@@ -150,11 +199,11 @@ class _Builder:
         )
         scene.gaps = self.gaps
         scene.licenses = _licenses(scene)
-        self.ws.write("ground", f"{self.id}/scene.json", scene.model_dump_json(exclude_none=True).encode())
+        self.ws.write("ground", f"{self.id}/scene.json", scene.model_dump_json().encode())
         return scene
 
     def _collect(self) -> None:
-        from .sources import bdtopo, osm, overture, paris
+        from .sources import bdtopo, osm, overture, paris, plateau
 
         jobs: dict[str, Any] = {k: lambda k=k: overture.read(k, self.where) for k in overture.THEMES}
         jobs["osm"] = lambda: osm.read(self.where)
@@ -163,6 +212,8 @@ class _Builder:
             jobs["bdtopo_troncon_de_route"] = lambda: bdtopo.read("troncon_de_route", self.where)
         if paris.BOUNDS.contains(self.where):
             jobs |= {f"paris_{k}": lambda k=k: paris.read(k, self.where) for k in paris.DATASETS}
+        if plateau.BOUNDS.contains(self.where):
+            jobs["plateau"] = lambda: plateau.read(self.where)
         jobs["surveys"] = self._surveys
         got: dict[str, Any] = {}
         failed: dict[str, str] = {}
@@ -349,6 +400,8 @@ class _Builder:
         rows += [("building_part", r) for r in self.got.get("building_part", [])]
         if not rows:
             rows = [("osm", r) for r in self._osm_buildings()]
+        else:
+            rows = self._landmarks(rows)
         for kind, r in rows:
             shape = shapely.make_valid(localise(self.flat, r["geometry"]))
             if not shape.intersects(self.box) or shape.area < 2 or r.get("is_underground"):
@@ -363,24 +416,63 @@ class _Builder:
         extra = self._extra_claims(shapes)
         for b, shape, claims in zip(out, shapes, extra, strict=True):
             self._measure(b, shape, claims)
+        self._sample_neighbours(out, shapes)
         self._fill(out, shapes)
         unknown = sum(b.height is None for b in out)
         guessed = sum(b.height is not None and b.height.evidence == Evidence.ASSUMED for b in out)
         if unknown + guessed:
             self.gap(
                 "building heights",
-                f"{unknown + guessed} of {len(out)} buildings have no recorded or measured height; "
-                f"{guessed} carry an assumed value from comparable buildings",
+                f"{unknown + guessed} of {len(out)} buildings have no recorded or measured height: "
+                f"{unknown} are unknown, {guessed} carry an assumed value with a range, from buildings nearby"
+                + (
+                    ""
+                    if self.sampled or self.laser
+                    else "; sample_heights measures some of them from orbit in 5 to 10 min"
+                ),
             )
         return out
 
-    def _osm_buildings(self) -> list[dict]:
+    def _landmarks(self, rows: list[tuple[str, dict]]) -> list[tuple[str, dict]]:
+        """Adds forts, towers and ruins that the map holds as monuments and not as buildings, so Overture drops them.
+
+        A castle's outline often means its whole grounds, so one that holds mapped buildings is left out. An
+        outline found by image recognition inside the monument is that monument, seen worse.
+        """
+        import shapely
+
+        found = [r for r in self._osm_buildings(landmarks=True) if self._area_m2(r["geometry"]) <= 10_000]
+        for r in sorted(found, key=lambda r: -r["geometry"].area):
+            shape, guesses = shapely.make_valid(r["geometry"]), []
+            whole = shapely.union_all(
+                [shapely.Polygon(g.exterior) for g in shapely.get_parts(shape) if g.geom_type == "Polygon"]
+            )
+            for i, (_, other) in enumerate(rows):
+                if not other["geometry"].intersects(shape):
+                    continue
+                theirs = shapely.make_valid(other["geometry"])
+                shared = theirs.intersection(shape).area
+                if not any(s["dataset"] == "OpenStreetMap" for s in other.get("sources") or []):
+                    if theirs.intersection(whole).area > 0.4 * theirs.area:
+                        guesses.append(i)
+                elif shared > 0.1 * shape.area:
+                    break
+            else:
+                rows = [v for i, v in enumerate(rows) if i not in guesses] + [("osm", r)]
+        return rows
+
+    def _area_m2(self, geometry) -> float:
+        return localise(self.flat, geometry).area
+
+    def _osm_buildings(self, landmarks: bool = False) -> list[dict]:
         from .sources import osm
 
         rows = []
         for e in self.got.get("osm", []):
             t = e["tags"]
-            if not ("building" in t or "building:part" in t) or e["type"] == "node":
+            is_building = "building" in t or "building:part" in t
+            is_landmark = t.get("historic") in LANDMARKS or t.get("man_made") in LANDMARKS
+            if e["type"] == "node" or (not is_landmark or is_building if landmarks else not is_building):
                 continue
             g = osm.geometry(e)
             if g is None or "Polygon" not in g.geom_type:
@@ -393,7 +485,7 @@ class _Builder:
                     "min_height": _number(t.get("min_height")),
                     "num_floors": _number(t.get("building:levels")),
                     "roof_shape": t.get("roof:shape"),
-                    "class": t.get("building"),
+                    "class": t.get("building") or t.get("historic") or t.get("man_made"),
                     "names": {"primary": t.get("name")},
                     "sources": [
                         {"property": "", "dataset": "OpenStreetMap", "record_id": f"{e['type'][0]}{e['id']}"}
@@ -403,7 +495,7 @@ class _Builder:
         return rows
 
     def _building(self, kind: str, r: dict, shape) -> Building:
-        source = _overture_provenance(r)
+        source = overture_provenance(r)
         names = r.get("names") or {}
         b = Building(
             id=r["id"],
@@ -435,9 +527,9 @@ class _Builder:
                 provenance=source,
                 method="recorded in the map",
             )
-            b.height_claims.append(heights.from_floors(b.id, r["num_floors"], source))
+            b.height_claims.append(heights.from_floors(b.id, r["num_floors"], source, b.use))
         if r.get("height"):
-            b.height_claims.append(heights.from_tag(b.id, r["height"], _overture_provenance(r, "height")))
+            b.height_claims.append(heights.from_record(b.id, r["height"], overture_provenance(r, "height")))
         return b
 
     def _extra_claims(self, shapes) -> list[dict]:
@@ -445,30 +537,66 @@ class _Builder:
         import shapely
 
         out: list[dict] = [{} for _ in shapes]
-        rows = self.got.get("bdtopo_batiment") or []
-        if not rows:
-            return out
-        theirs = [shapely.make_valid(localise(self.flat, r["geometry"])) for r in rows]
-        tree = shapely.STRtree(theirs)
-        for i, shape in enumerate(shapes):
-            best, covered = None, 0.0
-            for j in tree.query(shape, predicate="intersects"):
-                a = shape.intersection(theirs[j]).area
-                if a > covered:
-                    best, covered = int(j), a
-            if best is not None and covered > 0.5 * shape.area:
-                out[i] = {"bdtopo": rows[best]}
+        for name in ("bdtopo_batiment", "plateau"):
+            rows = self.got.get(name) or []
+            if not rows:
+                continue
+            theirs = [shapely.make_valid(localise(self.flat, r["geometry"])) for r in rows]
+            tree = shapely.STRtree(theirs)
+            for i, shape in enumerate(shapes):
+                best, covered = None, 0.0
+                for j in tree.query(shape, predicate="intersects"):
+                    a = shape.intersection(theirs[j]).area
+                    if a > covered:
+                        best, covered = int(j), a
+                if best is not None and covered > 0.5 * shape.area:
+                    # The share of their outline that ours covers says whether both mean the same building.
+                    out[i][name] = rows[best] | {"mutual": covered / theirs[best].area}
         return out
+
+    def _plateau(self, b: Building, r: dict) -> None:
+        from .sources import plateau
+
+        year = r["year"] if (r["year"] or 0) > 1990 else None
+        p = Provenance(
+            source="plateau", source_id=r["id"], url=r["url"], license=plateau.LICENSE, retrieved_at=now()
+        )
+        h = r["top"] or r["height"]
+        if h and r["mutual"] > 0.5:
+            what = "95th percentile of the modelled roof planes" if r["top"] else "surveyed height"
+            b.height_claims.append(
+                Quantity(
+                    id=f"{b.id}/height/plateau",
+                    what="height",
+                    value=round(h, 2),
+                    error=round(max(1.5, 0.03 * h) if r["top"] else math.hypot(1.5, 0.08 * h), 2),
+                    evidence=Evidence.MEASURED,
+                    provenance=p,
+                    method=f"{what} in the national 3D city model" + (f", survey of {year}" if year else ""),
+                )
+            )
+        if b.floors is None and r["floors"] and r["mutual"] > 0.5:
+            b.floors = Quantity(
+                id=f"{b.id}/floors",
+                what="floors above ground",
+                value=r["floors"],
+                unit="floors",
+                error=0.5,
+                evidence=Evidence.OBSERVED,
+                provenance=p,
+                method="city planning survey, through the national 3D city model",
+            )
+            b.height_claims.append(heights.from_floors(b.id, r["floors"], p, b.use))
 
     def _measure(self, b: Building, shape, extra: dict) -> None:
         ground = self._ground(shape)
         if ground is not None:
             b.ground_z = round(ground, 2)
 
-        r = extra.get("bdtopo")
+        r = extra.get("bdtopo_batiment")
         if r and r.get("hauteur"):
             p = Provenance(source="ign-bdtopo", source_id=r["cleabs"], license=ETALAB_IGN, retrieved_at=now())
-            s = math.hypot(r.get("precision_altimetrique") or 2.5, 1.0)
+            s = r.get("precision_altimetrique") or 2.5
             b.roof.eaves = Quantity(
                 id=f"{b.id}/eaves/ign-bdtopo",
                 what="eaves",
@@ -478,18 +606,7 @@ class _Builder:
                 provenance=p,
                 method="gutter height in BD TOPO",
             )
-            add, spread = heights.EAVES_TO_TOP
-            b.height_claims.append(
-                Quantity(
-                    id=f"{b.id}/height/ign-bdtopo",
-                    what="height",
-                    value=round(r["hauteur"] + add, 2),
-                    error=round(math.hypot(s, spread), 2),
-                    evidence=Evidence.DERIVED,
-                    provenance=p,
-                    method=f"BD TOPO gutter height + {add} m of roof",
-                )
-            )
+            b.height_claims.append(heights.from_record(b.id, r["hauteur"], p, "BD TOPO gutter height"))
             if b.floors is None and r.get("nombre_d_etages"):
                 b.floors = Quantity(
                     id=f"{b.id}/floors",
@@ -501,7 +618,9 @@ class _Builder:
                     provenance=p,
                     method="tax register, through BD TOPO",
                 )
-                b.height_claims.append(heights.from_floors(b.id, r["nombre_d_etages"], p))
+                b.height_claims.append(heights.from_floors(b.id, r["nombre_d_etages"], p, b.use))
+        if extra.get("plateau"):
+            self._plateau(b, extra["plateau"])
         if self.laser and b.ground_z is not None:
             self._laser(b, shape)
         b.height, b.conflicts = heights.weigh(b.id, b.height_claims)
@@ -585,14 +704,46 @@ class _Builder:
         )
         b.roof = roof
 
+    def _sample_neighbours(self, buildings: list[Building], shapes) -> None:
+        """Satellite laser samples, where we hold some: a measurement if a line crossed the roof, else a range."""
+        import shapely
+
+        from . import neighbours
+
+        self.sampled = not self.laser and neighbours.samples_near(self.where) is not None
+        if not self.sampled:
+            return
+        lon, lat = to_world(self.flat, *shapely.get_coordinates(shapely.centroid(shapes)).T)
+        degrees = [shapely.transform(g, lambda p: np.column_stack(to_world(self.flat, *p.T))) for g in shapes]
+        try:
+            model = neighbours.modelled(self.where, degrees)
+        except AgentMapError as e:
+            self.gap("source globfp", _error(e), ["globfp"])
+            model = np.full(len(shapes), np.nan)
+        ids = [b.id for b in buildings]
+        for b, claim in zip(
+            buildings, neighbours.claims(ids, lat, lon, shapely.area(shapes), model, self.where), strict=True
+        ):
+            if claim is None:
+                continue
+            b.height_claims.append(claim)
+            if claim.evidence == Evidence.MEASURED:
+                b.height, b.conflicts = heights.weigh(b.id, b.height_claims)
+            elif b.height is None:
+                b.height = claim
+
     def _fill(self, buildings: list[Building], shapes) -> None:
-        """Buildings nobody measured: what comparable ones nearby are like, openly marked as assumed."""
+        """A few buildings nobody measured, among many that somebody did: what comparable ones are like.
+
+        Only where most buildings have evidence. Where few have, those few are the towers and landmarks somebody
+        cared to tag, and their heights say nothing about the rest. Then the height stays unknown.
+        """
         known = [
             (math.log(max(s.area, 5)), b.height.value)
             for b, s in zip(buildings, shapes, strict=True)
-            if b.height is not None and b.height.evidence != Evidence.ASSUMED
+            if b.height is not None
         ]
-        if len(known) < 8:
+        if len(known) < max(20, 0.8 * len(buildings)):
             return
         k = np.array(known)
         for b, s in zip(buildings, shapes, strict=True):
@@ -638,6 +789,14 @@ class _Builder:
                     out.append(self._road(r, part, i, carriage, facades, national))
         if not out:
             self.gap("roads", "no source has streets here")
+        under = [r for r in out if r.level < 0]
+        if under:
+            named = sorted({r.name or r.kind for r in under})
+            self.gap(
+                "underpasses",
+                f"{len(under)} ways run below ground ({', '.join(named[:5])}); no source gives their depth, so they are "
+                "drawn at ground level with level < 0, and the ramps down to them are not modelled",
+            )
         return out
 
     def _road_rows(self) -> list[dict]:
@@ -680,6 +839,10 @@ class _Builder:
                             "lit",
                             "cycleway",
                             "parking:both",
+                            "tunnel",
+                            "bridge",
+                            "covered",
+                            "layer",
                         )
                         if k in t
                     },
@@ -704,7 +867,7 @@ class _Builder:
                     "surface": surface[0]["value"] if len(surface) == 1 else None,
                     "level": -1 if "is_tunnel" in flags else 1 if "is_bridge" in flags else 0,
                     "width": width[0]["value"] if len(width) == 1 else None,
-                    "provenance": _overture_provenance(r),
+                    "provenance": overture_provenance(r),
                     "tags": {},
                 }
             )
@@ -933,7 +1096,7 @@ class _Builder:
                         polygons=rings(g),
                         name=names.get("primary"),
                         surface=r.get("surface"),
-                        provenance=_overture_provenance(r),
+                        provenance=overture_provenance(r),
                     )
                 )
         for r in self.got.get("paris_carriageway") or []:
@@ -1064,7 +1227,7 @@ _CONTRIBUTORS = {
 }
 
 
-def _overture_provenance(r: dict, field: str = "") -> Provenance:
+def overture_provenance(r: dict, field: str = "") -> Provenance:
     """Who contributed a feature, or one of its fields, to Overture."""
     sources = r.get("sources") or []
     s = next((x for x in sources if field and x.get("property", "").strip("/").endswith(field)), None)
@@ -1090,6 +1253,17 @@ def _overture_provenance(r: dict, field: str = "") -> Provenance:
         retrieved_at=now(),
         parents=[f"overture:{r['id']}"],
     )
+
+
+def outline_heights(r: dict) -> Quantity | None:
+    """The height that map records alone give an Overture building, or None."""
+    claims = []
+    if r.get("num_floors"):
+        use = r.get("class") or r.get("subtype")
+        claims.append(heights.from_floors(r["id"], r["num_floors"], overture_provenance(r), use))
+    if r.get("height"):
+        claims.append(heights.from_record(r["id"], r["height"], overture_provenance(r, "height")))
+    return heights.weigh(r["id"], claims)[0]
 
 
 def _parallel(other, line, limit: float = 25) -> bool:
@@ -1123,7 +1297,11 @@ def _licenses(scene: Scene) -> list[License]:
         walk(group)
     walk(scene.terrain)
     walk(scene.surface)
+    if any(c.provenance.source == "agentmap:neighbours" for b in scene.buildings for c in b.height_claims):
+        from .neighbours import PARENTS
+
+        walk(PARENTS)
     return list(seen.values())
 
 
-__all__ = ["load", "raster", "rule", "survey"]
+__all__ = ["geojson", "load", "raster", "rule", "survey"]

@@ -129,8 +129,14 @@ def test_a_job_survives_its_process(tmp_path):
     async def come_back(s):
         return await s.call_tool("job", {}), await s.call_tool("job", {"id": id})
 
+    async def ask(s):
+        return await s.call_tool("job", {"id": id})
+
+    assert body(talk(tmp_path, ask, wait="0"))["restarts"] == 1
+    again = body(talk(tmp_path, ask, wait="0"))
+    assert again["state"] == "running" and again["restarts"] == 2
     listed, result = talk(tmp_path, come_back)
-    assert body(listed)["jobs"][0]["state"] == "interrupted"
+    assert body(listed)["jobs"][0]["state"] == "interrupted" and body(listed)["jobs"][0]["restarts"] == 2
     assert 0 < body(result)["count"] < 8  # only what was missing
 
 

@@ -1,51 +1,80 @@
 # finds
 
-Landmarks, open photo and video archives, frames, the user's own footage, ranking and deduplication.
-
-## State
-Building. The interface below is settled enough to code against; **(planned)** marks what does not exist yet.
+Names to coordinates, a person's own footage as views, landmarks, open photo and video archives.
 
 ## Interface (Python)
 Everything returns or stores core `View`s under record kind `views`. Paths are relative to the workspace.
 
 ```python
-from agentmap.finds.places  import landmarks           # (planned) (lat, lon, radius_m) -> list[Place]
-from agentmap.finds.pictures import find_pictures      # (planned) place or point -> ranked, deduplicated Views
-from agentmap.finds.footage import import_footage      # (planned) see below
-from agentmap.finds.frames  import probe, extract      # (planned) sharp, distinct frames with timestamps
-from agentmap.finds.quality import assess, fingerprint # (planned)
-from agentmap.finds.http    import Http                # paced, cached client; any area may use it
+from agentmap.finds.places   import resolve, landmarks
+resolve("Louvre, Paris")            # -> Resolved: .position .name .kind .id .provenance .alternatives
+landmarks(lat, lon, radius_m=1000)  # -> (list[Place], list of sources that did not answer)
+
+from agentmap.finds.footage  import import_footage
+import_footage(ws, source, *, track=None, max_views=300, clock_offset_s=None, license="private")  # -> Footage
+
+from agentmap.finds.pictures import find_pictures   # (ws, lat, lon, radius_m=500, *, names, looking_for, shots, years, limit, quick)
+from agentmap.finds.videos   import find_videos, fetch
+from agentmap.finds.frames   import probe, extract
+from agentmap.finds.quality  import assess, fingerprint, near_duplicate
+from agentmap.finds.look     import embed, encode, classify   # needs the extra agentmap[finds]
 ```
+Agent tools: `footage_views`, `place_pictures`, `place_videos`.
 
-`import_footage(ws, source, *, track=None, max_views=300) -> Footage` (planned). `source` is a video, a folder of
-photos, or both. `Footage.view_ids` is ordered as filmed.
+`resolve` raises AgentMapError with the nearest misses instead of guessing. Landmarks work in many languages;
+street addresses in France and the USA, elsewhere with a Nominatim server named in `AGENTMAP_GEOCODER`. With the city
+in the name it answers from GeoNames files (CC BY 4.0) in 1 to 2 s, the first time per country a few seconds more.
 
-### What recon gets on each View from footage
+### What a View from footage carries
 | field | meaning |
 |---|---|
-| `path`, `width`, `height` | upright picture on disk; rotation flags already applied |
+| `path`, `width`, `height` | upright picture on disk, ordinary colours (HDR and wide gamut converted) |
 | `camera.position`, `position_error_m` | from EXIF, embedded GPS or a GPX track; absent when nothing recorded it |
+| `camera.heading`, `extra.heading_source` | `device` is where the camera pointed; `travel_direction` is only the way walked, about 90 degrees off when somebody films a facade in passing |
 | `camera.hfov` | only when the file states a focal length that determines it |
-| `extra.footage_id`, `extra.order` | which capture, and the place in its sequence |
-| `extra.video_id`, `extra.t` | for frames: source file and time in seconds |
-| `extra.sharpness` | higher is sharper; comparable only inside one capture |
+| `extra.footage_id`, `order`, `segment` | which import, place in it, and uninterrupted run |
+| `extra.sequence`, `index`, `density` | the same facts under street's names |
+| `extra.video_id`, `t` | for frames: the source file and time in seconds |
+| `extra.sharpness` | 0 to 1 |
 | `extra.position_source` | `exif`, `embedded_track`, `gpx`, `interpolated` |
 
-### Keys archives put in `View.extra`
-See the docstring of `agentmap/finds/sources/__init__.py`. `position_is` separates camera from subject location.
+A video that states only where it began does not place its frames; that point is in `Footage.sources`.
 
-## Sources and access, measured 24 December 2026
-| source | works without key | notes |
+### What a View from an archive carries
+Keys are listed in `finds/sources/__init__.py`. `extra.shows` names the landmarks and the grounds: `stated` (filed
+under it), `named` (in its text), `matched` (shares details with such a picture), `nearby` (camera position only). `extra.shot` is what a small vision model takes
+it for: a ranking aid, not a fact.
+
+## Sources and access, measured 24 and 25 December 2026
+| source | key | finding |
 |---|---|---|
-| Wikidata query service | yes | names in local languages, Commons category, official picture |
-| Wikimedia Commons API | throttled | 10 requests a minute without contact details, 200 with; at most 3 at once |
-| Commons files (upload.wikimedia.org) | yes | generous limit |
-| Internet Archive search | yes | 12 openly licensed videos match Sharjah |
-| Library of Congress | yes | almost nothing on Sharjah |
-| Openverse | exhausted | 10 searches a day anonymously; free registration raises it |
-| Europeana | no | free key needed |
-| Overpass, three servers | not from here | overloaded or connection reset |
+| Wikimedia Commons | no | 10 API requests a minute without contact details, 200 with |
+| Commons files | no | thumbnails: about 60 in quick succession led to a pause of some 10 minutes; originals are limited harder |
+| Wikidata | no | search and entity API share that allowance; the query service asked us to wait 1000 s |
+| Internet Archive | no | licences are the uploader's claim; Sharjah: one relevant open film, Air Outpost (1937) |
+| Library of Congress | no | useful for Paris, nothing for Sharjah; slow |
+| K-samsok | no | Sweden only |
+| Openverse | optional | 10 anonymous searches a day; built from its schema, never run live |
+| French and US address services | no | open data |
+| Public Nominatim | not used | its policy does not allow building it into tools like this |
+| Overpass | no | overloaded or unreachable from here |
+
+No open archive tested has a picture of Sharjah around 1970.
+Known but not open: https://archive.org/details/elshandawily11020/page/n1485 (Al-Arabi, November 1971, no licence).
+
+## Weak or untested
+- `place_pictures` first searches Commons alone with three requests: 102 s for 24 pictures within 500 m of the Louvre
+  colonnade, a good part of it waiting for Wikimedia. By eye 7 show ordinary streets or squares, 14 landmarks, 3
+  neither. `thorough` takes minutes. Answers are cached. Elsewhere Commons has far fewer streets than landmarks.
+- `extra.same_subject` ties pictures that share details, checked by geometry: 18 ties among 40 Paris pictures, all
+  right. It misses many: no tie says nothing. Only in a thorough search, and with OpenCV installed.
+- The wording behind `extra.shot` was tuned on 61 pictures of one place and not yet measured on another.
+- Footage: heading checked on one real GoPro file; a full street walk is being tested now.
+- `finds/http.py` duplicates `core/http.py` until core has what is listed in the message to surface.
+
+## Licences of what we build on
+SigLIP 2 weights Apache-2.0, onnxruntime MIT, tokenizers Apache-2.0, ffmpeg called as a program (LGPL/GPL build).
 
 ## Needs
-- Lead: a contact URL or address the founder agrees to send to Wikimedia (`AGENTMAP_CONTACT`), and a free
-  Openverse registration. Neither blocks work; both widen what can be found per day.
+- Lead: a contact address for Wikimedia (`AGENTMAP_CONTACT`) and an Openverse registration; both are with the founder.
+- Street: a workspace source, so that `look` can show views with an id `footage:...` from their `path`.

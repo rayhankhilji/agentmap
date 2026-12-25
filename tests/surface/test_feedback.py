@@ -1,6 +1,5 @@
 import json
 import os
-import pty
 import subprocess
 import sys
 
@@ -110,9 +109,12 @@ def test_the_command_needs_a_terminal(home):
     assert "takes a person" in done.stdout and not saved(home)
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="Windows has no pseudo-terminals to test with")
 @pytest.mark.parametrize("typed,count", [("n\nn\ny\n", 1), ("n\nn\n\n", 0), ("y\nn\ny\n", 1)])
 def test_a_person_at_a_terminal_decides(home, typed, count):
     feedback.write(**NOTE)
+    import pty
+
     master, slave = pty.openpty()
     child = subprocess.Popen(CLI, stdin=slave, stdout=slave, stderr=slave)
     os.write(master, typed.encode())

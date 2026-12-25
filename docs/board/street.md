@@ -1,12 +1,17 @@
 # street: Street View for agents
 
-**State:** the loop runs live in Paris: go, look, move, collect. Sharjah answers honestly that Panoramax has nothing
-within 2 km. Samples: `docs/board/street/`.
+**State:** go, look, move and collect run live wherever Panoramax or KartaView has pictures. Checked by eye in Paris,
+Strasbourg, Lille, Lyon, Reims and one sparse place outside Europe with a single dashcam drive.
+Mapillary is written to its documentation and **has never been run against the real service**: it needs a token of
+our own in `MAPILLARY_TOKEN`. Without one the answers say it was not asked. Samples: `docs/board/street/`.
 
 ## Agent tools
 - `look(place, heading, pitch, hfov, toward, move_m, since, until)`: one picture, where it was taken, `ways` on,
-  `other_dates` from the same spot, `gaps` where imagery ends. The returned `id` is the whole position.
-- `collect(place, what="sides"|"all"|"facade", to, street, length_m, every_m, heading, reach_m, limit, since, until)`:
+  `other_dates` from the same spot, `gaps` where imagery ends. The picture faces the `heading` asked for, also after
+  a move; `moved_heading` says where the street led. `target_visible` tells whether a building hides `toward`,
+  `below_street` whether the camera seems to be in an underpass. Without a `pitch` the view is tilted up past the
+  camera car (`camera_car` says so); flat pictures stay whole and `usable` gives the part without it. The returned `id` is the whole position.
+- `collect(place, what="sides"|"all"|"facade"|"building"|"nearby", start, to, length_m, every_m, heading, reach_m, limit, since, until)`:
   hundreds of views as files with contact sheets.
 - `street_coverage(place, radius_m, since, until)`: what exists, before promising anything.
 
@@ -18,6 +23,7 @@ street.look("48.860,2.341", heading=90, hfov=60)          # Look
 street.walk(p, street="Rue de l'Arbre Sec", length_m=250, every_m=5, look=("left", "right"))   # Walk
 street.walk(p, to=LatLon(...))                            # shortest way over places where pictures exist
 street.angles(p, toward=None, reach_m=60, limit=40, rectified=3)     # Angles: one facade from everywhere
+street.around(p, reach_m=60, limit=80)                   # Views: every side of one building, gaps for the others
 street.coverage(p, radius_m=250)                          # Coverage
 street.index(p, radius_m)                                 # list[Found]: every listed picture, nothing downloaded
 street.fetch(views, width=None)                           # untouched source pictures (whole panoramas), for recon
@@ -33,16 +39,37 @@ street.fetch(views, width=None)                           # untouched source pic
   `agentmap.street.quality.measure(image)` works on any picture.
 - Panoramas: the image centre looks along `camera.heading`; pitch and roll are given where the source has them.
 
+- `no_share_alike=True` everywhere: only pictures whose licence is known and has no share-alike condition, applied
+  before choosing. What was left out is counted in `gaps`.
+
+- `collect(place="Rue de l'Arbre-Sec, Paris", start="Rue de Rivoli", to="Rue Saint-Honoré")` needs no survey first.
+  Names may differ in case, accents, hyphens, apostrophes, short forms or one letter; the answer has `street` as mapped
+  and `route`. 12 views took 16 s from an empty cache, 44 views 34 s; the camera car is in none of them.
+
 ## Known limits
+- `below_street` comes from mapped tunnels and an assumed ramp of 70 m. In one underpass 9 of 10 cameras were right.
+- The camera car is measured per drive from what stands still in 12 of its pictures (`car.py`); right in the 7 drives
+  looked at. A thumb, a sun visor or a drive with fewer than 8 pictures here goes unnoticed.
+- Headings measured from a drive (`extra["heading_from"]`, `heading_error_deg`) were checked by eye on one
+  drive only, where 6 pairs agree on 9 degrees right of travel. They need opencv (`street` extra).
 - Position error is what the source says (2 to 4 m typical), so the scale of rectified views carries that error.
-- Trees, vehicles and people in front of a facade are not recognised yet.
+- Facade views that disagree with the others are marked `clear: false` and come last (a tree or a bus, usually). It is
+  a comparison, not recognition.
+- With the `finds` extra a small image model says how much of a facade view is wall, vehicle or tree
+  (`extra["shows"]`, in eighths of the picture) and the order follows it. Checked by eye on two sides of one church.
+- `building` takes the longest wall per direction from the mapped outline; recesses and annexes are left out.
+- Metres per pixel of a rectified view hold on the wall plane only: a gable set back behind it is larger than it reads.
 
 ## Sources
 | source | licence | state |
 |---|---|---|
-| Panoramax | per picture: Etalab 2.0 or CC BY-SA 4.0 | live |
-| KartaView, Mapillary (needs a free token), Amsterdam | being checked | being built |
+| Panoramax | per picture: Etalab 2.0 or CC BY-SA 4.0 | listed by `atlas` once a region is loaded, live until then |
+| KartaView | CC BY-SA 4.0 | live; asked when the faster sources list fewer than 200 pictures |
+| Amsterdam | see `sources/amsterdam.py` | live; asked under the same condition, about 25 s |
+| Mapillary | CC BY-SA 4.0 | written, never run live: no token |
 | Outlines and street names: OpenFreeMap tiles of OpenStreetMap | ODbL; only steer selection | live |
+
+What else is open worldwide, with endpoints and what was ruled out: `docs/board/street-sources.md`.
 
 ## Wanted
 - ground: a light call for outlines with heights and road names (no laser data), to replace my OpenFreeMap reader.

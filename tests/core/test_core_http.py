@@ -1,5 +1,6 @@
 """Offline: local servers on 127.0.0.1, a replaced resolver and a tiny proxy that records what it is asked."""
 
+import contextlib
 import email.utils
 import gzip
 import http.server
@@ -15,6 +16,7 @@ import pytest
 
 from agentmap.core import AgentMapError
 from agentmap.core import http as net
+from agentmap.core.deadline import within
 
 PUBLIC = "93.184.215.14"
 PROXY_VARS = ("http_proxy", "https_proxy", "all_proxy", "no_proxy")
@@ -345,7 +347,10 @@ def test_user_agent(serve, monkeypatch):
     with net.client() as c:
         c.get(server.url)
     first, second = (s[2] for s in server.seen)
-    assert first["User-Agent"].endswith("(open data client)") and "github" not in first["User-Agent"]
+    assert (
+        first["User-Agent"].startswith("place-research/1.0 (open data client)")
+        and "github" not in first["User-Agent"]
+    )
     assert (first["X-Mine"], second["User-Agent"]) == ("1", "mine/1")
 
 
@@ -644,33 +649,69 @@ def test_an_unwritable_cache_costs_only_the_cache(serve, monkeypatch, tmp_path):
 
 def test_another_process_keeps_the_pace_and_the_pause(serve, slept, monkeypatch):
     server = serve(reply)
-    monkeypatch.setitem(net.PACE, "127.0.0.1", 5)
+    monkeypatch.setitem(net.ALLOWANCES, "127.0.0.1", net.Allowance("slow", per_s=5))
     net.get(server.url, {"n": 1})
     net._gates.clear()  # as a new process would start
     net.get(server.url, {"n": 2})
     assert 4 < max(slept) <= 5
-    net._gates["127.0.0.1"].pause("127.0.0.1", 300)
+    net._gate("127.0.0.1").pause(300)
     net._gates.clear()
     with pytest.raises(AgentMapError, match="asked for a pause"):
         net.get(server.url, {"n": 3})
 
 
-def test_wikimedia_is_paced_by_whether_a_contact_is_given(monkeypatch):
-    assert net._pace("commons.wikimedia.org") == 6.5
+def test_bursts_within_an_allowance(serve, slept, monkeypatch):
+    server = serve(reply)
+    monkeypatch.setitem(net.ALLOWANCES, "127.0.0.1", net.Allowance("burst", 3, 60))
+    for n in range(3):
+        net.get(server.url, {"n": n})
+    assert max(slept) < 0.1
+    for _ in range(2):  # a refused turn is not used up
+        with pytest.raises(AgentMapError, match=r"allows only so many requests, (59|60) s"):
+            net.get(server.url, {"n": 3}, patience_s=5)
+    net.get(server.url, {"n": 3})
+    assert 58 < max(slept) <= 60
+
+
+def test_wikimedia_counts_as_one_service(monkeypatch):
+    names = [net._gate(h) for h in ("commons.wikimedia.org", "www.wikidata.org", "fr.wikipedia.org")]
+    assert len(set(map(id, names))) == 1 and (names[0].allowance.count, names[0].open) == (10, 3)
+    assert net._gate("upload.wikimedia.org") is net._gate("thumb.wikimedia.org") is not names[0]
+    assert net._allowance("notwikimedia.org") is None
     monkeypatch.setenv("AGENTMAP_CONTACT", "https://example.org/contact")
-    assert net._pace("commons.wikimedia.org") == 0.4 and "example.org" in net.user_agent()
+    assert net._gate("commons.wikimedia.org").allowance.count == 200 and "example.org" in net.user_agent()
 
 
-def test_a_part_file_that_is_renamed_away_between_opening_and_checking(tmp_path, monkeypatch):
-    part, lock, rounds = tmp_path / ".a.part", net._lock, []
+def test_an_error_inside_a_200_is_not_cached(serve):
+    bodies = [b'{"error": "busy"}', b"<html>", b'{"ok": 1}']
+    server = serve(lambda h: reply(h, body=bodies.pop(0)))
 
-    def slow_lock(f):
-        lock(f)
-        rounds.append(f)
-        if len(rounds) == 1:  # the previous holder finished: its rename took our file with it
-            part.rename(tmp_path / "a")
+    def check(answer):
+        if "error" in answer:
+            raise AgentMapError(answer["error"])
 
-    monkeypatch.setattr(net, "_lock", slow_lock)
-    with net._open_locked(part) as f:
-        f.write(b"x")
-    assert len(rounds) == 2 and part.read_bytes() == b"x"
+    with pytest.raises(AgentMapError, match="busy"):
+        net.get_json(server.url, check=check)
+    with pytest.raises(AgentMapError, match="not answer with JSON"):
+        net.get_json(server.url, check=check)
+    assert net.get_json(server.url, check=check) == {"ok": 1} == net.get_json(server.url, check=check)
+    assert len(server.seen) == 3
+
+
+def test_nothing_is_fetched_after_the_time_of_a_call(serve):
+    def dribble(h):
+        h.send_response(200)
+        h.end_headers()
+        with contextlib.suppress(OSError):
+            for _ in range(100):
+                h.wfile.write(b"x")
+                h.wfile.flush()
+                time.sleep(0.05)
+
+    server, begin = serve(dribble), time.monotonic()
+    with within(0.4) as call:
+        with pytest.raises(AgentMapError):  # it arrives, but not in time
+            net.get(server.url)
+        with pytest.raises(AgentMapError, match="not reached in the time"):
+            net.get(server.url + "/second")
+    assert time.monotonic() - begin < 1.5 and len(server.seen) == 1 and call.ran_out

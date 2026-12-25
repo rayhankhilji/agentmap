@@ -57,6 +57,7 @@ class Material:
     cutout: bool = False  # the texture's alpha cuts holes
     two_sided: bool = False
     fact: Fact | None = None
+    pictures: tuple[str, ...] = ()  # keys of `Model.sources` whose pixels were copied into the textures
 
 
 @dataclass
@@ -137,6 +138,12 @@ class Model:
                 for k, p in n.geo.parts.items():
                     if not np.isfinite(p.v).all():
                         problems.append(f"{n.name}: {k} has corners that are not finite")
+        for k in sorted(used & set(self.materials)):
+            for s in self.materials[k].pictures:
+                if s not in self.sources:
+                    problems.append(
+                        f"material {k!r} holds pixels of {s!r}, which is not in the model's sources"
+                    )
         problems += [f"material {k!r} is used but not defined" for k in sorted(used - set(self.materials))]
         return list(dict.fromkeys(problems))
 
@@ -160,6 +167,25 @@ class Model:
             "evidence": evidence,
             "materials": sorted(self.materials),
         }
+
+    def copied_pictures(self) -> list[dict]:
+        """Every picture whose pixels are in this model, with its terms and the materials and parts that show it."""
+        where: dict[str, tuple[set, set]] = {}
+        for node, _, _ in self.root.walk():
+            for m in node.geo.parts if node.geo else ():
+                for key in self.materials[m].pictures if m in self.materials else ():
+                    where.setdefault(key, (set(), set()))
+                    where[key][0].add(m)
+                    where[key][1].add(node.name)
+        out = []
+        for key, (materials, parts) in sorted(where.items()):
+            p = self.sources[key]
+            out.append({
+                "picture": key, "source": p.source, "source_id": p.source_id, "url": p.url,
+                "license": p.license.id, "license_url": p.license.url, "attribution": p.license.attribution,
+                "share_alike": p.license.share_alike, "materials": sorted(materials), "parts": sorted(parts),
+            })  # fmt: skip
+        return [{k: v for k, v in d.items() if v is not None} for d in out]
 
     def with_materials(self, **changes) -> Model:
         """A copy with some fields of materials changed: `with_materials(stone={"roughness": 0.6})`."""

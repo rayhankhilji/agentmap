@@ -8,6 +8,8 @@ import os
 import tempfile
 import threading
 import time
+from collections.abc import Sequence
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
@@ -23,6 +25,8 @@ class Net:
     """`max_age` is in seconds; None keeps a response for good, which is right for pictures."""
 
     def __init__(self, root: Path | None = None, transport: httpx.BaseTransport | None = None):
+        self.live = transport is None
+        self.no_share_alike = False  # what the request at hand accepts; see `api.index`
         self.root = root or http.cache_dir() / "street"
         self._client = httpx.Client(transport=transport) if transport else http.client()
         self._locks: dict[str, threading.Lock] = {}
@@ -54,6 +58,13 @@ class Net:
                 f.write(data)
             os.replace(tmp, path)
             return path
+
+    def files(self, urls: Sequence[str], **kw: Any) -> list[Path]:
+        """Several at once; most of the time of a small request is waiting."""
+        if len(urls) < 2:
+            return [self.file(u, **kw) for u in urls]
+        with ThreadPoolExecutor(min(len(urls), 6)) as pool:
+            return list(pool.map(lambda u: self.file(u, **kw), urls))
 
     def json(self, url: str, **kw: Any) -> Any:
         kw.setdefault("max_age", WEEK)

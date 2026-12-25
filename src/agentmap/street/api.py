@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import math
 import re
 import unicodedata
@@ -26,15 +27,21 @@ from agentmap.core import (
     distance,
 )
 
-from . import plan
-from .models import Angles, Coverage, Drive, Look, OtherDate, Side, SourceCoverage, Walk, Way
+from . import agreement, car, motion, plan, seen
+from .models import Angles, Coverage, Drive, Look, OtherDate, Side, SourceCoverage, Views, Walk, Way
 from .net import Net
 from .place import Facade, Place, load
 from .sheet import contact_sheet
 from .shots import KIND, Shot, source_file, take
 from .sources import all_sources
 from .sources.base import Area, Found
+from .sources.kartaview import KartaView
+from .sources.mapillary import NO_TOKEN
 
+# Half a minute for a neighbourhood each: Amsterdam's register answers slowly, and KartaView's drives have to be
+# read one by one.
+SLOW = ("amsterdam", "kartaview")
+PLENTY = 200  # pictures; with as many around a place, what a slow or closed source would add matters little
 Progress = Callable[[int, int, str], None]
 
 
@@ -49,11 +56,26 @@ def index(
     since: date | None = None,
     until: date | None = None,
     sources: Sequence[str] | None = None,
+    quick: bool = False,
+    near_m: float | None = None,
     client: Net | None = None,
 ) -> list[Found]:
-    """Every picture each source lists around a point, unfetched. A source that fails says so in `problem`."""
+    """Every picture each source lists around a point, unfetched. A source that fails says so in `problem`.
+
+    `quick` asks sources that need many requests only if the others have little,
+    or with `near_m`, only if they have nothing that close.
+    """
+    client = client or net()
+    if quick and not sources:
+        known = all_sources(client)
+        fast = [s.name for s in known if s.name not in SLOW]
+        found = index(center, radius_m, since=since, until=until, sources=fast, client=client)
+        views = [v for f in found for v in f.views]
+        if len(views) >= PLENTY or (near_m and _by_distance(views, center, near_m)):
+            return found
+        return found + index(center, radius_m, since=since, until=until, sources=list(SLOW), client=client)
     area = Area(center=center, radius_m=radius_m)
-    chosen = [s for s in all_sources(client or net()) if not sources or s.name in sources]
+    chosen = [s for s in all_sources(client) if not sources or s.name in sources]
 
     def ask(source) -> Found:
         try:
@@ -67,23 +89,69 @@ def index(
                 return bool(t) and (not since or t.date() >= since) and (not until or t.date() <= until)
 
             found.views = [v for v in found.views if fits(v)]
+        if client.no_share_alike:
+            free = [v for v in found.views if _attribution_only(v)]
+            found.left_out, found.views = len(found.views) - len(free), free
         return found
 
     with ThreadPoolExecutor(max(len(chosen), 1)) as pool:
         return list(pool.map(ask, chosen))
 
 
+def _attribution_only(v: View) -> bool:
+    """Neither share-alike nor of unknown terms."""
+    licence = v.provenance.license
+    return not licence.share_alike and bool(licence.commercial) and bool(licence.derivatives)
+
+
+def _around(
+    client: Net,
+    center: LatLon,
+    radius_m: float,
+    since: date | None,
+    until: date | None,
+    quick: bool = True,
+    near_m: float | None = None,
+) -> tuple[list[Found], Place]:
+    """The listed pictures and the walls and streets, asked for at the same time."""
+    with ThreadPoolExecutor(1) as pool:
+        place = pool.submit(load, client, Area(center=center, radius_m=radius_m))
+        found = index(center, radius_m, since=since, until=until, quick=quick, near_m=near_m, client=client)
+        if sum(v.camera.heading is not None for f in found for v in f.views) < PLENTY:
+            for f in found:
+                if f.source == KartaView.name:
+                    f.views = motion.aim(client, f.views, KartaView(client).hfov)
+        return found, place.result()
+
+
 def _source_gaps(found: list[Found], where: LatLon) -> list[Gap]:
-    return [Gap(what=f"pictures from {f.source}", why=f.problem, where=where) for f in found if f.problem]
+    """Sources that failed or were cut short. One that needs a token is mentioned where the others have little."""
+    plenty = sum(len(f.views) for f in found) >= PLENTY
+    left = {f.source: f.left_out for f in found if f.left_out}
+    out = []
+    if left:
+        listed = ", ".join(f"{n} from {source}" for source, n in left.items())
+        why = "share-alike or unknown licence, which this request does not accept"
+        out.append(Gap(what=f"pictures left out: {listed}", why=why, where=where))
+    return out + [
+        Gap(what=f"pictures from {f.source}", why=f.problem, where=where)
+        for f in found
+        if f.problem and not (plenty and f.problem == NO_TOKEN)
+    ]
 
 
 def coverage(
-    center: LatLon, radius_m: float = 250, *, since: date | None = None, until: date | None = None
+    center: LatLon,
+    radius_m: float = 250,
+    *,
+    since: date | None = None,
+    until: date | None = None,
+    no_share_alike: bool = False,
 ) -> Coverage:
     """What exists around a point, by source, day and camera, and which streets have nothing."""
     client = net()
-    found = index(center, radius_m, since=since, until=until, client=client)
-    place = load(client, Area(center=center, radius_m=radius_m))
+    client.no_share_alike = no_share_alike
+    found, place = _around(client, center, radius_m, since, until, quick=False)
     views = [v for f in found for v in f.views]
     vp = plan.Viewpoints(views, place)
     gaps = _source_gaps(found, center) + place.gaps
@@ -185,12 +253,48 @@ def _detailed(client: Net, shots: list[Shot]) -> tuple[list[Shot], list[str]]:
                 full |= {v.id: v for v in source.detail(mine)}
             except AgentMapError as e:
                 problems.append(f"{source.name}: {e}")
+    if client.no_share_alike:  # the index can be a week old, the full record is the present state
+        full = {k: v for k, v in full.items() if _attribution_only(v)}
     return [replace(s, source=full[s.source.id]) for s in shots if s.source.id in full], problems
+
+
+def _without_car(client: Net, shots: list[Shot], listed: Sequence[View]) -> list[Shot]:
+    """Tilt views out of panoramas up until the camera car is gone, and say for flat pictures which part is free."""
+    drives: dict[str, list[View]] = {}
+    for v in listed:
+        drives.setdefault(v.extra.get("sequence") or v.id, []).append(v)
+    counts = Counter(s.source.extra.get("sequence") for s in shots)
+    named = {s.name: s for s in all_sources(client)}
+    outlines = {}
+    for key, _ in counts.most_common(4):
+        if drive := drives.get(key):
+            detail = named[drive[0].provenance.source].detail
+            outlines[key] = car.of_drive(client, drive, detail)
+    out = []
+    for s in shots:
+        found, camera = outlines.get(s.source.extra.get("sequence")), s.source.camera
+        if found is None:
+            out.append(s)
+        elif s.heading is None:
+            left, top, right, bottom = found.usable()
+            facts = {"usable": [left, top, right, bottom]} if (right - left) * (bottom - top) < 0.99 else {}
+            out.append(replace(s, facts=s.facts | facts))
+        else:
+            middle = (s.heading - camera.heading) / 360 + 0.5
+            half = (s.hfov / 2 + 6) / 360
+            highest = 90 - 180 * found.highest(middle - half, middle + half)
+            down = math.degrees(math.atan(math.tan(math.radians(s.hfov) / 2) * s.height / s.width))
+            tilt = math.ceil(min(highest + 1 - (s.pitch - down), 25))
+            if tilt > 0:
+                facts = {"camera_car": f"tilted up {tilt} degrees to leave it out"}
+                s = replace(s, pitch=round(s.pitch + tilt, 2), facts=s.facts | facts)
+            out.append(s)
+    return out
 
 
 def slug(text: str) -> str:
     plain = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode().lower()
-    return re.sub(r"[^a-z0-9]+", "-", plain).strip("-") or "place"
+    return re.sub(r"[^a-z0-9]+", "-", plain).strip("-")
 
 
 def _at(p: LatLon) -> str:
@@ -208,9 +312,10 @@ def _failed(problems: list[str], where: LatLon) -> list[Gap]:
 
 
 def walk(
-    start: LatLon,
+    start: LatLon | str,
     *,
-    to: LatLon | None = None,
+    begin: str | None = None,
+    to: LatLon | str | None = None,
     street: str | None = None,
     length_m: float = 120,
     every_m: float = 5,
@@ -218,33 +323,58 @@ def walk(
     limit: int = 1000,
     since: date | None = None,
     until: date | None = None,
+    no_share_alike: bool = False,
     ws: Workspace | None = None,
     progress: Progress = lambda *_: None,
 ) -> Walk:
-    """Move from `start` to a point, or along a street centred on it, and look the given ways at every step."""
+    """Move from `start` to a point, or along a street centred on it, and look the given ways at every step.
+
+    `start` can be the name of a street ("Rue de l'Arbre Sec, Paris"); `begin` and `to` can be streets that cross
+    it. Names may differ from the mapped ones in accents, hyphens and abbreviations.
+    """
     ws, client = ws or Workspace(), net()
-    if to:
+    client.no_share_alike = no_share_alike
+    given = str(start).split(",")[0] if isinstance(start, str) and _coordinates(start) is None else None
+    if isinstance(start, str):
+        start = locate(start)[0]
+    ends = [_coordinates(e) if isinstance(e, str) else e for e in (begin, to)]
+    names = [e if isinstance(e, str) and p is None else None for e, p in zip((begin, to), ends, strict=True)]
+    to = ends[1]
+    along = bool(street or begin or names[1])  # a street to follow, rather than any way between two points
+    if to and not along:
         span = distance(start, to)
         if span > 1500:
             raise AgentMapError(f"{span:.0f} m is too far for one walk; the limit is 1500 m")
         center = LatLon(lat=(start.lat + to.lat) / 2, lon=(start.lon + to.lon) / 2)
         radius = span / 2 + 80
     else:
-        center, radius = start, length_m + 60
-    found = index(center, min(radius, 2000), since=since, until=until, client=client)
-    place = load(client, Area(center=center, radius_m=min(radius, 2000)))
+        center, radius = start, max(length_m, 600 if begin or to or names[1] else 0) + 60
+    found, place = _around(client, center, min(radius, 2000), since, until)
     vp = plan.Viewpoints([v for f in found for v in f.views], place)
     gaps = _source_gaps(found, center) + place.gaps
     tried = [f.source for f in found if not f.problem]
 
     origin = place.xy(start)
     line = None
-    if to:
+    if to and not along:
         line = plan.route(vp, place, origin, place.xy(to)) if len(vp) else None
     else:
-        street = street or place.street_at(origin, 40)
+        street = place.named(street) or street if street else None
+        street = street or (given and place.named(given)) or place.street_at(origin, 40)
         if street:
-            line = plan.cut(place.street(street, origin), origin, length_m)
+            line = place.street(street, origin)
+            points = [
+                place.xy(p) if p else _meets(place, line, street, n) if n else None
+                for p, n in zip(ends, names, strict=True)
+            ]
+            if points[0] is not None and points[1] is not None:
+                line = plan.between(line, *points)
+            elif points[0] is not None or points[1] is not None:
+                line = plan.between(line, *(origin if p is None else p for p in points))
+            else:
+                line = plan.cut(line, origin, length_m)
+            if _length(line) > 1500:
+                raise AgentMapError(f"{_length(line):.0f} m is too far for one walk; the limit is 1500 m")
     if line is None or not len(vp):
         gaps.append(
             Gap(
@@ -263,11 +393,29 @@ def walk(
         why = f"the limit is {limit}; the way has {len(shots)}"
         gaps.append(Gap(what=f"{len(shots) - limit} views at the end of the way", why=why, where=start))
         shots = shots[:limit]
+    under = {v.id: b for v, b in zip(vp.views, vp.below, strict=True) if b}
+    shots = [replace(s, facts=s.facts | {"below_street": under.get(s.source.id)}) for s in shots]
+    shots = _without_car(client, shots, vp.views)
     shots, lost = _detailed(client, shots)
-    name = f"walk_{slug(street) if street else _at(start)}"
+    # Another walk along the same street gets its own folder, so its numbers mean its own steps.
+    options = repr(
+        (
+            _at(start),
+            begin,
+            to and _at(to),
+            names,
+            length_m,
+            every_m,
+            tuple(look),
+            since,
+            until,
+            no_share_alike,
+        )
+    )
+    name = f"walk_{slug(street or '') or _at(start)}_{hashlib.sha256(options.encode()).hexdigest()[:4]}"
     views, problems = take(client, ws, shots, name, progress)
     length = float(np.linalg.norm(np.diff(line, axis=0), axis=1).sum())
-    end = place.xy(to) if to else None
+    end = place.xy(to) if to and not along else None
     if end is not None and (short := float(np.linalg.norm(line[-1] - end))) > 20:
         gaps.append(
             Gap(
@@ -277,15 +425,21 @@ def walk(
                 tried=tried,
             )
         )
-    for a, b in holes:
+    for sides, a, b in holes:
         where = place.world(plan.resample(line, 1.0)[min(int((a + b) / 2), int(length))])
         gaps.append(
-            Gap(what=f"views from {a:.0f} m to {b:.0f} m", why="no picture near", where=where, tried=tried)
+            Gap(
+                what=f"views {sides} from {a:.0f} m to {b:.0f} m",
+                why="no picture near that looks this way",
+                where=where,
+                tried=tried,
+            )
         )
     labels = [
-        (v.path, f"{i}  {v.extra['at_m']:.0f} m {v.extra['side']}  {_month(v)}") for i, v in enumerate(views)
+        (v.path, f"{i}  {v.extra['at_m']:.0f} m {v.extra['side']}  {_month(v)}{_under(v)}")
+        for i, v in enumerate(views)
     ]
-    title = f"{street or 'Walk'}   {length:.0f} m, {len(views)} views"
+    title = f"{street if street and slug(street) else 'Walk'}   {length:.0f} m, {len(views)} views"
     pairs = len(look) if len(look) > 1 else None
     columns = None if not pairs else max(pairs, round(8 / pairs) * pairs)
     sheets = contact_sheet(ws, labels, name, title, columns=columns) if views else []
@@ -296,9 +450,33 @@ def walk(
         licenses=_licenses(views),
         gaps=gaps + _failed(lost + problems, start),
         views=views,
+        street=street,
         length_m=round(length, 1),
         route=[place.world(p) for p in plan.resample(line, max(every_m, 5))],
     )
+
+
+def _length(line: np.ndarray) -> float:
+    return float(np.linalg.norm(np.diff(line, axis=0), axis=1).sum())
+
+
+def _meets(place: Place, line: np.ndarray, street: str, name: str) -> np.ndarray:
+    """Where a street meets another one, or passes a landmark."""
+    other = place.named(name.split(",")[0])
+    if other:
+        point = place.crossing(line, other)
+        if point is None:
+            raise AgentMapError(f"{street} does not meet {other} within 600 m of the place given")
+        return point
+    try:
+        return place.xy(locate(name)[0])
+    except AgentMapError:
+        place.street(name, np.zeros(2))  # its message names the streets that are similar
+        raise
+
+
+def _under(v: View) -> str:
+    return "  below street" if v.extra.get("below_street") else ""
 
 
 def _month(v: View) -> str:
@@ -315,8 +493,10 @@ def angles(
     rectified: int = 3,
     since: date | None = None,
     until: date | None = None,
+    no_share_alike: bool = False,
     ws: Workspace | None = None,
     progress: Progress = lambda *_: None,
+    _side: tuple[LatLon, LatLon, float | None] | None = None,  # left end, right end, height
 ) -> Angles:
     """Every useful view of the facade nearest to a point: all directions, distances and dates.
 
@@ -324,8 +504,8 @@ def angles(
     the sides of a building apart.
     """
     ws, client = ws or Workspace(), net()
-    found = index(target, reach_m + 40, since=since, until=until, client=client)
-    place = load(client, Area(center=target, radius_m=reach_m + 40))
+    client.no_share_alike = no_share_alike
+    found, place = _around(client, target, reach_m + 40, since, until, quick=False)
     vp = plan.Viewpoints([v for f in found for v in f.views], place)
     gaps = _source_gaps(found, target) + place.gaps
     tried = [f.source for f in found if not f.problem]
@@ -335,7 +515,10 @@ def angles(
 
     xy = place.xy(target)
     eyes = vp.xy[vp.outside]
-    facade = place.facade(xy, eyes, toward)
+    if _side:
+        facade = Facade(place.xy(_side[0]), place.xy(_side[1]), _side[2])
+    else:
+        facade = place.facade(xy, eyes, toward)
     if facade is None:
         # Nothing mapped: look at the point itself, as a wall 12 m wide that faces the viewer.
         eye = vp.xy[int(np.argmin(np.linalg.norm(vp.xy - xy, axis=1)))]
@@ -345,28 +528,48 @@ def angles(
         gaps.append(Gap(what="the outline of the target", why="no building is mapped here", where=target))
         rectified = 0
 
-    seen = plan.sights(vp, place, facade, reach_m)
-    chosen = plan.spread(vp, seen, limit)
-    shots = [plan.facade_shot(vp, facade, s, f"{i:03d}") for i, s in enumerate(chosen)]
-    flat = _best_square(vp, seen, rectified)
+    sights = plan.sights(vp, place, facade, reach_m)
+    pool = plan.spread(vp, sights, min(round(limit * 2.2), 130))
+    progress(0, limit, "checking which pictures are blocked")
+    clear, lost = _clear(client, vp, facade, pool)
+    # Pictures that turned out to be blocked only fill up what is left, at most a quarter.
+    good = [s for s in pool if clear.get(s.index) is not False]
+    blocked = [s for s in pool if clear.get(s.index) is False]
+    chosen = good[:limit] + blocked[: min(limit - len(good[:limit]), max(1, limit // 4))]
+    shots = []
+    for i, s in enumerate(chosen):
+        shot = plan.facade_shot(vp, facade, s, f"{i:03d}")
+        if s.index in clear:
+            shot = replace(shot, facts=shot.facts | {"clear": clear[s.index]})
+        shots.append(shot)
+    flat = _best_square(vp, [s for s in good if clear.get(s.index)] or good, rectified)
     shots += [plan.square_on(vp, facade, s, f"rectified-{i}") for i, s in enumerate(flat)]
-    shots, lost = _detailed(client, shots)
-    name = f"facade_{_at(target)}"
+    shots, gone = _detailed(client, shots)
+    lost += gone
+    name = f"facade_{_at(target)}" + (f"_{facade.facing:03.0f}" if _side else "")
     views, problems = take(client, ws, shots, name, progress)
     square = [v for v in views if v.extra.get("rectified")]
-    views = sorted((v for v in views if not v.extra.get("rectified")), key=lambda v: -usefulness(v))
-    if not seen:
+    progress(len(shots), len(shots), "looking for vehicles and trees in front")
+    views = _with_kinds(ws, [v for v in views if not v.extra.get("rectified")])
+    views.sort(key=usefulness, reverse=True)
+    if not sights:
         why = f"{len(vp)} pictures are near, none has a clear line to it"
         gaps.append(Gap(what="views of this facade", why=why, where=target, tried=tried))
+    elif rectified and not square:
+        why = "no panorama sees enough of it at once"
+        gaps.append(Gap(what="a rectified view of this facade", why=why, where=target, tried=tried))
     labels = [
         (
             v.path,
-            f"{i}  {v.extra['distance_m']:.0f} m {v.extra['off_square_deg']:+d}°  {_month(v)}",
+            f"{i}  {v.extra['distance_m']:.0f} m {v.extra['off_square_deg']:+d}°  {_month(v)}" + _in_front(v),
         )
         for i, v in enumerate(views)
     ]
-    labels += [(v.path, f"rectified {i}  {_month(v)}") for i, v in enumerate(square)]
-    title = f"Facade {facade.width:.0f} m wide   {len(views)} of {len(seen)} views, most useful first"
+    labels += [
+        (v.path, f"rectified {i}  {_month(v)}  {v.extra['metres_per_pixel'] * 1000:.0f} mm/px on the wall")
+        for i, v in enumerate(square)
+    ]
+    title = f"Facade {facade.width:.0f} m wide, seen facing {facade.facing:.0f}°   {len(views)} of {len(sights)} views, most useful first"
     return Angles(
         count=len(views),
         preview=contact_sheet(ws, labels, name, title) if labels else [],
@@ -374,11 +577,107 @@ def angles(
         licenses=_licenses(views + square),
         gaps=gaps + _failed(lost + problems, target),
         views=views,
-        seen_by=len(seen),
+        seen_by=len(sights),
+        blocked=len(blocked),
         facade=[place.world(facade.left), place.world(facade.right)],
         facade_width_m=round(facade.width, 1),
         rectified=square,
     )
+
+
+def _in_front(v: View) -> str:
+    shows = v.extra.get("shows") or {}
+    most = max(("vehicle", "tree"), key=lambda k: shows.get(k, 0))
+    if shows.get(most, 0) >= 0.25:
+        return f"  {most} {shows[most]:.0%}"
+    return "  blocked?" if v.extra.get("clear") is False else ""
+
+
+def around(
+    target: LatLon,
+    *,
+    reach_m: float = 60,
+    limit: int = 80,
+    rectified: int = 1,
+    since: date | None = None,
+    until: date | None = None,
+    no_share_alike: bool = False,
+    ws: Workspace | None = None,
+    progress: Progress = lambda *_: None,
+) -> Views:
+    """Every side of the building at a point, one after the other, and a gap for each side without a picture."""
+    ws, client = ws or Workspace(), net()
+    client.no_share_alike = no_share_alike
+    reach = reach_m + 100  # the far side of a large building is that much further away
+    found, place = _around(client, target, reach, since, until, quick=False)
+    vp = plan.Viewpoints([v for f in found for v in f.views], place)
+    gaps = _source_gaps(found, target) + place.gaps
+    tried = [f.source for f in found if not f.problem]
+    sides = place.sides(place.xy(target))
+    if not sides:
+        gaps.append(Gap(what="the outline of the building", why="none is mapped here", where=target))
+        return Views(count=0, gaps=gaps)
+
+    def missing(side: Facade, why: str) -> Gap:
+        what = f"the side one sees facing {side.facing:.0f}°, {side.width:.0f} m wide"
+        return Gap(what=what, why=why, where=place.world(side.middle), tried=tried)
+
+    visible = []
+    for side in sides:
+        if len(vp) and plan.sights(vp, place, side, reach_m):
+            visible.append(side)
+        elif sum(place.building_at(side.at(t) + side.outward * 1.5) is not None for t in (0.2, 0.5, 0.8)) > 1:
+            gaps.append(missing(side, "another building stands against it"))
+        else:
+            gaps.append(missing(side, f"no picture within {reach_m:.0f} m has a clear line to it"))
+    views, sheets, flats = [], [], []
+    each = max(4, limit // max(len(visible), 1))
+    for n, side in enumerate(visible):
+        r = angles(
+            place.world(side.middle),
+            reach_m=reach_m,
+            limit=each,
+            rectified=rectified,
+            since=since,
+            until=until,
+            no_share_alike=no_share_alike,
+            ws=ws,
+            progress=lambda done, all, what, n=n: progress(
+                n * 100 + min(done * 100 // max(all, 1), 100), len(visible) * 100, what
+            ),
+            _side=(place.world(side.left), place.world(side.right), side.height),
+        )
+        facts = {"side_facing": round(side.facing)}
+        views += [v.model_copy(update={"extra": v.extra | facts}) for v in r.views]
+        flats += [v.model_copy(update={"extra": v.extra | facts}) for v in r.rectified]
+        sheets += r.preview
+        gaps += [g for g in r.gaps if g not in gaps]
+    return Views(
+        count=len(views) + len(flats),
+        preview=sheets,
+        folder="files/street",
+        licenses=_licenses(views + flats),
+        gaps=gaps,
+        views=views + flats,
+    )
+
+
+def _clear(
+    client: Net, vp: plan.Viewpoints, facade: Facade, pool: list[plan.Sight]
+) -> tuple[dict[int, bool], list[str]]:
+    """Which candidates show the facade itself, by comparing them with each other. Undecided ones are absent."""
+    known = [s for s in pool if vp.views[s.index].camera.hfov]
+    scale = plan.survey_scale(facade)
+    walls = [plan.square_on(vp, facade, s, str(s.index), scale) for s in known]
+    walls, lost = _detailed(client, walls)
+    if len(walls) < 5:
+        return {}, lost
+    share = agreement.alike(agreement.thumbnails(client, walls))
+    distances = np.array([w.facts["distance_m"] for w in walls])
+    result = agreement.confirmed(share, distances)
+    if result is None:
+        return {}, lost
+    return {int(w.name): bool(ok) for w, ok in zip(walls, result, strict=True)}, lost
 
 
 def _best_square(vp: plan.Viewpoints, seen: list[plan.Sight], count: int) -> list[plan.Sight]:
@@ -396,19 +695,98 @@ def _best_square(vp: plan.Viewpoints, seen: list[plan.Sight], count: int) -> lis
     return out
 
 
+def _with_kinds(ws: Workspace, views: list[View]) -> list[View]:
+    """The views with `shows`, the shares of the picture that are wall, vehicle and tree, if a model is there."""
+    if not seen.available():
+        return views
+    new = [v for v in views if "shows" not in v.extra]
+    try:
+        found = seen.shares([ws.path(v.path) for v in new])
+    except AgentMapError:  # the model could not be fetched; the order is then by geometry alone
+        return views
+    done = {
+        v.id: v.model_copy(update={"extra": v.extra | {"shows": f}}) for v, f in zip(new, found, strict=True)
+    }
+    ws.put(KIND, *done.values())
+    return [done.get(v.id, v) for v in views]
+
+
 def usefulness(view: View) -> float:
     """How much a picture tells about its target: geometry times what the pixels turned out to be."""
     x, q = view.extra, view.extra["quality"]
+    shows = x.get("shows")
+    before = shows["vehicle"] + shows["tree"] if shows else 0
     detail = min(1.0, math.log2(1 + x.get("px_per_m", 40) / 10) / 4)
     square = 0.55 + 0.45 * math.cos(math.radians(x.get("off_square_deg", 0)))
     light = 1 - min(abs(q["brightness"] - 0.48) * 1.2, 0.6)
     return (
         x.get("visible", 1) ** 1.5
+        * (0.5 if shows is None else 0.05 + min(1.0, 1.5 * shows["wall"]) * (1 - before) ** 2)
         * detail
         * square
         * light
         * (0.4 + q["sharpness"])
         * (1 - 0.8 * q["foliage"])
+    )
+
+
+def nearby(
+    center: LatLon,
+    radius_m: float = 200,
+    *,
+    limit: int = 200,
+    since: date | None = None,
+    until: date | None = None,
+    no_share_alike: bool = False,
+    ws: Workspace | None = None,
+    progress: Progress = lambda *_: None,
+) -> Views:
+    """Every picture around a point as it was taken, nearest first, whether or not its direction is known.
+
+    Where imagery is dense this is mostly repetition; where it is sparse it is all there is.
+    """
+    ws, client = ws or Workspace(), net()
+    client.no_share_alike = no_share_alike
+    found, place = _around(client, center, radius_m, since, until)
+    near = _by_distance([v for f in found for v in f.views], center, radius_m)
+    tried = [f.source for f in found if not f.problem]
+    gaps = _source_gaps(found, center)
+    if not near:
+        gaps.append(
+            Gap(what=f"pictures within {radius_m:.0f} m", why="none is listed", where=center, tried=tried)
+        )
+        return Views(count=0, gaps=gaps)
+    if len(near) > limit:
+        gaps.append(Gap(what=f"{len(near) - limit} pictures further out", why=f"the limit is {limit}"))
+    under = place.below_street(np.array([place.xy(v.camera.position) for v in near[:limit]]))
+    shots = [
+        Shot(
+            v,
+            f"{i:03d}",
+            facts={"distance_m": round(distance(center, v.camera.position), 1), "below_street": b},
+        )
+        for i, (v, b) in enumerate(zip(near, under, strict=False))
+    ]
+    shots = _without_car(client, shots, near)
+    asked = len(shots)
+    shots, lost = _detailed(client, shots)
+    if len(shots) < asked:
+        gaps.append(
+            Gap(what=f"{asked - len(shots)} listed pictures", why="their files are gone", where=center)
+        )
+    name = f"nearby_{_at(center)}"
+    views, problems = take(client, ws, shots, name, progress)
+    labels = [
+        (v.path, f"{i}  {v.extra['distance_m']:.0f} m  {_month(v)}{_under(v)}") for i, v in enumerate(views)
+    ]
+    title = f"{len(views)} pictures within {radius_m:.0f} m, nearest first"
+    return Views(
+        count=len(views),
+        preview=contact_sheet(ws, labels, name, title) if views else [],
+        folder=f"files/street/{name}",
+        licenses=_licenses(views),
+        gaps=gaps + _failed(lost + problems, center),
+        views=views,
     )
 
 
@@ -438,15 +816,23 @@ def fetch(views: Sequence[View], *, width: int | None = None, ws: Workspace | No
 # --- standing somewhere and looking ---------------------------------------------------------------------
 
 
-def locate(place: str) -> tuple[LatLon, str | None]:
-    """A place as coordinates, plus the id of the source picture if the place is a view."""
-    text = place.strip()
+def _coordinates(text: str) -> LatLon | None:
     parts = text.split(",")
     if len(parts) == 2:
         try:
-            return LatLon(lat=float(parts[0]), lon=float(parts[1])), None
+            return LatLon(lat=float(parts[0]), lon=float(parts[1]))
         except ValueError:
             pass
+    return None
+
+
+def locate(place: str) -> tuple[LatLon, str | None]:
+    """A place as coordinates, plus the id of the source picture if the place is a view."""
+    text = place.strip()
+    if point := _coordinates(text):
+        return point, None
+    if above := re.match(r"above:(-?[\d.]+)_(-?[\d.]+)_", text):  # come down where that picture was looking
+        return LatLon(lat=float(above[1]), lon=float(above[2])), None
     if re.match(r"(street:)?[a-z]+:[^\s:]+(:[0-9a-f]{10})?$", text):
         source, id = text.removeprefix("street:").split(":")[:2]
         for s in all_sources(net()):
@@ -477,35 +863,45 @@ def look(
     place: str | LatLon,
     *,
     heading: float | None = None,
-    pitch: float = 0,
+    pitch: float | None = None,
     hfov: float = 90,
     toward: str | LatLon | None = None,
     move_m: float = 0,
     since: date | None = None,
     until: date | None = None,
+    no_share_alike: bool = False,
     ws: Workspace | None = None,
+    _lost: frozenset[str] = frozenset(),
 ) -> Look:
-    """Stand at a place, or `move_m` further along the street in the heading direction, and look."""
+    """Stand at a place, or `move_m` further along the street in the heading direction, and look.
+
+    Without a `pitch` the view is level, or tilted up as far as it takes to leave the camera car out.
+    """
     ws, client = ws or Workspace(), net()
+    client.no_share_alike = no_share_alike
     where, picture = (place, None) if isinstance(place, LatLon) else locate(place)
-    aim = None
+    asked, aim = heading, None
     if toward is not None:
         aim = toward if isinstance(toward, LatLon) else locate(toward)[0]
     if heading is None and picture and str(place).startswith("street:"):
         heading = next((v.camera.heading for v in ws.all(KIND, View) if v.id == place), None)
 
     radius = 340.0  # as far as `ways` are followed, plus a little
-    found = index(where, radius, since=since, until=until, client=client)
+    found, ground = _around(client, where, radius, since, until, near_m=60)
+    for f in found:
+        f.views = [v for v in f.views if v.id not in _lost]
     if picture and all(v.id != picture for f in found for v in f.views):
         # The dates asked for exclude the picture one stands on; then its spot counts, not the picture.
         picture = None
-    ground = load(client, Area(center=where, radius_m=radius))
     vp = plan.Viewpoints([v for f in found for v in f.views], ground)
     gaps = _source_gaps(found, where) + ground.gaps
     tried = [f.source for f in found if not f.problem]
     here = ground.xy(where)
     away = np.linalg.norm(vp.xy - here, axis=1) if len(vp) else np.array([np.inf])
     if away.min() > 100:
+        near = _by_distance([v for f in found for v in f.views], where, 100)
+        if near:
+            return _unaimed(client, ws, ground, near, where, gaps)
         gaps.insert(0, _nothing_near(client, where, since, until, tried, float(away.min())))
         return Look(gaps=gaps)
 
@@ -522,7 +918,7 @@ def look(
         else:
             ways = plan.directions(vp, ground, i)
             heading = ways[0][0] if ways else float(vp.heading[i])
-    moved = None
+    moved = went = None
     if move_m:
         path = plan.follow(vp, ground, i, heading, move_m)
         steps = np.linalg.norm(np.diff(vp.xy[path], axis=0), axis=1)
@@ -533,23 +929,49 @@ def look(
             gaps.append(Gap(what=f"the way beyond {moved:.0f} m", why=why, where=end, tried=tried))
         if len(path) > 1:
             i = path[-1]
-            heading = float(plan.heading_of(vp.xy[i] - vp.xy[path[max(0, len(path) - 3)]]))
+            went = float(plan.heading_of(vp.xy[i] - vp.xy[path[0]])) % 360
+            if asked is None:
+                heading = float(plan.heading_of(vp.xy[i] - vp.xy[path[max(0, len(path) - 3)]]))
+            elif plan.turn(went, asked) > 25:
+                why = f"the pictures follow the street, which led to heading {went:.0f} from the start"
+                gaps.append(
+                    Gap(
+                        what=f"a way straight on at heading {asked:.0f}",
+                        why=why,
+                        where=ground.world(vp.xy[i]),
+                    )
+                )
+    visible = None
     if target is not None:
         heading = float(plan.heading_of(target - vp.xy[i]))
+        visible = bool(ground.clear(vp.xy[i], np.array([[*target, 6.0]]), slack=3.0)[0])
+        if not visible:
+            wall = ground.wall_ahead(vp.xy[i], heading)
+            why = (
+                f"a mapped building {wall[0]:.0f} m ahead stands between" if wall else "a building is between"
+            )
+            gaps.append(Gap(what="a clear view of the place to face", why=why, where=aim, tried=tried))
     heading %= 360
 
     view = vp.views[i]
     shot = Shot(view, "look", width=1400, height=1050)
     if vp.pano[i]:
-        shot = replace(shot, heading=round(heading, 2), pitch=pitch, hfov=hfov)
+        shot = replace(shot, heading=round(heading, 2), pitch=pitch or 0, hfov=hfov)
     elif plan.turn(vp.heading[i], heading) > 35:
         side = f"heading {vp.heading[i]:.0f}, not {heading:.0f}"
         gaps.append(
             Gap(what="the direction asked for", why=f"the only picture here looks at {side}", where=where)
         )
-    shots, lost = _detailed(client, [shot])
+    shots = [shot] if vp.pano[i] and pitch is not None else _without_car(client, [shot], vp.views)
+    shots, lost = _detailed(client, shots)
     views, problems = take(client, ws, shots, "look")
+    if not views and len(_lost) < 8:  # listed, but its file is gone: the next best one, then
+        again = {"heading": asked, "pitch": pitch, "hfov": hfov, "toward": toward, "move_m": move_m}
+        again |= {"since": since, "until": until, "ws": ws, "no_share_alike": no_share_alike}
+        return look(place, **again, _lost=_lost | {view.id})
     if not views:
+        why = f"{len(_lost) + 1} pictures are listed here, but their source no longer has the files"
+        gaps.insert(0, Gap(what="a street-level picture here", why=why, where=where, tried=tried))
         return Look(gaps=gaps + _failed(lost + problems, where))
     v = views[0]
     at = vp.xy[i]
@@ -568,7 +990,7 @@ def look(
         )
     if not ways:
         gaps.append(
-            Gap(what="a way on from here", why="no other picture within 16 m", where=where, tried=tried)
+            Gap(what="a way on from here", why="no other picture within 45 m", where=where, tried=tried)
         )
     others: dict[str, int] = {}
     for k in np.flatnonzero((np.linalg.norm(vp.xy - at, axis=1) < 6) & vp.outside):
@@ -585,12 +1007,18 @@ def look(
         lon=p.lon,
         position_error_m=v.camera.position_error_m,
         heading=round(v.camera.heading, 1),
+        heading_error_deg=view.extra.get("heading_error_deg"),
         pitch=v.camera.pitch,
         hfov=v.camera.hfov,
         street=ground.street_at(at),
         captured_at=v.provenance.captured_at,
         asked_distance_m=None if moved is not None else round(float(np.linalg.norm(at - here)), 1),
         moved_m=moved,
+        moved_heading=None if went is None else round(went),
+        target_visible=visible,
+        below_street=vp.below[i],
+        camera_car=v.extra.get("camera_car"),
+        usable=v.extra.get("usable"),
         wall_m=round(wall[0], 1) if wall else None,
         finest_hfov=round(2 * math.degrees(math.atan(700 / (native * 57.3)))) if native else None,
         ways=ways,
@@ -599,6 +1027,48 @@ def look(
         license=v.provenance.license.id,
         attribution=v.provenance.license.attribution,
         gaps=gaps + _failed(lost + problems, where),
+    )
+
+
+def _by_distance(views: list[View], where: LatLon, reach: float) -> list[View]:
+    near = [(distance(where, v.camera.position), v.id, v) for v in views if v.camera.position]
+    return [v for d, _, v in sorted(near, key=lambda t: t[:2]) if d <= reach]
+
+
+def _unaimed(
+    client: Net, ws: Workspace, ground: Place, near: list[View], where: LatLon, gaps: list[Gap]
+) -> Look:
+    """The nearest picture whose direction nobody recorded, as it is: it cannot be turned, but it can be seen."""
+    gaps.append(
+        Gap(
+            what="the direction of this picture",
+            why="its source recorded none, so it is shown as taken and may not show the place itself",
+            where=near[0].camera.position,
+        )
+    )
+    problems: list[str] = []
+    for v in near[:5]:
+        shots, lost = _detailed(client, [Shot(v, "look", width=1400)])
+        views, failed = take(client, ws, shots, "look")
+        problems += lost + failed
+        if views:
+            break
+    else:
+        return Look(gaps=gaps + _failed(problems or ["the listed files are gone"], where))
+    v, p = views[0], views[0].camera.position
+    return Look(
+        preview=v.path,
+        id=v.id,
+        lat=p.lat,
+        lon=p.lon,
+        position_error_m=v.camera.position_error_m,
+        street=ground.street_at(ground.xy(p)),
+        captured_at=v.provenance.captured_at,
+        asked_distance_m=round(distance(where, p), 1),
+        source=v.provenance.source,
+        license=v.provenance.license.id,
+        attribution=v.provenance.license.attribution,
+        gaps=gaps,
     )
 
 
@@ -617,6 +1087,8 @@ def _stand(
     order = np.argsort(cost)[:40]
     spot = np.array([[*here, 3.0]])
     for i in order:
+        if vp.below[i] and target is not None:
+            continue  # from an underpass one sees its walls
         if d[i] < 4 or ground.clear(vp.xy[i], spot, slack=2.0)[0]:
             return int(i)
     return int(order[0])
@@ -626,14 +1098,14 @@ def _nothing_near(
     client: Net, where: LatLon, since: date | None, until: date | None, tried: list[str], nearest: float
 ) -> Gap:
     if not math.isfinite(nearest):
-        wide = index(where, 2000, since=since, until=until, client=client)
+        wide = index(where, 1000, since=since, until=until, quick=True, client=client)
         views = [v for f in wide for v in f.views]
         if views:
             best = min(views, key=lambda v: distance(where, v.camera.position))
             nearest, spot = distance(where, best.camera.position), best.camera.position
             why = f"the nearest is {nearest:.0f} m away at {spot.lat:.5f},{spot.lon:.5f}"
         else:
-            why = "none is listed within 2 km either"
+            why = "none is listed within 1 km either"
     else:
         why = f"the nearest is {nearest:.0f} m away"
     return Gap(what="a street-level picture within 100 m", why=why, where=where, tried=tried)

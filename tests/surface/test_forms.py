@@ -1,16 +1,21 @@
 import json
+import os
 import subprocess
 import sys
+import threading
 from pathlib import Path
 
 import fake
+import httpx
 import pytest
 from PIL import Image
+from pydantic import BaseModel
 from starlette.testclient import TestClient
 
 import agentmap
-from agentmap.core import AgentMapError, Camera, LatLon, License, Provenance, View, Workspace
-from agentmap.surface import catalog, cli, pictures, present
+from agentmap.core import AgentMapError, Camera, Gap, LatLon, License, Provenance, Tool, View, Workspace
+from agentmap.core.deadline import check_time
+from agentmap.surface import catalog, cli, explore, pictures, present
 from agentmap.surface.http import app
 
 
@@ -50,6 +55,20 @@ def test_shell_parameters():
     assert full and catalog.validate(tool, given) == {
         "region": [0, 0, 0.5, 1], "paths": ["a.jpg", "b.jpg"], "views": [], "start": 2, "limit": 12,
     }  # fmt: skip
+
+
+def test_required_parameters_may_come_first_without_names():
+    tool = catalog.find("look")
+    assert cli._parse(tool, ["Al Hisn Fort, Sharjah", "--heading", "90"])[0]["place"] == "Al Hisn Fort, Sharjah"
+    assert cli._parse(tool, ["-33.857,151.215"])[0] == {"place": "-33.857,151.215"}
+    with pytest.raises(AgentMapError, match="unexpected 'Paris'"):
+        cli._parse(tool, ["Louvre", "Paris"])
+
+
+def test_a_silent_call_shows_that_it_is_running(capfd, monkeypatch):
+    monkeypatch.setattr(cli, "QUIET_S", 1)
+    code, out, err = shell(capfd, "slow", "--steps", "1", "--step_s", "2.5")
+    assert code == 0 and json.loads(out)["count"] == 1 and "still running, 1 s" in err
 
 
 def test_python(tmp_path):
@@ -109,6 +128,10 @@ def test_show(tmp_path):
     assert agentmap.show(paths=["files/street"], start=13).next_start is None
     cut = agentmap.show(paths=[str(tmp_path / "files/street/a/03.jpg")], region=[0, 0, 0.5, 1])
     assert Image.open(ws.path(cut.preview)).size == (1000, 1000)
+    assert agentmap.show(paths=[str(tmp_path / "files/street/**/*.jpg")]).count == 15
+    for outside in ("../*.jpg", str(tmp_path.parent / "*.jpg"), str(tmp_path.parent / "x.jpg")):
+        with pytest.raises(AgentMapError, match="outside the workspace"):
+            agentmap.show(paths=[outside])
     (tmp_path / "bad.jpg").write_text("no")
     with pytest.raises(AgentMapError, match="cannot be read"):
         agentmap.show(paths=["bad.jpg"])
@@ -146,3 +169,68 @@ def test_picture_records_are_brief_and_kept_whole(tmp_path):
     }  # fmt: skip
     whole = json.loads(Path(shown["_full"]).read_text())["views"][0]
     assert whole["provenance"]["license"]["attribution"] == "Someone"
+
+
+def test_the_journal_says_no_more_than_the_results(tmp_path, capfd):
+    ws = Workspace(tmp_path)
+    ws.write("street", "home.jpg", pictures.jpeg(Image.new("RGB", (40, 30))))
+    shell(capfd, "show", "--paths", "files/street/home.jpg", "--limit", "3")
+    shell(capfd, "long", "--kind", "b", "--names", "12 Secret Street", "b0")
+    shell(capfd, "show", "--paths", "12 Secret Street")
+    shell(capfd, "workspace")
+    text = (tmp_path / "records/calls.jsonl").read_text()
+    calls = [json.loads(line) for line in text.splitlines()]
+    assert [c["tool"] for c in calls] == ["show", "long", "show"] and "Secret" not in text
+    assert calls[0]["arguments"]["limit"] == 3 and (tmp_path / calls[0]["preview"][0]).is_file()
+    assert calls[1]["arguments"] == {"kind": "b", "names": ["b0"]}
+    assert calls[2]["failed"] and calls[2]["arguments"] == {}
+
+
+def test_explore_serves_the_workspace_and_only_locally(tmp_path):
+    ws = Workspace(tmp_path)
+    ws.write("street", "a.txt", b"x")
+    running = explore.server(ws, 0)
+    threading.Thread(target=running.serve_forever, daemon=True).start()
+    web = httpx.Client(base_url=f"http://127.0.0.1:{running.server_port}", trust_env=False)
+    assert "Explorer" in web.get("/explore/").text
+    assert web.get("/workspace/index.json").json()["files"][0]["path"].endswith("a.txt")
+    assert web.get("/explore/", headers={"Host": "evil.example"}).status_code == 403
+    running.shutdown()
+
+
+def test_any_script_can_be_printed_whatever_the_system_prefers(tmp_path):
+    code = "from agentmap.surface.cli import main; main(['show', '--views', 'قلعة.jpg'])"
+    env = {**os.environ, "PYTHONIOENCODING": "cp1252", "AGENTMAP_WORKSPACE": str(tmp_path)}
+    done = subprocess.run([sys.executable, "-c", code], capture_output=True, env=env)
+    assert done.returncode == 1 and "قلعة.jpg" in done.stderr.decode()
+
+
+def test_tools_fails_when_an_area_is_missing(monkeypatch, capsys):
+    from agentmap.core import broken
+    from agentmap.surface.cli import _tools
+
+    monkeypatch.setitem(broken, "finds", "ModuleNotFoundError: No module named 'fcntl'")
+    monkeypatch.setattr("agentmap.surface.catalog.tools", dict)
+    assert _tools([]) == 1 and "the finds tools could not be loaded" in capsys.readouterr().err
+
+
+def test_a_call_out_of_time_returns_what_it_has_and_says_how_to_go_on():
+    class Part(BaseModel):
+        count: int
+        gaps: list[Gap] = []
+
+    def ask(fail: bool = False) -> Part:
+        """Asks two sources; the second is out of reach."""
+        try:
+            check_time()
+        except AgentMapError as e:
+            if fail:
+                raise AgentMapError("x" * 5000 + f" {e}") from e
+        return Part(count=1)
+
+    tool = Tool("ask", "Asks.", ask, "surface", True, within_s=0)
+    part = catalog.run(tool, {})
+    assert part.count == 1 and "same call again continues" in part.gaps[0].why
+    with pytest.raises(AgentMapError, match="same call again continues") as e:
+        catalog.run(tool, {"fail": True})
+    assert len(str(e.value)) < 900 and str(e.value).endswith("in the time for one call")

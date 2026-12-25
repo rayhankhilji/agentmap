@@ -7,11 +7,12 @@ service asks for: no crawling of the search endpoint.
 
 from __future__ import annotations
 
+import threading
 from datetime import datetime
 from fractions import Fraction
 from typing import Any
 
-from agentmap.core import Camera, LatLon, Projection, Provenance, View
+from agentmap.core import AgentMapError, Camera, LatLon, Projection, Provenance, View
 
 from .. import mvt
 from ..net import WEEK, Net
@@ -35,20 +36,49 @@ class Panoramax:
     def __init__(self, net: Net):
         self.net = net
 
+    def _from_atlas(self, area: Area, wait: bool) -> Found | None:
+        """From Agent Map's own index, which reads the weekly export Panoramax offers for this purpose.
+
+        The first question about a region takes it some seconds. Unless told to wait, this one is then answered
+        by the live service while the index goes on loading for the next.
+        """
+        if not self.net.live:
+            return None
+        got: list = []
+
+        def ask() -> None:
+            try:
+                from agentmap import atlas
+
+                got.append(atlas.open().near(area.center.lat, area.center.lon, area.radius_m))
+            except (ImportError, AgentMapError):
+                pass
+
+        thread = threading.Thread(target=ask, daemon=True)
+        thread.start()
+        thread.join(None if wait else 0.8)
+        if not got:
+            return None
+        views = [v for v in got[0].views() if v.provenance.source == self.name]
+        return Found(source=self.name, views=views)
+
     def index(self, area: Area) -> Found:
+        """The live tiles do not name licences, so with a condition on those the index has to answer."""
+        if found := self._from_atlas(area, wait=self.net.no_share_alike):
+            return found
         w, s, e, n = area.bbox()
         x0, y0 = mvt.tile_of(n, w, ZOOM)
         x1, y1 = mvt.tile_of(s, e, ZOOM)
         views: dict[str, View] = {}
-        for x in range(x0, x1 + 1):
-            for y in range(y0, y1 + 1):
-                url = f"{API}/map/{ZOOM}/{x}/{y}.mvt"
-                data = self.net.file(url, max_age=WEEK, suffix=".mvt", missing_ok=True).read_bytes()
-                for f in mvt.decode(data, ZOOM, x, y, {"pictures"}, (w, s, e, n)):
-                    lon, lat = f.lines[0][0]
-                    if area.contains(lat, lon):
-                        view = self._from_tile(f.properties, LatLon(lat=lat, lon=lon))
-                        views[view.id] = view
+        tiles = [(x, y) for x in range(x0, x1 + 1) for y in range(y0, y1 + 1)]
+        urls = [f"{API}/map/{ZOOM}/{x}/{y}.mvt" for x, y in tiles]
+        files = self.net.files(urls, max_age=WEEK, suffix=".mvt", missing_ok=True)
+        for (x, y), file in zip(tiles, files, strict=True):
+            for f in mvt.decode(file.read_bytes(), ZOOM, x, y, {"pictures"}, (w, s, e, n)):
+                lon, lat = f.lines[0][0]
+                if area.contains(lat, lon):
+                    view = self._from_tile(f.properties, LatLon(lat=lat, lon=lon))
+                    views[view.id] = view
         return Found(source=self.name, views=list(views.values()))
 
     def _from_tile(self, p: dict[str, Any], position: LatLon) -> View:

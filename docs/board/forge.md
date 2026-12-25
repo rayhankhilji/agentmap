@@ -5,13 +5,32 @@ From facts and pictures to production-ready 3D. The agent designs, the kit makes
 ## State
 - Working: exact cameras (pinhole, fisheye, equirectangular), rectified true-scale elevations from a photo, geometry
   kit, evidence per part, GLB with instances (0 issues in the Khronos validator), ray-cast render from any camera.
-- First building: the block on the Louvre colonnade side, rue de l'Amiral de Coligny (`examples/louvre_block.py`).
-  Against the photo from the same camera, matched lines are off by 6.3 cm (median) over the whole west view; the
-  first-floor windows sit within 1 cm. Only 43 % of the model's outline finds a photo line at all (people, cars, soft
-  stone edges), so the figure speaks for that part. Checked closely: west front. Less checked: the other sides.
-  Weak: stone colour, mansard slope (about 15 cm), chimneys (about 25 cm), courtyard and roof top (assumed).
-- `compare` on a drawn scene with known truth: 0.4 px left on an identical model; a wrong camera comes back to 2 cm.
-- In progress: roofs, materials from photos, engine exports, Sharjah historic centre.
+- First building: the block on the Louvre colonnade side, rue de l'Amiral de Coligny. **As a file, one line:**
+  `uv run --extra forge python -m agentmap.forge.examples.louvre_block block.glb` (2.4 MB, 1 s, offline; with
+  `--photos FOLDER` it downloads four panoramas, about 25 MB, and puts real shop windows in).
+  Photo beside model: `pics/forge/louvre-photo-and-model.jpg`.
+  In four street views: median miss 8 cm; 43 to 61 % of the outline matched, 35 to 45 % contradicted, 3 to 13 %
+  hidden. Contradicted counts soft stone edges and thin bars too faint to find as well as real errors.
+  Stone: texture from four panoramas, tint from four street views against the road's grey (red over green 1.18 to
+  1.31, so uncertain by 5 %), brightness assumed. Weak: mansard (15 to 25 cm), chimneys (up to 40 cm), glass too dark,
+  joints between stones missing, courtyard and roof top assumed.
+- **Agent tool `compare_model(model.glb, views)`**: any GLB (ours, Blender's, another agent's) against `look` or
+  `collect` ids from the same workspace. It finds the true camera from the recorded one, returns each part's error in
+  cm and a sheet: photo, model, matched lines, strips. About 5 s per view.
+  On 8 street views not used for tuning (one shared a panorama with those): 7 cameras found, all right by eye, 1
+  refused (a close-up). Two views cut from one panorama and solved apart agree within 11 cm.
+- On a drawn scene with known truth `compare` leaves 0.4 px on an identical model, and the camera comes back to 2 cm.
+- Limits: the test "is this camera certain" was set on one Paris building. It refuses the neighbouring window bay, but a
+  start 8 degrees or more off, beyond the promised 2 m and 3 degrees, passed wrongly in 2 of 5 drawn cases. An error
+  shared by the whole model is absorbed by the camera.
+- New, tested by file checks but not yet used on a real building: roofs, materials, exports. Exports have not been
+  opened by this area in Unreal, Unity or Godot as part of the tests. USD needs `usd-core`, which the extra leaves out.
+- `hidden` is judged by colour: a wide area of the photo unlike the model's own material. A model whose surface is
+  wrong over a wide area is therefore also called hidden. Exposure follows the main material, so the comparison does
+  not test how bright or warm that one is.
+- Every .glb and export names the pictures whose pixels it contains, per part, with licence, credit and whether it is
+  share-alike; sources that were only measured are listed apart. `compare_model` repeats it.
+- Next: a second building of another kind, chosen by proof; roof kit on the Paris block.
 
 ## Interface (`agentmap.forge.*`), extra `forge`
 Local frame everywhere: `core.Frame`, metres, x east, y north, z up. On a wall: u right, v up, w out.
@@ -25,9 +44,13 @@ Local frame everywhere: `core.Frame`, metres, x east, y north, z up. On a wall: 
 | `facade` | `Facade.box(w, h, ...)`, `.place(element, u, v)` cuts the wall and sets the element; repeats are instances |
 | `elements` | windows, doors, surrounds, pediments, guards, awnings, `drape` (photo on real relief) |
 | `align` | `level` (tilt from vertical edges), `resect` (pose from known points) |
-| `compare` | `compare(model, shot, look_at=, wall=)` -> shift per part in cm, `sheet()`; `fit_camera(model, shot)` |
+| `compare` | `compare(model, shot, look_at=, wall=)` -> shift per part in cm, matched/contradicted/hidden, `sheet()`; `fit_camera(model, shot)` |
+| `load` | `load_glb(path)` -> `Model`, from any program (no Draco or meshopt compression) |
 | `scene` | `Model`, `Node`, `Material`, `Fact` (evidence, sources, error) |
 | `glb` | `save_glb(model, path)` |
+| `roof` | `roof(footprint, kind, holes=, eaves=, ridge=)`: 12 kinds, closed bodies; dormers, chimneys, wind towers |
+| `material` | `clean_patch`, `gain`, `from_patch`: repeating PBR surface from photos; drawn ones: ashlar, zinc, teak |
+| `export` | `export(model, folder, target)`: gltf, unreal, unity, godot, blender, three, usd, obj, cad (DXF, IFC) |
 | `render` | `Scene(model).render(pose, light)` -> colour, depth, normal, part and material per pixel |
 
 ## Needs
@@ -42,4 +65,5 @@ Local frame everywhere: `core.Frame`, metres, x east, y north, z up. On a wall: 
 - IGN LiDAR HD surface and terrain models are served as 32-bit GeoTIFF by `data.geopf.fr/wms-r` (0.5 m, open licence).
 
 ## Licences used
-embree through embreex (Apache-2.0, BSD-2), mapbox-earcut (ISC), OpenCV (Apache-2.0), SciPy and Shapely (BSD-3).
+embree through embreex (Apache-2.0, BSD-2), mapbox-earcut (ISC), OpenCV (Apache-2.0), SciPy and Shapely (BSD-3),
+ezdxf and fast-simplification (MIT).

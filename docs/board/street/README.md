@@ -4,3 +4,4 @@ cropped, reprojected and arranged.
 
 - `walk-arbre-sec.jpg`: `walk(p, street="Rue de l'Arbre Sec", length_m=250)`, first 60 of 100 views
 - `mairie-rectified.jpg`: `angles(p).rectified[0]`, the original is 4078 px wide at 6 mm per pixel
+

@@ -23,13 +23,18 @@ class Tool:
     fn: Callable
     area: str
     read_only: bool
+    within_s: float = 120
 
 
 _tools: dict[str, Tool] = {}
 
 
-def tool(name: str, *, read_only: bool = False) -> Callable[[Callable], Callable]:
-    """Register a function. `read_only` means it changes nothing outside the workspace."""
+def tool(name: str, *, read_only: bool = False, within_s: float = 120) -> Callable[[Callable], Callable]:
+    """Register a function. `read_only` means it changes nothing outside the workspace.
+
+    After `within_s` seconds nothing more is fetched for a call: it returns what it has, with a gap for the rest,
+    and the same call again continues. See `deadline`.
+    """
 
     def register(fn: Callable) -> Callable:
         doc = inspect.getdoc(fn)
@@ -40,7 +45,7 @@ def tool(name: str, *, read_only: bool = False) -> Callable[[Callable], Callable
             raise ValueError(f"tool {name!r} is already defined in {known.fn.__module__}")
         parts = fn.__module__.split(".")
         area = parts[1] if parts[0] == "agentmap" and len(parts) > 1 else "custom"
-        _tools[name] = Tool(name, doc, fn, area, read_only)
+        _tools[name] = Tool(name, doc, fn, area, read_only, within_s)
         return fn
 
     return register

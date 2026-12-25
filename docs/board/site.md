@@ -22,13 +22,23 @@ Three directions were built from the same real data before choosing:
   from ground, and a painted place if there is one. Stand in a photograph, fade between photo and model, click a
   surface to learn which photograph it came from, sun by hour with shadows, everything also as a list with source
   and licence. On a local workspace it looks for changes every two seconds.
-- Looks: observed and measured solid, derived hatched, assumed dotted, no height black. Sharjah shows it best:
-  140 of 178 heights are assumed. In Paris nearly all are measured.
+- Looks: observed and measured solid, derived hatched, assumed dotted, no height black.
 - `web/bake/`: how the Paris street is made (fetch, surfaces, paint, publish, demo, stills). About three minutes.
 
 ## Method worth reusing (recon, forge)
 Outlines moved to their own laser hits (165 of 189 walls, median shift 0.27 m), laser surface for roofs and ground,
 one photograph per patch of 4 m, ray-cast visibility, one exposure gain per photograph. Metadata poses were enough.
+
+## Next, in this order (lead's review, 25 December)
+1. The agent walking a street by itself opens the page: a real recorded run, sharp photographs at full size, its calls
+   beside them. The pictures are the product, the model is the supporting act.
+2. Seen must be beautiful and unseen must look deliberate. Torn black shreds, speckled roofs and stretched tarmac read
+   as a failed scan. Clean surfaces, calm edges; try recon's textures.
+3. Hero text must never run over the model, at any width.
+4. The world map of coverage from Atlas: the product aims at the whole planet.
+Keep: "Your agent has never been outside." and dotted outlines for assumed buildings.
+No UAE data in the public repository until the lead says so: the Sharjah demo was removed on 25 December. The site needs
+another place where many heights are assumed to show that look.
 
 ## Not good enough yet
 - **The lead's new centre is not built:** an agent moving down a real street by itself, its calls beside what it
@@ -44,8 +54,12 @@ one photograph per patch of 4 m, ray-cast visibility, one exposure gain per phot
 
 ## Wanted
 - lead: an optional place on `Measurement` (such as `line: list[LatLon]`). Lines are kept in `place.json` until then.
-- surface: `agentmap explore`, opening this explorer on the current workspace, and `web/` inside the installed package.
-- surface: `files/surface/results` shows calls; a small log of calls in order would let the explorer replay a run.
+
+## Delivered by surface (f663d47), to build on
+- `agentmap explore` serves this explorer from the installed package. Two things to fix here on return: hide the demo
+  places in the picker when their data is not there, and without a survey open with the pictures, not an empty 3D view.
+- `records/calls.jsonl`: finished tool calls in order, with arguments, seconds, preview and result. This is the source
+  for replaying a real walk.
 
 ## Licences
 three.js 0.170 (MIT), Overpass (OFL 1.1). Data: `web/demo/README.md`.

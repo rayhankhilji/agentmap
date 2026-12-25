@@ -81,7 +81,8 @@ def test_a_walk_looks_both_ways_and_reports_the_stretch_nobody_photographed():
     first = shots[:2]
     assert [s.facts["side"] for s in first] == ["left", "right"]
     assert [round(s.heading) for s in first] == [270, 90]
-    assert len(holes) == 1 and 45 <= holes[0][0] <= 50 and 70 <= holes[0][1] <= 75
+    ((sides, a, b),) = holes
+    assert sides == "left and right" and 45 <= a <= 50 and 70 <= b <= 75
     left = [s.source.id for s in shots if s.facts["side"] == "left"]
     assert len(left) == len(set(left))  # no picture twice
 
@@ -123,12 +124,47 @@ def test_selection_prefers_new_dates_over_more_of_the_same():
     assert "other day" in {vp.views[s.index].id for s in best}
 
 
-def test_street_names_match_without_accents_and_unknown_ones_list_what_there_is():
+def test_street_names_match_however_they_are_written():
     line = np.array([[0.0, 0.0], [50.0, 0.0]])
-    place = place_with(streets=[("Rue de l’Évêque", line), ("Rue de l’Évêque", line + [50, 0])])
+    place = place_with(
+        streets=[
+            ("Rue de l’Évêque", line),
+            ("Rue de l’Évêque", line + [50, 0]),
+            ("Rue de l'Arbre Sec", line + [0, 90]),
+            ("Rue Saint-Honoré", line + [0, 200]),
+            ("Rue du 4 Septembre", line + [0, 300]),
+            ("Main Street", line + [0, 400]),
+        ]
+    )
     assert len(place.street("rue de l'eveque", np.zeros(2))) == 3
-    with pytest.raises(AgentMapError, match="Évêque"):
-        place.street("Main Street", np.zeros(2))
+    for written, mapped in {
+        "Rue de l'Arbre-Sec": "Rue de l'Arbre Sec",
+        "RUE DE L’ARBRE SEC": "Rue de l'Arbre Sec",
+        "r. St-Honore": "Rue Saint-Honoré",
+        "Main St.": "Main Street",
+        "Rue de l'Abre Sec": "Rue de l'Arbre Sec",  # one letter missing
+    }.items():
+        assert place.named(written) == mapped
+    assert place.named("Rue du 8 Septembre") is None  # a different number is a different street
+    with pytest.raises(AgentMapError, match="nearest names are Rue de l'Arbre Sec") as e:
+        place.street("Rue de l'Arbre Vert", np.zeros(2))
+    assert "Main Street" not in str(e.value)
+
+
+def test_the_part_of_a_street_between_two_others():
+    line = np.array([[0.0, 0.0], [300.0, 0.0]])
+    place = place_with(
+        streets=[
+            ("Long Street", line),
+            ("First Street", np.array([[50.0, -40.0], [50.0, 40.0]])),
+            ("Second Street", np.array([[200.0, 10.0], [200.0, 90.0]])),
+            ("Far Street", np.array([[0.0, 500.0], [90.0, 500.0]])),
+        ]
+    )
+    a, b = (place.crossing(line, n) for n in ("First Street", "Second Street"))
+    part = plan.between(line, b, a)
+    assert part[0] == pytest.approx([200, 0], abs=5) and part[-1] == pytest.approx([50, 0], abs=5)
+    assert place.crossing(line, "Far Street") is None
 
 
 def test_many_points_at_once_land_where_the_frame_puts_them():
@@ -136,3 +172,15 @@ def test_many_points_at_once_land_where_the_frame_puts_them():
     lat, lon = np.array([48.861, 48.857, 48.86]), np.array([2.345, 2.335, 2.341])
     one = [place.xy(LatLon(lat=a, lon=b)) for a, b in zip(lat, lon, strict=True)]
     assert place.many_xy(lat, lon) == pytest.approx(np.array(one), abs=1e-4)
+
+
+def test_a_camera_in_an_underpass_is_told_from_one_on_the_street_above():
+    place = place_with()
+    place.tunnels = [np.array([[0.0, 0.0], [0.0, 40.0]])]
+    place.roads = [
+        np.array([[0.0, 40.0], [0.0, 200.0]]),  # the ramp and what follows
+        np.array([[15.0, -200.0], [15.0, 200.0]]),  # the frontage road
+    ]
+    spots = np.array([[1.0, 20], [1.0, 80], [1.0, 180], [14.0, 20], [300.0, 0]])
+    below = place.below_street(spots)
+    assert "in a mapped" in below[0] and "way down" in below[1] and below[2:] == [None] * 3

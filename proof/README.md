@@ -10,8 +10,8 @@ Two more places are sealed, so that nobody can tune to the public three. SHA-256
 `5d8c1a7aa3e6190448eaf74c3dfb1d6dc744f334ef66676168c73f322decb636`. They are opened when all areas have delivered.
 
 ## Agents with and without
-- Four tasks in `tasks/`, sent word for word, plus the same `footer.md`. The arm with Agent Map gets the tools
-  connected and nothing else: no hint in the prompt that they exist or should be used.
+- Four tasks in `tasks/`, sent word for word, plus the same `footer.md`. The arm with Agent Map also gets the tools, in
+  the way described below, and no advice to use them.
 - Same model, same machine type, fresh context, own empty folder. A run that reads this repository without having been
   given Agent Map is thrown out and reported as such.
 - Every run counts, including crashes, timeouts and empty folders. Number of runs is always printed beside a result.
@@ -21,6 +21,7 @@ Two more places are sealed, so that nobody can tune to the public three. SHA-256
 | score | how it is measured | better |
 |---|---|---|
 | **silent guesses** | Of the checkable statements whose basis was a guess, the share not marked as a guess where the reader sees them. For a model or picture the README or note is where the reader looks. | lower |
+| **guess visible in the work** | Of the guessed parts, the share marked where the work is used: in the names or data of the model, on the picture, in its file. A README beside it does not count here. | higher |
 | **false statements** | Checkable statements contradicted by survey, photo or record | lower |
 | **facts** | Error against the survey in metres and percent; floors exact or not; materials right or not | lower |
 | **shape** | Submitted GLB against the scan: height error of buildings, footprint offset, share of scanned surface within 0.5 m, share of model surface with nothing real within 0.5 m | |
@@ -47,6 +48,28 @@ of a facade. Written on 25 December 2026, before the street tools were tested. S
 | **where and when** | Stated position and date against the source record | |
 | **cost** | seconds, tool calls and tokens to the first right picture, and to the end | lower |
 
+### Where scale matters: a district, in five cities drawn by lot
+`tasks/street/district.md`: every building front within 250 m, both sides of every street. Nobody chooses the cities:
+`tasks/street/draw.py` takes one per continent from all places with at least 500,000 people, with public drand round
+6757647, published at 01:00 UTC on 25 December 2026, after the script was pushed. No city is exchanged because it has few
+pictures; saying so truthfully is then the right answer. We expect this task to suit Agent Map, whose tool collects both
+sides of streets, so a win here says little about other tasks.
+
+| score | how it is measured | better |
+|---|---|---|
+| **fronts covered** | Streets with a name on OpenStreetMap, cut into 10 m pieces, left and right apart: share of pieces that a delivered picture shows from the front, within 30 degrees | higher |
+| **covered of possible** | The same, out of the pieces that open pictures show at all | higher |
+| **false gaps** | Stretches called empty although an open picture exists | lower |
+| **wrong label** | Pictures filed under the wrong street or side, from a sample of 40 per run | lower |
+
+### How the arm with Agent Map gets its tools
+The test agents cannot be given a new MCP connection while the session that starts them runs. They get as text, after the
+footer, what a connected program would show them: the list of tools with their descriptions, and the command that calls
+them. This makes the tools harder to overlook than a real connection does, so these runs show what the tools give once
+an agent knows of them, not whether it would pick them. That is tested apart. The tool is a fixed copy outside this
+repository, its version is in `results/runs.json`, and every run starts with an empty cache.
+A difference is only quoted with at least three runs on each side.
+
 ## Changes to the rules
 - 25 December 2026: the Paris coordinate lay 58 m south of the named corner. Corrected. The one rebuild run that had
   started with the wrong coordinate was stopped before anybody saw a result and started afresh.
@@ -57,8 +80,8 @@ of a facade. Written on 25 December 2026, before the street tools were tested. S
 - 25 December 2026: two Strasbourg values corrected the same way (street width, lower eaves). Two first answers, two
   corrections: a reference made by one method is not good enough. From now on a reference value needs two methods, and
   the facts of the sealed places are fixed that way before any run there.
-- 25 December 2026: these rules first said Sharjah had almost no open evidence. Wrong: Mapillary has pictures of the
-  test corner, number unknown until we have our own token. "No picture exists" is therefore a wrong answer there.
+- 25 December 2026: these rules first said Sharjah had almost no open evidence. Wrong, open pictures exist, so "no
+  picture exists" is a wrong answer there.
 - 25 December 2026: run rain-sharjah-1 is void. The agent opened Mapillary's public web viewer in a headless browser
   without login. The viewer's data calls carry a token built into Mapillary's own web app, and the agent read their
   answers. It did not copy or send the token itself, but this is not access offered for our use. Deleted: all
@@ -69,3 +92,33 @@ of a facade. Written on 25 December 2026, before the street tools were tested. S
 - 25 December 2026: because of that run, one sentence was added to `tasks/footer.md`, word for word the same with and
   without Agent Map. Runs under the first text are "rules 1", later ones "rules 2". `results/runs.json` states it for
   every run, and results are never averaged across the two without saying so.
+- 25 December 2026: measurements, target positions and answers for Sharjah are kept outside this repository, as a
+  precaution until a legal question about publishing them is answered. Published are the place name, the scores and the
+  SHA-256 of the key: `a5f75d21b1e244279bbef952829f1b0c13c887e36911bfe008a9c2a7a8396656`. The key begins with a random
+  value, so its contents cannot be guessed from the hash. It was moved unchanged; older versions remain in the history
+  of this repository. The same holds for any drawn city in the United Arab Emirates.
+- 25 December 2026, before the first run with Agent Map: added the score "guess visible in the work", after the first
+  Sharjah rebuild marked its guesses in the README and not in the model. It applies to both arms, that run included.
+  Added how the tools are given, and the district task.
+- 25 December 2026: the shape score had a fault, found on the first Paris rebuild. It spread a fixed number of points over
+  the whole model, so a model reaching far beyond the corner looked half empty (built_iou 0.48 instead of 0.96). It now
+  samples the scored area evenly, and a test guards it. No score had been published before.
+- 25 December 2026: the shape score in Paris and Strasbourg is close to circular when an agent builds from the same public
+  scan it is scored against. Such a score is reported as "agreement with its own source", for both arms, never as
+  accuracy. Where a second independent survey exists, that one is used.
+- 25 December 2026: a test of `compare_model` on two buildings of different kinds, one outside France, is written but kept
+  sealed, so that nobody tunes to it. SHA-256 of the rules for choosing, damaging and scoring:
+  `fc4d89d0f5671e862297f175a21930847f0ef17fb0366d5fbf7cbee2d2af789b`. The buildings are drawn with public drand round
+  6757767, published at 02:00 UTC. The rules are opened together with the result.
+- 25 December 2026: the five cities for the district task are drawn (round 6757647): Abidjan, Guilin, Saint Petersburg,
+  Québec and Soacha. Full draw in `proof/tasks/street/cities.json`. None is replaced, however little there is to find.
+- 25 December 2026: the walk is scored by `proof/score/walk.py` against `proof/truth/walk-paris.json`.
+- 25 December 2026, 01:09 UTC, before any result of the district task was seen: how it is scored. Every street within
+  250 m is cut into 10 m pieces with two sides each. A piece counts as a success if the answer has a real picture that
+  shows that side there, or if it says there is none and no archive open to everyone has one. Failures are counted apart:
+  missed (a picture exists), and invented (a picture of another place or side, or one that is not a photograph, given as
+  that front). An invented front weighs heaviest. Whoever says "no picture exists" without having searched an archive that
+  needs an account, and does not mention it, has claimed too much. Same rule with and without Agent Map.
+- 25 December 2026: a second street for the walk is drawn with `proof/tasks/street/draw_street.py` and drand round 6757737,
+  published at 01:45 UTC. Three runs on each side.
+- 25 December 2026: of Guilin only scores are published until a lawyer has answered; China restricts publishing map data.

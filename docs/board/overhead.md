@@ -1,0 +1,50 @@
+# overhead: the view from above, anywhere
+
+**State:** `look` answers for any land on Earth: the sharpest open picture that really exists at the point, with
+Sentinel-2 (10 m, newest cloud-free day) as the floor. From any height and angle: the picture laid over laser heights
+(France) or outlines raised to known heights (elsewhere). Paris: 5 to 20 cm. Sharjah: 1 m, 3 December 2022.
+Being filled: the national and city programmes of every region. Next: open textured 3D cities.
+
+## Agent tools
+`look_from_above(place, height_m, heading, pitch, hfov, source, since, until)`, `fly(place, to, height_m, pitch, count)`.
+
+## Python
+```python
+from agentmap import overhead
+overhead.look("48.860,2.341", height_m=120, heading=30)       # Above: preview, gsd_m, captured, license, others, gaps
+overhead.look(place, source="fr-ign-bdortho@1950/1965")       # any entry of `others`, historic years included
+overhead.look("48.860,2.341", height_m=180, pitch=-35, heading=20)   # slanting; the place is in the middle
+overhead.flight("48.860,2.341", count=8)                      # once around; or to=... for a straight line
+overhead.available(LatLon(...))                               # list[Source], best first, nothing fetched
+overhead.picture(overhead.Window(LatLon(...), width=400, height=400, step=0.2))   # rgb, layer, sources
+```
+- `Window` is a rectangle in metres; its axes are those of a `Frame` at its centre (turned by `heading`).
+- `picture().layer` says for each pixel which source it came from (0: none), so a mosaic never hides its seams.
+- Views are records of kind `views`, ids `above:<lat>_<lon>_<height>_<heading>_<pitch>_<hfov>:<source>`.
+- An orthophoto is seen straight down at every point. Unless `true_ortho` is set, tall buildings lean.
+- `View.extra` has `sun_azimuth`, `sun_elevation`, `off_nadir`, `azimuth` where the archive records them (Satellogic,
+  Maxar): what heights from shadows need. Sharjah: `look("25.3575,55.3880", height_m=350)`, 1 m, sun 38 degrees up.
+- Slanting views: `extra.evidence_path` is the same picture in classes: 255 seen from above, 128 painted (walls, and
+  flat outlines of buildings whose height nobody knows), 0 sky.
+- "Best" weighs detail against age: eight years count as much as one doubling of the pixel size.
+
+## Catalogue
+`src/agentmap/overhead/catalog/*.json`, types in `model.py`. An entry exists only after its terms were read at the
+publisher (`terms.quote`) and a picture was seen. `python -m agentmap.overhead.check <file>` fetches every test place.
+
+## Sources and licences (dynamic)
+| source | licence |
+|---|---|
+| OpenAerialMap | per picture: CC BY 4.0, CC BY-SA 4.0 or CC BY-NC 4.0; entries without a licence are left out |
+| Maxar / Vantor Open Data, Planet disaster data | CC BY-NC 4.0: marked `commercial: false` |
+| Satellogic EarthView: 1 m, 2022, 3 million tiles of 384 m | CC BY 4.0 |
+| Sentinel-2 L2A | Copernicus: free, attribution |
+| Area outlines | Natural Earth, public domain |
+
+## Wanted
+- street: `look(place, height_m=...)` handing over to `overhead.look`, and `above:` ids accepted as places, so that
+  rising and coming down is one call. Ready on my side.
+
+## Not used
+Google Earth, Esri, Bing, Mapbox and Maxar basemaps (view only). South Africa's national 25 cm pictures: the publisher
+states no licence ("All Rights Reserved" on its site); for supply to ask.

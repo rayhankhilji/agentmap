@@ -6,8 +6,8 @@ Guaranteed, on the first request and on every redirect:
   The exceptions are hosts listed in AGENTMAP_ALLOW_HOSTS (`host` or `host:port`, comma-separated).
 - TLS certificates are verified, with the CA file of SSL_CERT_FILE, REQUESTS_CA_BUNDLE, CURL_CA_BUNDLE or
   SSL_CERT_DIR if set.
-- Per host and process, at most 4 open responses and 10 new requests a second; hosts in PACE are slower, and that
-  pace and any pause a host asks for hold for all processes of this user. GET and HEAD are tried up to 4
+- Per host and process, at most 4 open responses and 10 new requests a second; known slower
+  services have an `Allowance`, and that and any pause a host asks for hold for all processes of this user. GET and HEAD are tried up to 4
   times after connection errors and 429, 502, 503, 504. Retry-After is honoured; over 60 s it is an error.
 - A body read into memory is limited to `max_bytes` after decompression. A streamed body is not limited.
 - The User-Agent is generic. A person may add a contact address or link for services that ask for one, with
@@ -21,6 +21,7 @@ Not guaranteed:
   resolves to an internal address gets through. SOCKS proxies are not supported.
 - Silence is limited, total time is not. Only `download()` continues after a body breaks off.
 - httpx removes `Authorization` when a redirect leaves the host, but not other headers that carry a key.
+- Inside a tool call, everything here ends when the time of the call is up (see `deadline`).
 - A streamed response occupies one of the 4 places of its host until it is closed.
 """
 
@@ -36,11 +37,13 @@ import random
 import re
 import socket
 import ssl
+import sys
 import threading
 import time
 import urllib.request
 import uuid
-from collections import defaultdict
+from collections.abc import Callable
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -48,29 +51,51 @@ import certifi  # comes with httpx, as does httpcore
 import httpcore
 import httpx
 
+from .deadline import check_time
 from .types import AgentMapError
 
-try:
-    import fcntl
-except ImportError:  # Windows: without it, processes do not wait for each other
-    fcntl = None
-
-PER_HOST = 4
 INTERVAL_S = 0.1
 ATTEMPTS = 4
 BACKOFF_S = 0.5
 LONGEST_WAIT_S = 60
 SLOT_WAIT_S = 600
 DAY = 86400
-# Seconds between requests, where a service states a limit. Wikimedia: 10 a minute, 200 with contact details.
-PACE = {
-    "upload.wikimedia.org": 0.5,
-    "query.wikidata.org": 1.5,
-    "nominatim.openstreetmap.org": 1.1,
-    "www.loc.gov": 3.5,
-    "archive.org": 1.0,
+PER_HOST = 4
+
+
+@dataclass(frozen=True)
+class Allowance:
+    """What a service grants: `count` new requests in any `per_s` seconds, in bursts too, and `open` at once.
+
+    Hosts with the same `name` share it, and so do all processes of this user, except for `open`.
+    """
+
+    name: str
+    count: int = 1
+    per_s: float = 1.0
+    open: int = PER_HOST
+
+
+# Where a service states a limit, or showed one when measured in December 2026.
+ALLOWANCES = {
+    "query.wikidata.org": Allowance("query.wikidata.org", per_s=1.5),
+    "www.loc.gov": Allowance("www.loc.gov", per_s=3.5),
+    "archive.org": Allowance("archive.org"),
+    "upload.wikimedia.org": Allowance("wikimedia-files", per_s=0.5, open=2),
+    "thumb.wikimedia.org": Allowance("wikimedia-files", per_s=0.5, open=2),
 }
 _WIKIMEDIA = (".wikimedia.org", ".wikipedia.org", ".wikidata.org")
+
+
+def _allowance(host: str) -> Allowance | None:
+    """The stated limit of a host, if there is one."""
+    if host in ALLOWANCES:
+        return ALLOWANCES[host]
+    if f".{host}".endswith(_WIKIMEDIA):  # 10 a minute for clients that name no contact, 200 for those that do
+        return Allowance("wikimedia", 200 if os.environ.get("AGENTMAP_CONTACT") else 10, 60, open=3)
+    return None
+
+
 MEMORY_LIMIT = 100 * 2**20
 FILE_LIMIT = 2 * 2**30
 TIMEOUT = httpx.Timeout(60, connect=10)
@@ -106,11 +131,15 @@ def get(
     data: dict[str, Any] | str | None = None,
     headers: dict[str, str] | None = None,
     max_age_s: float = 30 * DAY,
+    patience_s: float = LONGEST_WAIT_S,
+    check: Callable[[bytes], object] | None = None,
     client: httpx.Client | None = None,
 ) -> bytes:
     """The body of a 200 answer, from the disk cache if it is younger than `max_age_s`. With `data` it is a POST.
 
     Any other status raises AgentMapError and is not cached. Headers are part of the cache key, not of its files.
+    `patience_s` is the longest single wait for a turn or a pause the service asks for. `check` gets the body
+    before it is cached and raises if it is an error in disguise, as in services that answer 200 to everything.
     """
     try:
         _check_url(httpx.URL(url))  # what may not be contacted is not answered from the cache either
@@ -121,11 +150,16 @@ def get(
     with contextlib.suppress(OSError):
         if time.time() - path.stat().st_mtime < max_age_s:
             return path.read_bytes()
+    waits = {"patience": patience_s}
     kind = {"content": data} if isinstance(data, str) else {"data": data}
     with contextlib.nullcontext(client) if client else _Client() as http:
-        r = http.request("GET" if data is None else "POST", url, params=params, headers=headers, **kind)
+        r = http.request(
+            "GET" if data is None else "POST", url, params=params, headers=headers, extensions=waits, **kind
+        )
     if r.status_code != 200:
         raise AgentMapError(f"{r.url.host} answered {r.status_code} {r.reason_phrase} for {r.url.path}")
+    if check:
+        check(r.content)
     with contextlib.suppress(OSError):  # a full or read-only disk costs the cache, not the answer
         path.parent.mkdir(parents=True, exist_ok=True)
         part = path.with_name(f"{path.name}.{uuid.uuid4().hex}")
@@ -134,12 +168,22 @@ def get(
     return r.content
 
 
-def get_json(url: str, params: dict[str, Any] | None = None, **kwargs) -> Any:
-    """`get()`, parsed."""
-    try:
-        return json.loads(get(url, params, **kwargs))
-    except ValueError as e:
-        raise AgentMapError(f"{httpx.URL(url).host} did not answer with JSON") from e
+def get_json(
+    url: str, params: dict[str, Any] | None = None, *, check: Callable[[Any], object] | None = None, **kwargs
+) -> Any:
+    """`get()`, parsed. `check` gets the parsed answer. What is not JSON is not cached."""
+    found: list[Any] = []
+
+    def parse(body: bytes) -> None:
+        try:
+            found[:] = [json.loads(body)]
+        except ValueError as e:
+            raise AgentMapError(f"{httpx.URL(url).host} did not answer with JSON") from e
+        if check:
+            check(found[0])
+
+    body = get(url, params, check=parse, **kwargs)
+    return found[0] if found else json.loads(body)
 
 
 def download(
@@ -155,24 +199,24 @@ def download(
     dest = Path(dest_path)
     dest.parent.mkdir(parents=True, exist_ok=True)
     part, note = dest.with_name(f".{dest.name}.part"), dest.with_name(f".{dest.name}.part.json")
-    with contextlib.nullcontext(client) if client else _Client() as http, _open_locked(part) as f:
+    with contextlib.nullcontext(client) if client else _Client() as http, _alone(dest):
         try:
-            for attempt in range(1, ATTEMPTS + 1):
-                try:
-                    _fetch(http, url, f, note, max_bytes)
-                    break
-                except _BrokenBody as e:
-                    if attempt == ATTEMPTS:
-                        raise
-                    if isinstance(e, _CannotResume):
-                        f.truncate(0)
-                    _sleep(_backoff(attempt))
-            f.flush()
+            with part.open("a+b") as f:
+                for attempt in range(1, ATTEMPTS + 1):
+                    try:
+                        _fetch(http, url, f, note, max_bytes)
+                        break
+                    except _BrokenBody as e:
+                        if attempt == ATTEMPTS:
+                            raise
+                        if isinstance(e, _CannotResume):
+                            f.truncate(0)
+                        _sleep(_backoff(attempt))
             os.replace(part, dest)
             note.unlink(missing_ok=True)
         except BaseException:
-            if f.seek(0, os.SEEK_END) == 0:
-                part.unlink(missing_ok=True)
+            if part.exists() and part.stat().st_size == 0:
+                part.unlink()
                 note.unlink(missing_ok=True)
             raise
     return dest
@@ -220,23 +264,36 @@ def _fetch(http: httpx.Client, url: str, f, note: Path, max_bytes: int) -> None:
 
 
 def _lock(f) -> None:
-    if fcntl:
+    """Wait until no other process or thread holds this open file; closing it lets the next one in."""
+    if sys.platform == "win32":
+        import msvcrt
+
+        while True:
+            f.seek(0)
+            with contextlib.suppress(OSError):  # it is held: Windows does not wait by itself
+                msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
+                return
+            _sleep(0.05)
+    else:
+        import fcntl
+
         fcntl.flock(f, fcntl.LOCK_EX)
 
 
 @contextlib.contextmanager
-def _open_locked(part: Path):
-    """Open for appending, one user at a time. If the previous one renamed the file away, open a new one."""
-    while True:
-        with part.open("a+b") as f:
-            _lock(f)
-            try:
-                current = os.path.samestat(part.stat(), os.fstat(f.fileno()))
-            except FileNotFoundError:
-                current = False
-            if current:
-                yield f
-                return
+def _alone(path: Path):
+    """One download to a path at a time. The lock is a file of its own, as the part file is renamed and removed."""
+    # Few names, so that locks do not pile up. Two paths that share one only wait for each other.
+    name = hashlib.sha256(os.path.normcase(path.resolve()).encode()).hexdigest()[:3]
+    try:
+        locks = cache_dir() / "locks"
+        locks.mkdir(parents=True, exist_ok=True)
+        f = (locks / name).open("a+b")
+    except OSError:  # no cache to write to: beside the file, then
+        f = path.with_name(f".{path.name}.lock").open("a+b")
+    with f:
+        _lock(f)
+        yield
 
 
 def _refuse(host: str, why: str) -> AgentMapError:
@@ -345,89 +402,98 @@ class _CheckedBackend(httpcore.SyncBackend):
 
 
 class _Gate:
-    """One per host: limits open responses and the rate of new requests, and remembers a requested pause."""
+    """One per allowance or host: limits open responses and new requests, and remembers a requested pause."""
 
-    def __init__(self) -> None:
-        self.slots = threading.Semaphore(PER_HOST)
+    def __init__(self, name: str, allowance: Allowance | None) -> None:
+        self.name, self.allowance = name, allowance
+        self.open = allowance.open if allowance else PER_HOST
+        self.slots = threading.Semaphore(self.open)
         self.lock = threading.Lock()
         self.next_at = self.paused_until = 0.0
+        self.file = cache_dir() / "hosts" / f"{re.sub('[^a-z0-9.-]', '_', name)}.json"
 
     @contextlib.contextmanager
-    def _shared(self, host: str):
-        """What all processes know about a host, as wall-clock times: `next` request, `until` of a pause."""
-        path = cache_dir() / "hosts" / f"{re.sub('[^a-z0-9.-]', '_', host)}.json"
-        path.parent.mkdir(parents=True, exist_ok=True)
-        with path.open("a+", encoding="utf-8") as f:
+    def _shared(self):
+        """What all processes know, in wall-clock times: the latest requests, and `until` when to pause."""
+        self.file.parent.mkdir(parents=True, exist_ok=True)
+        with self.file.open("a+", encoding="utf-8") as f:
             _lock(f)
             f.seek(0)
             try:
                 state = json.loads(f.read() or "{}")
             except ValueError:
                 state = {}
-            before = dict(state)
+            before = json.dumps(state)
             yield state
-            if state != before:
+            if json.dumps(state) != before:
                 f.seek(0)
                 f.truncate()
                 f.write(json.dumps(state))
 
-    def _turn(self, host: str) -> float:
-        """Seconds until this process may ask the host, by agreement with the others."""
-        try:
-            with self._shared(host) as state:
-                now = time.time()
-                left = min(state.get("until", 0) - now, 3600)
-                if left > LONGEST_WAIT_S:
-                    return left
-                start = max(now, state.get("next", 0), state.get("until", 0))
-                state["next"] = start + _pace(host)
-                return start - now
-        except OSError:
-            return 0
+    def _turn(self, patience: float) -> tuple[float, bool]:
+        """Seconds until the next request may go, by agreement with other processes, and if a pause is why.
 
-    def enter(self, host: str) -> None:
-        if not self.slots.acquire(timeout=SLOT_WAIT_S):
+        The turn is taken only if the wait is within `patience`.
+        """
+        if not self.allowance and not self.file.exists():
+            return 0, False
+        try:
+            with self._shared() as state:
+                now, until = time.time(), state.get("until", 0)
+                start = max(now, until if until < now + 3600 else 0)
+                if self.allowance:
+                    times = [t for t in state.get("times", []) if t < now + 3600][-self.allowance.count :]
+                    if len(times) == self.allowance.count:
+                        start = max(start, times[0] + self.allowance.per_s)
+                    if start - now <= patience:
+                        state["times"] = [*times, start][-self.allowance.count :]
+                return start - now, start <= until
+        except OSError:
+            return 0, False
+
+    def enter(self, host: str, patience: float) -> None:
+        if not self.slots.acquire(timeout=min(SLOT_WAIT_S, check_time())):
+            check_time()
             raise AgentMapError(
-                f"no request sent: {host} has had {PER_HOST} responses open for {SLOT_WAIT_S} s"
+                f"no request sent: {host} has had {self.open} responses open for {SLOT_WAIT_S} s"
             )
         try:
             with self.lock:
                 now = time.monotonic()
-                turn = self._turn(host) if _pace(host) > INTERVAL_S or _paused_before(host) else 0
-                left = max(self.paused_until - now, turn)
-                if left > LONGEST_WAIT_S:
-                    raise AgentMapError(f"no request sent: {host} asked for a pause, {left:.0f} s left")
-                start = max(now + turn, self.next_at, self.paused_until)
+                patience = min(patience, check_time())
+                turn, paused = self._turn(patience)
+                wait = max(turn, self.paused_until - now)
+                if wait > patience:
+                    why = "asked for a pause" if paused or turn < wait else "allows only so many requests"
+                    raise AgentMapError(f"no request sent: {host} {why}, {wait:.0f} s left")
+                start = max(now + wait, self.next_at)
                 self.next_at = start + INTERVAL_S
             _sleep(start - now)
         except BaseException:
             self.slots.release()
             raise
 
-    def pause(self, host: str, seconds: float) -> None:
+    def pause(self, seconds: float) -> None:
         if seconds <= 0:
             return
         seconds = min(seconds, 3600)
         with self.lock:
             self.paused_until = max(self.paused_until, time.monotonic() + seconds)
-        with contextlib.suppress(OSError), self._shared(host) as state:
+        with contextlib.suppress(OSError), self._shared() as state:
             state["until"] = max(state.get("until", 0), time.time() + seconds)
 
 
-def _pace(host: str) -> float:
-    if host in PACE:
-        return PACE[host]
-    if host.endswith(_WIKIMEDIA):
-        return 0.4 if os.environ.get("AGENTMAP_CONTACT") else 6.5
-    return INTERVAL_S
-
-
-def _paused_before(host: str) -> bool:
-    return (cache_dir() / "hosts" / f"{host}.json").exists()
-
-
-_gates: defaultdict[str, _Gate] = defaultdict(_Gate)
+_gates: dict[str, _Gate] = {}
 _gates_lock = threading.Lock()
+
+
+def _gate(host: str) -> _Gate:
+    allowance = _allowance(host)
+    name = allowance.name if allowance else host
+    with _gates_lock:
+        if name not in _gates or _gates[name].allowance != allowance:
+            _gates[name] = _Gate(name, allowance)
+        return _gates[name]
 
 
 def _backoff(attempt: int) -> float:
@@ -471,6 +537,7 @@ class _Stream(httpx.SyncByteStream):
     def __iter__(self):
         try:
             for chunk in self.raw.iter_stream():
+                check_time()
                 for i in range(0, len(chunk), 16384):  # a small step decompresses to a bounded size
                     yield chunk[i : i + 16384]
         except (httpcore.NetworkError, httpcore.TimeoutException, httpcore.ProtocolError) as e:
@@ -550,12 +617,15 @@ class _Transport(httpx.BaseTransport):
     def handle_request(self, request: httpx.Request) -> httpx.Response:
         host, port = _check_url(request.url)
         pool = self._pool(request.url.scheme, host, port)
-        with _gates_lock:
-            gate = _gates[host]
+        gate = _gate(host)
+        patience = request.extensions.get("patience", LONGEST_WAIT_S)
         attempts = ATTEMPTS if request.method in ("GET", "HEAD") else 1
         for attempt in range(1, attempts + 1):
+            left = check_time()
+            limits = request.extensions.get("timeout", {})
+            request.extensions["timeout"] = {k: min(left, v or left) for k, v in limits.items()}
             try:
-                response = self._send(pool, request, host, gate)
+                response = self._send(pool, request, host, gate, patience)
             except (httpcore.NetworkError, httpcore.ConnectTimeout, httpcore.RemoteProtocolError) as e:
                 if attempt == attempts or isinstance(e.__cause__, ssl.SSLCertVerificationError):
                     raise AgentMapError(_explain(host, e)) from e
@@ -566,19 +636,21 @@ class _Transport(httpx.BaseTransport):
                     return response
                 response.close()
                 wait = _retry_after(response.headers.get("Retry-After", ""))
-                gate.pause(host, wait)
-                if attempt == attempts or wait > LONGEST_WAIT_S:
+                gate.pause(wait)
+                if attempt == attempts or wait > patience:
                     asks = f"asks to wait {wait:.0f} s" if wait else "does not say how long to wait"
                     status = f"{response.status_code} {response.reason_phrase}"
                     raise AgentMapError(f"{host} answered {status} and {asks} (attempts made: {attempt})")
             _sleep(_backoff(attempt))
         raise AssertionError
 
-    def _send(self, pool: httpcore.ConnectionPool, request: httpx.Request, host: str, gate: _Gate):
+    def _send(
+        self, pool: httpcore.ConnectionPool, request: httpx.Request, host: str, gate: _Gate, patience: float
+    ):
         url, extensions = request.url, request.extensions
         target = httpcore.URL(scheme=url.raw_scheme, host=url.raw_host, port=url.port, target=url.raw_path)
         content = {"headers": request.headers.raw, "content": request.stream, "extensions": extensions}
-        gate.enter(host)
+        gate.enter(host, patience)
         try:
             raw = pool.handle_request(httpcore.Request(request.method, target, **content))
         except BaseException:
@@ -602,7 +674,11 @@ class _Transport(httpx.BaseTransport):
 def user_agent() -> str:
     contact = os.environ.get("AGENTMAP_CONTACT")
     about = f"open data client; {contact}" if contact else "open data client"
-    return os.environ.get("AGENTMAP_USER_AGENT") or f"python-httpx/{httpx.__version__} ({about})"
+    # Wikimedia and others refuse the bare name of a library and ask for one that says what the client is.
+    return (
+        os.environ.get("AGENTMAP_USER_AGENT")
+        or f"place-research/1.0 ({about}) python-httpx/{httpx.__version__}"
+    )
 
 
 class _Client(httpx.Client):

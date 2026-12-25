@@ -8,19 +8,27 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
+      - run: sudo apt-get update -q && sudo apt-get install -yq ffmpeg  # else the video tests are skipped
       - run: ./check
   # The core must work everywhere an agent runs.
   core:
     strategy:
+      fail-fast: false  # one system failing must not hide the other
       matrix:
         os: [windows-latest, macos-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
-      - run: uv run --all-extras pytest -q tests/core
-      - run: uv run --all-extras pytest -q tests/surface/test_install.py
+      - run: uv run --python 3.13 --all-extras pytest -q tests/core
+      - run: uv run --python 3.13 --all-extras pytest -q tests/surface
       # As a person would: install, register, use.
-      - run: uv tool install .
-      - run: uv tool run --from . agentmap setup cursor codex
-      - run: uv tool run --from . agentmap workspace
+      - run: uvx --from . agentmap setup cursor codex
+        shell: bash
+      - run: |
+          PATH="$(uv tool dir --bin):$PATH"
+          agentmap tools  # fails if the tools of any area could not be loaded
+          agentmap workspace
+          agentmap survey_place --help
+          agentmap look --place "48.8591,2.3418"
+        shell: bash

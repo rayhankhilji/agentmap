@@ -17,7 +17,7 @@ _QUERY = {"action": "query", "format": "json", "formatversion": 2}
 _PROPS = _QUERY | {
     "prop": "imageinfo|coordinates|categories",
     "iiprop": "url|size|mime|extmetadata|sha1|mediatype",
-    "iiurlwidth": 1920,
+    "iiurlwidth": 500,
     "iiextmetadatafilter": "DateTimeOriginal|DateTime|LicenseShortName|LicenseUrl|Artist|Credit"
     "|ImageDescription|GPSLatitude|GPSLongitude",
     "coprop": "type|name|dim|globe",
@@ -48,10 +48,16 @@ def _when(raw: str | None) -> tuple[datetime | None, str | None]:
     return None, text
 
 
-def _small(info: dict) -> str | None:
-    """A rendition for a first look, in one of the sizes Wikimedia keeps ready."""
-    thumb = info.get("thumburl") or ""
-    return thumb.replace("/1920px-", "/500px-") if "/1920px-" in thumb else None
+def _rendition(info: dict, width: int) -> tuple[str, int, int]:
+    """Address and size of a rendition at most `width` wide, in a size Wikimedia keeps ready.
+
+    Originals come from a host with a far smaller allowance, so they are the answer only for tiny pictures.
+    """
+    given, full, tall = info.get("thumburl") or "", info["width"], info["height"]
+    sizes = [s for s in (330, 500, 960, 1280, 1920) if s < full and s <= width]
+    if "/500px-" not in given or not sizes:
+        return info["url"], full, tall
+    return given.replace("/500px-", f"/{sizes[-1]}px-"), sizes[-1], round(tall * sizes[-1] / full)
 
 
 def to_view(page: dict, matched: str) -> View | None:
@@ -71,6 +77,7 @@ def to_view(page: dict, matched: str) -> View | None:
         else:
             extra["subject_position"] = [c["lat"], c["lon"]]
     video = info.get("mediatype") == "VIDEO"
+    address, width, height = (info["url"], info["width"], info["height"]) if video else _rendition(info, 1920)
     extra |= {
         "title": page["title"].removeprefix("File:"),
         "description": _text(meta.get("ImageDescription")),
@@ -83,14 +90,14 @@ def to_view(page: dict, matched: str) -> View | None:
         "sha1": info.get("sha1"),
         "media": "video" if video else "photo",
         "duration_s": info.get("duration") if video else None,
-        "small_url": _small(info),
+        "small_url": None if video else _rendition(info, 500)[0],
     }
     return View(
         id=f"commons:{page['pageid']}",
         camera=camera,
-        width=info["width"] if video else info.get("thumbwidth") or info["width"],
-        height=info["height"] if video else info.get("thumbheight") or info["height"],
-        remote_url=info["url"] if video else info.get("thumburl") or info["url"],
+        width=width,
+        height=height,
+        remote_url=address,
         provenance=Provenance(
             source="commons",
             source_id=page["title"],
@@ -116,21 +123,49 @@ def _list(http: Http, what: str, limit: int, params: dict) -> list[int]:
     return ids[:limit]
 
 
+def _pages(http: Http, which: dict) -> dict[int, dict]:
+    """The pages an API query names or generates, with all we want to know, each remembered by itself."""
+    pages: dict[int, dict] = {}
+    more: dict | None = {}
+    while more is not None:
+        answer = http.json(API, _PROPS | which | more)
+        for page in answer.get("query", {}).get("pages", []):
+            first = pages.setdefault(page["pageid"], page)
+            if first is not page:
+                for key in ("imageinfo", "coordinates", "categories"):
+                    first[key] = first.get(key, []) + page.get(key, [])
+        more = answer.get("continue")
+        if more and which.get("generator") and not {"iicontinue", "cocontinue", "clcontinue"} & more.keys():
+            more = None  # these pages are complete; the rest would be further results
+    for id, page in pages.items():
+        http.remember(f"commons page {id}", page)
+    return pages
+
+
+def glance(
+    http: Http, lat: float, lon: float, radius_m: float, words: str | None = None, page: int = 0
+) -> list[View]:
+    """50 pictures with everything about them for one request: the best for `words`, or taken in the radius.
+
+    The nearest 50 would not do: at the Louvre they all stand within 27 m.
+    """
+    around = f"nearcoord:{max(10, radius_m):.0f}m,{lat},{lon} filetype:bitmap"
+    which = {"generator": "search", "gsrsearch": words or around, "gsrnamespace": 6, "gsrlimit": 50}
+    pages = _pages(http, which | ({"gsroffset": 50 * page} if page else {})).values()
+    views = [to_view(p, "text" if words else "near") for p in sorted(pages, key=lambda p: p.get("index", 0))]
+    return [v for v in views if v]
+
+
 def details(http: Http, matched: dict[int, str]) -> list[View]:
-    """Everything about pages by id and how each was found, 50 a request, which is the most the API gives strangers."""
-    ids, views = list(matched), []
-    for i in range(0, len(ids), 50):
-        pages: dict[int, dict] = {}
-        more: dict = {}
-        while more is not None:
-            answer = http.json(API, _PROPS | {"pageids": "|".join(map(str, ids[i : i + 50]))} | more)
-            for page in answer["query"]["pages"]:
-                known = pages.setdefault(page["pageid"], page)
-                if known is not page:
-                    for key in ("imageinfo", "coordinates", "categories"):
-                        known[key] = known.get(key, []) + page.get(key, [])
-            more = answer.get("continue")
-        views += [to_view(pages[id], matched[id]) for id in ids[i : i + 50] if id in pages]
+    """Everything about pages by id and how each was found, 50 a request, the most the API gives strangers.
+
+    Each page is remembered by itself, so another search that meets the same pictures asks only for new ones.
+    """
+    known = {id: page for id in matched if (page := http.recall(f"commons page {id}"))}
+    missing = [id for id in matched if id not in known]
+    for i in range(0, len(missing), 50):
+        known |= _pages(http, {"pageids": "|".join(map(str, missing[i : i + 50]))})
+    views = [to_view(known[id], how) for id, how in matched.items() if id in known]
     return [v for v in views if v]
 
 
