@@ -25,7 +25,7 @@ def client():
 def get(
     url: str, params: dict | None = None, headers: dict | None = None, max_age_s: float = 90 * 86400
 ) -> bytes:
-    return http.get(url, params, headers=headers or None, max_age_s=max_age_s, client=client())
+    return http.get(url, params or None, headers=headers or None, max_age_s=max_age_s, client=client())
 
 
 def ranged(url: str, start: int, size: int) -> bytes:
