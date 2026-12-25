@@ -281,7 +281,10 @@ def test_the_view_is_tilted_past_the_camera_car_unless_a_pitch_is_asked(ws, monk
     roof = Outline(bottom=[0.62] * 48, top=[0] * 48)  # begins 21.6 degrees below the horizon
     monkeypatch.setattr("agentmap.street.car.of_drive", lambda *_: roof)
     r = street.look("48.86,2.341", heading=0, ws=ws)
-    assert r.pitch == pytest.approx(36.9 - 21.6 + 1, abs=1) and "tilted up" in r.camera_car
+    # Along a street the view stays level, and the answer says how much of the car is left.
+    assert r.pitch == 0 and r.hfov == 75 and "in the lowest 17 %" in r.camera_car
+    r = street.walk(HERE, street="Test Street", length_m=20, every_m=10, ws=ws)
+    assert all("tilted up" in v.extra["camera_car"] for v in r.views if v.extra["side"] == "left")
     r = street.look("48.86,2.341", heading=0, pitch=0, ws=ws)
     assert r.pitch == 0 and r.camera_car is None
 
@@ -481,3 +484,15 @@ def test_a_doubtful_place_is_said_to_be_one(ws, monkeypatch):
     monkeypatch.setattr(places, "resolve", lambda _: meant)
     seen = tools._doubted(street.look("48.86,2.341", ws=ws), "The Fort, Sometown")
     assert seen.gaps[0].why == meant.doubt and "The Fort" in seen.gaps[0].what
+
+
+def test_a_walk_goes_to_its_end_with_level_views_and_an_index(ws):
+    r = street.walk(HERE, street="Test Street", length_m=26, every_m=10, look=("ahead",), ws=ws)
+    assert r.length_m == pytest.approx(26, abs=1.1)
+    assert r.views[-1].extra["at_m"] == pytest.approx(r.length_m, abs=0.1)
+    assert all(v.camera.pitch == 0 for v in r.views) and {v.extra["side"] for v in r.views} == {"ahead"}
+    table = ws.path(r.index).read_text().splitlines()
+    assert len(table) == r.count + 4
+    assert "City survey, via Panoramax" in table[4] and table[4].startswith("| 0 | [000_ahead")
+    file = table[4].split("](")[1].split(")")[0]
+    assert (ws.path(r.index).parent / file).exists()
