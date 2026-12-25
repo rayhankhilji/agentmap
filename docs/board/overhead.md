@@ -5,7 +5,8 @@ Sentinel-2 (10 m, newest cloud-free day) as the floor. From any height and angle
 (France, US and others) or outlines raised to known heights (elsewhere). Paris: 5 to 20 cm. Sharjah: 1 m, 3 December 2022.
 Where a city published a textured 3D model, slanting views show its real walls (15 sources: Hong Kong, Hamburg,
 Brandenburg, Lyon, Strasbourg, Nancy, Cergy, Melbourne, Sunshine Coast, 246 Japanese towns; plain: NL, CH, HK).
-Catalogue in: US, France, Germany, Alps, Low Countries, Czechia, Slovakia, Slovenia, Africa. Being filled: the rest.
+Catalogue in: US, France, Germany, Alps, Low Countries, Czechia, Slovakia, Slovenia, Spain, Portugal, Italy, Croatia,
+Cyprus, Japan, Hong Kong, east Australia, New Zealand, Africa. Missing: Americas but the US, north-east Europe, Asia.
 
 `docs/board/pics/overhead/strasbourg_rise.jpg`: one heading from the street, from 100 m slanting and from straight above.
 
@@ -56,6 +57,8 @@ overhead.picture(overhead.Window(LatLon(...), width=400, height=400, step=0.2)) 
   `conditions`. All 15 published 3D cities allow commercial use without share-alike; each wants its credit shown.
 - US: 47 sources. NAIP covers the 48 states at 30 or 60 cm (public domain); 24 states, counties and cities go to 7.5 to 30 cm.
   Left out for want of a clear grant: Ohio (15 cm, 11.8 million people, worth an email), Chicago, Florida, Houston, Seattle.
+- Hong Kong's terms allow copying and commercial use and do not mention derivatives: `derivatives` is unknown there.
+  For supply to ask. Queensland is NC. Croatia's 2024 pictures carry the publisher's mark. Malta's open service is down.
 - London is open but not readable: the Environment Agency gives 40 cm (2008) and 20 cm at night (2012) under OGL, as ECW
   files only. ECW is a closed format and we have no open decoder for it. Its picture service holds only index maps. So
   London stays at 10 m until another source is found or the agency is asked for GeoTIFF.
