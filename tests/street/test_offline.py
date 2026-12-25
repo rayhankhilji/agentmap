@@ -132,12 +132,7 @@ def city(request: httpx.Request) -> httpx.Response:
 @pytest.fixture
 def ws(tmp_path, monkeypatch):
     monkeypatch.setattr(api, "net", lambda: Net(tmp_path / "cache", httpx.MockTransport(city)))
-    monkeypatch.setattr("time.sleep", lambda _: None)
     return Workspace(tmp_path / "ws")
-
-
-def only_panoramax(found):
-    return [f for f in found if f.source == "panoramax"]
 
 
 def test_walk_makes_files_with_licence_and_exact_pose(ws):
@@ -149,7 +144,7 @@ def test_walk_makes_files_with_licence_and_exact_pose(ws):
     assert v.provenance.license.attribution == "City survey, via Panoramax"
     with Image.open(ws.path(v.path)) as im:
         assert im.size == (1600, 1200)
-        assert "City survey, etalab-2.0" in im.getexif()[0x8298]
+        assert "City survey, via Panoramax, etalab-2.0" == im.getexif()[0x8298]
     assert all(ws.path(p).exists() for p in r.preview)
 
 
