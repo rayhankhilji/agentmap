@@ -11,7 +11,7 @@ our own in `MAPILLARY_TOKEN`. Without one the answers say it was not asked. Samp
   a move; `moved_heading` says where the street led. `target_visible` tells whether a building hides `toward`,
   `below_street` whether the camera seems to be in an underpass. Without a `pitch` the view is tilted up past the
   camera car (`camera_car` says so); flat pictures stay whole and `usable` gives the part without it. The returned `id` is the whole position.
-- `collect(place, what="sides"|"all"|"facade"|"building"|"nearby", to, street, length_m, every_m, heading, reach_m, limit, since, until)`:
+- `collect(place, what="sides"|"all"|"facade"|"building"|"nearby", start, to, length_m, every_m, heading, reach_m, limit, since, until)`:
   hundreds of views as files with contact sheets.
 - `street_coverage(place, radius_m, since, until)`: what exists, before promising anything.
 
@@ -41,6 +41,10 @@ street.fetch(views, width=None)                           # untouched source pic
 
 - `no_share_alike=True` everywhere: only pictures whose licence is known and has no share-alike condition, applied
   before choosing. What was left out is counted in `gaps`.
+
+- `collect(place="Rue de l'Arbre-Sec, Paris", start="Rue de Rivoli", to="Rue Saint-Honoré")` needs no survey first.
+  Names may differ in case, accents, hyphens, apostrophes, short forms or one letter; the answer has `street` as mapped
+  and `route`. 12 views took 16 s from an empty cache, 44 views 34 s; the camera car is in none of them.
 
 ## Known limits
 - `below_street` comes from mapped tunnels and an assumed ramp of 70 m. In one underpass 9 of 10 cameras were right.
