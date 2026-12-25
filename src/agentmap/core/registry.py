@@ -13,7 +13,7 @@ import inspect
 from collections.abc import Callable
 from dataclasses import dataclass
 
-AREAS = ("street", "finds", "ground", "recon", "forge", "atmosphere", "surface")
+AREAS = ("atlas", "street", "finds", "ground", "recon", "forge", "atmosphere", "surface", "overhead")
 
 
 @dataclass(frozen=True)

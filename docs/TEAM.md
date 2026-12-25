@@ -1,6 +1,6 @@
 # How we work
 
-One lead and nine owners, each in a session and on a machine of their own. Read `BRIEF.md`, then this, then the
+One lead and twelve owners, each in a session and on a machine of their own. Read `BRIEF.md`, then this, then the
 `docs/board/<area>.md` files.
 
 ## Owning
@@ -17,6 +17,9 @@ One lead and nine owners, each in a session and on a machine of their own. Read 
 ## Areas
 | area | folders | owns |
 |---|---|---|
+| atlas | `src/agentmap/atlas/` | **the planet index**: every street-level picture on Earth that we may use, in one database |
+| supply | `docs/supply/` | where more pictures come from: every archive, licence, partner and capture route, with costs |
+| overhead | `src/agentmap/overhead/` | the view from above: aerial, satellite, open city 3D, worldwide |
 | street | `src/agentmap/street/` | street-level imagery sources, coverage, moving through a place, reprojecting panoramas |
 | finds | `src/agentmap/finds/` | landmarks, open photo and video archives, frames, the user's own footage, ranking and deduplication |
 | ground | `src/agentmap/ground/` | buildings, roads, terrain, trees, water, and measuring real dimensions |

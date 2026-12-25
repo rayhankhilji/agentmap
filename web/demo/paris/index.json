@@ -1,0 +1,54 @@
+{
+ "name": "Paris, by the Louvre",
+ "records": {
+  "gaps": 2,
+  "measurements": 3,
+  "views": 1000
+ },
+ "files": [
+  {
+   "path": "files/site/place/ground-s.webp",
+   "size": 71508
+  },
+  {
+   "path": "files/site/place/ground-who.png",
+   "size": 26849
+  },
+  {
+   "path": "files/site/place/ground-z.bin",
+   "size": 60914
+  },
+  {
+   "path": "files/site/place/ground.webp",
+   "size": 286704
+  },
+  {
+   "path": "files/site/place/place.json",
+   "size": 20335
+  },
+  {
+   "path": "files/site/place/points.bin",
+   "size": 5700000
+  },
+  {
+   "path": "files/site/place/roof-i.bin",
+   "size": 720000
+  },
+  {
+   "path": "files/site/place/roof-v.bin",
+   "size": 200490
+  },
+  {
+   "path": "files/site/place/walls-s.webp",
+   "size": 186642
+  },
+  {
+   "path": "files/site/place/walls-who.png",
+   "size": 20934
+  },
+  {
+   "path": "files/site/place/walls.webp",
+   "size": 614682
+  }
+ ]
+}
