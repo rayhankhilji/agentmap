@@ -78,6 +78,7 @@ def build(
     model: Callable[[], Block | None] | None = None,
     covers_m: float = 0,
     has_ground: bool = False,
+    outlines_only=None,
 ) -> Stage:
     """`detail_m`: metres per pixel wanted at the subject. `near_m`: how far from the subject buildings stand up.
     `model`: gives the published 3D city `covers_m` around the subject, fetched beside the rest. If it brings its own
@@ -110,7 +111,15 @@ def build(
             made = list(pool.map(one, wanted))
         return [r for r in made if r.sources], [p for r in made for p in r.picture.problems]
 
-    buildings = partial(solids.build, at, min(near_m, 980), far_half, ws, seen=sight.seen(eyes, near_m))
+    buildings = partial(
+        solids.build,
+        at,
+        min(near_m, 980),
+        far_half,
+        ws,
+        seen=sight.seen(eyes, near_m),
+        outlines_only=outlines_only,
+    )
 
     with ThreadPoolExecutor(3) as pool:
         complete = covers_m >= 0.95 * near_m
