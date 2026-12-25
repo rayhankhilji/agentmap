@@ -5,7 +5,9 @@ With `careful=True` a third, RF-DETR, finds whole people, and the head end of ev
 covered too. The files (about 8 MB, careful 143 MB) are fetched once and checked against their sha256.
 
 The face weights (MIT) were trained on WIDER FACE, whose pictures are under CC BY-NC-ND 4.0.
-The plate weights (MIT) come from open-image-models, which does not publish its training pictures.
+The plate weights come from open-image-models under MIT, but the file shows the marks of YOLOv9's own export code, which
+is GPL-3.0, and the training pictures are not published. They are fetched from their author's page, never shipped
+here, and are to be replaced before a release.
 
 What comes out of the cover cannot be turned back into what went in. A face becomes at most 3 x 3 numbers per
 colour, each the average of a ninth of the padded box in 16 steps: 27 coarse values, mostly skin, hair and light.

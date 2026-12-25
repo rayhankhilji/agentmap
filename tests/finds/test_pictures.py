@@ -1,6 +1,7 @@
 import threading
 import time
 from datetime import UTC, datetime
+from types import SimpleNamespace
 
 import httpx
 import numpy as np
@@ -12,7 +13,12 @@ from agentmap.finds import blur, look, pictures
 from agentmap.finds import http as h
 from agentmap.finds.places import Place
 from agentmap.finds.sources import commons
+from agentmap.street import api as street_api
+from agentmap.street import place as street_place
+from agentmap.street import shots as street_shots
+from agentmap.street.sources.base import Found
 
+TOWARDS = pictures._Search.towards  # the fixture below replaces it
 HERE = LatLon(lat=25.3586, lon=55.3864)
 FORT = Place(
     id="wikidata:Q1", name="Sharjah Fort", names={"ar": ["حصن الشارقة"]}, position=HERE, distance_m=0
@@ -268,3 +274,29 @@ def test_a_picture_that_ends_in_grey_was_cut_off(tmp_path):
     cut.paste((128, 128, 128), (0, whole.height // 3, whole.width, whole.height))
     cut.save(tmp_path / "cut.jpg")
     assert pictures._cut_off(tmp_path / "cut.jpg") and not pictures._cut_off(tmp_path / "whole.jpg")
+
+
+def test_street_pictures_right_in_front_of_a_wall_are_passed_over(tmp_path, monkeypatch):
+    def pano(id, lat, lon):
+        about = Provenance(source="panoramax", license=License(id="CC-BY-4.0", derivatives=True))
+        at = LatLon(lat=lat, lon=lon)
+        camera = Camera(position=at, heading=0, projection="equirectangular")
+        return View(id=f"panoramax:{id}", camera=camera, provenance=about)
+
+    south, north = pano("south", HERE.lat - 0.0008, HERE.lon), pano("north", HERE.lat + 0.0008, HERE.lon)
+    walls = SimpleNamespace(
+        xy=lambda at: at, wall_ahead=lambda at, h: (4.0, 1) if at.lat > HERE.lat else None
+    )
+    source = SimpleNamespace(name="panoramax", detail=lambda views: views)
+    monkeypatch.setattr(street_api, "net", lambda: None)
+    monkeypatch.setattr(
+        street_api, "index", lambda *a, **kw: [Found(source="panoramax", views=[south, north])]
+    )
+    monkeypatch.setattr(street_api, "all_sources", lambda client: [source])
+    monkeypatch.setattr(street_place, "load", lambda client, area: walls)
+    shots = []
+    monkeypatch.setattr(street_shots, "take", lambda client, ws, s, folder: (shots.extend(s) or [], []))
+    wanted = {"ws": Workspace(tmp_path), "cover": False, "about": None, "context": [], "years": None}
+    TOWARDS(pictures._Search(None, HERE, 300, 5, limit=8, **wanted), ["panoramax"])
+    (shot,) = shots
+    assert shot.source.id == "panoramax:south" and shot.heading == pytest.approx(0, abs=0.5)

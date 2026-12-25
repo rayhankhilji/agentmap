@@ -259,7 +259,15 @@ def skyline(image: Image.Image, metre: float) -> tuple[int, bool]:
         np.abs(np.diff(grey, axis=1, prepend=grey[:, :1])),
     )
     blue = rgb[..., 2] - rgb[..., 0]
-    sky = (np.maximum(dx, dy) < 9) & (grey > 95) & ((blue > 12) | ((grey > 185) & (blue > -12)))
+    even = np.maximum(dx, dy) < 9
+    bright = (grey > 95) & ((blue > 12) | ((grey > 185) & (blue > -12)))
+    deep = (blue > 40) & (grey > 45)
+    # Straight up many cameras see nothing: black, with a soft edge towards the sky, and never below any house.
+    nothing = np.logical_and.accumulate(grey < 40, axis=0)
+    soft = np.zeros_like(nothing)
+    for shift in range(1, 16):  # the edge is up to a metre and a half wide
+        soft[shift:] |= nothing[:-shift]
+    sky = even & (bright | deep) | nothing | (soft & (np.abs(blue) < 25) & nothing[:1])
     solid = Image.fromarray((~sky).astype(np.uint8) * 255)
     # What is thinner than half a metre goes; what remains gets its size back.
     solid = solid.filter(ImageFilter.MinFilter(5)).filter(ImageFilter.MaxFilter(5))

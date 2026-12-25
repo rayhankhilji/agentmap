@@ -73,10 +73,10 @@ class Track:
         table = np.array([good[t] for t in times])
         return cls(times, table[:, :3], table[:, 3], table[:, 4], **kw)
 
-    def at(self, t: float, slack_s: float = 0.0) -> Fix | None:
+    def at(self, t: float, doubt_s: float = 0.0) -> Fix | None:
         """Position at time `t`, on the straight line between fixes. None outside the recorded time.
 
-        `slack_s` is how wrong `t` may be; what is covered in that time adds to the error.
+        `doubt_s` is how wrong `t` may be, either way; how far the track gets in that time adds to the error.
 
         The error grows with the time to the nearest fix: half a metre per second for a walker, 30 % of the
         distance covered for anything faster.
@@ -96,8 +96,12 @@ class Track:
             a, b = (LatLon(lat=self.points[k][0], lon=self.points[k][1]) for k in (i, j))
             speed = distance(a, b) / float(t1 - t0)
         error = float(self.errors[i] * (1 - f) + self.errors[j] * f)
-        error += max(_WANDER_M_PER_S, 0.3 * speed) * gap + speed * slack_s
+        error += max(_WANDER_M_PER_S, 0.3 * speed) * gap
         where = LatLon(lat=float(lat), lon=float(lon), alt=None if math.isnan(alt) else float(alt))
+        if doubt_s:
+            # Not the speed at this moment: whoever stands now may have been driving two seconds ago.
+            ends = (float(np.clip(t + s, self.times[0], self.times[-1])) for s in (-doubt_s, doubt_s))
+            error += max(speed * doubt_s, *(distance(where, self.at(end).at) for end in ends))
         return Fix(where, round(error, 1), round(gap, 3))
 
     def heading(self, t: float) -> float | None:
