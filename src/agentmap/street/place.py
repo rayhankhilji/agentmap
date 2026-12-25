@@ -265,6 +265,16 @@ class Place:
         odd = [int(o) for o in np.unique(hits) if (hits == o).sum() % 2]
         return odd[0] if odd else None
 
+    def building_near(self, p: np.ndarray, reach: float) -> int | None:
+        """The building a point is in, or else the nearest one within reach."""
+        inside = self.building_at(p)
+        if inside is not None or not len(self.a):
+            return inside
+        s = self.b - self.a
+        t = np.clip(((p - self.a) * s).sum(1) / np.maximum((s**2).sum(1), 1e-9), 0, 1)
+        away = np.linalg.norm(self.a + t[:, None] * s - p, axis=1)
+        return int(self.owner[np.argmin(away)]) if away.min() < reach else None
+
     def _stretch(self, i: int) -> tuple[np.ndarray, np.ndarray]:
         """Grow a wall along its outline for as long as everything stays close to one straight line."""
         first, count = self.ring[i]

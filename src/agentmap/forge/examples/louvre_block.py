@@ -7,6 +7,7 @@ the national laser survey. Numbers are metres; z = 0 is 34.3 m above the nationa
 from __future__ import annotations
 
 from dataclasses import replace
+from functools import partial
 from pathlib import Path
 
 import numpy as np
@@ -48,6 +49,7 @@ COURT = [(1.25, 50.44), (18.18, 44.56), (20.8, 52.09), (22.89, 58.07), (6.52, 66
 STONE = (0.82, 0.74, 0.68)
 BASE, GROUND, TOP = 0.3, 0.7, 19.5
 PANEL = 0.36
+ROOMS = ({}, {"curtains": 0.16}, {"curtains": 0.1, "net": 0.5})
 
 ETALAB = License(id="etalab-2.0", url="https://www.etalab.gouv.fr/licence-ouverte-open-licence/",
                  attribution="Ville de Paris / Immergis; IGN", commercial=True, derivatives=True)  # fmt: skip
@@ -84,6 +86,7 @@ SOURCES = {
 MEASURED = Fact(Evidence.MEASURED, (*PHOTOS, "cadastre"), "read from rectified panoramas", 0.03)
 ASSUMED = Fact(Evidence.ASSUMED, (), "not visible from the street")
 
+ASSUMED_ROOM = Fact(Evidence.ASSUMED, (), "curtains as usual; which window has them is made up")
 SLAB = moulding(
     ("line", 0.06, 0), ("line", 0, 0.1), ("line", 0.03, 0), ("cyma", 0.05, 0.1), ("line", 0, 0.05)
 )
@@ -96,36 +99,39 @@ IMPOST = moulding(
 )
 
 
-def noble_window(shutters: str | None = "folded") -> Element:
+def noble_window(shutters: str | None = "folded", **room) -> Element:
     """First floor: tall casements with a transom, eared surround, frieze and a deep hood."""
     o = opening(1.56, 3.42)
-    return window(1.56, 3.42, rows=(2.42,), reveal=0.3, frame=0.07, bars=0.07, shutters=shutters, name="window_noble").plus(
-        surround(o, 0.24, 0.05, ears=(0.05, 0.42), bead=0.035),
-        ledge(2.04, fit(COVE, 0.13, 0.27), "stone", 0.05, 3.62),
-        ledge(2.3, fit(CORNICE, 0.24, 0.36), "stone", 0.18, 3.89),
+    return window(1.56, 3.42, rows=(2.42,), reveal=0.3, frame=0.07, bars=0.07, shutters=shutters, name="window_noble", **room).plus(
+        surround(o, 0.24, 0.05, ears=(0.05, 0.42), bead=0.035, material="stone_trim"),
+        ledge(2.04, fit(COVE, 0.13, 0.27), "stone_trim", 0.05, 3.62),
+        ledge(2.3, fit(CORNICE, 0.24, 0.36), "stone_dark", 0.18, 3.89),
         bar(-1.4, 1.4, 4.25, 4.265, 0, 0.44, "zinc", "-z"),
     )  # fmt: skip
 
 
-def second_window(shutters: str | None = "folded") -> Element:
+def second_window(shutters: str | None = "folded", **room) -> Element:
     o = opening(1.32, 2.62)
-    return window(1.32, 2.62, reveal=0.28, shutters=shutters, meeting=0.13, name="window_second").plus(
-        surround(o, 0.2, 0.05, ears=(0.03, 0.3), bead=0.03),
+    return window(
+        1.32, 2.62, reveal=0.28, shutters=shutters, meeting=0.13, name="window_second", **room
+    ).plus(
+        surround(o, 0.2, 0.05, ears=(0.03, 0.3), bead=0.03, material="stone_trim"),
         guard(1.48, 0.44, 0.09),
         bar(-0.6, 0.6, 2.42, 2.58, -0.24, -0.2, "frame"),
     )
 
 
-def attic_window(shutters: str | None = "folded") -> Element:
+def attic_window(shutters: str | None = "folded", **room) -> Element:
     o = opening(1.27, 2.1)
-    return window(1.27, 2.1, reveal=0.25, meeting=0.13, shutters=shutters, name="window_attic").plus(
-        surround(o, 0.2, 0.04, bead=0.03), bar(-0.58, 0.58, 1.76, 2.05, -0.2, -0.16, "stone")
+    return window(1.27, 2.1, reveal=0.25, meeting=0.13, shutters=shutters, name="window_attic", **room).plus(
+        surround(o, 0.2, 0.04, bead=0.03, material="stone_trim"),
+        bar(-0.58, 0.58, 1.76, 2.05, -0.2, -0.16, "stone"),
     )
 
 
 def arcade(width: float = 2.9, spring: float = 4.42) -> Geo:
     """The archivolt of a ground floor bay, from the pavement up."""
-    return voussoirs(width, spring, 0.36, 0.07)
+    return voussoirs(width, spring, 0.36, 0.07, material="stone_dark")
 
 
 def carriage_door() -> Element:
@@ -167,16 +173,16 @@ def shop_bay() -> Element:
     return Element("shop_bay", Geo.join(parts), "shopfront", o, 0.36)
 
 
-def rivoli_window(rich: bool) -> Element:
+def rivoli_window(rich: bool, **room) -> Element:
     """Rue de Rivoli: consoles and triangular pediments on the first floor, carved heads above the second."""
     if rich:
         o = opening(1.4, 3.1)
-        side = [console(0.25, 0.75, 0.16).move(x, 3.95, 0.02) for x in (-1.08, 1.08)]
-        return window(1.4, 3.1, rows=(2.2,), reveal=0.3, shutters="folded", frame=0.07, name="window_rivoli_noble").plus(
-            surround(o, 0.28, 0.06, ears=(0.05, 0.35), bead=0.04), *side,
+        side = [console(0.25, 0.75, 0.16, material="stone_dark").move(x, 3.95, 0.02) for x in (-1.08, 1.08)]
+        return window(1.4, 3.1, rows=(2.2,), reveal=0.3, shutters="folded", frame=0.07, name="window_rivoli_noble", **room).plus(
+            surround(o, 0.28, 0.06, ears=(0.05, 0.35), bead=0.04, material="stone_trim"), *side,
             bar(-0.95, 0.95, 3.4, 3.95, 0, 0.05, "stone", "-z"),
-            ledge(2.4, fit(CORNICE, 0.3, 0.2), "stone", 0.05, 3.95),
-            pediment(2.75, 0.52, fit(CORNICE, 0.33, 0.14), "stone", 0.06).move(0, 4.17),
+            ledge(2.4, fit(CORNICE, 0.3, 0.2), "stone_dark", 0.05, 3.95),
+            pediment(2.75, 0.52, fit(CORNICE, 0.33, 0.14), "stone_dark", 0.06).move(0, 4.17),
         )  # fmt: skip
     o = opening(1.35, 2.5)
     mask = Geo.join(
@@ -185,8 +191,8 @@ def rivoli_window(rich: bool) -> Element:
             box((1.3, 0.22, 0.09), "stone", (0, 2.95, 0), "-z"),
         ]
     )
-    return window(1.35, 2.5, reveal=0.3, shutters="folded", name="window_rivoli_second").plus(
-        surround(o, 0.26, 0.05, bead=0.04), guard(1.5, 0.36, 0.09), mask
+    return window(1.35, 2.5, reveal=0.3, shutters="folded", name="window_rivoli_second", **room).plus(
+        surround(o, 0.26, 0.05, bead=0.04, material="stone_trim"), guard(1.5, 0.36, 0.09), mask
     )
 
 
@@ -205,13 +211,21 @@ def street_front(plane: Plane, name: str, centres: np.ndarray, rivoli: bool = Fa
     """Everything between the corners of one street side, except its ground floor and the mouldings all around."""
     f = Facade.box(plane.length, TOP, "stone", name, BASE, MEASURED)
     if rivoli:
-        f.place(rivoli_window(True), centres, 8.2).place(rivoli_window(False), centres, 13.2)
-        f.place(attic_window(), centres, 16.7)
+        floors = (
+            (partial(rivoli_window, True), 8.2),
+            (partial(rivoli_window, False), 13.2),
+            (attic_window, 16.7),
+        )
     else:
-        f.place(noble_window(), centres, 7.95).place(second_window(), centres, 13.17)
-        f.place(attic_window(), centres, 16.7)
+        floors = ((noble_window, 7.95), (second_window, 13.17), (attic_window, 16.7))
+    for level, (make, v) in enumerate(floors):
+        for k, room in enumerate(ROOMS):  # which window has which curtains is made up
+            f.place(make(**room), centres[(2 * np.arange(len(centres)) + level) % len(ROOMS) == k], v)
     step = float(np.diff(centres).mean())
-    small, big = console(0.24, 0.24, 0.13), console(0.52, 0.52, 0.2)
+    small, big = (
+        console(0.24, 0.24, 0.13, material="stone_dark"),
+        console(0.52, 0.52, 0.2, material="stone_dark"),
+    )
     for geo, gap, v, w, label in (
         (big, step / 7, 7.63, 0.0, "console"),
         (small, step / 12, 16.6, 0.0, "modillion"),
@@ -305,6 +319,34 @@ def stone() -> Material:
     )
 
 
+def ashlar_stone(ppm: float = 114) -> Material:
+    """That limestone laid in courses. Joints were read at 14.68, 13.87, 11.88, 11.26, 10.51 and 9.78 m between the
+    windows of the west front, about 0.76 m apart; the drawn ones are evenly spaced and miss them by up to 0.2 m."""
+    from PIL import Image
+
+    from agentmap.forge.material import ashlar
+
+    skin = stone()
+    skin.texture = np.asarray(Image.open(skin.texture).convert("RGB"))
+    out = ashlar(skin=skin, course=0.76, block=1.5, joint=0.006, size=(9.0, 6.08), ppm=ppm, name="stone")
+    return replace(out, normal=None, orm=None, roughness=0.88)
+
+
+# Linear colour of the stone against the wall between the windows, median of five bays in four panoramas, after
+# dividing by the shade the model itself gives there. Part of it may still be light rather than dirt.
+WEATHERED = {"stone_trim": (0.84, 0.82, 0.80), "stone_dark": (0.70, 0.61, 0.54)}
+
+
+def weathered() -> list[Material]:
+    """The same stone where rain and soot stain it: window surrounds; and hoods, consoles, cornices, arches."""
+    table, wall, out = np.array(linear(np.arange(256) / 255)), ashlar_stone(ppm=57), []
+    for name, share in WEATHERED.items():
+        image = (srgb(table[wall.texture] * share) * 255 + 0.5).astype(np.uint8)
+        color = tuple(float(x) for x in srgb(np.array(linear(wall.color)) * share))
+        out.append(replace(wall, name=name, texture=image, color=color))
+    return out
+
+
 def measure_stone(photos: dict[str, Shot]) -> Material:
     """Read the stone between the second floor windows: what all views agree on, light removed, made to repeat."""
     from agentmap.forge.material import clean_patch, from_patch
@@ -376,11 +418,11 @@ def build(photos: dict[str, Shot] | None = None) -> Model:
         w.place(bay.plus(arcade()), wc[k], GROUND)
     w.place(carriage_door(), wc[[3, 7]], GROUND)
     w.place(cafe_bay(), wc[8:], GROUND)
-    w.add(awning(11.0, 1.3, 0.62, 0.42).move(36.4, 4.42, 0.02), "awning", "awning")
+    w.add(awning(11.0, 1.38, 0.8, 0.41).move(36.4, 4.42, 0.02), "awning", "awning")
     s = walls["south_front"]
     s.place(cafe_bay(), sc, GROUND)
     for a, b in ((0.9, 11.3), (11.4, 21.8), (21.9, 29.4)):
-        s.add(awning(b - a, 1.3, 0.72, 0.42).move((a + b) / 2, 4.42, 0.02), "awning", "awning")
+        s.add(awning(b - a, 1.38, 0.8, 0.41).move((a + b) / 2, 4.42, 0.02), "awning", "awning")
     # Impost bands between the arches, broken by each opening.
     for f, centres, length in ((w, wc, west.length), (s, sc, south.length)):
         edges = np.concatenate([[0], np.ravel([(c - 1.45, c + 1.45) for c in centres]), [length]]).reshape(
@@ -388,7 +430,7 @@ def build(photos: dict[str, Shot] | None = None) -> Model:
         )
         for a, b in edges:
             f.add(
-                ledge(b - a - 0.02, IMPOST, "stone", 0.0, 4.97).move((a + b) / 2),
+                ledge(b - a - 0.02, IMPOST, "stone_dark", 0.0, 4.97).move((a + b) / 2),
                 "impost",
                 "ornament",
                 collide=False,
@@ -429,7 +471,14 @@ def build(photos: dict[str, Shot] | None = None) -> Model:
                              ("top_cornice", fit(CORNICE, 0.2, 0.36), 19.5, 0.0)):  # fmt: skip
         p = np.asarray(prof) + (d, z)
         closed = np.vstack([[0, p[0, 1]], p, [0, p[-1, 1]]]) if d else p
-        root.add(Node(name, sweep(street, closed, "stone"), kind="cornice", collide=name == "balcony"))
+        root.add(
+            Node(
+                name,
+                sweep(street, closed, "stone" if name == "string_course" else "stone_dark"),
+                kind="cornice",
+                collide=name == "balcony",
+            )
+        )
     root.add(
         Node(
             "roof_edge",
@@ -472,16 +521,17 @@ def build(photos: dict[str, Shot] | None = None) -> Model:
 
     model = Model("louvre_block", root, sources=SOURCES, frame=Frame(origin=LatLon(lat=48.860, lon=2.341)))
     if photos and "14b6" in photos:
-        text, look = photo_face(photos["14b6"], west.to_world([30.92, 3.4, 1.335]), west.matrix[:3, 0] * 10.96,
+        text, look = photo_face(photos["14b6"], west.to_world([30.92, 3.215, 1.41]), west.matrix[:3, 0] * 10.96,
                                 np.array([0, 0, 0.4]), 130, "awning_text", roughness=0.9)  # fmt: skip
         look.texture = brighten(look.texture, exposure(photos["14b6"], west))
         root.add(Node("awning_text", text, kind="sign", fact=MEASURED, collide=False))
         skins.append(look)
     model.paint(*skins)
     return model.paint(
-        stone(), Material("render", (0.78, 0.71, 0.64), 0.9),
+        ashlar_stone(), *weathered(), Material("render", (0.78, 0.71, 0.64), 0.9),
         Material("frame", (0.88, 0.87, 0.84), 0.5), Material("shutter", (0.80, 0.78, 0.72), 0.6),
-        Material("glass", (0.26, 0.3, 0.29), 0.05), Material("iron", (0.10, 0.13, 0.12), 0.5),
+        Material("glass", (0.17, 0.18, 0.18), 0.05, reflect=0.15),
+        Material("curtain", (0.6, 0.59, 0.56), 0.05, reflect=0.15, fact=ASSUMED_ROOM), Material("iron", (0.10, 0.13, 0.12), 0.5),
         Material("wood", (0.38, 0.25, 0.2), 0.45), Material("shopfront", (0.25, 0.25, 0.25), 0.5),
         Material("shopfront_red", (0.36, 0.22, 0.2), 0.5), Material("shopfront_white", (0.7, 0.7, 0.68), 0.5),
         Material("awning", (0.80, 0.50, 0.32), 0.85), Material("awning_red", (0.68, 0.16, 0.2), 0.85),

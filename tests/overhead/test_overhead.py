@@ -7,7 +7,7 @@ import pytest
 from PIL import Image
 
 from agentmap.core import Frame, LatLon
-from agentmap.overhead import cog, dates, proj, readers, sources
+from agentmap.overhead import cities, cog, dates, gltf, proj, readers, sources
 from agentmap.overhead.api import cost, editions, locate
 
 
@@ -75,6 +75,8 @@ def test_empty_paper_is_not_a_picture():
         ("20230601", "2023-06-01"),
         (1685577600000, "2023-06-01"),
         ("01.06.2023", "2023-06-01"),
+        ("8/27/2024", "2024-08-27"),
+        ("2020131231", None),
         ("2019", "2019"),
         (None, None),
         ("unknown", None),
@@ -175,3 +177,77 @@ def test_a_wall_is_upright_and_the_ground_flat():
     assert abs(p[2]) < 0.05 and kind == 0
     ahead = camera_rays(90, 0, 60, 3, 3)[1, 1]
     assert np.allclose(ahead, (1, 0, 0), atol=1e-6)
+
+
+def _tileset(folder, at):
+    """A red box 10 m wide and 20 m high on the place, and a finer green one to replace it."""
+    import json
+
+    import trimesh
+
+    from agentmap.overhead import cities
+
+    turn = Frame(origin=at)._rotation().T
+    m = np.eye(4)
+    m[:3, :3], m[:3, 3] = turn, cities.ecef(at.lat, at.lon, 100.0)
+    for name, colour in (("coarse", (255, 0, 0, 255)), ("fine", (0, 255, 0, 255))):
+        box = trimesh.creation.box((10, 20, 10))  # y up, as glTF has it
+        box.apply_translation((0, 10, 0))
+        look = trimesh.visual.material.PBRMaterial(baseColorFactor=colour)
+        box.visual = trimesh.visual.TextureVisuals(uv=np.zeros((len(box.vertices), 2)), material=look)
+        (folder / f"{name}.glb").write_bytes(box.export(file_type="glb"))
+    volume = {"box": [0, 0, 10, 5, 0, 0, 0, 5, 0, 0, 0, 10]}
+    fine = {"boundingVolume": volume, "geometricError": 0, "content": {"uri": "fine.glb"}}
+    root = {
+        "boundingVolume": volume, "geometricError": 16, "refine": "REPLACE", "transform": m.T.ravel().tolist(),
+        "content": {"uri": "coarse.glb"}, "children": [fine],
+    }  # fmt: skip
+    (folder / "tileset.json").write_text(json.dumps({"asset": {"version": "1.0"}, "root": root}))
+
+
+@pytest.mark.parametrize("detail, colour", [(2.0, (255, 0, 0)), (0.1, (0, 255, 0))])
+def test_a_3d_city_comes_in_metres_and_as_fine_as_asked(tmp_path, monkeypatch, detail, colour):
+    from urllib.parse import urlparse
+
+    from agentmap.overhead import cities
+
+    at = LatLon(lat=35.0, lon=139.0)
+    _tileset(tmp_path, at)
+    fetch = lambda url, **_: (tmp_path / urlparse(url).path.lstrip("/")).read_bytes()  # noqa: E731
+    monkeypatch.setitem(
+        cities._TREES, "3dtiles", lambda c, p: cities._tileset("http://x/tileset.json", p, np.eye(4), fetch)
+    )
+    city = next(c for c in cities.catalog() if c.id == "nl-3dbag-lod22")
+    got = cities._block(city, at, 50, detail, 100, 50)
+    xyz = np.concatenate([p.xyz for p in got.parts])
+    assert got.parts[0].color == colour
+    assert np.allclose(xyz.min(0), (-5, -5, 0), atol=0.01) and np.allclose(xyz.max(0), (5, 5, 20), atol=0.01)
+    assert abs(got.frame.origin.alt - 100) < 0.01
+    assert got.glb()[:4] == b"glTF"
+    # Seen from the south, 10 m of box at 95 m fill a tenth of a picture 90 degrees wide, on both sides of the middle.
+    from agentmap.overhead.stage import _model
+
+    depth, rgb, _ = _model(got, (0, -100, 10), 0, 0, 90, 380, 380)
+    seen = np.isfinite(depth.reshape(380, 380))
+    assert seen[190].sum() == 20 and seen[:, 190].sum() == 40 and seen[190, 180] and seen[190, 199]
+    assert abs(depth.min() - 95) < 0.01 and tuple(rgb.max(0)) == colour
+
+
+def test_3d_cities_cover_their_own_tests():
+    from agentmap.overhead import cities
+
+    for c in cities.catalog():
+        assert c.terms.quote and c.license.url
+        for lat, lon in c.tests:
+            assert sources.covers(c.area, LatLon(lat=lat, lon=lon)), c.id
+
+
+def test_only_triangles_that_hang_apart_are_dropped():
+    def ground(z):
+        xyz = np.array([[0, 0, 0], [1, 0, 0], [0, 1, 0]], float) + (0, 0, z)
+        return gltf.Part(xyz, np.array([[0, 1, 2]]), None, None, (9, 9, 9))
+
+    town = [ground(z % 40) for z in range(2000)]
+    assert len(cities._without_strays([*town, ground(-140)], 0.0)) == 2000
+    cliff = [ground(-z) for z in range(0, 140, 10)]
+    assert len(cities._without_strays([*town, *cliff], 0.0)) == 2014

@@ -1,7 +1,7 @@
 # ground: the measured truth of a place
 
 **State:** `around` and `survey` work anywhere. Heights carry a tested error where a laser survey or map record exists.
-Where neither does, the height is `None` plus a `Gap`, or an `assumed` range where `sample_heights` has been run (below).
+Where neither does, the height is `None` plus a `Gap`, or an `assumed` value whose `range95` is what counts (below).
 
 ## Light: what is around, what am I looking at
 ```python
@@ -49,35 +49,50 @@ buildings the constants never saw. Repeat with `python -m agentmap.ground.valida
 | what was left out of the fit | sources | buildings | bias | mean error | within 1 sigma | within 2 sigma |
 |---|---|---|---|---|---|---|
 | the site | worldwide maps: tags, floors | 9,445 | -0.6 | 3.6 | 77 % | 93 % |
-| the whole country | worldwide maps | 9,445 | -0.3 | 3.7 | 80 % | 94 % |
-| ... said 30 to 60 m | | 797 | +0.8 | 7.2 | 62 % | 88 % |
-| ... said over 60 m | | 257 | -1.5 | 10.2 | 74 % | 92 % |
+| the whole country | worldwide maps | 9,445 | -0.3 | 3.7 | 81 % | 95 % |
+| ... said 30 to 60 m | | 794 | +0.8 | 7.1 | 69 % | 91 % |
+| ... said over 60 m | | 256 | -1.6 | 10.2 | 80 % | 93 % |
 | the site | with national records | 19,133 | 0.0 | 2.5 | 73 % | 92 % |
 
 Floors to height depends on use, not on country: homes 3.5 m + 3.07 m per floor, offices, shops and schools 3.2 + 3.97,
 use unknown 2.7 + 3.37 with a wider error. One rule for all, as before, read towers 20 m low.
-**Weak:** 30 to 60 m is still a little overconfident; single cities stay off (Strasbourg and an Alsatian village 44 % within 1 sigma
-for steep roofs, Minneapolis 55 %, Denver 56 %). No site in Africa, South America, or poor or informal districts. Some differences are
+**Weak:** single cities stay off (Strasbourg and an Alsatian village 44 % within 1 sigma
+for steep roofs, Minneapolis 55 %, Denver 56 %). No site in Africa, or in poor or informal districts. Some differences are
 buildings that changed between map and survey. US records named `usgs-lidar` come from the same surveys as the truth
 and flatter the last row.
 
-## Where nobody surveyed: heights from orbit
-`sample_heights(place)` reads the photons of NASA's ICESat-2 laser (CC0, no account) over 10 x 10 km anywhere on Earth.
-Its lines cross some buildings in a hundred. `survey_place` then gives those a measured height and every unknown
-building an `assumed` one with `height.range95`, from the crossed buildings nearby of similar area and modelled height.
-Slow, 5 to 10 minutes, once per area. Samples stay in the cache of the machine; none are in this repository.
+## How much of the world has a height on the map
+Buildings in the central 1 km2, Overture 2026: a recorded height / only a floor count / neither.
 
-Left-out test in Sharjah, using only samples over 200 m away (`python -m agentmap.ground.neighbours`):
+| | | | |
+|---|---|---|---|
+| New York 97/0/3 | Sao Paulo 93/1/6 | Warsaw 14/78/8 | Berlin 15/69/16 |
+| Sydney 9/73/19 | London 9/54/36 | Bangkok 3/35/62 | Seoul 12/18/70 |
+| Johannesburg 27/2/71 | Shanghai 0/26/74 | Lagos 0/21/79 | Lima 16/2/82 |
+| Nairobi 1/16/83 | Madrid 2/14/84 | Delhi 0/15/84 | Sharjah 4/10/86 |
+| Rome 7/6/87 | Buenos Aires 8/2/89 | Jakarta 3/8/90 | Mumbai 0/5/94 |
+| Mexico City 0/5/94 | Cairo 1/3/96 | Istanbul 0/3/97 | Dhaka 0/2/98 |
 
-| | buildings | mean error | guessing the median | inside the 95 % range | within the stated error |
-|---|---|---|---|---|---|
-| 10 x 13 km | 1,818 | 3.5 m | 4.4 m | 93 % | 77 % |
-| the centre, towers and shops mixed | 47 | 10.1 m | 13.6 m | 96 % | 70 % |
+In 18 of these 24 cities most buildings have neither.
 
-So the range is honest but wide (often 3 to 50 m): it does not tell a tower from a shop. Use the range, not the middle
-value, and mark such a building when you draw it. Against airborne laser (Paris, 55
-crossings) the satellite height is within 3 m for 73 %, median -0.4 m; most of the rest crossed only a low wing and read
-5 to 22 m low. To do better: floors seen from the street, or shadows from above. The Sharjah scene: 178 buildings, 38 with a record.
+## Where nobody surveyed: a range for every building on Earth
+`worldwide.py`: a 95 % range from ground area and two satellite maps with 80 to 90 m cells (TEMPO 2023, WSF3D 2012), 3 s. Fitted on 36,954
+surveyed buildings: the sites above, Sao Paulo, Rio and Manhattan. Each country predicted from the other countries only:
+
+| | Brazil | France | Japan | New Zealand | US | Emirates (not in the fit), 1,870 crossed by a satellite laser |
+|---|---|---|---|---|---|---|
+| inside the 95 % range | 94 % | 100 % | 98 % | 98 % | 99 % | 97 % |
+| within 1 sigma | 64 % | 89 % | 83 % | 83 % | 86 % | 62 % |
+
+**Honest but wide:** half the ranges span over 50 m. It tells a district of towers from villas, not a tower from the shop beside it: the
+38 Sharjah buildings with recorded floors, nearly all towers, have middle values 24 m too low. Use the range, mark such buildings when
+you draw them, and read the ones that matter off a photo. No surveyed site in Africa: Cape Town, Durban and Johannesburg have
+heights in the map for 8 to 27 % of buildings only, mostly towers, which cannot test a range.
+
+**Orbital laser, a check on a neighbourhood and no source for a city:** `python: ground.neighbours.gather(center)`, ICESat-2, CC0. It crosses
+about one building in a hundred and takes over ten minutes, so it is no longer a tool. Against airborne laser in Paris, 55 crossings:
+73 % within 3 m, median -0.4 m; most others crossed only a low wing and read 5 to 22 m low. Houston: too few crossings.
+No data from it is in this repository.
 
 ## Wanted from others
 - forge: a GLB of the block-out from `scene.json`; agents ask for one file they can open.

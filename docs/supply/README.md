@@ -113,8 +113,10 @@ and Sweden; we found no licence for them. Usually one search per country, and no
 
 ## City-wide 360° surveys
 Many cities order a drive of all their streets for asset registers, trees or property tax. A first pass found about 60
-surveys and firms. **We found no big city that offers its survey as an open download, and no contract we read settles that the
-city may license the pictures to others.** Detroit films its own streets and shares them
+surveys and firms. **We found no big city that offers its survey as an open download, and no big city's papers we read settle that
+it may license the pictures to others.** Some small Brazilian towns do write it in: a
+[2026 tender of São Lourenço](https://saolourenco.mg.gov.br/arquivos/licitacao/08102026163633Edital126.pdf) makes all data, pictures included, the town's
+"exclusive property" and has the contractor assign the copyright. Detroit films its own streets and shares them
 [through Mapillary](https://detroitdata.org/dataset/detroit-street-view-panoramic-imagery). Lengths are as stated in the source; a tender's length is what was ordered, not proof of delivery. No picture was opened.
 
 | place | what is stated | rights to the pictures |
@@ -123,10 +125,12 @@ city may license the pictures to others.** Detroit films its own streets and sha
 | Los Angeles County | about 10,000 miles, [contract adopted October 2025](https://file.lacounty.gov/SDSInter/bos/supdocs/207799.pdf); one part says unincorporated areas, another the whole county | clauses conflict: the county owns its "copy of all raw images", yet "raw images" are also listed as licensed data |
 | Mumbai | 4,800 km by car and 480 km on foot, [tender 2023](https://www.mcgm.gov.in/irj/go/km/docs/documents/Tenders/ETH/ETH_8000054009_231023.pdf) | "All the data created within the scope of this contract shall be owned by BMC", the city; signed contract not seen |
 | Istanbul | 6,000 km of measurable panoramas being published, [report for 2018](https://uploads.ibb.istanbul/uploads/faaliyet_raporu_2018_a52e9343d1.pdf) | none found |
+| Manaus | "more than 4,100 km" of streets, "all in 360° pictures", filmed by 2021 ([city](https://www.manaus.am.gov.br/noticia/levantamento/prefeitura-retoma-projeto-de-mapeamento-da-cidade/)) | none found |
+| Piracicaba | 2,100 km, finished 2025 ([city](https://piracicaba.sp.gov.br/noticias/prefeitura-avanca-em-projeto-de-georreferenciamento-e-modernizacao-administrativa/)) | none found |
 | London | [Gaist](https://www.gaist.co.uk/news/smll-smart-mobility-living-labs), a firm: 360° pictures along 14,000 km, "every road" | none found |
 | Abuja, Zomba, Abidjan, Accra | 100 to 1,000 km each, by [PLACE](https://thisisplace.org/legal/) with governments; read by one helper only | PLACE says rights pass to the government; its current user licences are research and non-commercial |
 
-India and Turkey have their own rules for street surveys or geographic data. Most tender portals were not searched.
+India and Turkey have their own rules for street surveys or geographic data. Most tender portals were not searched, Brazil's national one included.
 
 ## Not searched, or barely
 In Europe, many national portals refused or did not answer, and most city portals were not read one by one. Asia had one pass: Hong Kong is the only large

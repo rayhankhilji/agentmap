@@ -12,8 +12,12 @@ Exchange rates: https://open.er-api.com/v6/latest/USD, 25 Dec 2026 (INR 92.95, K
 
 ## Short answer
 
-- A 360 camera at $415-600 on a motorbike or car films a street for about **$3-7 per street km** in India, Kenya or
-  Brazil and **$8-16 in France**, everything counted for three years. Walking costs about $4-13, and $21-37 in France.
+- **Do not plan with $3-7 per street km.** That is only the running cost, in India, Kenya or Brazil, of a camera at $415-600 on a
+  motorbike or car, once a team is at work ($8-16 in France; walking $4-13, and $21-37 in France). It leaves out setting up in a
+  city, tax and a contractor's margin, and its field hours are probably too low.
+- **A whole price, still untested:** for a city of 3,000 km about **$17-37 per km with an own team and $26-60 from a contractor**; for
+  1,300 km $31-77 and $47-123. Two Brazilian cities awarded surveys at about **$40 and $159 per km** in 2025 and 2026
+  ([what those prices hold](#whole-price-and-two-real-awards)).
 - These are modelled figures, not quotes. Half of the inputs are guesses and are named below. Software staff are not included.
 
 ## 1. Cameras
@@ -110,6 +114,31 @@ donated hosting and disks at about EUR 10 per TB (REPORTED [12]). IGN's own cost
 | US road agencies, REPORTED (search) | about $34 per km in Louisiana, $80-85 per mile in Rhode Island and Washington DC, older figures |
 
 No French public tender we opened shows a price per km for 360 street pictures.
+
+### Whole price, and two real awards
+
+Corrected 25 December 2026. The table at the top of this section leaves out three things. Brazil, by car, P10 / P50 / P90:
+
+| street km in the city | own team | contractor |
+|---|---|---|
+| 463 | 74 / 126 / 203 | 115 / 198 / 323 |
+| 1,300 | 31 / 49 / 77 | 47 / 77 / 123 |
+| 3,000 | 17 / 25 / 37 | 26 / 40 / 60 |
+| 10,000 | 9 / 12 / 16 | 14 / 20 / 26 |
+
+Added: set-up per city $15,000 / 40,000 / 120,000; field time x1.0 / 1.6 / 2.4, because Val Parisis needs about twice the model's
+hours; for a contractor x1.25 / 1.5 / 2.0 for overhead, profit and tax. **All three are GUESS**, and set-up decides the result in
+small cities. Two awards are a check, not a proof.
+
+| award, read in the tender papers | per km | what the price holds |
+|---|---|---|
+| [Criciúma](https://pncp.gov.br/pncp-api/v1/orgaos/82916818000113/compras/2025/68/arquivos/3), about 1,300 km, BRL 294,669, August 2025 | BRL 227, about $40 | 360° pictures of all streets, a photo of each building and a grading of its condition (about 120,000 property units), viewing software, taxes and mobilisation. No laser scan asked. The next bid was BRL 294,900, the third 416,000, the ceiling 575,000 |
+| [Bento Gonçalves](https://pncp.gov.br/pncp-api/v1/orgaos/87849923000109/compras/2026/335/arquivos/22), 463 km, BRL 416,700, December 2026 | BRL 900, about $159 | 8000x4000 pictures at most 5 m apart, 1 m accuracy with a wheel sensor and base station, plus automatic detection of potholes, signs and poles. Software, laser scan from the air and property updates are priced apart |
+
+A ceiling price, not an award: [Santo Amaro da Imperatriz](https://www.santoamaro.sc.gov.br/midias/imagens/1659713727.pdf), 2022, 360 km at BRL 583.34, about
+$103 per km, for street pictures as a separate item.
+
+Neither set of papers we read asks for faces or plates to be blurred. Both are awards; delivery is not confirmed.
 
 ## 3. How many km
 

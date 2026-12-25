@@ -9,6 +9,7 @@ pytest.importorskip("scipy")
 
 from agentmap.atlas import coverage, streets
 from agentmap.atlas.layout import SCALE
+from agentmap.core import AgentMapError
 
 
 def scene(lines, pictures):
@@ -95,3 +96,13 @@ def test_lengths_and_lines_from_overture_geometry():
     assert (
         west <= 2.0 < east and south < 48.0 <= north and (east - west) * SCALE == pytest.approx(SCALE / 120)
     )
+
+
+def test_a_resumed_census_stays_with_its_release(tmp_path, monkeypatch):
+    asked = []
+    monkeypatch.setattr(streets, "files_of", lambda release: (asked.append(release) or release or "new", []))
+    streets.fetch(tmp_path, 1)
+    streets.fetch(tmp_path, 1)
+    assert asked == [None, "new"]
+    with pytest.raises(AgentMapError, match="empty folder"):
+        streets.fetch(tmp_path, 1, release="other")

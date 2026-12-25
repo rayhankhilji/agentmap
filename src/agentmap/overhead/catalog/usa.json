@@ -1,0 +1,3804 @@
+[
+ {
+  "id": "us-naip-30cm",
+  "name": "USDA NAIP, 30 cm, 2024/2025",
+  "publisher": "USDA Farm Production and Conservation",
+  "area": [
+   "US-AL",
+   "US-FL",
+   "US-GA",
+   "US-ID",
+   "US-KS",
+   "US-ME",
+   "US-MO",
+   "US-MS",
+   "US-MT",
+   "US-NC",
+   "US-ND",
+   "US-NE",
+   "US-NM",
+   "US-SC",
+   "US-SD",
+   "US-TN",
+   "US-VA",
+   "US-VT"
+  ],
+  "gsd_m": 0.3,
+  "captured": "2024/2025",
+  "bands": "rgb",
+  "license": {
+   "id": "LicenseRef-US-PublicDomain",
+   "url": "https://www.usa.gov/publicdomain/label/1.0/",
+   "attribution": "USDA Farm Production and Conservation - Business Center, National Agriculture Imagery Program",
+   "share_alike": false,
+   "commercial": true,
+   "derivatives": true
+  },
+  "terms": {
+   "url": "https://catalog.data.gov/dataset/national-agriculture-imagery-program-naip-imagery",
+   "quote": "license https://www.usa.gov/publicdomain/label/1.0/",
+   "read": "2026-12-25",
+   "store": true
+  },
+  "access": {
+   "kind": "arcgis_image",
+   "url": "https://apps.geo.fpac.usda.gov/geo-imagery/rest/services/naip/conus_naip/ImageServer",
+   "max_px": 4000
+  },
+  "tests": [
+   [
+    33.759,
+    -84.37
+   ],
+   [
+    35.779,
+    -78.64
+   ],
+   [
+    39.0997,
+    -94.5786
+   ],
+   [
+    43.6166,
+    -116.2008
+   ]
+  ],
+  "dates": {
+   "kind": "arcgis_query",
+   "url": "https://apps.geo.fpac.usda.gov/geo-imagery/rest/services/naip/conus_naip/ImageServer",
+   "field": "QQDATE",
+   "params": {
+    "where": "Category = 1"
+   }
+  },
+  "notes": "The newest state flights of the farm agency, summer, leaves on. `dates` gives the day of each quarter quadrangle."
+ },
+ {
+  "id": "us-naip-60cm",
+  "name": "USDA NAIP, 60 cm, 2024/2025",
+  "publisher": "USDA Farm Production and Conservation",
+  "area": [
+   "US-AR",
+   "US-CA",
+   "US-CT",
+   "US-IA",
+   "US-IL",
+   "US-IN",
+   "US-KY",
+   "US-LA",
+   "US-MA",
+   "US-MI",
+   "US-MN",
+   "US-NH",
+   "US-NJ",
+   "US-NV",
+   "US-NY",
+   "US-OH",
+   "US-OK",
+   "US-OR",
+   "US-PA",
+   "US-RI",
+   "US-TX",
+   "US-UT",
+   "US-WI",
+   "US-WV",
+   "US-WY"
+  ],
+  "gsd_m": 0.6,
+  "captured": "2024/2025",
+  "bands": "rgb",
+  "license": {
+   "id": "LicenseRef-US-PublicDomain",
+   "url": "https://www.usa.gov/publicdomain/label/1.0/",
+   "attribution": "USDA Farm Production and Conservation - Business Center, National Agriculture Imagery Program",
+   "share_alike": false,
+   "commercial": true,
+   "derivatives": true
+  },
+  "terms": {
+   "url": "https://catalog.data.gov/dataset/national-agriculture-imagery-program-naip-imagery",
+   "quote": "license https://www.usa.gov/publicdomain/label/1.0/",
+   "read": "2026-12-25",
+   "store": true
+  },
+  "access": {
+   "kind": "arcgis_image",
+   "url": "https://apps.geo.fpac.usda.gov/geo-imagery/rest/services/naip/conus_naip/ImageServer",
+   "max_px": 4000
+  },
+  "tests": [
+   [
+    38.578,
+    -121.49
+   ],
+   [
+    30.268,
+    -97.743
+   ],
+   [
+    42.332,
+    -83.048
+   ],
+   [
+    40.44,
+    -79.996
+   ]
+  ],
+  "dates": {
+   "kind": "arcgis_query",
+   "url": "https://apps.geo.fpac.usda.gov/geo-imagery/rest/services/naip/conus_naip/ImageServer",
+   "field": "QQDATE",
+   "params": {
+    "where": "Category = 1"
+   }
+  },
+  "notes": "The newest state flights of the farm agency, summer, leaves on. Many of these states were flown sharper, at 30 cm, in 2022 or 2023: see us-naip-2023-30cm."
+ },
+ {
+  "id": "us-naip-2023-30cm",
+  "name": "USDA NAIP, 30 cm, 2023",
+  "publisher": "USDA Farm Production and Conservation",
+  "area": [
+   "US-AR",
+   "US-AZ",
+   "US-CT",
+   "US-DE",
+   "US-IA",
+   "US-LA",
+   "US-MA",
+   "US-MD",
+   "US-NH",
+   "US-NJ",
+   "US-OH",
+   "US-RI"
+  ],
+  "gsd_m": 0.3,
+  "captured": "2023",
+  "bands": "rgb",
+  "license": {
+   "id": "LicenseRef-US-PublicDomain",
+   "url": "https://www.usa.gov/publicdomain/label/1.0/",
+   "attribution": "USDA Farm Production and Conservation - Business Center, National Agriculture Imagery Program",
+   "share_alike": false,
+   "commercial": true,
+   "derivatives": true
+  },
+  "terms": {
+   "url": "https://catalog.data.gov/dataset/national-agriculture-imagery-program-naip-imagery",
+   "quote": "license https://www.usa.gov/publicdomain/label/1.0/",
+   "read": "2026-12-25",
+   "store": true
+  },
+  "access": {
+   "kind": "arcgis_image",
+   "url": "https://imagery.geoplatform.gov/iipp/rest/services/NAIP/NAIP2023_CONUS/ImageServer"
+  },
+  "tests": [
+   [
+    33.45,
+    -112.07
+   ],
+   [
+    39.962,
+    -82.999
+   ],
+   [
+    29.956,
+    -90.07
+   ],
+   [
+    42.359,
+    -71.06
+   ]
+  ],
+  "dates": {
+   "kind": "arcgis_query",
+   "url": "https://imagery.nationalmap.gov/arcgis/rest/services/USGSNAIPPlus/ImageServer",
+   "field": "acquisition_date",
+   "gsd_field": "resolution_value",
+   "params": {
+    "where": "resolution_units = 'METER'"
+   }
+  }
+ },
+ {
+  "id": "us-naip-2023-30cm-more",
+  "name": "USDA NAIP, 30 cm, 2023",
+  "publisher": "USDA Farm Production and Conservation",
+  "area": [
+   "US-FL",
+   "US-IL",
+   "US-KS",
+   "US-ME",
+   "US-MN",
+   "US-OK",
+   "US-VT"
+  ],
+  "gsd_m": 0.3,
+  "captured": "2023",
+  "bands": "rgb",
+  "license": {
+   "id": "LicenseRef-US-PublicDomain",
+   "url": "https://www.usa.gov/publicdomain/label/1.0/",
+   "attribution": "USDA Farm Production and Conservation - Business Center, National Agriculture Imagery Program",
+   "share_alike": false,
+   "commercial": true,
+   "derivatives": true
+  },
+  "terms": {
+   "url": "https://catalog.data.gov/dataset/national-agriculture-imagery-program-naip-imagery",
+   "quote": "license https://www.usa.gov/publicdomain/label/1.0/",
+   "read": "2026-12-25",
+   "store": true
+  },
+  "access": {
+   "kind": "arcgis_image",
+   "url": "https://imagery.geoplatform.gov/iipp/rest/services/NAIP/NAIP2023_CONUS/ImageServer"
+  },
+  "tests": [
+   [
+    39.801,
+    -89.645
+   ],
+   [
+    44.978,
+    -93.268
+   ],
+   [
+    35.468,
+    -97.517
+   ],
+   [
+    27.951,
+    -82.458
+   ]
+  ]
+ },
+ {
+  "id": "us-naip-2023-60cm",
+  "name": "USDA NAIP, 60 cm, 2023",
+  "publisher": "USDA Farm Production and Conservation",
+  "area": [
+   "US-AL",
+   "US-GA",
+   "US-ID",
+   "US-MS",
+   "US-MT",
+   "US-ND",
+   "US-SC",
+   "US-SD",
+   "US-TN",
+   "US-VA",
+   "US-WA"
+  ],
+  "gsd_m": 0.6,
+  "captured": "2023",
+  "bands": "rgb",
+  "license": {
+   "id": "LicenseRef-US-PublicDomain",
+   "url": "https://www.usa.gov/publicdomain/label/1.0/",
+   "attribution": "USDA Farm Production and Conservation - Business Center, National Agriculture Imagery Program",
+   "share_alike": false,
+   "commercial": true,
+   "derivatives": true
+  },
+  "terms": {
+   "url": "https://catalog.data.gov/dataset/national-agriculture-imagery-program-naip-imagery",
+   "quote": "license https://www.usa.gov/publicdomain/label/1.0/",
+   "read": "2026-12-25",
+   "store": true
+  },
+  "access": {
+   "kind": "arcgis_image",
+   "url": "https://imagery.geoplatform.gov/iipp/rest/services/NAIP/NAIP2023_CONUS/ImageServer"
+  },
+  "tests": [
+   [
+    47.606,
+    -122.334
+   ],
+   [
+    33.5207,
+    -86.8025
+   ],
+   [
+    36.163,
+    -86.781
+   ],
+   [
+    37.541,
+    -77.436
+   ]
+  ]
+ },
+ {
+  "id": "us-naip-2022-30cm",
+  "name": "USDA NAIP, 30 cm, 2022",
+  "publisher": "USDA Farm Production and Conservation",
+  "area": [
+   "US-OR"
+  ],
+  "gsd_m": 0.3,
+  "captured": "2022",
+  "bands": "rgb",
+  "license": {
+   "id": "LicenseRef-US-PublicDomain",
+   "url": "https://www.usa.gov/publicdomain/label/1.0/",
+   "attribution": "USDA Farm Production and Conservation - Business Center, National Agriculture Imagery Program",
+   "share_alike": false,
+   "commercial": true,
+   "derivatives": true
+  },
+  "terms": {
+   "url": "https://catalog.data.gov/dataset/national-agriculture-imagery-program-naip-imagery",
+   "quote": "license https://www.usa.gov/publicdomain/label/1.0/",
+   "read": "2026-12-25",
+   "store": true
+  },
+  "access": {
+   "kind": "arcgis_image",
+   "url": "https://imagery.geoplatform.gov/iipp/rest/services/NAIP/NAIP2022_CONUS/ImageServer"
+  },
+  "tests": [
+   [
+    45.519,
+    -122.678
+   ]
+  ],
+  "dates": {
+   "kind": "arcgis_query",
+   "url": "https://imagery.nationalmap.gov/arcgis/rest/services/USGSNAIPPlus/ImageServer",
+   "field": "acquisition_date",
+   "gsd_field": "resolution_value",
+   "params": {
+    "where": "resolution_units = 'METER'"
+   }
+  }
+ },
+ {
+  "id": "us-naip-2022-60cm",
+  "name": "USDA NAIP, 60 cm, 2022",
+  "publisher": "USDA Farm Production and Conservation",
+  "area": [
+   "US-CA",
+   "US-IN",
+   "US-KY",
+   "US-MI",
+   "US-MO",
+   "US-NC",
+   "US-ND",
+   "US-NE",
+   "US-NM",
+   "US-NV",
+   "US-NY",
+   "US-PA",
+   "US-SD",
+   "US-TX",
+   "US-WI",
+   "US-WV",
+   "US-WY"
+  ],
+  "gsd_m": 0.6,
+  "captured": "2022",
+  "bands": "rgb",
+  "license": {
+   "id": "LicenseRef-US-PublicDomain",
+   "url": "https://www.usa.gov/publicdomain/label/1.0/",
+   "attribution": "USDA Farm Production and Conservation - Business Center, National Agriculture Imagery Program",
+   "share_alike": false,
+   "commercial": true,
+   "derivatives": true
+  },
+  "terms": {
+   "url": "https://catalog.data.gov/dataset/national-agriculture-imagery-program-naip-imagery",
+   "quote": "license https://www.usa.gov/publicdomain/label/1.0/",
+   "read": "2026-12-25",
+   "store": true
+  },
+  "access": {
+   "kind": "arcgis_image",
+   "url": "https://imagery.geoplatform.gov/iipp/rest/services/NAIP/NAIP2022_CONUS/ImageServer"
+  },
+  "tests": [
+   [
+    38.578,
+    -121.49
+   ],
+   [
+    30.268,
+    -97.743
+   ],
+   [
+    42.89,
+    -78.875
+   ]
+  ]
+ },
+ {
+  "id": "us-naip-2021-30cm",
+  "name": "USDA NAIP, 30 cm, 2021",
+  "publisher": "USDA Farm Production and Conservation",
+  "area": [
+   "US-AL",
+   "US-LA",
+   "US-MS"
+  ],
+  "gsd_m": 0.3,
+  "captured": "2021",
+  "bands": "rgb",
+  "license": {
+   "id": "LicenseRef-US-PublicDomain",
+   "url": "https://www.usa.gov/publicdomain/label/1.0/",
+   "attribution": "USDA Farm Production and Conservation - Business Center, National Agriculture Imagery Program",
+   "share_alike": false,
+   "commercial": true,
+   "derivatives": true
+  },
+  "terms": {
+   "url": "https://catalog.data.gov/dataset/national-agriculture-imagery-program-naip-imagery",
+   "quote": "license https://www.usa.gov/publicdomain/label/1.0/",
+   "read": "2026-12-25",
+   "store": true
+  },
+  "access": {
+   "kind": "arcgis_image",
+   "url": "https://imagery.geoplatform.gov/iipp/rest/services/NAIP/NAIP2021_CONUS/ImageServer"
+  },
+  "tests": [
+   [
+    33.5207,
+    -86.8025
+   ],
+   [
+    29.956,
+    -90.07
+   ]
+  ]
+ },
+ {
+  "id": "us-naip-2021-60cm",
+  "name": "USDA NAIP, 60 cm, 2021",
+  "publisher": "USDA Farm Production and Conservation",
+  "area": [
+   "US-AR",
+   "US-AZ",
+   "US-CO",
+   "US-CT",
+   "US-DE",
+   "US-FL",
+   "US-GA",
+   "US-IA",
+   "US-ID",
+   "US-IL",
+   "US-KS",
+   "US-MA",
+   "US-MD",
+   "US-ME",
+   "US-MN",
+   "US-MT",
+   "US-ND",
+   "US-NH",
+   "US-NY",
+   "US-OH",
+   "US-OK",
+   "US-RI",
+   "US-SC",
+   "US-SD",
+   "US-TN",
+   "US-UT",
+   "US-VA",
+   "US-VT",
+   "US-WA"
+  ],
+  "gsd_m": 0.6,
+  "captured": "2021",
+  "bands": "rgb",
+  "license": {
+   "id": "LicenseRef-US-PublicDomain",
+   "url": "https://www.usa.gov/publicdomain/label/1.0/",
+   "attribution": "USDA Farm Production and Conservation - Business Center, National Agriculture Imagery Program",
+   "share_alike": false,
+   "commercial": true,
+   "derivatives": true
+  },
+  "terms": {
+   "url": "https://catalog.data.gov/dataset/national-agriculture-imagery-program-naip-imagery",
+   "quote": "license https://www.usa.gov/publicdomain/label/1.0/",
+   "read": "2026-12-25",
+   "store": true
+  },
+  "access": {
+   "kind": "arcgis_image",
+   "url": "https://imagery.geoplatform.gov/iipp/rest/services/NAIP/NAIP2021_CONUS/ImageServer"
+  },
+  "tests": [
+   [
+    39.747,
+    -104.995
+   ],
+   [
+    40.761,
+    -111.891
+   ],
+   [
+    33.759,
+    -84.37
+   ]
+  ]
+ },
+ {
+  "id": "us-naip-hawaii-2021",
+  "name": "USDA NAIP Hawaii, 60 cm, 2021",
+  "publisher": "USDA Farm Production and Conservation",
+  "area": [
+   "US-HI"
+  ],
+  "gsd_m": 0.6,
+  "captured": "2021",
+  "bands": "rgb",
+  "license": {
+   "id": "LicenseRef-US-PublicDomain",
+   "url": "https://www.usa.gov/publicdomain/label/1.0/",
+   "attribution": "USDA Farm Production and Conservation - Business Center, National Agriculture Imagery Program",
+   "share_alike": false,
+   "commercial": true,
+   "derivatives": true
+  },
+  "terms": {
+   "url": "https://catalog.data.gov/dataset/national-agriculture-imagery-program-naip-imagery",
+   "quote": "license https://www.usa.gov/publicdomain/label/1.0/",
+   "read": "2026-12-25",
+   "store": true
+  },
+  "access": {
+   "kind": "arcgis_image",
+   "url": "https://imagery.geoplatform.gov/iipp/rest/services/NAIP/NAIP2021_Hawaii/ImageServer"
+  },
+  "tests": [
+   [
+    21.285,
+    -157.83
+   ],
+   [
+    19.725,
+    -155.087
+   ],
+   [
+    20.889,
+    -156.474
+   ]
+  ]
+ },
+ {
+  "id": "us-naip-puerto-rico-2021",
+  "name": "USDA NAIP Puerto Rico, 30 cm, 2021",
+  "publisher": "USDA Farm Production and Conservation",
+  "area": [
+   "PR"
+  ],
+  "gsd_m": 0.3,
+  "captured": "2021",
+  "bands": "rgb",
+  "license": {
+   "id": "LicenseRef-US-PublicDomain",
+   "url": "https://www.usa.gov/publicdomain/label/1.0/",
+   "attribution": "USDA Farm Production and Conservation - Business Center, National Agriculture Imagery Program",
+   "share_alike": false,
+   "commercial": true,
+   "derivatives": true
+  },
+  "terms": {
+   "url": "https://catalog.data.gov/dataset/national-agriculture-imagery-program-naip-imagery",
+   "quote": "license https://www.usa.gov/publicdomain/label/1.0/",
+   "read": "2026-12-25",
+   "store": true
+  },
+  "access": {
+   "kind": "arcgis_image",
+   "url": "https://imagery.geoplatform.gov/iipp/rest/services/NAIP/NAIP2021_PuertoRico/ImageServer"
+  },
+  "tests": [
+   [
+    18.4655,
+    -66.116
+   ],
+   [
+    18.0115,
+    -66.614
+   ],
+   [
+    18.201,
+    -67.1396
+   ]
+  ]
+ },
+ {
+  "id": "us-naip-2020",
+  "name": "USDA NAIP, 60 cm, 2020",
+  "publisher": "USDA Farm Production and Conservation",
+  "area": [
+   "US-CA",
+   "US-IN",
+   "US-KY",
+   "US-MI",
+   "US-MO",
+   "US-MS",
+   "US-NC",
+   "US-ND",
+   "US-NE",
+   "US-NM",
+   "US-OR",
+   "US-SD",
+   "US-TX",
+   "US-WI",
+   "US-WV"
+  ],
+  "gsd_m": 0.6,
+  "captured": "2020",
+  "bands": "rgb",
+  "license": {
+   "id": "LicenseRef-US-PublicDomain",
+   "url": "https://www.usa.gov/publicdomain/label/1.0/",
+   "attribution": "USDA Farm Production and Conservation - Business Center, National Agriculture Imagery Program",
+   "share_alike": false,
+   "commercial": true,
+   "derivatives": true
+  },
+  "terms": {
+   "url": "https://catalog.data.gov/dataset/national-agriculture-imagery-program-naip-imagery",
+   "quote": "license https://www.usa.gov/publicdomain/label/1.0/",
+   "read": "2026-12-25",
+   "store": true
+  },
+  "access": {
+   "kind": "arcgis_image",
+   "url": "https://imagery.geoplatform.gov/iipp/rest/services/NAIP/NAIP2020_CONUS/ImageServer"
+  },
+  "tests": [
+   [
+    30.268,
+    -97.743
+   ],
+   [
+    38.578,
+    -121.49
+   ]
+  ]
+ },
+ {
+  "id": "us-naip-2019",
+  "name": "USDA NAIP, 60 cm, 2019",
+  "publisher": "USDA Farm Production and Conservation",
+  "area": [
+   "US-AL",
+   "US-AR",
+   "US-AZ",
+   "US-CO",
+   "US-FL",
+   "US-GA",
+   "US-IA",
+   "US-ID",
+   "US-IL",
+   "US-KS",
+   "US-LA",
+   "US-MN",
+   "US-MT",
+   "US-ND",
+   "US-NJ",
+   "US-NV",
+   "US-NY",
+   "US-OH",
+   "US-OK",
+   "US-PA",
+   "US-SC",
+   "US-WA",
+   "US-WY"
+  ],
+  "gsd_m": 0.6,
+  "captured": "2019",
+  "bands": "rgb",
+  "license": {
+   "id": "LicenseRef-US-PublicDomain",
+   "url": "https://www.usa.gov/publicdomain/label/1.0/",
+   "attribution": "USDA Farm Production and Conservation - Business Center, National Agriculture Imagery Program",
+   "share_alike": false,
+   "commercial": true,
+   "derivatives": true
+  },
+  "terms": {
+   "url": "https://catalog.data.gov/dataset/national-agriculture-imagery-program-naip-imagery",
+   "quote": "license https://www.usa.gov/publicdomain/label/1.0/",
+   "read": "2026-12-25",
+   "store": true
+  },
+  "access": {
+   "kind": "arcgis_image",
+   "url": "https://imagery.geoplatform.gov/iipp/rest/services/NAIP/NAIP2019_CONUS/ImageServer"
+  },
+  "tests": [
+   [
+    33.759,
+    -84.37
+   ],
+   [
+    33.45,
+    -112.07
+   ]
+  ]
+ },
+ {
+  "id": "us-naip-2018",
+  "name": "USDA NAIP, 60 cm, 2018",
+  "publisher": "USDA Farm Production and Conservation",
+  "area": [
+   "US-CA",
+   "US-CT",
+   "US-DE",
+   "US-IN",
+   "US-KY",
+   "US-MA",
+   "US-MD",
+   "US-ME",
+   "US-MI",
+   "US-MO",
+   "US-MS",
+   "US-NC",
+   "US-ND",
+   "US-NE",
+   "US-NH",
+   "US-NM",
+   "US-RI",
+   "US-SD",
+   "US-TN",
+   "US-TX",
+   "US-UT",
+   "US-VA",
+   "US-VT",
+   "US-WI",
+   "US-WV"
+  ],
+  "gsd_m": 0.6,
+  "captured": "2018",
+  "bands": "rgb",
+  "license": {
+   "id": "LicenseRef-US-PublicDomain",
+   "url": "https://www.usa.gov/publicdomain/label/1.0/",
+   "attribution": "USDA Farm Production and Conservation - Business Center, National Agriculture Imagery Program",
+   "share_alike": false,
+   "commercial": true,
+   "derivatives": true
+  },
+  "terms": {
+   "url": "https://catalog.data.gov/dataset/national-agriculture-imagery-program-naip-imagery",
+   "quote": "license https://www.usa.gov/publicdomain/label/1.0/",
+   "read": "2026-12-25",
+   "store": true
+  },
+  "access": {
+   "kind": "arcgis_image",
+   "url": "https://imagery.geoplatform.gov/iipp/rest/services/NAIP/NAIP2018_CONUS/ImageServer"
+  },
+  "tests": [
+   [
+    30.268,
+    -97.743
+   ],
+   [
+    42.359,
+    -71.06
+   ]
+  ]
+ },
+ {
+  "id": "us-naip-2016",
+  "name": "USDA NAIP, 60 cm, 2016",
+  "publisher": "USDA Farm Production and Conservation",
+  "area": [
+   "US-CA",
+   "US-CT",
+   "US-IN",
+   "US-KY",
+   "US-MA",
+   "US-MI",
+   "US-MO",
+   "US-MS",
+   "US-ND",
+   "US-NE",
+   "US-NH",
+   "US-RI",
+   "US-SD",
+   "US-VT"
+  ],
+  "gsd_m": 0.6,
+  "captured": "2016",
+  "bands": "rgb",
+  "license": {
+   "id": "LicenseRef-US-PublicDomain",
+   "url": "https://www.usa.gov/publicdomain/label/1.0/",
+   "attribution": "USDA Farm Production and Conservation - Business Center, National Agriculture Imagery Program",
+   "share_alike": false,
+   "commercial": true,
+   "derivatives": true
+  },
+  "terms": {
+   "url": "https://catalog.data.gov/dataset/national-agriculture-imagery-program-naip-imagery",
+   "quote": "license https://www.usa.gov/publicdomain/label/1.0/",
+   "read": "2026-12-25",
+   "store": true
+  },
+  "access": {
+   "kind": "arcgis_image",
+   "url": "https://imagery.geoplatform.gov/iipp/rest/services/NAIP/NAIP2016_CONUS/ImageServer"
+  },
+  "tests": [
+   [
+    38.578,
+    -121.49
+   ],
+   [
+    42.332,
+    -83.048
+   ]
+  ]
+ },
+ {
+  "id": "us-naip-2015",
+  "name": "USDA NAIP, 1 m, 2015",
+  "publisher": "USDA Farm Production and Conservation",
+  "area": [
+   "US-AL",
+   "US-AR",
+   "US-AZ",
+   "US-CO",
+   "US-DE",
+   "US-FL",
+   "US-GA",
+   "US-IA",
+   "US-ID",
+   "US-IL",
+   "US-KS",
+   "US-LA",
+   "US-MD",
+   "US-ME",
+   "US-MN",
+   "US-MT",
+   "US-ND",
+   "US-NJ",
+   "US-NV",
+   "US-OH",
+   "US-OK",
+   "US-PA",
+   "US-SC",
+   "US-WA",
+   "US-WI"
+  ],
+  "gsd_m": 1,
+  "captured": "2015",
+  "bands": "rgb",
+  "license": {
+   "id": "LicenseRef-US-PublicDomain",
+   "url": "https://www.usa.gov/publicdomain/label/1.0/",
+   "attribution": "USDA Farm Production and Conservation - Business Center, National Agriculture Imagery Program",
+   "share_alike": false,
+   "commercial": true,
+   "derivatives": true
+  },
+  "terms": {
+   "url": "https://catalog.data.gov/dataset/national-agriculture-imagery-program-naip-imagery",
+   "quote": "license https://www.usa.gov/publicdomain/label/1.0/",
+   "read": "2026-12-25",
+   "store": true
+  },
+  "access": {
+   "kind": "arcgis_image",
+   "url": "https://imagery.geoplatform.gov/iipp/rest/services/NAIP/NAIP2015_CONUS/ImageServer"
+  },
+  "tests": [
+   [
+    47.606,
+    -122.334
+   ],
+   [
+    27.951,
+    -82.458
+   ]
+  ]
+ },
+ {
+  "id": "us-naip-2014",
+  "name": "USDA NAIP, 1 m, 2014",
+  "publisher": "USDA Farm Production and Conservation",
+  "area": [
+   "US-CA",
+   "US-CT",
+   "US-IA",
+   "US-IL",
+   "US-IN",
+   "US-KS",
+   "US-KY",
+   "US-MA",
+   "US-MI",
+   "US-MO",
+   "US-MS",
+   "US-NC",
+   "US-ND",
+   "US-NE",
+   "US-NH",
+   "US-NM",
+   "US-OR",
+   "US-RI",
+   "US-SD",
+   "US-TN",
+   "US-TX",
+   "US-UT",
+   "US-VA",
+   "US-VT",
+   "US-WV"
+  ],
+  "gsd_m": 1,
+  "captured": "2014",
+  "bands": "rgb",
+  "license": {
+   "id": "LicenseRef-US-PublicDomain",
+   "url": "https://www.usa.gov/publicdomain/label/1.0/",
+   "attribution": "USDA Farm Production and Conservation - Business Center, National Agriculture Imagery Program",
+   "share_alike": false,
+   "commercial": true,
+   "derivatives": true
+  },
+  "terms": {
+   "url": "https://catalog.data.gov/dataset/national-agriculture-imagery-program-naip-imagery",
+   "quote": "license https://www.usa.gov/publicdomain/label/1.0/",
+   "read": "2026-12-25",
+   "store": true
+  },
+  "access": {
+   "kind": "arcgis_image",
+   "url": "https://imagery.geoplatform.gov/iipp/rest/services/NAIP/NAIP2014_CONUS/ImageServer"
+  },
+  "tests": [
+   [
+    30.268,
+    -97.743
+   ],
+   [
+    35.779,
+    -78.64
+   ]
+  ]
+ },
+ {
+  "id": "us-naip-2013",
+  "name": "USDA NAIP, 1 m, 2013",
+  "publisher": "USDA Farm Production and Conservation",
+  "area": [
+   "US-AL",
+   "US-AR",
+   "US-AZ",
+   "US-CO",
+   "US-DE",
+   "US-FL",
+   "US-GA",
+   "US-IA",
+   "US-LA",
+   "US-MD",
+   "US-ME",
+   "US-MN",
+   "US-MT",
+   "US-NJ",
+   "US-NV",
+   "US-NY",
+   "US-OH",
+   "US-OK",
+   "US-PA",
+   "US-SC",
+   "US-WA",
+   "US-WI"
+  ],
+  "gsd_m": 1,
+  "captured": "2013",
+  "bands": "rgb",
+  "license": {
+   "id": "LicenseRef-US-PublicDomain",
+   "url": "https://www.usa.gov/publicdomain/label/1.0/",
+   "attribution": "USDA Farm Production and Conservation - Business Center, National Agriculture Imagery Program",
+   "share_alike": false,
+   "commercial": true,
+   "derivatives": true
+  },
+  "terms": {
+   "url": "https://catalog.data.gov/dataset/national-agriculture-imagery-program-naip-imagery",
+   "quote": "license https://www.usa.gov/publicdomain/label/1.0/",
+   "read": "2026-12-25",
+   "store": true
+  },
+  "access": {
+   "kind": "arcgis_image",
+   "url": "https://imagery.geoplatform.gov/iipp/rest/services/NAIP/NAIP2013_CONUS/ImageServer"
+  },
+  "tests": [
+   [
+    47.606,
+    -122.334
+   ],
+   [
+    42.89,
+    -78.875
+   ]
+  ]
+ },
+ {
+  "id": "us-naip-2011",
+  "name": "USDA NAIP, 1 m, 2011",
+  "publisher": "USDA Farm Production and Conservation",
+  "area": [
+   "US-AL",
+   "US-CO",
+   "US-DE",
+   "US-IA",
+   "US-ID",
+   "US-IL",
+   "US-MD",
+   "US-ME",
+   "US-MT",
+   "US-NH",
+   "US-NM",
+   "US-NY",
+   "US-OH",
+   "US-OR",
+   "US-SC",
+   "US-UT",
+   "US-VA",
+   "US-VT",
+   "US-WA",
+   "US-WV"
+  ],
+  "gsd_m": 1,
+  "captured": "2011",
+  "bands": "rgb",
+  "license": {
+   "id": "LicenseRef-US-PublicDomain",
+   "url": "https://www.usa.gov/publicdomain/label/1.0/",
+   "attribution": "USDA Farm Production and Conservation - Business Center, National Agriculture Imagery Program",
+   "share_alike": false,
+   "commercial": true,
+   "derivatives": true
+  },
+  "terms": {
+   "url": "https://catalog.data.gov/dataset/national-agriculture-imagery-program-naip-imagery",
+   "quote": "license https://www.usa.gov/publicdomain/label/1.0/",
+   "read": "2026-12-25",
+   "store": true
+  },
+  "access": {
+   "kind": "arcgis_image",
+   "url": "https://imagery.geoplatform.gov/iipp/rest/services/NAIP/NAIP2011_CONUS/ImageServer"
+  },
+  "tests": [
+   [
+    39.801,
+    -89.645
+   ],
+   [
+    39.747,
+    -104.995
+   ]
+  ]
+ },
+ {
+  "id": "us-naip-2009",
+  "name": "USDA NAIP, 1 m, 2009",
+  "publisher": "USDA Farm Production and Conservation",
+  "area": [
+   "US-AL",
+   "US-AR",
+   "US-CA",
+   "US-CO",
+   "US-DE",
+   "US-GA",
+   "US-IA",
+   "US-ID",
+   "US-IL",
+   "US-LA",
+   "US-MD",
+   "US-ME",
+   "US-MI",
+   "US-MN",
+   "US-MO",
+   "US-MS",
+   "US-MT",
+   "US-NC",
+   "US-ND",
+   "US-NE",
+   "US-NH",
+   "US-NM",
+   "US-NY",
+   "US-OH",
+   "US-OR",
+   "US-SC",
+   "US-UT",
+   "US-VA",
+   "US-VT",
+   "US-WA",
+   "US-WV",
+   "US-WY"
+  ],
+  "gsd_m": 1,
+  "captured": "2009",
+  "bands": "rgb",
+  "license": {
+   "id": "LicenseRef-US-PublicDomain",
+   "url": "https://www.usa.gov/publicdomain/label/1.0/",
+   "attribution": "USDA Farm Production and Conservation - Business Center, National Agriculture Imagery Program",
+   "share_alike": false,
+   "commercial": true,
+   "derivatives": true
+  },
+  "terms": {
+   "url": "https://catalog.data.gov/dataset/national-agriculture-imagery-program-naip-imagery",
+   "quote": "license https://www.usa.gov/publicdomain/label/1.0/",
+   "read": "2026-12-25",
+   "store": true
+  },
+  "access": {
+   "kind": "arcgis_image",
+   "url": "https://imagery.geoplatform.gov/iipp/rest/services/NAIP/NAIP2009_CONUS/ImageServer"
+  },
+  "tests": [
+   [
+    38.578,
+    -121.49
+   ],
+   [
+    47.606,
+    -122.334
+   ]
+  ]
+ },
+ {
+  "id": "us-naip-2008",
+  "name": "USDA NAIP, 1 m, 2008",
+  "publisher": "USDA Farm Production and Conservation",
+  "area": [
+   "US-CT",
+   "US-IA",
+   "US-IN",
+   "US-KS",
+   "US-KY",
+   "US-MA",
+   "US-MN",
+   "US-NC",
+   "US-NH",
+   "US-NJ",
+   "US-NY",
+   "US-OK",
+   "US-PA",
+   "US-RI",
+   "US-SD",
+   "US-TN",
+   "US-TX",
+   "US-VA",
+   "US-VT",
+   "US-WI"
+  ],
+  "gsd_m": 1,
+  "captured": "2008",
+  "bands": "rgb",
+  "license": {
+   "id": "LicenseRef-US-PublicDomain",
+   "url": "https://www.usa.gov/publicdomain/label/1.0/",
+   "attribution": "USDA Farm Production and Conservation - Business Center, National Agriculture Imagery Program",
+   "share_alike": false,
+   "commercial": true,
+   "derivatives": true
+  },
+  "terms": {
+   "url": "https://catalog.data.gov/dataset/national-agriculture-imagery-program-naip-imagery",
+   "quote": "license https://www.usa.gov/publicdomain/label/1.0/",
+   "read": "2026-12-25",
+   "store": true
+  },
+  "access": {
+   "kind": "arcgis_image",
+   "url": "https://imagery.geoplatform.gov/iipp/rest/services/NAIP/NAIP2008_CONUS/ImageServer"
+  },
+  "tests": [
+   [
+    30.268,
+    -97.743
+   ],
+   [
+    40.44,
+    -79.996
+   ]
+  ]
+ },
+ {
+  "id": "us-naip-2007",
+  "name": "USDA NAIP, 1 m, 2007",
+  "publisher": "USDA Farm Production and Conservation",
+  "area": [
+   "US-AZ",
+   "US-FL",
+   "US-GA",
+   "US-IL",
+   "US-LA",
+   "US-MD",
+   "US-ME",
+   "US-MO",
+   "US-MS",
+   "US-TN",
+   "US-WV"
+  ],
+  "gsd_m": 1,
+  "captured": "2007",
+  "bands": "rgb",
+  "license": {
+   "id": "LicenseRef-US-PublicDomain",
+   "url": "https://www.usa.gov/publicdomain/label/1.0/",
+   "attribution": "USDA Farm Production and Conservation - Business Center, National Agriculture Imagery Program",
+   "share_alike": false,
+   "commercial": true,
+   "derivatives": true
+  },
+  "terms": {
+   "url": "https://catalog.data.gov/dataset/national-agriculture-imagery-program-naip-imagery",
+   "quote": "license https://www.usa.gov/publicdomain/label/1.0/",
+   "read": "2026-12-25",
+   "store": true
+  },
+  "access": {
+   "kind": "arcgis_image",
+   "url": "https://imagery.geoplatform.gov/iipp/rest/services/NAIP/NAIP2007_CONUS/ImageServer"
+  },
+  "tests": [
+   [
+    33.45,
+    -112.07
+   ],
+   [
+    27.951,
+    -82.458
+   ]
+  ]
+ },
+ {
+  "id": "us-naip-2006",
+  "name": "USDA NAIP, 1 m, 2006",
+  "publisher": "USDA Farm Production and Conservation",
+  "area": [
+   "US-AL",
+   "US-KS",
+   "US-NC",
+   "US-NV",
+   "US-NY",
+   "US-TN",
+   "US-UT",
+   "US-WA",
+   "US-WY"
+  ],
+  "gsd_m": 1,
+  "captured": "2006",
+  "bands": "rgb",
+  "license": {
+   "id": "LicenseRef-US-PublicDomain",
+   "url": "https://www.usa.gov/publicdomain/label/1.0/",
+   "attribution": "USDA Farm Production and Conservation - Business Center, National Agriculture Imagery Program",
+   "share_alike": false,
+   "commercial": true,
+   "derivatives": true
+  },
+  "terms": {
+   "url": "https://catalog.data.gov/dataset/national-agriculture-imagery-program-naip-imagery",
+   "quote": "license https://www.usa.gov/publicdomain/label/1.0/",
+   "read": "2026-12-25",
+   "store": true
+  },
+  "access": {
+   "kind": "arcgis_image",
+   "url": "https://imagery.geoplatform.gov/iipp/rest/services/NAIP/NAIP2006_CONUS/ImageServer"
+  },
+  "tests": [
+   [
+    47.606,
+    -122.334
+   ],
+   [
+    42.89,
+    -78.875
+   ]
+  ]
+ },
+ {
+  "id": "us-naip-2005",
+  "name": "USDA NAIP, 1 m, 2005",
+  "publisher": "USDA Farm Production and Conservation",
+  "area": [
+   "US-CA",
+   "US-CO",
+   "US-MI",
+   "US-MT",
+   "US-ND",
+   "US-OR",
+   "US-SC",
+   "US-WI"
+  ],
+  "gsd_m": 1,
+  "captured": "2005",
+  "bands": "rgb",
+  "license": {
+   "id": "LicenseRef-US-PublicDomain",
+   "url": "https://www.usa.gov/publicdomain/label/1.0/",
+   "attribution": "USDA Farm Production and Conservation - Business Center, National Agriculture Imagery Program",
+   "share_alike": false,
+   "commercial": true,
+   "derivatives": true
+  },
+  "terms": {
+   "url": "https://catalog.data.gov/dataset/national-agriculture-imagery-program-naip-imagery",
+   "quote": "license https://www.usa.gov/publicdomain/label/1.0/",
+   "read": "2026-12-25",
+   "store": true
+  },
+  "access": {
+   "kind": "arcgis_image",
+   "url": "https://imagery.geoplatform.gov/iipp/rest/services/NAIP/NAIP2005_CONUS/ImageServer"
+  },
+  "tests": [
+   [
+    38.578,
+    -121.49
+   ],
+   [
+    39.747,
+    -104.995
+   ]
+  ]
+ },
+ {
+  "id": "us-ny-nysdop",
+  "name": "New York State orthoimagery, latest",
+  "publisher": "NYS ITS Geospatial Services",
+  "area": [
+   "US-NY"
+  ],
+  "gsd_m": 0.3,
+  "captured": "2022/2025",
+  "bands": "rgb",
+  "license": {
+   "id": "LicenseRef-OPEN-NY",
+   "url": "https://data.ny.gov/download/77gx-ii52/application/pdf",
+   "attribution": "NYS ITS Geospatial Services",
+   "share_alike": false,
+   "commercial": true,
+   "derivatives": true
+  },
+  "terms": {
+   "url": "https://data.ny.gov/download/77gx-ii52/application/pdf",
+   "quote": "So long as you are not doing anything malicious with NYS data, you may use it as you wish, subject to no other requirements.",
+   "read": "2026-12-25",
+   "store": true
+  },
+  "access": {
+   "kind": "arcgis_map",
+   "url": "https://orthos.its.ny.gov/arcgis/rest/services/wms/Latest/MapServer"
+  },
+  "tests": [
+   [
+    40.73,
+    -73.995
+   ],
+   [
+    42.89,
+    -78.875
+   ],
+   [
+    43.156,
+    -77.609
+   ],
+   [
+    42.651,
+    -73.754
+   ]
+  ],
+  "dates": {
+   "kind": "arcgis_query",
+   "url": "https://services6.arcgis.com/EbVsqZ18sv1kVJ3k/arcgis/rest/services/NYS_Orthoimagery_Latest_Index/FeatureServer/0",
+   "field": "Year"
+  },
+  "editions": [
+   {
+    "captured": "2025",
+    "url": "https://orthos.its.ny.gov/arcgis/rest/services/wms/2025/MapServer"
+   },
+   {
+    "captured": "2024",
+    "url": "https://orthos.its.ny.gov/arcgis/rest/services/wms/2024/MapServer"
+   },
+   {
+    "captured": "2023",
+    "url": "https://orthos.its.ny.gov/arcgis/rest/services/wms/2023/MapServer"
+   },
+   {
+    "captured": "2022",
+    "url": "https://orthos.its.ny.gov/arcgis/rest/services/wms/2022/MapServer"
+   },
+   {
+    "captured": "2021",
+    "url": "https://orthos.its.ny.gov/arcgis/rest/services/wms/2021/MapServer"
+   },
+   {
+    "captured": "2020",
+    "url": "https://orthos.its.ny.gov/arcgis/rest/services/wms/2020/MapServer"
+   },
+   {
+    "captured": "2018",
+    "url": "https://orthos.its.ny.gov/arcgis/rest/services/wms/2018/MapServer"
+   },
+   {
+    "captured": "2017",
+    "url": "https://orthos.its.ny.gov/arcgis/rest/services/wms/2017/MapServer"
+   },
+   {
+    "captured": "2016",
+    "url": "https://orthos.its.ny.gov/arcgis/rest/services/wms/2016/MapServer"
+   },
+   {
+    "captured": "2015",
+    "url": "https://orthos.its.ny.gov/arcgis/rest/services/wms/2015/MapServer"
+   },
+   {
+    "captured": "2014",
+    "url": "https://orthos.its.ny.gov/arcgis/rest/services/wms/2014/MapServer"
+   },
+   {
+    "captured": "2013",
+    "url": "https://orthos.its.ny.gov/arcgis/rest/services/wms/2013/MapServer"
+   },
+   {
+    "captured": "2012",
+    "url": "https://orthos.its.ny.gov/arcgis/rest/services/wms/2012/MapServer"
+   },
+   {
+    "captured": "2011",
+    "url": "https://orthos.its.ny.gov/arcgis/rest/services/wms/2011/MapServer"
+   },
+   {
+    "captured": "2010",
+    "url": "https://orthos.its.ny.gov/arcgis/rest/services/wms/2010/MapServer"
+   },
+   {
+    "captured": "2009",
+    "url": "https://orthos.its.ny.gov/arcgis/rest/services/wms/2009/MapServer"
+   },
+   {
+    "captured": "2008",
+    "url": "https://orthos.its.ny.gov/arcgis/rest/services/wms/2008/MapServer"
+   },
+   {
+    "captured": "2007",
+    "url": "https://orthos.its.ny.gov/arcgis/rest/services/wms/2007/MapServer"
+   },
+   {
+    "captured": "2006",
+    "url": "https://orthos.its.ny.gov/arcgis/rest/services/wms/2006/MapServer"
+   },
+   {
+    "captured": "2005",
+    "url": "https://orthos.its.ny.gov/arcgis/rest/services/wms/2005/MapServer"
+   },
+   {
+    "captured": "2004",
+    "url": "https://orthos.its.ny.gov/arcgis/rest/services/wms/2004/MapServer"
+   },
+   {
+    "captured": "2003",
+    "url": "https://orthos.its.ny.gov/arcgis/rest/services/wms/2003/MapServer"
+   },
+   {
+    "captured": "2002",
+    "url": "https://orthos.its.ny.gov/arcgis/rest/services/wms/2002/MapServer"
+   },
+   {
+    "captured": "2001",
+    "url": "https://orthos.its.ny.gov/arcgis/rest/services/wms/2001/MapServer"
+   },
+   {
+    "captured": "2000",
+    "url": "https://orthos.its.ny.gov/arcgis/rest/services/wms/2000/MapServer"
+   }
+  ],
+  "notes": "Leaf off, flown in spring, about a quarter of the state each year, so a year holds only its counties. Sources are 15 or 30 cm, the service shows about 30 cm. The programme is listed on the open data portal as data.ny.gov/d/amsv-rmfz."
+ },
+ {
+  "id": "us-va-vbmp",
+  "name": "Virginia Base Mapping Program, most recent",
+  "publisher": "Virginia Geographic Information Network",
+  "area": [
+   "US-VA"
+  ],
+  "gsd_m": 0.3,
+  "captured": "2023/2026",
+  "bands": "rgb",
+  "license": {
+   "id": "CC0-1.0",
+   "url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "attribution": "Virginia Geographic Information Network (VGIN) and the Virginia Base Mapping Program (VBMP)",
+   "share_alike": false,
+   "commercial": true,
+   "derivatives": true
+  },
+  "terms": {
+   "url": "https://vgin.vdem.virginia.gov/pages/cl-vgin-data-usage",
+   "quote": "VGIN Orthoimagery Downloads and Orthoimagery REST services (True Color and Infrared) utilize a Creative Commons Zero (CC0) data license. You may leverage these products in your operations without requesting permission.",
+   "read": "2026-12-25",
+   "store": true
+  },
+  "access": {
+   "kind": "arcgis_map",
+   "url": "https://vginmaps.vdem.virginia.gov/arcgis/rest/services/VBMP_Imagery/MostRecentImagery_WGS/MapServer"
+  },
+  "tests": [
+   [
+    37.541,
+    -77.436
+   ],
+   [
+    36.852,
+    -76.287
+   ],
+   [
+    38.886,
+    -77.095
+   ],
+   [
+    37.271,
+    -79.941
+   ]
+  ],
+  "dates": {
+   "kind": "arcgis_identify",
+   "url": "https://vginmaps.vdem.virginia.gov/arcgis/rest/services/VBMP_Imagery/MostRecentImagery_WGS_Tile_Index/MapServer",
+   "field": "Year",
+   "gsd_field": "Product",
+   "gsd_scale": 0.0254,
+   "params": {
+    "layers": "all",
+    "tolerance": "0",
+    "sr": "4326",
+    "mapExtent": "-84,36,-75,40",
+    "imageDisplay": "900,400,96"
+   }
+  },
+  "editions": [
+   {
+    "captured": "2026",
+    "url": "https://vginmaps.vdem.virginia.gov/arcgis/rest/services/VBMP_Imagery/VBMP2026_WGS/MapServer"
+   },
+   {
+    "captured": "2025",
+    "url": "https://vginmaps.vdem.virginia.gov/arcgis/rest/services/VBMP_Imagery/VBMP2025_WGS/MapServer"
+   },
+   {
+    "captured": "2024",
+    "url": "https://vginmaps.vdem.virginia.gov/arcgis/rest/services/VBMP_Imagery/VBMP2024_WGS/MapServer"
+   },
+   {
+    "captured": "2023",
+    "url": "https://vginmaps.vdem.virginia.gov/arcgis/rest/services/VBMP_Imagery/VBMP2023_WGS/MapServer"
+   },
+   {
+    "captured": "2022",
+    "url": "https://vginmaps.vdem.virginia.gov/arcgis/rest/services/VBMP_Imagery/VBMP2022_WGS/MapServer"
+   },
+   {
+    "captured": "2021",
+    "url": "https://vginmaps.vdem.virginia.gov/arcgis/rest/services/VBMP_Imagery/VBMP2021_WGS/MapServer"
+   },
+   {
+    "captured": "2019",
+    "url": "https://vginmaps.vdem.virginia.gov/arcgis/rest/services/VBMP_Imagery/VBMP2019_WGS/MapServer"
+   },
+   {
+    "captured": "2018",
+    "url": "https://vginmaps.vdem.virginia.gov/arcgis/rest/services/VBMP_Imagery/VBMP2018_WGS/MapServer"
+   },
+   {
+    "captured": "2017",
+    "url": "https://vginmaps.vdem.virginia.gov/arcgis/rest/services/VBMP_Imagery/VBMP2017_WGS/MapServer"
+   },
+   {
+    "captured": "2015",
+    "url": "https://vginmaps.vdem.virginia.gov/arcgis/rest/services/VBMP_Imagery/VBMP2015_WGS/MapServer"
+   },
+   {
+    "captured": "2013",
+    "url": "https://vginmaps.vdem.virginia.gov/arcgis/rest/services/VBMP_Imagery/VBMP2013_WGS/MapServer"
+   },
+   {
+    "captured": "2011",
+    "url": "https://vginmaps.vdem.virginia.gov/arcgis/rest/services/VBMP_Imagery/VBMP2011_WGS/MapServer"
+   },
+   {
+    "captured": "2009",
+    "url": "https://vginmaps.vdem.virginia.gov/arcgis/rest/services/VBMP_Imagery/VBMP2009_WGS/MapServer"
+   },
+   {
+    "captured": "2007",
+    "url": "https://vginmaps.vdem.virginia.gov/arcgis/rest/services/VBMP_Imagery/VBMP2007_WGS/MapServer"
+   },
+   {
+    "captured": "2006",
+    "url": "https://vginmaps.vdem.virginia.gov/arcgis/rest/services/VBMP_Imagery/VBMP2006_WGS/MapServer"
+   },
+   {
+    "captured": "2002",
+    "url": "https://vginmaps.vdem.virginia.gov/arcgis/rest/services/VBMP_Imagery/VBMP2002_WGS/MapServer"
+   }
+  ],
+  "notes": "30 cm state-wide, many cities and counties at 15 or 7.5 cm; `dates` gives year and resolution at a point. Leaf off."
+ },
+ {
+  "id": "us-nc-orthoimagery",
+  "name": "North Carolina Orthoimagery Program, latest",
+  "publisher": "NC Center for Geographic Information and Analysis, NC 911 Board",
+  "area": [
+   "US-NC"
+  ],
+  "gsd_m": 0.15,
+  "captured": "2022/2026",
+  "bands": "rgb",
+  "license": {
+   "id": "LicenseRef-NC-OneMap",
+   "url": "https://www.nconemap.gov/pages/terms",
+   "attribution": "NC OneMap, NC Center for Geographic Information and Analysis, NC 911 Board",
+   "share_alike": false,
+   "commercial": true,
+   "derivatives": true
+  },
+  "terms": {
+   "url": "https://www.nconemap.gov/pages/terms",
+   "quote": "Written release agreements to authorize use of the geospatial data, web services, and applications found on the NC OneMap website are not required and will not be issued.",
+   "read": "2026-12-25",
+   "store": true
+  },
+  "access": {
+   "kind": "arcgis_image",
+   "url": "https://services.nconemap.gov/secure/rest/services/Imagery/Orthoimagery_Latest/ImageServer"
+  },
+  "tests": [
+   [
+    35.779,
+    -78.64
+   ],
+   [
+    35.227,
+    -80.843
+   ],
+   [
+    35.595,
+    -82.551
+   ],
+   [
+    34.235,
+    -77.948
+   ]
+  ],
+  "notes": "A quarter of the state each winter, leaf off. The terms speak of a \"free and unrestricted use policy\"; sale must not violate state law."
+ },
+ {
+  "id": "us-in-current",
+  "name": "Indiana current orthophotography",
+  "publisher": "Indiana Geographic Information Office",
+  "area": [
+   "US-IN"
+  ],
+  "gsd_m": 0.15,
+  "captured": "2022/2026",
+  "bands": "rgb",
+  "license": {
+   "id": "CC0-1.0",
+   "url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "attribution": "Indiana Geographic Information Office",
+   "share_alike": false,
+   "commercial": true,
+   "derivatives": true
+  },
+  "terms": {
+   "url": "https://www.arcgis.com/home/item.html?id=61d4dc991c154af49ad7c1d675182a4f",
+   "quote": "Access to Indiana Geographic Information Office Orthoimagery is governed by Creative Commons 0 (CC0)",
+   "read": "2026-12-25",
+   "store": true
+  },
+  "access": {
+   "kind": "arcgis_image",
+   "url": "https://di-ingov.img.arcgis.com/arcgis/rest/services/DynamicWebMercator/Indiana_Current_Imagery/ImageServer"
+  },
+  "tests": [
+   [
+    39.769,
+    -86.158
+   ],
+   [
+    41.079,
+    -85.139
+   ],
+   [
+    41.677,
+    -86.251
+   ],
+   [
+    37.971,
+    -87.571
+   ]
+  ],
+  "notes": "A third of the state each year (2022, 2023, 2024, 2026), leaf off, 15 cm base, many counties 7.5 cm."
+ },
+ {
+  "id": "us-ky-kyfromabove",
+  "name": "KyFromAbove phase 3, 7.5 cm",
+  "publisher": "Kentucky Division of Geographic Information",
+  "area": [
+   "US-KY"
+  ],
+  "gsd_m": 0.0762,
+  "captured": "2022/2024",
+  "bands": "rgb",
+  "license": {
+   "id": "LicenseRef-US-KY-PublicDomain",
+   "url": "https://registry.opendata.aws/kyfromabove/",
+   "attribution": "KyFromAbove",
+   "share_alike": false,
+   "commercial": true,
+   "derivatives": true
+  },
+  "terms": {
+   "url": "https://registry.opendata.aws/kyfromabove/",
+   "quote": "All basemap data acquired through this effort is made available in the public domain.",
+   "read": "2026-12-25",
+   "store": true
+  },
+  "access": {
+   "kind": "arcgis_image",
+   "url": "https://kyraster.ky.gov/arcgis/rest/services/ImageServices/Ky_KYAPED_Phase3_3IN_WGS84WM/ImageServer"
+  },
+  "tests": [
+   [
+    38.253,
+    -85.757
+   ],
+   [
+    38.047,
+    -84.497
+   ],
+   [
+    36.99,
+    -86.443
+   ],
+   [
+    37.774,
+    -87.113
+   ]
+  ],
+  "editions": [
+   {
+    "captured": "2018/2021",
+    "url": "https://kyraster.ky.gov/arcgis/rest/services/ImageServices/Ky_KYAPED_Phase2_6IN_WGS84WM/ImageServer",
+    "gsd_m": 0.15
+   },
+   {
+    "captured": "2012/2014",
+    "url": "https://kyraster.ky.gov/arcgis/rest/services/ImageServices/Ky_KYAPED_Imagery_WGS84WM/ImageServer",
+    "gsd_m": 0.3
+   }
+  ],
+  "notes": "The whole state at 7.5 cm, leaf off."
+ },
+ {
+  "id": "us-ma-massgis-2025",
+  "name": "MassGIS aerial imagery, spring 2025",
+  "publisher": "MassGIS (Bureau of Geographic Information)",
+  "area": [
+   "US-MA"
+  ],
+  "gsd_m": 0.15,
+  "captured": "2025",
+  "bands": "rgb",
+  "license": {
+   "id": "LicenseRef-MassGIS-NoRestrictions",
+   "url": "https://www.mass.gov/info-details/massgis-data-2025-aerial-imagery",
+   "attribution": "MassGIS (Bureau of Geographic Information), Commonwealth of Massachusetts EOTSS",
+   "share_alike": false,
+   "commercial": true,
+   "derivatives": true
+  },
+  "terms": {
+   "url": "https://www.mass.gov/info-details/massgis-data-2025-aerial-imagery",
+   "quote": "Use and Restrictions No restrictions apply to these data.",
+   "read": "2026-12-25",
+   "store": true
+  },
+  "access": {
+   "kind": "tiles",
+   "url": "https://tiles.arcgis.com/tiles/hGdibHYSPO59RG1h/arcgis/rest/services/Massachusetts_Aerial_Imagery_2025/MapServer/tile/{z}/{y}/{x}",
+   "max_zoom": 20
+  },
+  "tests": [
+   [
+    42.359,
+    -71.06
+   ],
+   [
+    42.1015,
+    -72.589
+   ],
+   [
+    42.2626,
+    -71.8023
+   ],
+   [
+    41.6525,
+    -70.288
+   ]
+  ],
+  "editions": [
+   {
+    "captured": "2023",
+    "url": "https://tiles.arcgis.com/tiles/hGdibHYSPO59RG1h/arcgis/rest/services/orthos2023/MapServer/tile/{z}/{y}/{x}"
+   },
+   {
+    "captured": "2021",
+    "url": "https://tiles.arcgis.com/tiles/hGdibHYSPO59RG1h/arcgis/rest/services/orthos2021/MapServer/tile/{z}/{y}/{x}"
+   }
+  ],
+  "notes": "Leaf off; 7.5 cm on Cape Cod. Credit is asked for, not demanded."
+ },
+ {
+  "id": "us-md-six-inch",
+  "name": "Maryland six inch imagery",
+  "publisher": "MD iMAP, Maryland DoIT",
+  "area": [
+   "US-MD"
+  ],
+  "gsd_m": 0.15,
+  "captured": "2023/2025",
+  "bands": "rgb",
+  "license": {
+   "id": "LicenseRef-MD-iMAP",
+   "url": "https://www.arcgis.com/home/item.html?id=7ff8fee809dd4afcab7fbea0916e4ebe",
+   "attribution": "State of Maryland, MD iMAP",
+   "share_alike": false,
+   "commercial": true,
+   "derivatives": true
+  },
+  "terms": {
+   "url": "https://www.arcgis.com/home/item.html?id=7ff8fee809dd4afcab7fbea0916e4ebe",
+   "quote": "The Data can be freely distributed as long as the metadata entry is not modified or deleted. Any data derived from the Data must acknowledge the State of Maryland in the metadata.",
+   "read": "2026-12-25",
+   "store": true
+  },
+  "access": {
+   "kind": "arcgis_image",
+   "url": "https://mdgeodata.md.gov/imagery/rest/services/SixInch/SixInchImagery/ImageServer"
+  },
+  "tests": [
+   [
+    39.29,
+    -76.612
+   ],
+   [
+    39.084,
+    -77.152
+   ],
+   [
+    38.366,
+    -75.599
+   ],
+   [
+    39.643,
+    -77.72
+   ]
+  ],
+  "notes": "Southern western shore 2023, eastern shore 2024, northern western shore 2025."
+ },
+ {
+  "id": "us-nj-natural-2020",
+  "name": "New Jersey orthophotography 2020",
+  "publisher": "NJ Office of Information Technology, Office of GIS",
+  "area": [
+   "US-NJ"
+  ],
+  "gsd_m": 0.3,
+  "captured": "2020",
+  "bands": "rgb",
+  "license": {
+   "id": "LicenseRef-NJOGIS",
+   "url": "https://geoapps.nj.gov/njgin/documents/NJGIN_Disclaimer.pdf",
+   "attribution": "NJ Office of Information Technology, Office of GIS (NJOGIS)",
+   "share_alike": false,
+   "commercial": true,
+   "derivatives": true
+  },
+  "terms": {
+   "url": "https://geoapps.nj.gov/njgin/documents/NJGIN_Disclaimer.pdf",
+   "quote": "Users may download, store, display, process, combine, and redistribute this data, including in paid products and services.",
+   "read": "2026-12-25",
+   "store": true
+  },
+  "access": {
+   "kind": "wms",
+   "url": "https://img.nj.gov/imagerywms/Natural2020",
+   "layer": "Natural2020",
+   "version": "1.1.1",
+   "max_px": 4096
+  },
+  "tests": [
+   [
+    40.735,
+    -74.172
+   ],
+   [
+    39.944,
+    -75.12
+   ],
+   [
+    40.22,
+    -74.764
+   ],
+   [
+    39.364,
+    -74.423
+   ]
+  ],
+  "editions": [
+   {
+    "captured": "2015",
+    "url": "https://img.nj.gov/imagerywms/Natural2015",
+    "layer": "Natural2015"
+   },
+   {
+    "captured": "2012",
+    "url": "https://img.nj.gov/imagerywms/Natural2012",
+    "layer": "Natural2012"
+   },
+   {
+    "captured": "2007",
+    "url": "https://img.nj.gov/imagerywms/Natural2007",
+    "layer": "Natural2007"
+   }
+  ],
+  "notes": "Leaf off. Modified data that is passed on must be marked as derived, with the changes and who made them. The 2025 flight at 15 cm is only offered as downloads."
+ },
+ {
+  "id": "us-or-osip-2024",
+  "name": "Oregon Statewide Imagery Program 2024",
+  "publisher": "State of Oregon, Geospatial Enterprise Office",
+  "area": [
+   "US-OR"
+  ],
+  "gsd_m": 0.3,
+  "captured": "2024-06/2024-08",
+  "bands": "rgb",
+  "license": {
+   "id": "LicenseRef-OR-PublicDomain",
+   "url": "https://www.oregon.gov/eis/geo/Documents/eis-geo-osip-longtermfundingstrategy-report-20250630.pdf",
+   "attribution": "Oregon Statewide Imagery Program (OSIP)",
+   "share_alike": false,
+   "commercial": true,
+   "derivatives": true
+  },
+  "terms": {
+   "url": "https://www.oregon.gov/eis/geo/Documents/eis-geo-osip-longtermfundingstrategy-report-20250630.pdf",
+   "quote": "OSIP’s orthoimagery has been collected, rectified, and released into the public domain through various means on a roughly two-year cycle.",
+   "read": "2026-12-25",
+   "store": true
+  },
+  "access": {
+   "kind": "arcgis_image",
+   "url": "https://imagery.oregonexplorer.info/arcgis/rest/services/OSIP_2024/OSIP_2024_WM/ImageServer"
+  },
+  "tests": [
+   [
+    45.519,
+    -122.678
+   ],
+   [
+    44.05,
+    -123.093
+   ],
+   [
+    42.326,
+    -122.874
+   ],
+   [
+    44.058,
+    -121.313
+   ]
+  ],
+  "notes": "The quote is from the state's 2025 funding report, written by Sanborn; the licence field of the service says \"None.\""
+ },
+ {
+  "id": "us-de-2024",
+  "name": "Delaware orthoimagery 2024",
+  "publisher": "State of Delaware FirstMap",
+  "area": [
+   "US-DE"
+  ],
+  "gsd_m": 0.15,
+  "captured": "2024",
+  "bands": "rgb",
+  "license": {
+   "id": "LicenseRef-DE-NoConstraints",
+   "url": "https://imagery.firstmap.delaware.gov/imagery/rest/services/DE_Imagery/DE_Imagery_2024/ImageServer/info/iteminfo",
+   "attribution": "State of Delaware, Sanborn Map Company, Inc.",
+   "share_alike": false,
+   "commercial": true,
+   "derivatives": true
+  },
+  "terms": {
+   "url": "https://imagery.firstmap.delaware.gov/imagery/rest/services/DE_Imagery/DE_Imagery_2024/ImageServer/info/iteminfo",
+   "quote": "None. However, users should be aware that temporal changes may have occurred since this data set was collected",
+   "read": "2026-12-25",
+   "store": true
+  },
+  "access": {
+   "kind": "arcgis_image",
+   "url": "https://imagery.firstmap.delaware.gov/imagery/rest/services/DE_Imagery/DE_Imagery_2024/ImageServer",
+   "max_px": 2048
+  },
+  "tests": [
+   [
+    39.745,
+    -75.548
+   ],
+   [
+    39.158,
+    -75.524
+   ],
+   [
+    38.69,
+    -75.386
+   ]
+  ]
+ },
+ {
+  "id": "us-dc-2025",
+  "name": "District of Columbia orthophoto 2025",
+  "publisher": "DC Office of the Chief Technology Officer",
+  "area": [
+   "US-DC"
+  ],
+  "gsd_m": 0.08,
+  "captured": "2025-03-27",
+  "bands": "rgb",
+  "license": {
+   "id": "CC-BY-4.0",
+   "url": "https://creativecommons.org/licenses/by/4.0/",
+   "attribution": "DC GIS, Office of the Chief Technology Officer",
+   "share_alike": false,
+   "commercial": true,
+   "derivatives": true
+  },
+  "terms": {
+   "url": "https://imagery.dcgis.dc.gov/dcgis/rest/services/Ortho/Ortho_2025/ImageServer/info/iteminfo",
+   "quote": "This work is licensed under a Creative Commons Attribution 4.0 International License.",
+   "read": "2026-12-25",
+   "store": true
+  },
+  "access": {
+   "kind": "arcgis_image",
+   "url": "https://imagery.dcgis.dc.gov/dcgis/rest/services/Ortho/Ortho_2025/ImageServer"
+  },
+  "tests": [
+   [
+    38.905,
+    -77.036
+   ],
+   [
+    38.889,
+    -76.972
+   ],
+   [
+    38.93,
+    -77.058
+   ]
+  ]
+ },
+ {
+  "id": "us-ct-2023",
+  "name": "Connecticut orthoimagery 2023",
+  "publisher": "CT ECO, University of Connecticut, and the CT GIS Office",
+  "area": [
+   "US-CT"
+  ],
+  "gsd_m": 0.0762,
+  "captured": "2023",
+  "bands": "rgb",
+  "license": {
+   "id": "CC0-1.0",
+   "url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "attribution": "CT ECO, University of Connecticut, and the CT GIS Office",
+   "share_alike": false,
+   "commercial": true,
+   "derivatives": true
+  },
+  "terms": {
+   "url": "https://www.arcgis.com/home/item.html?id=54f5c6d8cbda4ca68a753d6d1109cb01",
+   "quote": "CC0",
+   "read": "2026-12-25",
+   "store": true
+  },
+  "access": {
+   "kind": "arcgis_image",
+   "url": "https://cteco.uconn.edu/ctraster/rest/services/images/Ortho_2023/ImageServer"
+  },
+  "tests": [
+   [
+    41.765,
+    -72.673
+   ],
+   [
+    41.308,
+    -72.925
+   ],
+   [
+    41.053,
+    -73.539
+   ]
+  ],
+  "editions": [
+   {
+    "captured": "2019",
+    "url": "https://cteco.uconn.edu/ctraster/rest/services/images/Ortho_2019/ImageServer",
+    "gsd_m": 0.15
+   },
+   {
+    "captured": "2016",
+    "url": "https://cteco.uconn.edu/ctraster/rest/services/images/Ortho_2016/ImageServer"
+   },
+   {
+    "captured": "2012",
+    "url": "https://cteco.uconn.edu/ctraster/rest/services/images/Ortho_2012/ImageServer",
+    "gsd_m": 0.3
+   },
+   {
+    "captured": "2004",
+    "url": "https://cteco.uconn.edu/ctraster/rest/services/images/Ortho_2004/ImageServer",
+    "gsd_m": 0.24,
+    "bands": "grey"
+   },
+   {
+    "captured": "1990",
+    "url": "https://cteco.uconn.edu/ctraster/rest/services/images/Ortho_1990/ImageServer",
+    "gsd_m": 1,
+    "bands": "grey"
+   }
+  ],
+  "notes": "Spring, leaf off. The licence field says \"CC0\" for each year listed."
+ },
+ {
+  "id": "us-ri-2026",
+  "name": "Rhode Island aerial photographs, March 2026",
+  "publisher": "University of Rhode Island Environmental Data Center, RIGIS",
+  "area": [
+   "US-RI"
+  ],
+  "gsd_m": 0.0762,
+  "captured": "2026-03",
+  "bands": "rgb",
+  "license": {
+   "id": "CC-BY-4.0",
+   "url": "https://creativecommons.org/licenses/by/4.0/",
+   "attribution": "University of Rhode Island Environmental Data Center",
+   "share_alike": false,
+   "commercial": true,
+   "derivatives": true
+  },
+  "terms": {
+   "url": "https://www.arcgis.com/home/item.html?id=62afcbf0ddd04ed6b0707fdeac58184b",
+   "quote": "This image service by the University of Rhode Island Environmental Data Center is licensed under a Creative Commons Attribution 4.0 International License.",
+   "read": "2026-12-25",
+   "store": true
+  },
+  "access": {
+   "kind": "arcgis_image",
+   "url": "https://maps.edc.uri.edu/rigis/rest/services/IMG/RI_202603_RGB_3in_web/ImageServer"
+  },
+  "tests": [
+   [
+    41.824,
+    -71.412
+   ],
+   [
+    41.488,
+    -71.313
+   ],
+   [
+    41.7,
+    -71.46
+   ]
+  ],
+  "editions": [
+   {
+    "captured": "2025-11",
+    "url": "https://maps.edc.uri.edu/rigis/rest/services/IMG/RI_202511_RGB_3in_web/ImageServer"
+   },
+   {
+    "captured": "2025-04",
+    "url": "https://maps.edc.uri.edu/rigis/rest/services/IMG/RI_202504_RGB_3in_web/ImageServer"
+   },
+   {
+    "captured": "2024-03",
+    "url": "https://maps.edc.uri.edu/rigis/rest/services/IMG/RI_202403_RGB_3in_web/ImageServer"
+   }
+  ],
+  "notes": "Leaf off in spring; the November 2025 flight shows autumn."
+ },
+ {
+  "id": "us-pa-pema",
+  "name": "Pennsylvania PEMA orthoimagery, cycle 2",
+  "publisher": "Pennsylvania Emergency Management Agency, through PASDA",
+  "area": [
+   "US-PA"
+  ],
+  "gsd_m": 0.15,
+  "captured": "2021/2023",
+  "bands": "rgb",
+  "license": {
+   "id": "LicenseRef-PEMA-NoRestrictions",
+   "url": "https://www.pasda.psu.edu/uci/FullMetadataDisplay.aspx?file=PEMA_Cycle2_2021.xml",
+   "attribution": "Pennsylvania Emergency Management Agency (PEMA)",
+   "share_alike": false,
+   "commercial": true,
+   "derivatives": true
+  },
+  "terms": {
+   "url": "https://www.pasda.psu.edu/uci/FullMetadataDisplay.aspx?file=PEMA_Cycle2_2021.xml",
+   "quote": "No restrictions apply to these data.",
+   "read": "2026-12-25",
+   "store": true
+  },
+  "access": {
+   "kind": "arcgis_map",
+   "url": "https://apps.pasda.psu.edu/arcgis/rest/services/PEMAImagery2021_2023/MapServer",
+   "layer": "show:0"
+  },
+  "tests": [
+   [
+    40.441,
+    -79.996
+   ],
+   [
+    39.952,
+    -75.164
+   ],
+   [
+    40.264,
+    -76.883
+   ],
+   [
+    42.129,
+    -80.085
+   ]
+  ],
+  "editions": [
+   {
+    "captured": "2018/2020",
+    "url": "https://apps.pasda.psu.edu/arcgis/rest/services/PEMAImagery2018_2020/MapServer"
+   }
+  ],
+  "notes": "The access constraints of the metadata are quoted; its use constraints read \"None.\" Covers Philadelphia, whose own imagery is closed."
+ },
+ {
+  "id": "us-nh-2021-2022",
+  "name": "New Hampshire orthophotography 2021 and 2022",
+  "publisher": "NH GRANIT, University of New Hampshire",
+  "area": [
+   "US-NH"
+  ],
+  "gsd_m": 0.15,
+  "captured": "2021/2022",
+  "bands": "rgb",
+  "license": {
+   "id": "LicenseRef-NH-GRANIT-NoConstraints",
+   "url": "https://www.arcgis.com/home/item.html?id=00733f77f3244d7b8c057b77f879701e",
+   "attribution": "NH GRANIT",
+   "share_alike": false,
+   "commercial": true,
+   "derivatives": true
+  },
+  "terms": {
+   "url": "https://www.arcgis.com/home/item.html?id=00733f77f3244d7b8c057b77f879701e",
+   "quote": "None. However, users should be aware that temporal changes may have occurred since this dataset was collected",
+   "read": "2026-12-25",
+   "store": true
+  },
+  "access": {
+   "kind": "arcgis_image",
+   "url": "https://nhgeodata.unh.edu/image/rest/services/ImageServices/NH_2021_2022_6in_RGB/ImageServer"
+  },
+  "tests": [
+   [
+    42.991,
+    -71.463
+   ],
+   [
+    43.207,
+    -71.538
+   ],
+   [
+    43.076,
+    -70.76
+   ]
+  ],
+  "editions": [
+   {
+    "captured": "2015",
+    "url": "https://nhgeodata.unh.edu/image/rest/services/ImageServices/NH_2015_1ft_RGB/ImageServer",
+    "gsd_m": 0.3
+   },
+   {
+    "captured": "2010/2011",
+    "url": "https://nhgeodata.unh.edu/image/rest/services/ImageServices/NH_2010_2011_1ft_RGB/ImageServer",
+    "gsd_m": 0.3
+   }
+  ],
+  "notes": "The licence field is quoted; it asks for credit."
+ },
+ {
+  "id": "us-ar-2023",
+  "name": "Arkansas nine inch orthophotos 2023",
+  "publisher": "Arkansas GIS Office",
+  "area": [
+   "US-AR"
+  ],
+  "gsd_m": 0.23,
+  "captured": "2023",
+  "bands": "rgb",
+  "license": {
+   "id": "LicenseRef-PDM-1.0",
+   "url": "https://www.arcgis.com/home/item.html?id=d6f9216a30814a9f8075a96a9c11d9ff",
+   "attribution": "Arkansas GIS Office",
+   "share_alike": false,
+   "commercial": true,
+   "derivatives": true
+  },
+  "terms": {
+   "url": "https://www.arcgis.com/home/item.html?id=d6f9216a30814a9f8075a96a9c11d9ff",
+   "quote": "You can copy, modify, distribute and perform the work, even for commercial purposes, all without asking permission.",
+   "read": "2026-12-25",
+   "store": true
+  },
+  "access": {
+   "kind": "arcgis_image",
+   "url": "https://gis.arkansas.gov/arcgis/rest/services/ImageServices/IMAGERY_9IN_2023/ImageServer"
+  },
+  "tests": [
+   [
+    34.746,
+    -92.279
+   ],
+   [
+    36.062,
+    -94.16
+   ],
+   [
+    35.386,
+    -94.421
+   ],
+   [
+    35.842,
+    -90.704
+   ]
+  ],
+  "notes": "The quoted item is the state GIS office's own map of this service; the office's site links its licensing to CC BY 4.0. So credit the office."
+ },
+ {
+  "id": "us-ca-los-angeles-2014",
+  "name": "Los Angeles County aerial imagery 2014",
+  "publisher": "County of Los Angeles, LARIAC",
+  "area": {
+   "type": "MultiPolygon",
+   "coordinates": [
+    [
+     [
+      [
+       -118.6638,
+       33.0668
+      ],
+      [
+       -118.6326,
+       33.0845
+      ],
+      [
+       -118.5421,
+       33.0738
+      ],
+      [
+       -118.449,
+       32.9619
+      ],
+      [
+       -118.2973,
+       32.8451
+      ],
+      [
+       -118.2958,
+       32.7983
+      ],
+      [
+       -118.4083,
+       32.7519
+      ],
+      [
+       -118.4647,
+       32.7602
+      ],
+      [
+       -118.5532,
+       32.8288
+      ],
+      [
+       -118.6444,
+       32.9982
+      ],
+      [
+       -118.6702,
+       33.0
+      ],
+      [
+       -118.6638,
+       33.0668
+      ]
+     ]
+    ],
+    [
+     [
+      [
+       -118.5294,
+       33.5312
+      ],
+      [
+       -118.3594,
+       33.4649
+      ],
+      [
+       -118.2577,
+       33.3641
+      ],
+      [
+       -118.2491,
+       33.2841
+      ],
+      [
+       -118.328,
+       33.2481
+      ],
+      [
+       -118.4868,
+       33.277
+      ],
+      [
+       -118.5349,
+       33.3152
+      ],
+      [
+       -118.5502,
+       33.3768
+      ],
+      [
+       -118.6186,
+       33.4062
+      ],
+      [
+       -118.6682,
+       33.4859
+      ],
+      [
+       -118.6259,
+       33.529
+      ],
+      [
+       -118.5294,
+       33.5312
+      ]
+     ]
+    ],
+    [
+     [
+      [
+       -118.7889,
+       34.1682
+      ],
+      [
+       -118.6702,
+       34.1687
+      ],
+      [
+       -118.6677,
+       34.2403
+      ],
+      [
+       -118.6329,
+       34.2439
+      ],
+      [
+       -118.6371,
+       34.2925
+      ],
+      [
+       -118.8946,
+       34.818
+      ],
+      [
+       -118.8721,
+       34.8032
+      ],
+      [
+       -118.8539,
+       34.8178
+      ],
+      [
+       -117.6675,
+       34.8225
+      ],
+      [
+       -117.6464,
+       34.2892
+      ],
+      [
+       -117.7301,
+       34.0214
+      ],
+      [
+       -117.786,
+       34.0032
+      ],
+      [
+       -117.8025,
+       33.9722
+      ],
+      [
+       -117.7831,
+       33.9463
+      ],
+      [
+       -117.975,
+       33.9451
+      ],
+      [
+       -117.9766,
+       33.9028
+      ],
+      [
+       -118.0588,
+       33.8447
+      ],
+      [
+       -118.092,
+       33.7585
+      ],
+      [
+       -118.1478,
+       33.6941
+      ],
+      [
+       -118.2364,
+       33.6905
+      ],
+      [
+       -118.3192,
+       33.6596
+      ],
+      [
+       -118.467,
+       33.7255
+      ],
+      [
+       -118.4845,
+       33.8031
+      ],
+      [
+       -118.447,
+       33.8481
+      ],
+      [
+       -118.5575,
+       33.9873
+      ],
+      [
+       -118.7278,
+       33.9802
+      ],
+      [
+       -118.8098,
+       33.9469
+      ],
+      [
+       -118.875,
+       33.9836
+      ],
+      [
+       -118.9517,
+       33.9929
+      ],
+      [
+       -118.941,
+       34.0748
+      ],
+      [
+       -118.7889,
+       34.1682
+      ]
+     ]
+    ]
+   ]
+  },
+  "gsd_m": 0.1,
+  "captured": "2013/2014",
+  "bands": "rgb",
+  "license": {
+   "id": "LicenseRef-LACounty-eGIS",
+   "url": "https://egis-lacounty.hub.arcgis.com/pages/terms-of-use",
+   "attribution": "County of Los Angeles, LARIAC",
+   "share_alike": false,
+   "commercial": true,
+   "derivatives": true
+  },
+  "terms": {
+   "url": "https://egis-lacounty.hub.arcgis.com/pages/terms-of-use",
+   "quote": "you are granted a license to copy, publish, distribute and/or transmit the Data, to adapt the Data and to exploit the Data for commercial and/or personal use",
+   "read": "2026-12-25",
+   "store": true
+  },
+  "access": {
+   "kind": "tiles",
+   "url": "https://cache.gis.lacounty.gov/cache/rest/services/LACounty_Cache/LACounty_Aerial_2014/MapServer/tile/{z}/{y}/{x}",
+   "max_zoom": 20
+  },
+  "tests": [
+   [
+    34.053,
+    -118.244
+   ],
+   [
+    33.77,
+    -118.193
+   ],
+   [
+    34.147,
+    -118.144
+   ],
+   [
+    34.698,
+    -118.137
+   ]
+  ],
+  "dates": {
+   "kind": "arcgis_query",
+   "url": "https://cache.gis.lacounty.gov/cache/rest/services/LACounty_Cache/LACounty_Aerial_2014/MapServer/0",
+   "field": "ShotDate",
+   "params": {
+    "where": "ShotDate LIKE '2013%' OR ShotDate LIKE '2014%'"
+   }
+  },
+  "editions": [
+   {
+    "captured": "2011",
+    "url": "https://cache.gis.lacounty.gov/cache/rest/services/LACounty_Cache/LACounty_Aerial_2011/MapServer/tile/{z}/{y}/{x}"
+   },
+   {
+    "captured": "2006",
+    "url": "https://cache.gis.lacounty.gov/cache/rest/services/LACounty_Cache/LACounty_Aerial_2006/MapServer/tile/{z}/{y}/{x}"
+   }
+  ],
+  "notes": "Old but sharp; for newer pictures use the farm agency's 60 cm. The flights from 2020 on are licensed content of EagleView and closed. The national forest is at 30 cm."
+ },
+ {
+  "id": "us-mn-twin-cities-2025",
+  "name": "Twin Cities orthoimagery 2025",
+  "publisher": "Metropolitan Council and MnGeo",
+  "area": {
+   "type": "Polygon",
+   "coordinates": [
+    [
+     [
+      -94.0122,
+      44.9787
+     ],
+     [
+      -93.769,
+      44.9786
+     ],
+     [
+      -93.7619,
+      45.0812
+     ],
+     [
+      -93.7382,
+      45.0818
+     ],
+     [
+      -93.7007,
+      45.1364
+     ],
+     [
+      -93.6398,
+      45.1652
+     ],
+     [
+      -93.6566,
+      45.198
+     ],
+     [
+      -93.5426,
+      45.2326
+     ],
+     [
+      -93.5287,
+      45.2248
+     ],
+     [
+      -93.5127,
+      45.2474
+     ],
+     [
+      -93.5101,
+      45.4148
+     ],
+     [
+      -93.0196,
+      45.4118
+     ],
+     [
+      -93.0175,
+      45.2972
+     ],
+     [
+      -92.7457,
+      45.296
+     ],
+     [
+      -92.7615,
+      45.2868
+     ],
+     [
+      -92.7517,
+      45.2187
+     ],
+     [
+      -92.7672,
+      45.1902
+     ],
+     [
+      -92.7396,
+      45.1156
+     ],
+     [
+      -92.8015,
+      45.067
+     ],
+     [
+      -92.7621,
+      45.0243
+     ],
+     [
+      -92.7695,
+      44.9732
+     ],
+     [
+      -92.7506,
+      44.9373
+     ],
+     [
+      -92.7744,
+      44.8965
+     ],
+     [
+      -92.7658,
+      44.8362
+     ],
+     [
+      -92.8081,
+      44.7529
+     ],
+     [
+      -92.732,
+      44.7143
+     ],
+     [
+      -92.732,
+      44.6295
+     ],
+     [
+      -92.7919,
+      44.6279
+     ],
+     [
+      -92.7926,
+      44.543
+     ],
+     [
+      -92.9157,
+      44.5432
+     ],
+     [
+      -92.9188,
+      44.5176
+     ],
+     [
+      -92.9527,
+      44.507
+     ],
+     [
+      -93.0364,
+      44.5156
+     ],
+     [
+      -93.0395,
+      44.4719
+     ],
+     [
+      -93.2817,
+      44.472
+     ],
+     [
+      -93.2838,
+      44.5439
+     ],
+     [
+      -93.9104,
+      44.5432
+     ],
+     [
+      -93.8956,
+      44.565
+     ],
+     [
+      -93.9025,
+      44.5877
+     ],
+     [
+      -93.8616,
+      44.6055
+     ],
+     [
+      -93.8584,
+      44.6207
+     ],
+     [
+      -93.7726,
+      44.6384
+     ],
+     [
+      -93.7682,
+      44.6703
+     ],
+     [
+      -93.8888,
+      44.6734
+     ],
+     [
+      -93.8919,
+      44.717
+     ],
+     [
+      -94.0105,
+      44.7175
+     ],
+     [
+      -94.0122,
+      44.9787
+     ]
+    ]
+   ]
+  },
+  "gsd_m": 0.3,
+  "captured": "2025",
+  "bands": "rgb",
+  "license": {
+   "id": "LicenseRef-MN-PublicDomain",
+   "url": "https://www.arcgis.com/home/item.html?id=744eb0fbd97141fa878763c964d4f0af",
+   "attribution": "Metropolitan Council, Minnesota Geospatial Information Office",
+   "share_alike": false,
+   "commercial": true,
+   "derivatives": true
+  },
+  "terms": {
+   "url": "https://www.arcgis.com/home/item.html?id=744eb0fbd97141fa878763c964d4f0af",
+   "quote": "This dataset is public domain under the Minnesota Government Data Practices Act (Minnesota Statutes Chapter 13).",
+   "read": "2026-12-25",
+   "store": true
+  },
+  "access": {
+   "kind": "wms",
+   "url": "https://imageserver.gisdata.mn.gov/cgi-bin/wms",
+   "layer": "met25",
+   "version": "1.1.1"
+  },
+  "tests": [
+   [
+    44.978,
+    -93.268
+   ],
+   [
+    44.945,
+    -93.096
+   ],
+   [
+    44.855,
+    -93.47
+   ]
+  ],
+  "notes": "Spring, leaf off, seven counties."
+ },
+ {
+  "id": "us-mi-oakland-2025",
+  "name": "Oakland County orthophotos 2025",
+  "publisher": "Oakland County, Michigan",
+  "area": {
+   "type": "Polygon",
+   "coordinates": [
+    [
+     [
+      -83.6894,
+      42.8713
+     ],
+     [
+      -83.1029,
+      42.8886
+     ],
+     [
+      -83.0834,
+      42.4472
+     ],
+     [
+      -83.6648,
+      42.4312
+     ],
+     [
+      -83.6894,
+      42.8713
+     ]
+    ]
+   ]
+  },
+  "gsd_m": 0.0762,
+  "captured": "2025",
+  "bands": "rgb",
+  "license": {
+   "id": "LicenseRef-OaklandCounty-OpenData",
+   "url": "https://www.arcgis.com/home/item.html?id=7553600852c44d748c4f068d328b4fd7",
+   "attribution": "Oakland County, Michigan",
+   "share_alike": false,
+   "commercial": true,
+   "derivatives": true
+  },
+  "terms": {
+   "url": "https://www.arcgis.com/home/item.html?id=7553600852c44d748c4f068d328b4fd7",
+   "quote": "You may retrieve, download, copy, modify, translate, adapt, distribute, sort, search, and reuse Open Data for any lawful purpose.",
+   "read": "2026-12-25",
+   "store": true
+  },
+  "access": {
+   "kind": "arcgis_image",
+   "url": "https://gisservices.oakgov.com/arcgis/rest/services/ImageServices/EnterpriseOrthoTC2025ImageService/ImageServer"
+  },
+  "tests": [
+   [
+    42.639,
+    -83.291
+   ],
+   [
+    42.489,
+    -83.144
+   ],
+   [
+    42.546,
+    -83.213
+   ]
+  ],
+  "editions": [
+   {
+    "captured": "2023",
+    "url": "https://gisservices.oakgov.com/arcgis/rest/services/ImageServices/EnterpriseOrthoTC2023ImageService/ImageServer"
+   },
+   {
+    "captured": "2010",
+    "url": "https://gisservices.oakgov.com/arcgis/rest/services/ImageServices/EnterpriseOrthoTC2010ImageService/ImageServer"
+   },
+   {
+    "captured": "2008",
+    "url": "https://gisservices.oakgov.com/arcgis/rest/services/ImageServices/EnterpriseOrthoTC2008ImageService/ImageServer"
+   }
+  ]
+ },
+ {
+  "id": "us-al-jefferson-2023",
+  "name": "Jefferson County orthophotos 2023 (Birmingham)",
+  "publisher": "Jefferson County, Alabama",
+  "area": {
+   "type": "Polygon",
+   "coordinates": [
+    [
+     [
+      -87.3417,
+      33.4705
+     ],
+     [
+      -87.3292,
+      33.4927
+     ],
+     [
+      -87.2907,
+      33.4794
+     ],
+     [
+      -87.2874,
+      33.5012
+     ],
+     [
+      -87.2641,
+      33.4989
+     ],
+     [
+      -87.2702,
+      33.5303
+     ],
+     [
+      -87.2509,
+      33.5147
+     ],
+     [
+      -87.2373,
+      33.5383
+     ],
+     [
+      -87.1888,
+      33.5521
+     ],
+     [
+      -87.2049,
+      33.5771
+     ],
+     [
+      -87.1794,
+      33.6138
+     ],
+     [
+      -87.0952,
+      33.6282
+     ],
+     [
+      -87.0927,
+      33.6569
+     ],
+     [
+      -87.0589,
+      33.6575
+     ],
+     [
+      -87.0233,
+      33.7727
+     ],
+     [
+      -87.006,
+      33.7872
+     ],
+     [
+      -86.9735,
+      33.7868
+     ],
+     [
+      -86.9537,
+      33.8153
+     ],
+     [
+      -86.8839,
+      33.8432
+     ],
+     [
+      -86.7591,
+      33.8406
+     ],
+     [
+      -86.6424,
+      33.7689
+     ],
+     [
+      -86.5428,
+      33.7652
+     ],
+     [
+      -86.5251,
+      33.7212
+     ],
+     [
+      -86.5251,
+      33.6487
+     ],
+     [
+      -86.5512,
+      33.6171
+     ],
+     [
+      -86.552,
+      33.5653
+     ],
+     [
+      -86.5167,
+      33.5534
+     ],
+     [
+      -86.5172,
+      33.5241
+     ],
+     [
+      -86.5589,
+      33.5168
+     ],
+     [
+      -86.6046,
+      33.4671
+     ],
+     [
+      -86.6723,
+      33.4661
+     ],
+     [
+      -86.7179,
+      33.4162
+     ],
+     [
+      -86.7511,
+      33.416
+     ],
+     [
+      -86.7786,
+      33.3669
+     ],
+     [
+      -86.8286,
+      33.3601
+     ],
+     [
+      -86.8307,
+      33.332
+     ],
+     [
+      -86.8807,
+      33.3322
+     ],
+     [
+      -86.9252,
+      33.2964
+     ],
+     [
+      -86.9262,
+      33.2782
+     ],
+     [
+      -86.9674,
+      33.267
+     ],
+     [
+      -86.9829,
+      33.246
+     ],
+     [
+      -87.0657,
+      33.2469
+     ],
+     [
+      -87.0662,
+      33.2739
+     ],
+     [
+      -87.0893,
+      33.29
+     ],
+     [
+      -87.162,
+      33.3066
+     ],
+     [
+      -87.199,
+      33.3573
+     ],
+     [
+      -87.232,
+      33.3659
+     ],
+     [
+      -87.2323,
+      33.3928
+     ],
+     [
+      -87.2493,
+      33.3956
+     ],
+     [
+      -87.2552,
+      33.4169
+     ],
+     [
+      -87.3144,
+      33.4417
+     ],
+     [
+      -87.3417,
+      33.4705
+     ]
+    ]
+   ]
+  },
+  "gsd_m": 0.0762,
+  "captured": "2023-01",
+  "bands": "rgb",
+  "license": {
+   "id": "CC-BY-4.0",
+   "url": "https://creativecommons.org/licenses/by/4.0/",
+   "attribution": "Jefferson County, Alabama, Department of Information Technology",
+   "share_alike": false,
+   "commercial": true,
+   "derivatives": true
+  },
+  "terms": {
+   "url": "https://www.arcgis.com/home/item.html?id=52ca64f6501a48eea015b81dc5033c64",
+   "quote": "This work is licensed under a Creative Commons Attribution 4.0 International License",
+   "read": "2026-12-25",
+   "store": true
+  },
+  "access": {
+   "kind": "arcgis_image",
+   "url": "https://jccgis.jccal.org/image/rest/services/2023/DOP2023/ImageServer"
+  },
+  "tests": [
+   [
+    33.52,
+    -86.806
+   ],
+   [
+    33.402,
+    -86.954
+   ],
+   [
+    33.472,
+    -86.792
+   ]
+  ],
+  "notes": "The service states 7.5 cm; the text of the item still says one foot, from an older flight."
+ },
+ {
+  "id": "us-ga-dekalb-2024",
+  "name": "DeKalb County imagery 2024 (Atlanta east)",
+  "publisher": "DeKalb County GIS",
+  "area": {
+   "type": "Polygon",
+   "coordinates": [
+    [
+     [
+      -84.3499,
+      33.6479
+     ],
+     [
+      -84.3474,
+      33.9681
+     ],
+     [
+      -84.2715,
+      33.9559
+     ],
+     [
+      -84.2556,
+      33.9143
+     ],
+     [
+      -84.0237,
+      33.7528
+     ],
+     [
+      -84.0568,
+      33.7262
+     ],
+     [
+      -84.1158,
+      33.6147
+     ],
+     [
+      -84.1558,
+      33.6439
+     ],
+     [
+      -84.2208,
+      33.6465
+     ],
+     [
+      -84.2242,
+      33.6307
+     ],
+     [
+      -84.2454,
+      33.6307
+     ],
+     [
+      -84.2489,
+      33.6469
+     ],
+     [
+      -84.3499,
+      33.6479
+     ]
+    ]
+   ]
+  },
+  "gsd_m": 0.0762,
+  "captured": "2024",
+  "bands": "rgb",
+  "license": {
+   "id": "CC-BY-4.0",
+   "url": "https://creativecommons.org/licenses/by/4.0/",
+   "attribution": "DeKalb County GIS. Provided by EagleView.",
+   "share_alike": false,
+   "commercial": true,
+   "derivatives": true
+  },
+  "terms": {
+   "url": "https://www.arcgis.com/home/item.html?id=adff1f108cca43cba490348a5d939c37",
+   "quote": "This work is licensed under a Creative Commons Attribution 4.0 International License",
+   "read": "2026-12-25",
+   "store": true
+  },
+  "access": {
+   "kind": "arcgis_image",
+   "url": "https://dcgis.dekalbcountyga.gov/geoanalytics/rest/services/Imagery/Imagery2024/ImageServer"
+  },
+  "tests": [
+   [
+    33.775,
+    -84.296
+   ],
+   [
+    33.85,
+    -84.21
+   ],
+   [
+    33.75,
+    -84.345
+   ]
+  ],
+  "editions": [
+   {
+    "captured": "2022",
+    "url": "https://dcgis.dekalbcountyga.gov/geoanalytics/rest/services/Imagery/Imagery2022/ImageServer"
+   }
+  ],
+  "notes": "The county puts CC BY on pictures that EagleView flew for it; the credit names both."
+ },
+ {
+  "id": "us-ca-solano-2025",
+  "name": "Solano County aerial imagery 2025",
+  "publisher": "Solano County, California",
+  "area": {
+   "type": "Polygon",
+   "coordinates": [
+    [
+     [
+      -122.407,
+      38.1556
+     ],
+     [
+      -122.1999,
+      38.1563
+     ],
+     [
+      -122.2151,
+      38.1797
+     ],
+     [
+      -122.1936,
+      38.223
+     ],
+     [
+      -122.2166,
+      38.2647
+     ],
+     [
+      -122.1923,
+      38.2755
+     ],
+     [
+      -122.2061,
+      38.3158
+     ],
+     [
+      -122.0626,
+      38.3255
+     ],
+     [
+      -122.1261,
+      38.4275
+     ],
+     [
+      -122.1041,
+      38.5134
+     ],
+     [
+      -122.0908,
+      38.516
+     ],
+     [
+      -122.0574,
+      38.5174
+     ],
+     [
+      -122.0136,
+      38.4891
+     ],
+     [
+      -121.9411,
+      38.5333
+     ],
+     [
+      -121.8602,
+      38.5385
+     ],
+     [
+      -121.787,
+      38.5239
+     ],
+     [
+      -121.712,
+      38.538
+     ],
+     [
+      -121.6947,
+      38.527
+     ],
+     [
+      -121.6934,
+      38.3163
+     ],
+     [
+      -121.5933,
+      38.3131
+     ],
+     [
+      -121.6154,
+      38.1957
+     ],
+     [
+      -121.6851,
+      38.1602
+     ],
+     [
+      -121.7121,
+      38.0855
+     ],
+     [
+      -121.7439,
+      38.0868
+     ],
+     [
+      -121.8001,
+      38.0597
+     ],
+     [
+      -121.8429,
+      38.0763
+     ],
+     [
+      -121.8933,
+      38.0462
+     ],
+     [
+      -121.9829,
+      38.0672
+     ],
+     [
+      -122.0609,
+      38.062
+     ],
+     [
+      -122.1589,
+      38.0333
+     ],
+     [
+      -122.2007,
+      38.0579
+     ],
+     [
+      -122.3474,
+      38.0733
+     ],
+     [
+      -122.407,
+      38.1556
+     ]
+    ]
+   ]
+  },
+  "gsd_m": 0.15,
+  "captured": "2025",
+  "bands": "rgb",
+  "license": {
+   "id": "LicenseRef-Solano-Free",
+   "url": "https://www.arcgis.com/home/item.html?id=19999631675f43efb953138fc71fb0b3",
+   "attribution": "Solano County, Sanborn Map Company",
+   "share_alike": false,
+   "commercial": true,
+   "derivatives": true
+  },
+  "terms": {
+   "url": "https://www.arcgis.com/home/item.html?id=19999631675f43efb953138fc71fb0b3",
+   "quote": "Solano County owns this imagery. It may be used freely; please credit Solano County.",
+   "read": "2026-12-25",
+   "store": true
+  },
+  "access": {
+   "kind": "tiles",
+   "url": "https://tiles.arcgis.com/tiles/yZMpWjUY470LlO5I/arcgis/rest/services/Aerial_2025_Web_Mercator/MapServer/tile/{z}/{y}/{x}",
+   "max_zoom": 20
+  },
+  "tests": [
+   [
+    38.104,
+    -122.256
+   ],
+   [
+    38.249,
+    -122.04
+   ],
+   [
+    38.356,
+    -121.988
+   ]
+  ],
+  "editions": [
+   {
+    "captured": "2024",
+    "url": "https://tiles.arcgis.com/tiles/yZMpWjUY470LlO5I/arcgis/rest/services/Aerial_2024_Web_Mercator/MapServer/tile/{z}/{y}/{x}"
+   },
+   {
+    "captured": "2023",
+    "url": "https://tiles.arcgis.com/tiles/yZMpWjUY470LlO5I/arcgis/rest/services/Aerial_2023_Web_Mercator/MapServer/tile/{z}/{y}/{x}"
+   },
+   {
+    "captured": "2022",
+    "url": "https://tiles.arcgis.com/tiles/yZMpWjUY470LlO5I/arcgis/rest/services/Aerial_2022_Web_Mercator/MapServer/tile/{z}/{y}/{x}"
+   }
+  ]
+ },
+ {
+  "id": "us-ca-sonoma-2025",
+  "name": "Sonoma County orthophotos 2025",
+  "publisher": "County of Sonoma, California",
+  "area": {
+   "type": "Polygon",
+   "coordinates": [
+    [
+     [
+      -123.6325,
+      38.7581
+     ],
+     [
+      -123.5214,
+      38.7609
+     ],
+     [
+      -123.497,
+      38.7786
+     ],
+     [
+      -123.3715,
+      38.7772
+     ],
+     [
+      -123.3684,
+      38.8066
+     ],
+     [
+      -123.1395,
+      38.8092
+     ],
+     [
+      -123.1366,
+      38.8394
+     ],
+     [
+      -123.0841,
+      38.8386
+     ],
+     [
+      -123.081,
+      38.8524
+     ],
+     [
+      -122.796,
+      38.8389
+     ],
+     [
+      -122.7482,
+      38.8038
+     ],
+     [
+      -122.6951,
+      38.7134
+     ],
+     [
+      -122.6371,
+      38.6937
+     ],
+     [
+      -122.6242,
+      38.6499
+     ],
+     [
+      -122.6457,
+      38.5994
+     ],
+     [
+      -122.6305,
+      38.5703
+     ],
+     [
+      -122.5439,
+      38.52
+     ],
+     [
+      -122.5289,
+      38.4708
+     ],
+     [
+      -122.4798,
+      38.4513
+     ],
+     [
+      -122.4954,
+      38.4231
+     ],
+     [
+      -122.3963,
+      38.3091
+     ],
+     [
+      -122.4036,
+      38.2806
+     ],
+     [
+      -122.3653,
+      38.246
+     ],
+     [
+      -122.3496,
+      38.194
+     ],
+     [
+      -122.3686,
+      38.1806
+     ],
+     [
+      -122.3676,
+      38.1588
+     ],
+     [
+      -122.4054,
+      38.1547
+     ],
+     [
+      -122.3475,
+      38.0733
+     ],
+     [
+      -122.5019,
+      38.1124
+     ],
+     [
+      -122.5821,
+      38.1873
+     ],
+     [
+      -122.6358,
+      38.1787
+     ],
+     [
+      -122.7399,
+      38.207
+     ],
+     [
+      -122.8995,
+      38.3163
+     ],
+     [
+      -122.965,
+      38.3162
+     ],
+     [
+      -123.0027,
+      38.2957
+     ],
+     [
+      -123.1345,
+      38.2963
+     ],
+     [
+      -123.1355,
+      38.3469
+     ],
+     [
+      -123.22,
+      38.4417
+     ],
+     [
+      -123.3609,
+      38.5102
+     ],
+     [
+      -123.5102,
+      38.6805
+     ],
+     [
+      -123.6325,
+      38.7581
+     ]
+    ]
+   ]
+  },
+  "gsd_m": 0.15,
+  "captured": "2025",
+  "bands": "rgb",
+  "license": {
+   "id": "LicenseRef-Sonoma-BY-SA",
+   "url": "https://www.arcgis.com/home/item.html?id=705636950c714b90ba592575a2de028a",
+   "attribution": "EagleView, County of Sonoma",
+   "share_alike": true,
+   "commercial": true,
+   "derivatives": true
+  },
+  "terms": {
+   "url": "https://www.arcgis.com/home/item.html?id=705636950c714b90ba592575a2de028a",
+   "quote": "Adapt - You may make derivative works, transform, and build upon the data for any purpose, even commercial.",
+   "read": "2026-12-25",
+   "store": true
+  },
+  "access": {
+   "kind": "arcgis_image",
+   "url": "https://socogis.sonomacounty.ca.gov/image2/rest/services/Rasters/Ortho_SoCo_EagleView_2025_WM/ImageServer"
+  },
+  "tests": [
+   [
+    38.44,
+    -122.714
+   ],
+   [
+    38.233,
+    -122.637
+   ],
+   [
+    38.611,
+    -122.869
+   ]
+  ],
+  "notes": "The wording is that of CC BY-SA without its name. Flown by EagleView for the county."
+ }
+]

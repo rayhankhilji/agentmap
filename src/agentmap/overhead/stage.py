@@ -1,13 +1,14 @@
 """A place set up for looking at it from any height and angle.
 
 Everything visible is one of three things, and `render` says which: a surface that a camera above really saw
-(ground, roofs, tree tops), painted in one plain colour (walls, which no
+(ground, roofs, tree tops, and walls where a city published a 3D model with pictures), painted in one plain colour (walls, which no
 picture from straight above shows, and the outlines of buildings of unknown height), or sky.
 """
 
 from __future__ import annotations
 
 import math
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 
@@ -17,6 +18,7 @@ from agentmap.core import AgentMapError, LatLon
 
 from . import solids
 from .api import Picture, picture
+from .cities import Block, City
 from .model import Source
 from .readers import Window
 
@@ -34,6 +36,12 @@ class Stage:
     rings: list[Picture]  # squares around the subject, each three times as wide as the one before
     problems: list[str] = field(default_factory=list)
     top: np.ndarray | None = None
+    city: Block | None = None  # a published 3D model around the subject, standing on this ground
+
+    @property
+    def main(self) -> Source | City:
+        """What shows the subject itself."""
+        return self.city.city if self.city else self.rings[0].sources[0]
 
     @property
     def sources(self) -> list[Source]:
@@ -50,9 +58,10 @@ def build(
     since=None,
     until=None,
     ws=None,
+    model: Callable[[], Block | None] | None = None,
 ) -> Stage:
     """`detail_m`: metres per pixel wanted at the subject. `reach_m`: how far one can see. `near_m`: how far
-    from the subject buildings stand up."""
+    from the subject buildings stand up. `model`: gives the published 3D city, fetched beside the rest."""
     from . import march
 
     far_half = max(2 * near_m, min(reach_m, 40_000))
@@ -65,22 +74,87 @@ def build(
             Window(at, 2 * half, 2 * half, 2 * half / TEXELS), source=source, since=since, until=until
         )
 
-    with ThreadPoolExecutor(len(halves) + 1) as pool:
+    with ThreadPoolExecutor(len(halves) + 2) as pool:
         made = pool.submit(solids.build, at, min(near_m, 980), far_half, ws)
+        city = pool.submit(model) if model else None
         rings = list(pool.map(ring, halves))
         s = made.result()
+        city = city.result() if city else None
     problems = s.problems + [p for r in rings for p in r.problems]
     rings = [r for r in rings if r.sources]
     if not rings:
         raise AgentMapError(f"no open picture from above here: {'; '.join(problems[:4])}")
-    return Stage(at, s, rings, problems, march.blocks(s.side, s.roof, s.ground))
+    if city:
+        stand(city, s)
+    return Stage(at, s, rings, problems, march.blocks(s.side, s.roof, s.ground), city)
 
 
-def camera_rays(heading: float, pitch: float, hfov: float, width: int, height: int) -> np.ndarray:
+def stand(city: Block, s: solids.Solids) -> None:
+    """Move a 3D model up or down onto the measured ground.
+
+    Published heights count from different zeros, not always the stated one, so the open ground around the
+    buildings decides: the lowest triangles of each square metre against the ground there.
+    """
+    mid = np.concatenate([p.xyz[p.faces].mean(1) for p in city.parts])
+    cell = np.floor(mid[:, :2] + city.half_m).astype(int)
+    n = math.ceil(2 * city.half_m)
+    inside = ((cell >= 0) & (cell < n)).all(1)
+    low = np.full(n * n, np.inf)
+    np.minimum.at(low, cell[inside, 1] * n + cell[inside, 0], mid[inside, 2])
+    y, x = np.divmod(np.flatnonzero(np.isfinite(low)), n)
+    x, y, low = x + 0.5 - city.half_m, y + 0.5 - city.half_m, low[np.isfinite(low)]
+    i, j = (np.clip(((v + s.half) / s.step).astype(int), 0, len(s.ground) - 1) for v in (y, x))
+    apart = low - s.ground[i, j]
+    street = s.side[i, j] > 1.5
+    if city.city.kind != "mesh" or street.sum() < 50:  # no ground of its own: feet of the walls
+        street = np.ones(len(low), bool)
+    shift = float(np.percentile(apart[street], 25))
+    for p in city.parts:
+        p.xyz[:, 2] -= shift
+
+
+def _axes(heading: float, pitch: float) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Ahead, right and up of a camera."""
     h, p = math.radians(heading), math.radians(pitch)
     ahead = np.array([math.sin(h) * math.cos(p), math.cos(h) * math.cos(p), math.sin(p)])
     right = np.array([math.cos(h), -math.sin(h), 0.0])
-    up = np.cross(right, ahead)
+    return ahead, right, np.cross(right, ahead)
+
+
+def _model(city: Block, position, heading: float, pitch: float, hfov: float, width: int, height: int):
+    """(depth, colour, drawn without a picture) of the 3D model for every pixel."""
+    from . import raster
+
+    turn = np.stack(_axes(heading, pitch)).astype(np.float32)
+    f = width / 2 / math.tan(math.radians(hfov) / 2)
+    buffer = np.full((height, width), np.inf, np.float32)
+    rgb = np.zeros((height, width, 3), np.float32)
+    plain = np.zeros((height, width), bool)
+    nothing = np.zeros((0, 0, 3), np.uint8)
+    for p in sorted(city.parts, key=lambda p: p.image is None):
+        d, x, y = ((p.xyz - np.asarray(position, np.float32)) @ turn.T).T
+        far = np.maximum(d, 1e-3)
+        bare = p.image is None or p.uv is None
+        before = buffer.copy() if bare else None
+        raster.draw(
+            width / 2 + f * x / far,
+            height / 2 - f * y / far,
+            d,
+            p.faces,
+            np.zeros((1, 2), np.float32) if bare else p.uv.astype(np.float32),
+            nothing if bare else p.image,
+            np.array(p.color, np.float32),
+            0.5,
+            buffer,
+            rgb,
+        )
+        if bare:
+            plain |= buffer < before
+    return buffer.ravel(), rgb.reshape(-1, 3), plain.ravel()
+
+
+def camera_rays(heading: float, pitch: float, hfov: float, width: int, height: int) -> np.ndarray:
+    ahead, right, up = _axes(heading, pitch)
     f = width / 2 / math.tan(math.radians(hfov) / 2)
     u, v = np.meshgrid((np.arange(width) + 0.5 - width / 2) / f, (height / 2 - np.arange(height) - 0.5) / f)
     d = ahead + u[..., None] * right + v[..., None] * up
@@ -121,6 +195,8 @@ def render(
         march.texture(
             ring.rgb, width_m / 2, width_m / ring.rgb.shape[0], x + shift * gx, y + shift * gy, rgb, todo
         )
+    if todo.any():  # land that no picture reaches: pale, and said to be painted
+        rgb[todo] = (188, 194, 198)
     if wall.any():
         # Soft light from the south-west, so that corners read as corners.
         nx, ny = -gx[wall] / steep[wall], -gy[wall] / steep[wall]
@@ -133,6 +209,17 @@ def render(
         plate[ok] = s.plates[i[ok].astype(np.int32), j[ok].astype(np.int32)] > 0
         rgb[plate] = 0.45 * rgb[plate] + 0.55 * WALL_RGB
         wall = wall | plate
+    if stage.city:
+        found, colour, plain = _model(stage.city, position, heading, pitch, hfov, w, h)
+        found = found / (rays @ _axes(heading, pitch)[0])
+        own = land & (np.maximum(np.abs(x), np.abs(y)) < stage.city.half_m - 1)
+        # Inside its square the model is the better witness, unless something stands well in front of it.
+        ahead = np.isfinite(found) & (
+            (found < t) | (own & (stage.city.city.kind == "mesh")) | (found < t + 3)
+        )
+        rgb[ahead], t = colour[ahead], np.where(ahead, found, t)
+        land, wall = land | ahead, (wall & ~ahead) | (ahead & plain)
+    wall = wall | (todo & (rgb == (188, 194, 198)).all(1))
     sky = ~land
     if sky.any():
         up = np.clip(rays[sky, 2], 0, 1)[:, None] ** 0.5

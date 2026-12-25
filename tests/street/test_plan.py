@@ -184,3 +184,24 @@ def test_a_camera_in_an_underpass_is_told_from_one_on_the_street_above():
     spots = np.array([[1.0, 20], [1.0, 80], [1.0, 180], [14.0, 20], [300.0, 0]])
     below = place.below_street(spots)
     assert "in a mapped" in below[0] and "way down" in below[1] and below[2:] == [None] * 3
+
+
+def test_a_building_is_framed_whole_from_far_enough_back():
+    place = place_with([(20, -15), (40, -15), (40, 15), (20, 15)], tops=[20])
+    near = plan.framing(place, 0, np.array([10.0, 0.0]))
+    far = plan.framing(place, 0, np.array([-20.0, 0.0]))
+    assert far.heading == pytest.approx(90, abs=1) and far.visible == 1
+    assert near.needed > 100 > far.needed  # ten metres before it, it does not fit
+    half = far.hfov / 2
+    assert half > np.degrees(np.arctan(15 / 40))  # both ends
+    assert far.pitch + half * 0.7 > np.degrees(np.arctan((20 - 2.5) / 40))  # and the roof
+    vp = plan.Viewpoints([pano(place, x, 0, f"x{x}") for x in (12, 0, -20)], place)
+    i, framed = plan.vantage(vp, place, 0)
+    assert vp.views[i].id != "x12" and framed.needed <= 100
+
+
+def test_a_building_behind_another_is_no_vantage():
+    wall = [(10, -60), (12, -60), (12, 60), (10, 60)]
+    place = place_with([(20, -15), (40, -15), (40, 15), (20, 15)], wall, tops=[10, 40])
+    vp = plan.Viewpoints([pano(place, 0, 0)], place)
+    assert plan.vantage(vp, place, 0) is None
