@@ -17,6 +17,7 @@ from pydantic import BaseModel
 
 from agentmap.core import AgentMapError, Projection, View
 
+from . import budget
 from .net import Net
 
 SAMPLES = 12
@@ -103,19 +104,20 @@ def of_drive(net: Net, drive: Sequence[View], detail: Callable[[list[View]], lis
             return None
         smallest = min(files, key=lambda r: r["width"] or 1e5)
         try:
-            with Image.open(net.file(smallest["url"], suffix=".jpg")) as im:
+            with Image.open(net.file(smallest["url"], suffix=".jpg", keep=budget.PROBE)) as im:
                 im.draft("L", (WIDTH * 2, WIDTH))
                 return np.asarray(im.convert("L").resize(size, Image.Resampling.BOX), np.float32)
         except (AgentMapError, OSError):
             return None
 
+    withheld = net.withheld
     try:
         full = detail(list({v.id: v for v in chosen}.values()))
     except AgentMapError:
         return None
     with ThreadPoolExecutor(6) as pool:
         pictures = [p for p in pool.map(read, full) if p is not None]
-    if len(pictures) < 6:
+    if len(pictures) < 6 or net.withheld > withheld:
         return None
     found = outline(np.stack(pictures), pano)
     kept.parent.mkdir(parents=True, exist_ok=True)

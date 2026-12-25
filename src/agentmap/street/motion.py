@@ -18,6 +18,7 @@ from PIL import Image
 
 from agentmap.core import AgentMapError, Projection, View
 
+from . import budget
 from .net import Net
 
 USUAL_HFOV = 65  # of a phone, where the source does not say; the angle found depends on it only weakly
@@ -131,7 +132,7 @@ def _reader(net: Net) -> Callable[[View], np.ndarray | None]:
     def read(view: View) -> np.ndarray | None:
         r = min(view.extra["renditions"], key=lambda r: abs((r["width"] or 1e9) - WIDTH))
         try:
-            with Image.open(net.file(r["url"], suffix=".jpg")) as im:
+            with Image.open(net.file(r["url"], suffix=".jpg", keep=budget.PROBE)) as im:
                 return np.asarray(im.convert("L").resize((WIDTH, round(WIDTH * im.height / im.width))))
         except (AgentMapError, OSError):  # lost files are common; other pairs remain
             return None
@@ -146,7 +147,10 @@ def _measured(
     kept = Path(net.root) / "mountings" / f"{source}-{key}{'-rough' * rough}.json"
     if kept.exists():
         return json.loads(kept.read_text())
+    withheld = net.withheld
     found = mounting(run, hfov, _reader(net), rough)
+    if net.withheld > withheld:  # not all pictures could be asked for now, so it is no lasting answer
+        return found
     kept.parent.mkdir(parents=True, exist_ok=True)
     kept.write_text(json.dumps(found))
     return found

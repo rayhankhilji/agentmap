@@ -13,7 +13,8 @@ Checked live on 24 December 2026 against Paris, Berlin, Cluj, Detroit, New York 
 * Around a point the API lists one photo of each drive, and not always the nearest: 1 near a sparse test
   point, where the drive itself has 48 within 500 m. So the area query only finds the drives; their photos come
   from the drive, which is listed in order, 150 a page, about 2 s each.
-* No limit on requests is documented or shown in the headers. How few are made here is our own courtesy.
+* Without a token 100 requests an hour are allowed, 1,000 with one: https://kartaview.org/doc, in the questions and
+  answers, which a script draws. No header shows it. See `budget`.
 * What `visibility: private` means is not documented. 14 of the 15 seen were unblurred ("ORIGINAL"). They are
   left out, as is everything that is archived or not through the blurring step yet.
 """
@@ -28,13 +29,14 @@ from typing import Any
 
 from agentmap.core import AgentMapError, Camera, LatLon, Projection, Provenance, View, distance
 
+from .. import budget
 from ..net import WEEK, Net
 from .base import Area, Found, discs, license_for
 
 API = "https://api.kartaview.org/2.0/photo/"
 MAX_RADIUS_M = 500
-MAX_REQUESTS = 40  # per area, so that two areas fit into an anonymous client's hour
-MAX_DRIVES = 16  # of the most recent; Berlin has 298 within 500 m
+MAX_REQUESTS = 20  # per area, of the 100 an hour that are allowed
+MAX_DRIVES = 10  # of the most recent; Berlin has 298 within 500 m
 _PAGE = 150
 
 # "licensing the street images made available on KartaView [...] under Creative Commons Attribution-ShareAlike
@@ -80,7 +82,7 @@ class KartaView:
         while todo and problem is None:
             if asked == MAX_REQUESTS:
                 problem = (
-                    f"KartaView was asked {asked} times and still had more; we stop there out of courtesy, "
+                    f"KartaView was asked {asked} times and still had more; of 100 an hour no more are spent on one list, "
                     "so photos are missing, mostly far from the centre. A smaller area is answered fully."
                 )
                 break
@@ -133,7 +135,9 @@ class KartaView:
             seen.add(page)
             params = {"sequenceId": drive, "itemsPerPage": _PAGE, "page": page}
             try:
-                result = self.net.json(API, params=params, max_age=WEEK).get("result") or {}
+                result = (
+                    self.net.json(API, params=params, max_age=WEEK, keep=budget.DRIVE).get("result") or {}
+                )
             except AgentMapError as e:
                 return views, f"KartaView stopped answering within a drive: {e}"
             photos = result.get("data") or []
@@ -154,22 +158,33 @@ class KartaView:
         return views, "a KartaView drive goes on beyond what was read" if todo else None
 
     def _gone(self, drive: str, views: list[View]) -> bool:
-        mark = self.net.root / "kartaview-lost" / drive
-        if mark.exists():
-            return time.time() - mark.stat().st_mtime < 4 * WEEK
+        """Whether the files of a drive are lost. They are lost whole, so one or two tell, and that is remembered."""
+        marks = {
+            gone: self.net.root / f"kartaview-{name}" / drive
+            for gone, name in ((True, "lost"), (False, "kept"))
+        }
+        for gone, mark in marks.items():
+            if mark.exists() and time.time() - mark.stat().st_mtime < 4 * WEEK:
+                return gone
         try:
-            if any(self._available(v) for v in (views[0], views[len(views) // 2])):
-                return False
+            gone = not any(
+                self._available(v) for v in {v.id: v for v in (views[0], views[len(views) // 2])}.values()
+            )
         except AgentMapError:  # not an answer about the file
             return False
-        mark.parent.mkdir(parents=True, exist_ok=True)
-        mark.touch()
-        return True
+        marks[gone].parent.mkdir(parents=True, exist_ok=True)
+        marks[gone].touch()
+        return gone
 
     def hfov(self, drive: str) -> float | None:
         """Horizontal field of view the phone reported for a whole drive."""
         try:
-            found = self.net.json(f"{API.removesuffix('photo/')}sequence/{drive}").get("result") or {}
+            found = (
+                self.net.json(f"{API.removesuffix('photo/')}sequence/{drive}", keep=budget.PROBE).get(
+                    "result"
+                )
+                or {}
+            )
         except AgentMapError:
             return None
         return _known(((found.get("data") or {}).get("cameraParameters") or {}).get("hFoV"))
@@ -182,7 +197,7 @@ class KartaView:
             "itemsPerPage": _PAGE,
             "page": page,
         }
-        return self.net.json(API, params=params, max_age=WEEK).get("result") or {}
+        return self.net.json(API, params=params, max_age=WEEK, keep=budget.LIST).get("result") or {}
 
     def _view(self, p: dict[str, Any]) -> View | None:
         """None for a photo that is not meant for the public or whose geometry is unknown."""
@@ -241,13 +256,25 @@ class KartaView:
         )
 
     def detail(self, views: list[View]) -> list[View]:
-        """The index already holds every field; what is left to find out is whether the file still exists."""
-        with ThreadPoolExecutor(8) as pool:  # Net limits the requests; the threads share the waiting
-            return [v for v, there in zip(views, pool.map(self._available, views), strict=True) if there]
+        """The index already holds every field; what is left to find out is whether the files still exist."""
+        views = [v if "sequence" in v.extra else self._by_id(v.provenance.source_id) for v in views]
+        views = [v for v in views if v]
+        drives: dict[str, list[View]] = {}
+        for v in views:
+            drives.setdefault(v.extra["sequence"], []).append(v)
+        with ThreadPoolExecutor(4) as pool:
+            gone = dict(zip(drives, pool.map(lambda d: self._gone(d, drives[d]), drives), strict=True))
+        return [v for v in views if not gone[v.extra["sequence"]]]
+
+    def _by_id(self, id: str) -> View | None:
+        found = self.net.json(f"{API}{id}", max_age=WEEK).get("result") or {}
+        return self._view(found["data"]) if found.get("data") else None
 
     def _available(self, view: View) -> bool:
         try:
-            file = self.net.file(view.extra["thumbnail"], max_age=WEEK, suffix=".jpg", missing_ok=True)
+            file = self.net.file(
+                view.extra["thumbnail"], max_age=WEEK, suffix=".jpg", missing_ok=True, keep=budget.DRIVE
+            )
         except AgentMapError as e:
             if "HTTP 500" in str(e):  # what the image server answers for a file it lost
                 return False

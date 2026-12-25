@@ -58,6 +58,7 @@ from .sources.mapillary import NO_TOKEN
 # Half a minute for a neighbourhood each: Amsterdam's register answers slowly, and KartaView's drives have to be
 # read one by one.
 SLOW = ("amsterdam", "kartaview")
+FEW = 20  # pictures; from here on KartaView is left alone, see `budget`
 PLENTY = 200  # pictures; with as many around a place, what a slow or closed source would add matters little
 Progress = Callable[[int, int, str], None]
 
@@ -79,24 +80,42 @@ def index(
 ) -> list[Found]:
     """Every picture each source lists around a point, unfetched. A source that fails says so in `problem`.
 
-    `quick` asks sources that need many requests only if the others have little,
-    or with `near_m`, only if they have nothing that close.
+    KartaView is asked only if the others have next to nothing. `quick` asks every source that needs many requests
+    only if the others have little, or with `near_m`, only if they have nothing that close.
     """
     client = client or net()
-    if quick and not sources:
-        known = all_sources(client)
-        fast = [s.name for s in known if s.name not in SLOW]
-        found = index(center, radius_m, since=since, until=until, sources=fast, client=client)
-        views = [v for f in found for v in f.views]
-        if len(views) >= PLENTY or (near_m and _by_distance(views, center, near_m)):
+    if not sources:
+        found: list[Found] = []
+
+        def more(names: Sequence[str]) -> int:
+            found.extend(index(center, radius_m, since=since, until=until, sources=names, client=client))
+            return sum(len(f.views) for f in found)
+
+        def enough(few: int) -> bool:
+            views = [v for f in found for v in f.views]
+            return len(views) >= few or bool(near_m and _by_distance(views, center, near_m))
+
+        names = [s.name for s in all_sources(client)]
+        more([n for n in names if n not in SLOW])
+        if quick and enough(PLENTY):
             return found
-        return found + index(center, radius_m, since=since, until=until, sources=list(SLOW), client=client)
+        count = more([n for n in SLOW if n != KartaView.name])
+        if not enough(FEW):
+            more([KartaView.name])
+        elif not quick:
+            why = (
+                f"KartaView was not asked, since others have {count} pictures here; "
+                "the 100 requests an hour it allows are kept for places with nothing else"
+            )
+            found.append(Found(source=KartaView.name, complete=False, problem=why))
+        return found
     area = Area(center=center, radius_m=radius_m)
     chosen = [s for s in all_sources(client) if not sources or s.name in sources]
 
     def ask(source) -> Found:
         try:
-            found = source.index(area)
+            dated = {"since": since, "until": until} if source.name == "amsterdam" else {}
+            found = source.index(area, **dated)
         except AgentMapError as e:
             return Found(source=source.name, complete=False, problem=str(e))
         if since or until:
@@ -1178,13 +1197,11 @@ def locate(place: str) -> tuple[LatLon, str | None]:
     if above := re.match(r"above:(-?[\d.]+)_(-?[\d.]+)_", text):  # come down where that picture was looking
         return LatLon(lat=float(above[1]), lon=float(above[2])), None
     if re.match(r"(street:)?[a-z]+:[^\s:]+(:[0-9a-f]{10})?$", text):
-        source, id = text.removeprefix("street:").split(":")[:2]
-        for s in all_sources(net()):
-            if s.name == source:
-                found = s.detail([_bare(source, id)])
-                if found:
-                    return found[0].camera.position, found[0].id
-                raise AgentMapError(f"{source} no longer has the picture {id}")
+        id = ":".join(text.removeprefix("street:").split(":")[:2])
+        if id.split(":")[0] in [s.name for s in all_sources(net())]:
+            if found := _named(net(), id):
+                return found.camera.position, found.id
+            raise AgentMapError(f"{id.replace(':', ' no longer has the picture ')}")
     try:
         from agentmap.finds.places import resolve
     except ImportError:
@@ -1192,6 +1209,13 @@ def locate(place: str) -> tuple[LatLon, str | None]:
             f"{place!r} is not a view id or a 'lat,lon' pair such as '48.860,2.341'"
         ) from None
     return resolve(place).position, None
+
+
+def _named(client: Net, id: str) -> View | None:
+    """One picture by its source and id."""
+    source, id = id.split(":")
+    found = next(s for s in all_sources(client) if s.name == source).detail([_bare(source, id)])
+    return found[0] if found else None
 
 
 def _bare(source: str, id: str) -> View:
@@ -1238,6 +1262,9 @@ def look(
     found, ground = _around(client, where, radius, since, until, near_m=60)
     for f in found:
         f.views = [v for v in f.views if v.id not in _lost]
+    if picture and picture not in _lost and not since and not until:
+        if all(v.id != picture for f in found for v in f.views) and (own := _named(client, picture)):
+            found.append(Found(source=own.provenance.source, views=[own]))
     if picture and all(v.id != picture for f in found for v in f.views):
         # The dates asked for exclude the picture one stands on; then its spot counts, not the picture.
         picture = None
@@ -1245,6 +1272,10 @@ def look(
     gaps = _source_gaps(found, where) + ground.gaps
     tried = [f.source for f in found if not f.problem]
     here = ground.xy(where)
+    if picture and all(v.id != picture for v in vp.views):  # it does not say which way it looks
+        return _unaimed(
+            client, ws, ground, [own for f in found for own in f.views if own.id == picture], where, gaps
+        )
     away = np.linalg.norm(vp.xy - here, axis=1) if len(vp) else np.array([np.inf])
     if away.min() > 100:
         near = _by_distance([v for f in found for v in f.views], where, 100)
@@ -1275,6 +1306,8 @@ def look(
         goal = target if target is not None else (here if away[i] > 8 else None)
         if goal is not None:
             heading = float(plan.heading_of(goal - vp.xy[i]))
+        elif picture and not vp.pano[i]:
+            heading = float(vp.heading[i])
         else:
             ways = plan.directions(vp, ground, i)
             heading = ways[0][0] if ways else float(vp.heading[i])
@@ -1347,6 +1380,8 @@ def look(
         return look(place, **again, _lost=_lost | {view.id}, _blocked=_blocked, _gone=_gone + 1)
     if not views:
         why = f"{_gone + 1} pictures are listed here, but their source no longer has the files"
+        if any("requests an hour" in p for p in problems):
+            why = "pictures are listed here, but no more may be fetched from their source for now"
         gaps.insert(0, Gap(what="a street-level picture here", why=why, where=where, tried=tried))
         return Look(gaps=gaps + _failed(lost + problems, where))
     v = views[0]
