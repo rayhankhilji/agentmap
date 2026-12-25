@@ -107,6 +107,32 @@ def survey_place(place: str, size_m: float = 500) -> SurveySummary:
     )
 
 
+class HeightSamples(BaseModel):
+    buildings_measured: int
+    median_height_m: float
+    tallest_m: float
+    next_step: str
+
+
+@tool("sample_heights", read_only=True)
+def sample_heights(place: str, reach_m: float = 5000) -> HeightSamples:
+    """Measure buildings around a place with a satellite laser, for places without an open laser survey.
+
+    ICESat-2 crosses every city on Earth on narrow lines and measures the buildings under them, some in a hundred.
+    Afterwards survey_place gives those their measured height and every unknown building nearby a 95 % range instead
+    of nothing. Slow: 5 to 10 minutes, once per area of about 10 km. No use where survey_place reports a laser survey.
+    """
+    from .neighbours import gather
+
+    s = gather(_find(place), reach_m)
+    return HeightSamples(
+        buildings_measured=len(s.ids),
+        median_height_m=round(float(sorted(s.laser)[len(s.ids) // 2]), 1),
+        tallest_m=round(float(s.laser.max()), 1),
+        next_step="run survey_place again; it now uses these samples",
+    )
+
+
 @tool("measure_place", read_only=True)
 def measure_place(
     scene_id: str,

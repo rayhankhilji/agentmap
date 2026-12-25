@@ -1,7 +1,7 @@
 # ground: the measured truth of a place
 
 **State:** `around` and `survey` work anywhere. Heights carry a tested error where a laser survey or map record exists.
-Where neither does, the height is `None` plus a `Gap`, or in Sharjah an `assumed` range (below).
+Where neither does, the height is `None` plus a `Gap`, or an `assumed` range where `sample_heights` has been run (below).
 
 ## Light: what is around, what am I looking at
 ```python
@@ -48,19 +48,22 @@ gives 3.7 m). Heights by Microsoft in Overture read about 30 % low here and are 
 and in Strasbourg and Alsace (steep roofs, 35 to 46 % within 1 sigma). Outside France they are untested. The laser
 height itself is not checked against an independent survey; differences include outline errors and later construction.
 
-## Sharjah, 500 x 500 m
-181 buildings: 38 with a recorded height or floors, 143 `assumed`. For those, use `height.range95`, not the middle value.
-The range comes from 1,927 buildings in 10 x 13 km that satellite laser lines (ICESat-2) crossed, weighted by distance,
-ground area and modelled height. Left-out test, using only samples over 200 m away (`python -m agentmap.ground.neighbours`):
+## Where nobody surveyed: heights from orbit
+`sample_heights(place)` reads the photons of NASA's ICESat-2 laser (CC0, no account) over 10 x 10 km anywhere on Earth.
+Its lines cross some buildings in a hundred. `survey_place` then gives those a measured height and every unknown
+building an `assumed` one with `height.range95`, from the crossed buildings nearby of similar area and modelled height.
+Slow, 5 to 10 minutes, once per area. Samples stay in the cache of the machine; none are in this repository.
+
+Left-out test in Sharjah, using only samples over 200 m away (`python -m agentmap.ground.neighbours`):
 
 | | buildings | mean error | guessing the median | inside the 95 % range | within the stated error |
 |---|---|---|---|---|---|
-| whole area | 1,818 | 3.5 m | 4.4 m | 93 % | 77 % |
-| within 0.8 km of the scene | 47 | 10.1 m | 13.6 m | 96 % | 70 % |
+| 10 x 13 km | 1,818 | 3.5 m | 4.4 m | 93 % | 77 % |
+| the centre, towers and shops mixed | 47 | 10.1 m | 13.6 m | 96 % | 70 % |
 
-So the range is honest but wide (typically 3 to 50 or more metres): it does not tell a tower from a shop. The laser
-itself reads podiums where it misses the tower. To do better: floors seen from the street, or shadows from above.
-The first survey there downloads a 67 MB file. **Drawing one:** do not build an assumed height without marking it.
+So the range is honest but wide (often 3 to 50 m): it does not tell a tower from a shop. Use the range, not the middle
+value, and mark such a building when you draw it. The laser itself reads podiums where it misses the tower. To do
+better: floors seen from the street, or shadows from above. The Sharjah scene: 178 buildings, 38 with a record.
 
 ## Wanted from others
 - forge: a GLB of the block-out from `scene.json`; agents ask for one file they can open.
@@ -68,5 +71,5 @@ The first survey there downloads a 67 MB file. **Drawing one:** do not build an 
 
 ## Sources and licences
 Overture and OpenStreetMap (ODbL), IGN LiDAR HD and BD TOPO (Etalab 2.0), Paris open data (ODbL), Copernicus
-GLO-30 (free with attribution), ICESat-2 (CC0), 3D-GloBFP (CC BY 4.0 on Zenodo). OpenStreetMap comes from public Overpass servers, which are often overloaded; the
+GLO-30 (free with attribution), ICESat-2 (CC0), PLATEAU for Japan (ODC-BY; measured heights and floors), 3D-GloBFP (CC BY 4.0 on Zenodo). OpenStreetMap comes from public Overpass servers, which are often overloaded; the
 editing API is the last resort for small boxes.
