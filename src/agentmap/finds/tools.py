@@ -78,6 +78,55 @@ def place_pictures(
     )
 
 
+class FootageViews(BaseModel):
+    footage_id: str
+    count: int
+    placed: int = Field(description="Views with a position")
+    aimed: int = Field(description="Views with a heading")
+    dropped: dict[str, int]
+    rejected: list[str] = Field(default_factory=list)
+    preview: str | None = Field(default=None, description="Sheet of up to 24 views, evenly spread, in order")
+    gaps: list[Gap] = Field(default_factory=list)
+    views: list[View] = Field(default_factory=list)
+
+
+@tool("footage_views", read_only=True)
+def footage_views(
+    paths: Annotated[list[str], Field(description="videos, photos or folders on this machine")],
+    track: Annotated[str | None, Field(description="GPX file recorded at the same time")] = None,
+    max_views: Annotated[int, Field(ge=2, le=3000)] = 300,
+) -> FootageViews:
+    """Sharp, distinct, ordered views from a person's own videos and photos, placed on the map where the files say.
+
+    Frames are chosen by camera movement, so neighbours overlap enough for 3D reconstruction. Positions come
+    from photo or video GPS or the GPX track; without them views have an order but no place. In
+    `extra.heading_source`, `travel_direction` is the way walked, not where the camera pointed. The files
+    are not changed and nothing leaves this machine.
+    """
+    from agentmap.surface import pictures
+
+    from .footage import import_footage
+
+    ws = Workspace()
+    got = import_footage(ws, paths, track=track, max_views=max_views)
+    known = {v.id: v for v in ws.all("views", View)}
+    views = [known[id] for id in got.view_ids]
+    step = max(1, len(views) / pictures.PER_SHEET)
+    some = [views[int(i * step)] for i in range(min(len(views), pictures.PER_SHEET))]
+    labels = [(ws.path(v.path), f"{v.extra['t']:.1f} s" if "t" in v.extra else v.extra["file"]) for v in some]
+    return FootageViews(
+        footage_id=got.id,
+        count=len(views),
+        placed=sum(v.camera.position is not None for v in views),
+        aimed=sum(v.camera.heading is not None for v in views),
+        dropped=got.dropped,
+        rejected=[f"{r.file}: {r.why}" for r in got.rejected],
+        preview=pictures.sheet(labels, f"sheets/{got.id}", "finds", ws),
+        gaps=got.gaps,
+        views=views,
+    )
+
+
 def _label(view: View) -> str:
     from .pictures import year
 
