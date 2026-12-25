@@ -183,10 +183,11 @@ def _model(r: _Reader, d: dict, name: str, turn: float) -> Model:
             if texture is not None and min(base[:3]) < 0.999:
                 texture = texture.copy()
                 texture[..., :3] = np.round(texture[..., :3] * np.array(_srgb(base)))
+        ior = (m.get("extensions") or {}).get("KHR_materials_ior", {}).get("ior", 1.5)
         mats[label] = Material(
             label, _srgb(base), pbr.get("roughnessFactor", 1.0), pbr.get("metallicFactor", 1.0),
             base[3] if m.get("alphaMode") == "BLEND" else 1.0, _srgb(m.get("emissiveFactor", (0, 0, 0))),
-            texture, pictures=_keys(m), cutout=m.get("alphaMode") == "MASK", two_sided=bool(m.get("doubleSided")),
+            texture, reflect=((ior - 1) / (ior + 1)) ** 2, pictures=_keys(m), cutout=m.get("alphaMode") == "MASK", two_sided=bool(m.get("doubleSided")),
         )  # fmt: skip
         return label
 

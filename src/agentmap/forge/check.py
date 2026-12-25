@@ -121,12 +121,14 @@ def _one(scene, view, frame, ground, ws, width, out):
     out.camera_moved = {k: round(v, 2) for k, v in info["moved"].items()}
     out.miss_cm, out.matched, out.notes = round(c.miss_cm, 1), round(c.matched, 2), c.notes
     out.contradicted, out.hidden = round(c.contradicted, 2), round(c.hidden, 2)
+    out.faint = round(c.faint, 2)
 
     def cm(v):
         return None if v is None else round(v, 1)
 
     out.parts = [
-        PartShift(part=g.name, right_cm=cm(g.right_cm), up_cm=cm(g.up_cm), miss_cm=cm(g.miss_cm), matched=round(g.matched, 2))
+        PartShift(part=g.name, right_cm=cm(g.right_cm), up_cm=cm(g.up_cm), miss_cm=cm(g.miss_cm), matched=round(g.matched, 2),
+                  contradicted=round(g.contradicted, 2))
         for g in c.groups if g.matched >= 0.2
     ]  # fmt: skip
     return out, c
