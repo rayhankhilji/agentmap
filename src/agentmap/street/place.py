@@ -195,7 +195,8 @@ class Place:
         """The facade nearest to a point among those that can be seen from at least one of `eyes`.
 
         Courtyard and party walls drop out that way. `toward` limits it to facades one looks at along that
-        heading. Pilasters, bays and porches count as part of the same facade.
+        heading. Pilasters, bays and porches count as part of the same facade. If the point is inside a building,
+        that building's own facades come first.
         """
         if not len(self.a) or not len(eyes):
             return None
@@ -210,6 +211,15 @@ class Place:
             away[out @ np.array([np.sin(back), np.cos(back)]) < 0.7] = np.inf
         # The short sides of a pilaster are as near as the wall itself; the longer stretch is meant.
         score = away - 0.4 * np.minimum(length, 10)
+        if (inside := self.building_at(target)) is not None:
+            # Of its sides the one on the street, where the pictures were taken, not the one nearest to the point.
+            for i in np.flatnonzero((self.owner == inside) & (length > 0.5)):
+                offset = eyes - (self.a[i] + self.b[i]) / 2
+                off = np.linalg.norm(offset, axis=1)
+                square = offset @ out[i] / np.maximum(off, 1e-9)
+                close = off[square > 0.8]
+                if len(close) and close.min() < 40:
+                    score[i] = close.min() - 100 - 0.4 * min(length[i], 10)
         for i in np.argsort(score)[:400]:
             if away[i] > 40 or length[i] < 0.5:
                 continue
@@ -329,6 +339,31 @@ class Place:
         )
         away = _apart(others, fine)
         return fine[int(np.argmin(away))] if len(away) and away.min() < 40 else None
+
+    def leaving(self, line: np.ndarray, side: str, own: str | None) -> list[tuple[float, str]]:
+        """The named streets that leave a way to its left or right, by metres along the way."""
+        seg = np.diff(line, axis=0)
+        long = np.linalg.norm(seg, axis=1)
+        fine = np.vstack(
+            [
+                a + (b - a) * np.linspace(0, 1, max(2, int(n) + 1))[:, None]
+                for a, b, n in zip(line, line[1:], long, strict=False)
+            ]
+        )
+        at = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(fine, axis=0), axis=1))])
+        way = np.gradient(fine, axis=0)
+        out = []
+        for name, other in self.streets:
+            for a, b in zip(other, other[1:], strict=False):
+                n = max(2, int(np.linalg.norm(b - a) / 2) + 1)
+                for p in a + (b - a) * np.linspace(0, 1, n)[:, None]:
+                    offset = p - fine
+                    away = np.linalg.norm(offset, axis=1)
+                    k = int(np.argmin(away))
+                    turn = way[k][0] * offset[k][1] - way[k][1] * offset[k][0]
+                    if 5 < away[k] < 12 and (turn > 0) == (side == "left") and 0 < k < len(fine) - 1:
+                        out.append((float(at[k]), name))
+        return [(m, n) for m, n in sorted(set(out)) if n != own]
 
     def street(self, name: str, near: np.ndarray) -> np.ndarray:
         """The centreline of a named street, its pieces joined, choosing the chain closest to a point."""
