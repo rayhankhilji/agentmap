@@ -15,7 +15,7 @@ from agentmap.core import AgentMapError, Gap, LatLon, View, Workspace
 from . import licenses
 from .http import Http
 from .pictures import _CERTAINTY, _ask, _namesake, _phrases, shows
-from .places import Place, fold, landmarks
+from .places import Place, fold, from_geonames, from_wikidata, landmarks
 from .sources import Query, commons, internet_archive
 
 
@@ -69,8 +69,11 @@ def find_videos(
     http = http or Http(patience=120)
     here, gaps, out = LatLon(lat=lat, lon=lon), [], Counter()
     progress(0, 1, "landmarks")
-    places, silent = landmarks(lat, lon, radius_m, http)
-    gaps += [Gap(what="landmarks", why=s, where=here, tried=[s.split(":")[0]]) for s in silent]
+    try:
+        places, _ = landmarks(lat, lon, radius_m, http.hurried(15), sources=(from_wikidata, from_geonames))
+    except AgentMapError as e:
+        places = []
+        gaps.append(Gap(what="landmarks", why=str(e), where=here, tried=["wikidata"]))
     if names:
         wanted = [fold(n) for n in names]
         known = [p for p in places if any(w in fold(n) for w in wanted for n in p.all_names())]
@@ -81,27 +84,26 @@ def find_videos(
     cities = list(dict.fromkeys(a for p in asked for a in p.within))
     progress(0.3, 1, "archives")
 
+    around = f"nearcoord:{radius_m:.0f}m,{lat},{lon}"
     phrases = [
-        *_phrases(asked),
+        *_phrases(asked)[:2],
         *_phrases([Place(id="", name=c, position=here, distance_m=0) for c in cities[:3]]),
     ]
-    jobs = {"commons: videos by location": lambda: commons.near(http, lat, lon, radius_m)}
+    jobs = {
+        "commons: videos by location": lambda: commons.glance(
+            http, lat, lon, radius_m, f"filetype:video {around}"
+        )
+    }
     for n, words in enumerate(phrases, 1):
         # Commons joins words with AND before OR, so each name needs its own filter.
         words = " OR ".join(f"filetype:video {p}" for p in words.split(" OR "))
-        jobs[f"commons: videos by name, part {n}"] = lambda words=words: commons.text(http, words, 50)
+        jobs[f"commons: videos by name, part {n}"] = lambda words=words: commons.glance(
+            http, lat, lon, radius_m, words
+        )
     query = Query(names=[n for p in asked for n in p.all_names()[:3]], context=cities, lat=lat, lon=lon)
     jobs["internet archive: videos"] = lambda: internet_archive.search(http.hurried(30), query, media="video")
     answers = _ask(jobs, gaps, here)
-    near = answers.pop("commons: videos by location", [])
-    found = answers.pop("internet archive: videos", [])
-    ids = dict.fromkeys(near, "near")
-    for hits in answers.values():
-        ids |= {i: "text" for i in hits if i not in ids}
-    try:
-        found += commons.details(http, ids)
-    except AgentMapError as e:
-        gaps.append(Gap(what="commons: details of videos", why=str(e), where=here, tried=["commons"]))
+    found = list({v.id: v for views in answers.values() for v in views}.values())
     around, videos = {fold(c) for c in cities}, []
     for v in found:
         if v.extra.get("media") != "video":
