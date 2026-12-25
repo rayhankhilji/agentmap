@@ -17,7 +17,7 @@ from agentmap.core import AgentMapError, Camera, Gap, LatLon, Provenance, View, 
 
 from . import dates, dynamic, proj
 from .model import Above, Flight, Offer, Source
-from .readers import Window, read
+from .readers import Window, clouded, read
 from .sources import covering
 
 KIND = "views"
@@ -125,8 +125,12 @@ def picture(
     until: date | None = None,
     fill: bool = True,
     candidates: list[Source] | None = None,
+    floor: bool = True,
 ) -> Picture:
-    """The best open picture of a rectangle. Where it ends inside, the next best continues it."""
+    """The best open picture of a rectangle. Where it ends inside, the next best continues it.
+
+    `floor=False` leaves out the world-wide pictures of 10 m and coarser.
+    """
     at, problems = window.center, []
     if candidates is None:
         candidates = available(at, since=since, until=until, step=window.step, problems=problems)
@@ -147,12 +151,22 @@ def picture(
         if not out.sources and middle.mean() < 0.5:
             problems.append(f"{s.name} ends short of the place itself")
             return False
+        if not source and s.kind == "satellite" and s.gsd_m < 9 and clouded(rgb) > 0.3:
+            problems.append(f"{s.name} of {s.captured} shows clouds here")
+            return False
         new = valid & (out.layer == 0)
         if out.sources and new.mean() < 0.005:
             return False
         out.sources.append(s)
         out.rgb[new], out.layer[new] = rgb[new], len(out.sources)
         return bool((out.layer > 0).mean() > 0.995)
+
+    def hidden(s: Source) -> float:
+        """Thin cloud that the satellite's own mask let through."""
+        try:
+            return clouded(read(s, window)[0])
+        except AgentMapError:
+            return 1.0
 
     # A dated picture of last week beats a yearly mosaic of the same sharpness.
     sharp = [s for s in candidates if source or (s.gsd_m < 9 and s.bands != "relief")]
@@ -164,15 +178,24 @@ def picture(
             continue
         if add(s) or (out.sources and not fill):
             return out
-    if source and not source.startswith("sentinel-2"):
+    if not floor or (source and not source.startswith("sentinel-2")):
         return out
     try:
-        for s in dynamic.sentinel2(at, max(window.width, window.height) / 2, since, until):
+        reach = max(window.width, window.height) / 2
+        for s in dynamic.sentinel2(at, reach, since, until):
+            if hidden(s) > 0.3:
+                s = min(dynamic.sentinel2(at, reach, since, until, 5), key=hidden)
             if add(s):
                 return out
     except AgentMapError as e:
         problems.append(f"Sentinel-2: {e}")
-    for s in [s for s in candidates if s.gsd_m >= 9 or s.bands == "relief"][:6]:
+    # Where one year of a world-wide mosaic holds nothing, as over the open sea, its other years do not either.
+    asked: set[str] = set()
+    for s in [s for s in candidates if s.gsd_m >= 9 or s.bands == "relief"]:
+        base = s.id.split("@")[0]
+        if base in asked:
+            continue
+        asked.add(base)
         if add(s):
             break
     return out

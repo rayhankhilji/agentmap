@@ -1,0 +1,993 @@
+[
+ {
+  "id": "fr-lyon-mesh-2023",
+  "name": "Photomaillage 3D de la Métropole de Lyon",
+  "publisher": "Métropole de Lyon",
+  "area": {
+   "type": "Polygon",
+   "coordinates": [
+    [
+     [
+      4.675,
+      45.549
+     ],
+     [
+      5.07,
+      45.549
+     ],
+     [
+      5.07,
+      45.94
+     ],
+     [
+      4.675,
+      45.94
+     ],
+     [
+      4.675,
+      45.549
+     ]
+    ]
+   ]
+  },
+  "kind": "mesh",
+  "textured": true,
+  "texture_cm": 5.5,
+  "captured": "2023-07-27/2023-08-18",
+  "license": {
+   "id": "etalab-2.0",
+   "url": "https://www.etalab.gouv.fr/wp-content/uploads/2017/04/ETALAB-Licence-Ouverte-v2.0.pdf",
+   "attribution": "Métropole de Lyon",
+   "share_alike": false,
+   "commercial": true,
+   "derivatives": true
+  },
+  "terms": {
+   "url": "https://www.data.gouv.fr/datasets/photomaillage-3d-de-la-metropole-de-lyon",
+   "quote": "lov2",
+   "read": "2026-12-25",
+   "store": true
+  },
+  "format": "3dtiles",
+  "access": {
+   "url": "https://data.grandlyon.com/files/grandlyon/2023/mesh/tileset.json",
+   "how": "Walk the tree: follow external tileset.json files, skip tiles whose volume misses the block, stop at the wanted geometricError. b3dm holding glTF 1.0 (KHR_binary_glTF), CESIUM_RTC, JPEG, no Draco."
+  },
+  "epsg": 4978,
+  "vertical_datum": "ellipsoid (WGS84)",
+  "tests": [
+   [
+    45.7623,
+    4.8223
+   ],
+   [
+    45.7676,
+    4.8344
+   ]
+  ],
+  "download_mb_per_block": {
+   "half_m_60": 119,
+   "half_m_40": 57
+  },
+  "block_access": true,
+  "notes": "Area is the tileset's bounding box. The quote is the licence field the Métropole set on its own data.gouv.fr record; its catalogue record e4c21996-b14b-4bda-98d4-f43d05e443bd answered 404 today. A node matrix turns Z-up to Y-up; apply it, then the usual Y-up to Z-up."
+ },
+ {
+  "id": "fr-strasbourg-mesh-2022",
+  "name": "Photomaillage 3D 2022",
+  "publisher": "Ville et Eurométropole de Strasbourg",
+  "area": {
+   "type": "Polygon",
+   "coordinates": [
+    [
+     [
+      7.59,
+      48.43
+     ],
+     [
+      7.9,
+      48.43
+     ],
+     [
+      7.9,
+      48.7
+     ],
+     [
+      7.59,
+      48.7
+     ],
+     [
+      7.59,
+      48.43
+     ]
+    ]
+   ]
+  },
+  "kind": "mesh",
+  "textured": true,
+  "texture_cm": 5,
+  "captured": "2022-06-16/2022-08-03",
+  "license": {
+   "id": "etalab-2.0",
+   "url": "https://www.etalab.gouv.fr/wp-content/uploads/2017/04/ETALAB-Licence-Ouverte-v2.0.pdf",
+   "attribution": "Ville et Eurométropole de Strasbourg",
+   "share_alike": false,
+   "commercial": true,
+   "derivatives": true
+  },
+  "terms": {
+   "url": "https://data.strasbourg.eu/explore/dataset/pm3d_2022/",
+   "quote": "Licence Ouverte v2.0 (Etalab)",
+   "read": "2026-12-25",
+   "store": true,
+   "service": "Metadata sheet: \"Mention obligatoire sur tout support de diffusion : Ville et Eurométropole de Strasbourg\"; it also asks for a FEDER / DataGrandEst mention."
+  },
+  "format": "3dtiles",
+  "access": {
+   "url": "https://s3.eu-west-2.wasabisys.com/ems-sgct-photomaillage/ODACIT/EMS_PM2022/tileset.json",
+   "how": "Walk the tree: follow external tileset.json files, skip tiles whose volume misses the block, stop at the wanted geometricError. b3dm, glTF 2.0, JPEG, KHR_materials_unlit, no Draco."
+  },
+  "epsg": 4978,
+  "vertical_datum": "ellipsoid (WGS84)",
+  "tests": [
+   [
+    48.5817,
+    7.7508
+   ],
+   [
+    48.5734,
+    7.7521
+   ]
+  ],
+  "download_mb_per_block": {
+   "half_m_60": 110,
+   "half_m_40": 52
+  },
+  "block_access": true,
+  "notes": "Address taken from the city viewer odacit.3d.strasbourg.eu, not documented as an API. Earlier editions beside it: EMS_PM2018_Upgraded, PSMVUpgraded (old town 2017, 3 cm), PLAN_RELIEF_1725."
+ },
+ {
+  "id": "de-brandenburg-mesh",
+  "name": "3D-Meshes Brandenburg",
+  "publisher": "Landesvermessung und Geobasisinformation Brandenburg (LGB)",
+  "area": [
+   "DE-BB"
+  ],
+  "kind": "mesh",
+  "textured": true,
+  "texture_cm": 20,
+  "captured": null,
+  "license": {
+   "id": "DL-DE-BY-2.0",
+   "url": "https://www.govdata.de/dl-de/by-2-0",
+   "attribution": "© GeoBasis-DE/LGB, dl-de/by-2-0",
+   "share_alike": false,
+   "commercial": true,
+   "derivatives": true
+  },
+  "terms": {
+   "url": "https://data.europa.eu/data/datasets/44533546-9fa8-4425-950c-abb52ed1c30a",
+   "quote": "http://dcat-ap.de/def/licenses/dl-by-de/2.0",
+   "read": "2026-12-25",
+   "store": true
+  },
+  "format": "3dtiles",
+  "access": {
+   "url": "https://isk.geobasis-bb.de/geodienste/lgb/3d_sentinel/3dmeshes/tileset.json",
+   "how": "Walk the tree: follow external tileset.json files, skip tiles whose volume misses the block, stop at the wanted geometricError. b3dm, glTF 2.0, KHR_draco_mesh_compression, JPEG, unlit."
+  },
+  "epsg": 4978,
+  "vertical_datum": "NHN (DE_DHHN2016_NH) heights written as if ellipsoidal: add the geoid (about 37-42 m)",
+  "tests": [
+   [
+    52.3957,
+    13.06
+   ],
+   [
+    51.7567,
+    14.3357
+   ]
+  ],
+  "download_mb_per_block": {
+   "half_m_75": 3.3
+  },
+  "block_access": true,
+  "notes": "Whole state in 25 lots; Potsdam and Blankenfelde-Mahlow at 10 cm, the rest 20 cm. Lightest mesh of all. Capture date not stated. The licence is the field in the publisher's record as harvested by data.europa.eu; geobasis-bb.de carries the same '© GeoBasis-DE/LGB, dl-de/by-2-0' under its other 3D products. Height datum inferred: ground reads about 35 m in Potsdam and 70-75 m in Cottbus."
+ },
+ {
+  "id": "jp-plateau-lod2-textured",
+  "name": "Project PLATEAU building models (LOD2, textured)",
+  "publisher": "国土交通省 (MLIT)",
+  "area": [
+   "JP"
+  ],
+  "kind": "lod2-textured",
+  "textured": true,
+  "texture_cm": null,
+  "captured": "2020/2025",
+  "license": {
+   "id": "CC-BY-4.0",
+   "url": "https://creativecommons.org/licenses/by/4.0/",
+   "attribution": "出典：国土交通省 PLATEAUウェブサイト (https://www.mlit.go.jp/plateau/)",
+   "share_alike": false,
+   "commercial": true,
+   "derivatives": true
+  },
+  "terms": {
+   "url": "https://www.mlit.go.jp/plateau/site-policy/",
+   "quote": "国土交通省都市局国際・デジタル政策課は、本利用ルールが適用されるコンテンツについて、利用者がCC BYに従って利用することを許諾します",
+   "read": "2026-12-25",
+   "store": true,
+   "service": "State edits separately from the source, and do not present edited data as made by the ministry."
+  },
+  "format": "3dtiles",
+  "access": {
+   "url": "https://api.plateauview.mlit.go.jp/datacatalog/3dtiles/{city_code}-bldg-lod2-texture-latest/tileset.json",
+   "index": "https://api.plateauview.mlit.go.jp/datacatalog/plateau-datasets",
+   "how": "Read latest_datasets in the index (9.8 MB, cache it); keep type_en \"bldg\", texture true, lod 2 or more, and city_code or ward_code of the place; take its url. Walk the tree: follow external tileset.json files, skip tiles whose volume misses the block, stop at the wanted geometricError. b3dm, Draco, EXT_texture_webp, CESIUM_RTC."
+  },
+  "epsg": 4978,
+  "vertical_datum": "ellipsoid",
+  "tests": [
+   [
+    35.6812,
+    139.765
+   ],
+   [
+    34.7025,
+    135.4959
+   ]
+  ],
+  "download_mb_per_block": {
+   "half_m_200": 18
+  },
+  "block_access": true,
+  "notes": "PARTIAL: 246 of the municipalities in the index have textured LOD2 (304 have buildings at some level); elsewhere LOD1 blocks. Texture true does not mean every building has one: around Osaka station only 3 of the mesh parts did (nearly all buildings plain grey). Buildings only, no ground. Cut by _BATCHID, not by triangle, or walls are lost at the block edge.",
+  "partial": true
+ },
+ {
+  "id": "hk-planning-photo-mesh",
+  "name": "3D photo-realistic model",
+  "publisher": "Planning Department, Hong Kong SAR",
+  "area": {
+   "type": "Polygon",
+   "coordinates": [
+    [
+     [
+      114.116,
+      22.2196
+     ],
+     [
+      114.2568,
+      22.2196
+     ],
+     [
+      114.2568,
+      22.3528
+     ],
+     [
+      114.116,
+      22.3528
+     ],
+     [
+      114.116,
+      22.2196
+     ]
+    ]
+   ]
+  },
+  "kind": "mesh",
+  "textured": true,
+  "texture_cm": null,
+  "captured": "2017-03 (Hong Kong Island); 2018-03 (Kowloon)",
+  "license": {
+   "id": "DATA.GOV.HK",
+   "url": "https://data.gov.hk/en/terms-and-conditions",
+   "attribution": "Planning Department, the Government of the Hong Kong Special Administrative Region, via DATA.GOV.HK",
+   "share_alike": false,
+   "commercial": true,
+   "derivatives": true
+  },
+  "terms": {
+   "url": "https://data.gov.hk/en/terms-and-conditions",
+   "quote": "You are allowed to browse, download, distribute, reproduce, hyperlink to, and print the Data for both commercial and non-commercial purposes on a free-of-charge basis on condition that",
+   "read": "2026-12-25",
+   "store": true,
+   "service": "Conditions: name the source and the Government as owner, and indemnify it."
+  },
+  "format": "3dtiles-zip",
+  "access": {
+   "url": "https://pdmap.pland.gov.hk/PLANDWEB/public/3d_photo_realistic_models/CESIUM/{grid_name}_CESIUM.zip",
+   "index": "https://pdmap.pland.gov.hk/PLANDWEB/public/3d_photo_realistic_models/Metadata/GridIdx_CESIUM.csv",
+   "how": "The index is UTF-16, tab-separated, with the box of each ~250 m tile in EPSG:2326 and lon/lat; write CESIUM in capitals in its addresses. Or ask https://pdmap.pland.gov.hk/plandapi/Tiles?e=&n=&fileType=CESIUM (EPSG:2326). Read the zip by HTTP range; members are deflated. OBJ zips lie beside it."
+  },
+  "epsg": 4978,
+  "vertical_datum": "reads as ellipsoid; 0.8 m from the Lands Department buildings",
+  "tests": [
+   [
+    22.298,
+    114.1722
+   ],
+   [
+    22.2797,
+    114.1655
+   ]
+  ],
+  "download_mb_per_block": {
+   "half_m_75": 22,
+   "whole_island_tile": 86
+  },
+  "block_access": true,
+  "notes": "Two layouts. Kowloon (Tile_+x_+y): root box, asset 1.0, gltfUpAxis Z, texture in material.values.diffuse (KHR_technique_webgl) and NO transform: metres east/north/up from EPSG:2326 (835786, 820849); checked to 1 m against the Lands Department buildings. Hong Kong Island (tile_x_y): own ECEF transform, sphere volumes, asset 0.0, about 1700 small files, so fetch the whole zip."
+ },
+ {
+  "id": "de-hamburg-mesh-2022",
+  "name": "Oberflächenmodelle Hamburg - 3D-Mesh",
+  "publisher": "Landesbetrieb Geoinformation und Vermessung (LGV) Hamburg",
+  "area": {
+   "type": "Polygon",
+   "coordinates": [
+    [
+     [
+      9.724,
+      53.391
+     ],
+     [
+      10.333,
+      53.391
+     ],
+     [
+      10.333,
+      53.743
+     ],
+     [
+      9.724,
+      53.743
+     ],
+     [
+      9.724,
+      53.391
+     ]
+    ]
+   ]
+  },
+  "kind": "mesh",
+  "textured": true,
+  "texture_cm": null,
+  "captured": "2018 or 2022 (see notes)",
+  "license": {
+   "id": "DL-DE-BY-2.0",
+   "url": "https://www.govdata.de/dl-de/by-2-0",
+   "attribution": "Freie und Hansestadt Hamburg, Landesbetrieb Geoinformation und Vermessung (LGV)",
+   "share_alike": false,
+   "commercial": true,
+   "derivatives": true
+  },
+  "terms": {
+   "url": "https://www.govdata.de/suche/daten/oberflachenmodelle-hamburg-3d-mesh",
+   "quote": "http://dcat-ap.de/def/licenses/dl-by-de/2.0",
+   "read": "2026-12-25",
+   "store": true
+  },
+  "format": "3dtiles-zip",
+  "access": {
+   "url": "https://www.daten-hamburg.de/opendata/fernerkundung_hoehenmodelle/3d-mesh/3D-Mesh_HH_2022.zip",
+   "how": "13.2 GB zip that accepts ranges. Read the outer directory (0.8 MB, cache it) and 3Dtiles_reduziert-aufgeloest/tileset_reduziert-aufgeloest.json; <district>/<tile>/ is a zip stored without compression, so open it as a zip inside the zip by range. Three tiles are unpacked at <district>/<tile>/<tile>/. b3dm, glTF 2.0, JPEG, unlit, no Draco."
+  },
+  "epsg": 4978,
+  "vertical_datum": "NHN heights written as if ellipsoidal: add the geoid (about 40 m)",
+  "tests": [
+   [
+    53.5503,
+    9.992
+   ],
+   [
+    53.5413,
+    9.9841
+   ]
+  ],
+  "download_mb_per_block": {
+   "half_m_75": 3.0
+  },
+  "block_access": true,
+  "notes": "Reduced resolution, still good for facades. About 20 range requests a block. The record describes the 2018 oblique flight but dates the data from 2022-03. Licence is the field in the publisher record at GovData. Area is the bounding box. Height datum inferred from the ground at the town hall."
+ },
+ {
+  "id": "fr-nancy-mesh-2024",
+  "name": "MESH3D Grand Nancy 2024",
+  "publisher": "Métropole du Grand Nancy",
+  "area": {
+   "type": "Polygon",
+   "coordinates": [
+    [
+     [
+      6.0678,
+      48.5858
+     ],
+     [
+      6.3083,
+      48.5858
+     ],
+     [
+      6.3083,
+      48.7489
+     ],
+     [
+      6.0678,
+      48.7489
+     ],
+     [
+      6.0678,
+      48.5858
+     ]
+    ]
+   ]
+  },
+  "kind": "mesh",
+  "textured": true,
+  "texture_cm": 10,
+  "captured": "2024-08-13",
+  "license": {
+   "id": "etalab-2.0",
+   "url": "https://www.etalab.gouv.fr/wp-content/uploads/2017/04/ETALAB-Licence-Ouverte-v2.0.pdf",
+   "attribution": "Source : Métropole du Grand Nancy - Données produites avec le soutien du FEDER et de DataGrandEst",
+   "share_alike": false,
+   "commercial": true,
+   "derivatives": true
+  },
+  "terms": {
+   "url": "https://www.arcgis.com/home/item.html?id=b64eb3f3f8f649b7bc618ff5785095f7",
+   "quote": "Pas de restriction d'accès public Données sous licence Etalab v2",
+   "read": "2026-12-25",
+   "store": true,
+   "service": "Asks that the logos of the Métropole, the European Union and DataGrandEst appear on what is published."
+  },
+  "format": "i3s",
+  "access": {
+   "url": "https://tiles.arcgis.com/tiles/z85j1UzU5veCc9E9/arcgis/rest/services/MESH3D_{commune}_2024/SceneServer",
+   "index": "https://www.arcgis.com/sharing/rest/search?q=owner:grand_nancy%20MESH3D&f=json&num=100",
+   "how": "One service for each of 20 communes; pick by item extent (extents overlap: skip one that yields no nodes). layers/0?f=json, then nodepages/<n> when present, else nodes/<id>; geometry nodes/<id>/geometries/0, picture nodes/<id>/textures/0 (jpg). "
+  },
+  "epsg": 4326,
+  "vertical_datum": "EGM96 (EPSG:5773)",
+  "tests": [
+   [
+    48.6936,
+    6.1832
+   ]
+  ],
+  "download_mb_per_block": {
+   "half_m_75": 80
+  },
+  "block_access": true,
+  "notes": "Test service: MESH3D_Nancy_2024. i3s 1.8. One place tested."
+ },
+ {
+  "id": "fr-cergy-pontoise-mesh-2019",
+  "name": "CACP_2019_mesh3D",
+  "publisher": "Communauté d'agglomération de Cergy-Pontoise",
+  "area": {
+   "type": "Polygon",
+   "coordinates": [
+    [
+     [
+      1.937,
+      48.986
+     ],
+     [
+      2.191,
+      48.986
+     ],
+     [
+      2.191,
+      49.079
+     ],
+     [
+      1.937,
+      49.079
+     ],
+     [
+      1.937,
+      48.986
+     ]
+    ]
+   ]
+  },
+  "kind": "mesh",
+  "textured": true,
+  "texture_cm": null,
+  "captured": "2018 (photos), 2019 (lidar)",
+  "license": {
+   "id": "etalab-2.0",
+   "url": "https://www.etalab.gouv.fr/wp-content/uploads/2017/04/ETALAB-Licence-Ouverte-v2.0.pdf",
+   "attribution": "Cergy-Pontoise Agglo",
+   "share_alike": false,
+   "commercial": true,
+   "derivatives": true
+  },
+  "terms": {
+   "url": "https://www.arcgis.com/home/item.html?id=bed5873394fd4629ab22963cd20aa9ae",
+   "quote": "Etalab 2.0",
+   "read": "2026-12-25",
+   "store": true
+  },
+  "format": "i3s",
+  "access": {
+   "url": "https://tiles-eu1.arcgis.com/ikDec5F8z8dICau9/arcgis/rest/services/CACP_2019_mesh3D_wgs84/SceneServer",
+   "how": "layers/0?f=json, then nodepages/<n> when present, else nodes/<id>; geometry nodes/<id>/geometries/0, picture nodes/<id>/textures/0 (jpg). "
+  },
+  "epsg": 3857,
+  "vertical_datum": "not declared; reads as gravity-related",
+  "tests": [
+   [
+    49.0357,
+    2.079
+   ]
+  ],
+  "download_mb_per_block": {
+   "half_m_75": 32
+  },
+  "block_access": true,
+  "notes": "i3s 1.9. EPSG:3857 stretches x and y by 1/cos(lat) but not z: reproject vertices. One place tested."
+ },
+ {
+  "id": "au-melbourne-mesh-2020",
+  "name": "City of Melbourne 3D Textured Mesh (Photomesh) 2020",
+  "publisher": "City of Melbourne",
+  "area": {
+   "type": "Polygon",
+   "coordinates": [
+    [
+     [
+      144.893,
+      -37.853
+     ],
+     [
+      144.994,
+      -37.853
+     ],
+     [
+      144.994,
+      -37.774
+     ],
+     [
+      144.893,
+      -37.774
+     ],
+     [
+      144.893,
+      -37.853
+     ]
+    ]
+   ]
+  },
+  "kind": "mesh",
+  "textured": true,
+  "texture_cm": 2,
+  "captured": "2020-05",
+  "license": {
+   "id": "CC-BY-4.0",
+   "url": "https://creativecommons.org/licenses/by/4.0/",
+   "attribution": "City of Melbourne",
+   "share_alike": false,
+   "commercial": true,
+   "derivatives": true
+  },
+  "terms": {
+   "url": "https://www.arcgis.com/home/item.html?id=e13909979484474285deebb0203dc2b5",
+   "quote": "Licence CC BY Through the use of this data you agree to the licensing and disclaimer conditions.",
+   "read": "2026-12-25",
+   "store": true
+  },
+  "format": "i3s",
+  "access": {
+   "url": "https://tiles.arcgis.com/tiles/KGdHCCUjGBpOPPac/arcgis/rest/services/{zone}_WGS84/SceneServer",
+   "how": "Zones CBD, Bolte, Flemington, Hoddle, Melb_Uni, Royal_Park, Southbank, Westgate; pick by layer extent. layers/0?f=json, then nodepages/<n> when present, else nodes/<id>; geometry nodes/<id>/geometries/0, picture nodes/<id>/textures/0 (jpg). "
+  },
+  "epsg": 4326,
+  "vertical_datum": "EGM96 (EPSG:5773)",
+  "tests": [
+   [
+    -37.81,
+    144.9644
+   ]
+  ],
+  "download_mb_per_block": {
+   "half_m_60": 58
+  },
+  "block_access": true,
+  "notes": "i3s 1.8. The 58 MB test stopped at 250 nodes, so a full-detail block is larger. The item names CC BY without a version; the open data record of the City links version 4.0. 2018 edition of the whole city: city_of_melbourne_may_2018_mga2020-55_4326. One place tested."
+ },
+ {
+  "id": "au-sunshine-coast-mesh-2019",
+  "name": "Sunshine Coast 3D Regional Model",
+  "publisher": "Sunshine Coast Council",
+  "area": {
+   "type": "Polygon",
+   "coordinates": [
+    [
+     [
+      152.912,
+      -26.89
+     ],
+     [
+      153.153,
+      -26.89
+     ],
+     [
+      153.153,
+      -26.468
+     ],
+     [
+      152.912,
+      -26.468
+     ],
+     [
+      152.912,
+      -26.89
+     ]
+    ]
+   ]
+  },
+  "kind": "mesh",
+  "textured": true,
+  "texture_cm": 7,
+  "captured": "2019",
+  "license": {
+   "id": "CC-BY-3.0-AU",
+   "url": "https://creativecommons.org/licenses/by/3.0/au/",
+   "attribution": "Sunshine Coast Council 2019",
+   "share_alike": false,
+   "commercial": true,
+   "derivatives": true
+  },
+  "terms": {
+   "url": "https://www.arcgis.com/home/item.html?id=0886702cfeb74b239a5d5523f2ccbb2e",
+   "quote": "This work is licensed under a Creative Commons Attribution 3.0 Australia License .",
+   "read": "2026-12-25",
+   "store": true
+  },
+  "format": "i3s",
+  "access": {
+   "url": "https://tiles-ap1.arcgis.com/YQyt7djuXN7rQyg4/arcgis/rest/services/3D_Regional_Model_{part}/SceneServer",
+   "how": "Parts Maroochydore, Bokarina, Caloundra, Coolum_Beach (2 cm) and Block_A to Block_H (7 cm); pick by layer extent, the 2 cm parts first. layers/0?f=json, then nodepages/<n> when present, else nodes/<id>; geometry nodes/<id>/geometries/0, picture nodes/<id>/textures/0 (jpg). "
+  },
+  "epsg": 7856,
+  "vertical_datum": "AHD (EPSG:5711)",
+  "tests": [
+   [
+    -26.6535,
+    153.0915
+   ]
+  ],
+  "download_mb_per_block": {
+   "half_m_60": 41
+  },
+  "block_access": true,
+  "notes": "Slow host. Only Maroochydore was tested. Area is the bounding box of all parts."
+ },
+ {
+  "id": "nl-3dbag-lod22",
+  "name": "3DBAG LoD2.2",
+  "publisher": "3D geoinformation (TU Delft) and 3DGI",
+  "area": [
+   "NL"
+  ],
+  "kind": "lod2",
+  "textured": false,
+  "texture_cm": null,
+  "captured": null,
+  "license": {
+   "id": "CC-BY-4.0",
+   "url": "https://creativecommons.org/licenses/by/4.0/",
+   "attribution": "© 3DBAG by tudelft3d and 3DGI",
+   "share_alike": false,
+   "commercial": true,
+   "derivatives": true
+  },
+  "terms": {
+   "url": "https://docs.3dbag.nl/en/copyright/",
+   "quote": "3DBAG by 3D geoinformation research group and 3DGI is licensed under CC BY 4.0",
+   "read": "2026-12-25",
+   "store": true
+  },
+  "format": "3dtiles",
+  "access": {
+   "url": "https://data.3dbag.nl/latest/cesium3dtiles/lod22/tileset.json",
+   "how": "Walk the tree: follow external tileset.json files, skip tiles whose volume misses the block, stop at the wanted geometricError. 3D Tiles 1.1 glb with EXT_meshopt_compression, KHR_mesh_quantization, EXT_mesh_features / EXT_structural_metadata."
+  },
+  "epsg": 4978,
+  "vertical_datum": "ellipsoid",
+  "tests": [
+   [
+    52.0116,
+    4.3571
+   ],
+   [
+    52.0907,
+    5.1214
+   ]
+  ],
+  "download_mb_per_block": {
+   "half_m_150": 15,
+   "half_m_100": 18
+  },
+  "block_access": true,
+  "notes": "Whole country, walls and roofs, no ground. Redirects to a versioned address."
+ },
+ {
+  "id": "nl-pdok-3d-gebouwen",
+  "name": "3D Basisvoorziening: gebouwen",
+  "publisher": "Kadaster (PDOK)",
+  "area": [
+   "NL"
+  ],
+  "kind": "lod2",
+  "textured": false,
+  "texture_cm": null,
+  "captured": null,
+  "license": {
+   "id": "CC-BY-4.0",
+   "url": "https://creativecommons.org/licenses/by/4.0/",
+   "attribution": "Kadaster / PDOK",
+   "share_alike": false,
+   "commercial": true,
+   "derivatives": true
+  },
+  "terms": {
+   "url": "https://api.pdok.nl/kadaster/3d-basisvoorziening/ogc/v1?f=json",
+   "quote": "CC BY 4.0",
+   "read": "2026-12-25",
+   "store": true
+  },
+  "format": "3dtiles",
+  "access": {
+   "url": "https://api.pdok.nl/kadaster/3d-basisvoorziening/ogc/v1/collections/gebouwen/3dtiles/tileset.json",
+   "how": "Walk the tree: follow external tileset.json files, skip tiles whose volume misses the block, stop at the wanted geometricError. glb with meshopt, as 3DBAG."
+  },
+  "epsg": 4978,
+  "vertical_datum": "ellipsoid",
+  "tests": [
+   [
+    52.0116,
+    4.3571
+   ]
+  ],
+  "download_mb_per_block": {
+   "half_m_150": 3.6
+  },
+  "block_access": true,
+  "notes": "Lighter than 3DBAG and comes with flat ground; my cut showed long ground slivers at the block edge, so clip triangles or cut by feature. One place tested."
+ },
+ {
+  "id": "ch-swissbuildings3d-3",
+  "name": "swissBUILDINGS3D 3.0",
+  "publisher": "Bundesamt für Landestopografie swisstopo",
+  "area": [
+   "CH"
+  ],
+  "kind": "lod2",
+  "textured": false,
+  "texture_cm": null,
+  "captured": null,
+  "license": {
+   "id": "swisstopo-OGD",
+   "url": "https://www.swisstopo.admin.ch/en/terms-of-use-free-geodata-and-geoservices",
+   "attribution": "© swisstopo",
+   "share_alike": false,
+   "commercial": true,
+   "derivatives": true
+  },
+  "terms": {
+   "url": "https://www.swisstopo.admin.ch/en/terms-of-use-free-geodata-and-geoservices",
+   "quote": "The free geodata and geoservices of swisstopo may be used, distributed and made accessible. Furthermore, they may be enriched and processed and also used commercially.",
+   "read": "2026-12-25",
+   "store": true,
+   "service": "A reference to the source is mandatory."
+  },
+  "format": "3dtiles",
+  "access": {
+   "url": "https://3d.geo.admin.ch/ch.swisstopo.swissbuildings3d.3d/v1/tileset.json",
+   "how": "Walk the tree: follow external tileset.json files, skip tiles whose volume misses the block, stop at the wanted geometricError. b3dm, Draco."
+  },
+  "epsg": 4978,
+  "vertical_datum": "LN02 heights written as if ellipsoidal: add the geoid (about 50 m)",
+  "tests": [
+   [
+    46.948,
+    7.4474
+   ],
+   [
+    47.0502,
+    8.3093
+   ]
+  ],
+  "download_mb_per_block": {
+   "half_m_150": 24,
+   "half_m_100": 22
+  },
+  "block_access": true,
+  "notes": "Red roofs and beige walls as plain colours, no ground. Datum inferred: walls near the first test start at 525-545 m where the federal height service gives 540.3 m (LN02)."
+ },
+ {
+  "id": "hk-lands-buildings-3dsd",
+  "name": "3D Spatial Data: buildings",
+  "publisher": "Lands Department, Hong Kong SAR",
+  "area": [
+   "HK"
+  ],
+  "kind": "lod2",
+  "textured": false,
+  "texture_cm": null,
+  "captured": null,
+  "license": {
+   "id": "CSDI-HK",
+   "url": "https://static.csdi.gov.hk/csdi-webpage/apidoc/3d-spatial-data-api",
+   "attribution": "Lands Department, the Government of the Hong Kong Special Administrative Region",
+   "share_alike": false,
+   "commercial": true,
+   "derivatives": true
+  },
+  "terms": {
+   "url": "https://static.csdi.gov.hk/csdi-webpage/apidoc/3d-spatial-data-api",
+   "quote": "You are allowed to browse, download, distribute, reproduce, hyperlink to and print the Data for both commercial and non-commercial purposes on a free-of-charge basis on the condition that",
+   "read": "2026-12-25",
+   "store": true
+  },
+  "format": "3dtiles",
+  "access": {
+   "url": "https://data.map.gov.hk/api/3d-data/3dsd/WGS84/building/tileset.json",
+   "how": "No key needed for this layer. Walk the tree: follow external tileset.json files, skip tiles whose volume misses the block, stop at the wanted geometricError. b3dm; textures are 1x1 KTX2 (plain R8G8B8_SRGB, not basis)."
+  },
+  "epsg": 4978,
+  "vertical_datum": "ellipsoid",
+  "tests": [
+   [
+    22.2812,
+    114.1586
+   ],
+   [
+    22.3193,
+    114.1694
+   ]
+  ],
+  "download_mb_per_block": {
+   "half_m_100": 2.2,
+   "half_m_75": 1.2
+  },
+  "block_access": true,
+  "notes": "Detailed shapes, no picture. /infrastructure/ beside it holds bridges and roads. The Lands Department photo mesh (/3dtiles/f2/) needs a key and is left out."
+ },
+ {
+  "id": "ca-montreal-lod2-textured-2020",
+  "name": "Bâtiments 3D 2020 (Maquette LOD2 avec textures)",
+  "publisher": "Ville de Montréal",
+  "area": {
+   "type": "Polygon",
+   "coordinates": [
+    [
+     [
+      -73.68,
+      45.44
+     ],
+     [
+      -73.53,
+      45.44
+     ],
+     [
+      -73.53,
+      45.54
+     ],
+     [
+      -73.68,
+      45.54
+     ],
+     [
+      -73.68,
+      45.44
+     ]
+    ]
+   ]
+  },
+  "kind": "lod2-textured",
+  "textured": true,
+  "texture_cm": null,
+  "captured": "2020",
+  "license": {
+   "id": "CC-BY-4.0",
+   "url": "https://creativecommons.org/licenses/by/4.0/",
+   "attribution": "Ville de Montréal",
+   "share_alike": false,
+   "commercial": true,
+   "derivatives": true
+  },
+  "terms": {
+   "url": "https://donnees.montreal.ca/dataset/batiments-3d-2020-maquette-lod2-avec-textures",
+   "quote": "Creative Commons Attribution 4.0 International",
+   "read": "2026-12-25",
+   "store": true
+  },
+  "format": "citygml",
+  "access": {
+   "url": "https://donnees.montreal.ca/dataset/79029901-8e40-4f7b-8aca-a2f10abde023/resource/7bff216d-bf3f-4c90-8677-2aceca08a360/download/vm_2020_gml_01_06.zip",
+   "index": "https://donnees.montreal.ca/api/3/action/package_show?id=batiments-3d-2020-maquette-lod2-avec-textures",
+   "how": "Zips of 1.4-2.5 GB, each holding per-tile zips of 150-950 MB that are deflated again; no block access, take one tile and keep it."
+  },
+  "epsg": null,
+  "vertical_datum": "not checked",
+  "tests": [],
+  "download_mb_per_block": {},
+  "block_access": false,
+  "notes": "NOT DECODED: only the zip directory was read (VM01-VM06). Ville-Marie, Outremont and Côte-des-Neiges-Notre-Dame-de-Grâce only; the area box is rough.",
+  "partial": true
+ },
+ {
+  "id": "us-usgs-3dep-ept-nyc",
+  "name": "USGS 3DEP point cloud, NY_NewYorkCity",
+  "publisher": "U.S. Geological Survey",
+  "area": {
+   "type": "Polygon",
+   "coordinates": [
+    [
+     [
+      -74.27,
+      40.49
+     ],
+     [
+      -73.69,
+      40.49
+     ],
+     [
+      -73.69,
+      40.92
+     ],
+     [
+      -74.27,
+      40.92
+     ],
+     [
+      -74.27,
+      40.49
+     ]
+    ]
+   ]
+  },
+  "kind": "points",
+  "textured": false,
+  "texture_cm": null,
+  "captured": null,
+  "license": {
+   "id": "US-PD",
+   "url": "https://www.usgs.gov/faqs/what-are-terms-uselicensing-map-services-and-data-national-map",
+   "attribution": "Data available from U.S. Geological Survey, National Geospatial Program.",
+   "share_alike": false,
+   "commercial": true,
+   "derivatives": true
+  },
+  "terms": {
+   "url": "https://www.usgs.gov/faqs/what-are-terms-uselicensing-map-services-and-data-national-map",
+   "quote": "Data from The National Map is free and in the public domain. There are no restrictions on downloaded data",
+   "read": "2026-12-25",
+   "store": true
+  },
+  "format": "ept",
+  "access": {
+   "url": "https://s3-us-west-2.amazonaws.com/usgs-lidar-public/{project}/ept.json",
+   "index": "https://s3-us-west-2.amazonaws.com/usgs-lidar-public/?list-type=2&delimiter=/",
+   "how": "Project NY_NewYorkCity. Walk ept-hierarchy/0-0-0-0.json (a count of -1 means another file), keep nodes over the block, read ept-data/<node>.laz."
+  },
+  "epsg": 3857,
+  "vertical_datum": "not declared in ept.json",
+  "tests": [
+   [
+    40.7484,
+    -73.9857
+   ]
+  ],
+  "download_mb_per_block": {
+   "half_m_150": 14.5
+  },
+  "block_access": true,
+  "notes": "Same recipe for the other US projects in the bucket. Has red/green/blue fields here; whether they are filled was not checked. Area is a rough box of the city."
+ }
+]
