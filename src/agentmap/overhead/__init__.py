@@ -5,8 +5,8 @@ from __future__ import annotations
 import importlib
 
 # Loaded on first use: listing the tools must not cost the import of everything behind them.
-_WHERE = {"available": "api", "look": "api", "picture": "api", "Window": "readers"}
-__all__ = ["Window", "available", "look", "picture"]
+_WHERE = {"available": "api", "flight": "api", "look": "api", "picture": "api", "Window": "readers"}
+__all__ = ["Window", "available", "flight", "look", "picture"]
 
 
 def __getattr__(name: str):

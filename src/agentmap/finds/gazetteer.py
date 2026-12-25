@@ -137,3 +137,30 @@ def search(asked: str) -> list[tuple[float, Entry]]:
         if any(score > 0.95 for score, _ in found.values()):
             break
     return sorted(found.values(), key=lambda hit: -hit[0])
+
+
+def near(at: LatLon, radius_m: float) -> tuple[Entry | None, list[Entry]]:
+    """The city a point belongs to, and the things one can see within the radius, nearest first."""
+    every = {
+        c.id: c
+        for group in _cities().values()
+        for c in group
+        if abs(c.at.lat - at.lat) < 0.5 and c.kind != "PPLX"
+    }  # PPLX: a district
+    # A big city reaches further than the small one next to it.
+    city = min(every.values(), key=lambda c: distance(c.at, at) / (c.people or 1) ** 0.5, default=None)
+    if city is None or distance(city.at, at) > 50000:
+        return None, []
+    span = radius_m / 111000
+    degrees = range(int((at.lat - span) * 100), int((at.lat + span) * 100) + 1)
+    starts = "|".join(
+        re.escape(f"{'-' if at.lat < 0 and not d else ''}{int(d / 100)}.{abs(d) % 100:02}") for d in degrees
+    )
+    seen = []
+    for m in re.finditer(rf"^(?:[^\t\n]*\t){{4}}(?:{starts})[^\n]*$", _text(city.country), re.M):
+        entry = _entry(m.group())
+        if "(historical" in entry.name:  # gone
+            continue
+        if entry.kind in KINDS and entry.kind not in _HOTELS and distance(entry.at, at) <= radius_m:
+            seen.append(entry)
+    return city, sorted(seen, key=lambda e: distance(e.at, at))

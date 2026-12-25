@@ -1,0 +1,257 @@
+"""The ground and the buildings around a subject, as height fields: from a laser survey, or from outlines and heights."""
+
+from __future__ import annotations
+
+from collections.abc import Iterable
+from dataclasses import dataclass, field
+
+import numpy as np
+
+from agentmap.core import AgentMapError, LatLon, License, Provenance
+
+from . import proj
+
+EARTH = 6_371_000.0
+CELL = 0.5
+SEA = Provenance(source="sea level", license=License(id="none"))
+
+
+@dataclass
+class Solids:
+    """Squares of heights, row 0 in the south, metres above the ground under the subject."""
+
+    half: float
+    step: float
+    side: np.ndarray  # signed distance to the nearest building outline, negative inside
+    roof: np.ndarray
+    ground: np.ndarray  # bare ground, with trees standing on it where a laser saw them
+    far_half: float
+    far_step: float
+    far: np.ndarray
+    measured: bool  # roofs come from a laser; otherwise from outlines with one height each
+    used: list[Provenance] = field(default_factory=list)
+    problems: list[str] = field(default_factory=list)
+    plates: np.ndarray | None = None  # 1 on outlines of buildings whose height nobody knows
+    count: int = 0  # buildings with an outline
+    unknown: int = 0  # of these without any height
+    assumed: int = 0  # of these with an assumed one
+
+
+def axis(half: float, step: float) -> np.ndarray:
+    return (np.arange(round(2 * half / step)) + 0.5) * step - half
+
+
+def sample(grid, at: LatLon, half: float, step: float) -> np.ndarray:
+    """A survey's height grid on a square of ours."""
+    x, y = np.meshgrid(axis(half, step), axis(half, step))
+    lat, lon = proj.from_local(at, x, y)
+    z = grid.sample(*proj.project(grid.epsg, lat, lon)).astype(np.float32)
+    return z - ((x**2 + y**2) / (2 * EARTH)).astype(np.float32)
+
+
+def bounds(at: LatLon, half: float):
+    from agentmap.ground.grid import Bounds
+
+    c = np.array([-half, half])
+    lat, lon = proj.from_local(at, *np.meshgrid(c, c))
+    return Bounds(float(lat.min()), float(lon.min()), float(lat.max()), float(lon.max()))
+
+
+def outlines(at: LatLon, half: float, problems: list[str]) -> tuple[list, list[Provenance]]:
+    """Building outlines in local metres, from the best source of the country, else Overture."""
+    from shapely import transform
+
+    from agentmap.ground.licenses import ETALAB_IGN
+    from agentmap.ground.sources import bdtopo, overture
+
+    where, rows, source = bounds(at, half), [], ""
+    if bdtopo.BOUNDS.contains(where):
+        try:
+            rows, source = bdtopo.read("batiment", where), "bdtopo"
+        except AgentMapError as e:
+            problems.append(f"BD TOPO: {e}")
+    if not rows:
+        try:
+            rows, source = overture.read("building", where), "overture"
+        except AgentMapError as e:
+            problems.append(f"Overture: {e}")
+    if source == "bdtopo":
+        license = ETALAB_IGN
+    else:
+        license = License(
+            id="ODbL-1.0",
+            attribution="Overture Maps Foundation, © OpenStreetMap contributors",
+            share_alike=True,
+            commercial=True,
+            derivatives=True,
+        )
+    move = lambda c: np.column_stack(proj.to_local(at, c[:, 1], c[:, 0]))  # noqa: E731
+    shapes = [transform(r["geometry"], move) for r in rows]
+    return shapes, [Provenance(source=source, license=license)] if rows else []
+
+
+def stamp(shapes: Iterable, half: float, step: float, values: Iterable[float] | None = None) -> np.ndarray:
+    """Polygons drawn on a square, row 0 in the south: 1 inside, or the value of the highest one."""
+    from rasterio.features import rasterize
+    from rasterio.transform import Affine
+
+    n = round(2 * half / step)
+    shapes = list(shapes)
+    values = [1.0] * len(shapes) if values is None else list(values)
+    order = np.argsort(values)
+    pairs = [(shapes[i], values[i]) for i in order if not shapes[i].is_empty]
+    if not pairs:
+        return np.zeros((n, n), np.float32)
+    return rasterize(pairs, (n, n), transform=Affine(step, 0, -half, 0, step, -half), dtype="float32")
+
+
+def signed_distance(inside: np.ndarray, step: float) -> np.ndarray:
+    from scipy.ndimage import distance_transform_edt as edt
+
+    if not inside.any():
+        return np.full(inside.shape, 1e3, np.float32)
+    # A quarter of a cell of smoothing takes the stairs out of slanting outlines.
+    from scipy.ndimage import gaussian_filter
+
+    d = (edt(~inside) - edt(inside)).astype(np.float32)
+    d -= np.sign(d) * 0.5
+    return gaussian_filter(d, 0.8) * step
+
+
+def measured(
+    near, far, at: LatLon, half: float, far_half: float, far_step: float, problems: list[str]
+) -> Solids:
+    """From a laser survey: its roofs inside the outlines, its trees outside, bare ground below."""
+    from scipy.ndimage import binary_opening, distance_transform_edt, gaussian_filter, label, median_filter
+
+    top, bare = sample(near.dsm, at, half, CELL), sample(near.dtm or near.dsm, at, half, CELL)
+    level = np.nanmedian(bare)
+    bare = np.where(np.isnan(bare), level, bare)
+    top = np.where(np.isnan(top), bare, top)
+    shapes, used = outlines(at, half, problems)
+    # Drawn at half the cell and averaged, so that the outline is good to a few centimetres.
+    fine = stamp(shapes, half, CELL / 2)
+    n = top.shape[0]
+    inside = fine.reshape(n, 2, n, 2).mean((1, 3)) > 0.5
+    above = top - bare
+    inside &= gaussian_filter(above, 3) > 1.0  # outlines of what is no longer there
+    # Large, flat and tall things without an outline are buildings the map does not know yet.
+    rough = np.abs(top - median_filter(top, 5)) > 0.4
+    loose = (above > 2.5) & ~inside & (gaussian_filter(rough.astype(np.float32), 3) < 0.12)
+    parts, count = label(loose)
+    if count:
+        size = np.bincount(parts.ravel())
+        size[0] = 0
+        inside |= (size > 60 / CELL**2)[parts]
+    side = signed_distance(inside, CELL)
+    # The laser's outermost cells mix roof and street. The edge takes the mean of what lies a little further in,
+    # which also keeps eaves straight.
+    deep = side < -0.9
+    if deep.any():
+        away, (i, j) = distance_transform_edt(~deep, return_indices=True)
+        weight = gaussian_filter(deep.astype(np.float32), 2.5)
+        mean = gaussian_filter(np.where(deep, top, 0), 2.5) / np.maximum(weight, 1e-6)
+        edge = np.where(weight > 0.02, mean, top[i, j])
+        roof = np.where(deep | (away * CELL > 4), top, edge)
+    else:
+        roof = top
+    # Eaves and balconies reach past the outline: strips narrower than 3 m along it are not trees.
+    y, x = np.ogrid[-3:4, -3:4]
+    tree = binary_opening((side > 0.5) & (above > 1.8), x * x + y * y <= 10)
+    ground = np.where(tree, median_filter(top, 3), bare)
+    zero = _zero(bare)
+    coarse = _far(far, at, far_half, far_step, half, float(np.median(bare)))
+    return Solids(
+        half, CELL, side, median_filter(roof, 3) - zero, ground - zero, far_half, far_step, coarse - zero, True,
+        [near.provenance, *used, *([far.provenance] if far else [])], problems,
+    )  # fmt: skip
+
+
+def modelled(
+    far, at: LatLon, half: float, far_half: float, far_step: float, problems: list[str], ws=None
+) -> Solids:
+    """Without a laser: outlines raised to the height that ground knows or assumes, on 30 m terrain."""
+    from agentmap.core import Evidence
+    from agentmap.ground import survey
+
+    ground = sample(far.dtm, at, half, CELL) if far else np.zeros((round(2 * half / CELL),) * 2, np.float32)
+    ground = np.nan_to_num(ground)
+    used, roof, plates, count, unknown, guessed = [], ground, None, 0, 0, 0
+    inside = np.zeros(ground.shape, bool)
+    try:
+        scene = survey(at, min(2 * half, 1000), workspace=ws)
+    except AgentMapError as e:
+        problems.append(f"buildings: {e}")
+    else:
+        from shapely import Polygon
+
+        shapes, tops, bare = [], [], []
+        for b in scene.buildings:
+            if b.has_parts or b.base >= 1:
+                continue
+            count += 1
+            outline = [Polygon(p.outer, p.holes) for p in b.polygons]
+            if b.height is None:
+                unknown += 1
+                bare += outline
+                continue
+            guessed += b.height.evidence == Evidence.ASSUMED
+            shapes += outline
+            tops += [b.height.value] * len(outline)
+        plates = stamp(bare, half, CELL)
+        high = stamp(shapes, half, CELL, tops)
+        inside = high > 0
+        if inside.any():
+            from scipy.ndimage import distance_transform_edt
+
+            i, j = distance_transform_edt(~inside, return_distances=False, return_indices=True)
+            roof = ground + high[i, j]
+        used = [Provenance(source="ground", source_id=scene.id, license=x) for x in scene.licenses]
+    zero = _zero(ground)
+    return Solids(
+        half, CELL, signed_distance(inside, CELL), roof - zero, ground - zero, far_half, far_step,
+        _far(far, at, far_half, far_step, half, float(np.median(ground))) - zero, False,
+        [*used, *([far.provenance] if far else [])], problems, plates, count, unknown, guessed,
+    )  # fmt: skip
+
+
+def _zero(bare: np.ndarray) -> float:
+    c = bare.shape[0] // 2
+    return float(np.median(bare[c - 10 : c + 10, c - 10 : c + 10]))
+
+
+def _far(far, at: LatLon, half: float, step: float, near_half: float, level: float) -> np.ndarray:
+    n = round(2 * half / step)
+    if far is None:
+        return np.full((n, n), level, np.float32)
+    z = np.nan_to_num(sample(far.dtm, at, half, step))
+    # Two surveys never agree on sea level and method: lift the far one to meet the near one.
+    k = max(1, round(near_half / step))
+    return z + np.float32(level - np.median(z[n // 2 - k : n // 2 + k, n // 2 - k : n // 2 + k]))
+
+
+def build(at: LatLon, half: float, far_half: float, ws=None) -> Solids:
+    from agentmap.ground.build import surface_sources
+
+    problems: list[str] = []
+    near = far = None
+    half = 8.0 * round(half / 8)  # whole blocks of cells
+    sources = surface_sources()
+    far_step = max(25.0, far_half / 800)
+    where = bounds(at, half * 1.02)
+    for s in sources:
+        if s.rank < 1000 and s.bounds.contains(where):
+            try:
+                near = s.fetch(where)
+            except AgentMapError as e:
+                problems.append(f"{s.id}: {e}")
+            if near is not None:
+                break
+    world = next(s for s in sources if s.rank >= 1000)
+    try:
+        far = world.fetch(bounds(at, far_half))
+    except AgentMapError as e:
+        problems.append(f"{world.id}: {e}")
+    if near is not None and near.dsm is not None:
+        return measured(near, far, at, half, far_half, far_step, problems)
+    return modelled(far, at, half, far_half, far_step, problems, ws)
