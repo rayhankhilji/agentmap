@@ -1,7 +1,7 @@
 # ground: the measured truth of a place
 
-**State:** `around` and `survey` work anywhere. Heights are honest where a laser survey or map record exists.
-Where neither does, the height is `None` plus a `Gap`; open height datasets are the next step for those places.
+**State:** `around` and `survey` work anywhere. Heights carry a tested error where a laser survey or map record exists.
+Where neither does, the height is `None` plus a `Gap`, or in Sharjah an `assumed` range (below).
 
 ## Light: what is around, what am I looking at
 ```python
@@ -49,13 +49,23 @@ and in Strasbourg and Alsace (steep roofs, 35 to 46 % within 1 sigma). Outside F
 height itself is not checked against an independent survey; differences include outline errors and later construction.
 
 ## Sharjah, 500 x 500 m
-179 buildings, 38 with a recorded height or floors. The other 141 are unknown: the tagged ones are mostly towers, so
-their median would overstate the rest.
+179 buildings: 38 with a recorded height or floors, 141 `assumed`. For those, use `height.range95`, not the middle value.
+The range comes from 1,927 buildings in 10 x 13 km that satellite laser lines (ICESat-2) crossed, weighted by distance,
+ground area and modelled height. Left-out test, using only samples over 200 m away (`python -m agentmap.ground.neighbours`):
+
+| | buildings | mean error | guessing the median | inside the 95 % range | within the stated error |
+|---|---|---|---|---|---|
+| whole area | 1,818 | 3.5 m | 4.4 m | 93 % | 77 % |
+| within 0.8 km of the scene | 47 | 10.1 m | 13.6 m | 96 % | 70 % |
+
+So the range is honest but wide (typically 3 to 50 or more metres): it does not tell a tower from a shop. The laser
+itself reads podiums where it misses the tower. To do better: floors seen from the street, or shadows from above.
+The first survey there downloads a 67 MB file. **Drawing one:** do not build an assumed height without marking it.
 
 ## Wanted from others
 - street / finds: floor counts per facade, as `(building id, floors, view id)`.
 
 ## Sources and licences
 Overture and OpenStreetMap (ODbL), IGN LiDAR HD and BD TOPO (Etalab 2.0), Paris open data (ODbL), Copernicus
-GLO-30 (free with attribution). OpenStreetMap comes from public Overpass servers, which are often overloaded; the
+GLO-30 (free with attribution), ICESat-2 (CC0), 3D-GloBFP (CC BY 4.0 on Zenodo). OpenStreetMap comes from public Overpass servers, which are often overloaded; the
 editing API is the last resort for small boxes.
