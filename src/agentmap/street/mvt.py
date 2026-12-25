@@ -108,13 +108,24 @@ def _paths(commands: list[int]) -> list[list[tuple[int, int]]]:
     return paths
 
 
-def decode(data: bytes, z: int, x: int, y: int) -> list[Feature]:
+def decode(
+    data: bytes,
+    z: int,
+    x: int,
+    y: int,
+    layers: set[str] | None = None,
+    bbox: tuple[float, float, float, float] | None = None,
+) -> list[Feature]:
+    """Features of the named layers with at least one vertex range touching `bbox` (west, south, east, north).
+
+    A city tile holds twenty thousand pictures; skipping those outside before reading them saves most of the time.
+    """
     if data[:2] == b"\x1f\x8b":
         data = gzip.decompress(data)
     n = 2**z
     features: list[Feature] = []
     for field, layer in _fields(data):
-        if field != 3:
+        if field != 3 or (layers and _name(layer) not in layers):
             continue
         name, extent = "", 4096
         keys: list[str] = []
@@ -137,21 +148,45 @@ def decode(data: bytes, z: int, x: int, y: int) -> list[Feature]:
             lat = math.degrees(math.atan(math.sinh(math.pi * (1 - 2 * (y + py / extent) / n))))
             return lon, lat
 
+        left, top, right, bottom = -math.inf, -math.inf, math.inf, math.inf
+        if bbox:
+            west, south, east, north = bbox
+            left, right = ((lon + 180) / 360 * n - x for lon in (west, east))
+            top, bottom = (
+                (1 - math.asinh(math.tan(math.radians(lat))) / math.pi) / 2 * n - y for lat in (north, south)
+            )
+            left, top, right, bottom = (v * extent for v in (left, top, right, bottom))
+
         for raw in raw_features:
-            fid, tags, geometry = None, [], []
+            fid, tags, geometry = None, b"", b""
             for f, v in _fields(raw):
                 if f == 1:
                     fid = v
                 elif f == 2:
-                    tags = _packed(v)
+                    tags = v
                 elif f == 4:
-                    geometry = _packed(v)
+                    geometry = v
+            paths = [
+                p
+                for p in _paths(_packed(geometry))
+                if min(q[0] for q in p) <= right
+                and max(q[0] for q in p) >= left
+                and min(q[1] for q in p) <= bottom
+                and max(q[1] for q in p) >= top
+            ]
+            if not paths:
+                continue
+            pairs = _packed(tags)
             features.append(
                 Feature(
                     layer=name,
                     id=fid,
-                    properties={keys[a]: values[b] for a, b in zip(tags[::2], tags[1::2], strict=True)},
-                    lines=[[to_world(*p) for p in path] for path in _paths(geometry)],
+                    properties={keys[a]: values[b] for a, b in zip(pairs[::2], pairs[1::2], strict=True)},
+                    lines=[[to_world(*q) for q in p] for p in paths],
                 )
             )
     return features
+
+
+def _name(layer: bytes) -> str:
+    return next((v.decode("utf-8") for f, v in _fields(layer) if f == 1), "")
