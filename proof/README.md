@@ -110,3 +110,6 @@ A difference is only quoted with at least three runs on each side.
   sealed, so that nobody tunes to it. SHA-256 of the rules for choosing, damaging and scoring:
   `fc4d89d0f5671e862297f175a21930847f0ef17fb0366d5fbf7cbee2d2af789b`. The buildings are drawn with public drand round
   6757767, published at 02:00 UTC. The rules are opened together with the result.
+- 25 December 2026: the five cities for the district task are drawn (round 6757647): Abidjan, Guilin, Saint Petersburg,
+  Québec and Soacha. Full draw in `proof/tasks/street/cities.json`. None is replaced, however little there is to find.
+- 25 December 2026: the walk is scored by `proof/score/walk.py` against `proof/truth/walk-paris.json`.

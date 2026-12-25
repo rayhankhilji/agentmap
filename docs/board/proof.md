@@ -1,8 +1,12 @@
 # proof
 
-**State (25 December, 00:46 UTC):** baseline without Agent Map: 13 runs finished, 1 void. Running: angles in Paris without
-us, and the first Paris walk with us. Waiting: Strasbourg rebuild and Sharjah rain, both to be resumed. Two runs at a
-time at most. Ledger: `proof/results/runs.json`. Nothing is blind-judged yet.
+**State (25 December, 01:00 UTC):** without Agent Map: 16 runs finished, 1 void. With it: 3 Paris walks. Next: the
+district task in five drawn cities (Abidjan, Guilin, Saint Petersburg, Québec, Soacha); then Strasbourg rebuild and Sharjah rain, to be resumed.
+Two runs at a time at most. Ledger: `proof/results/runs.json`. Nothing is blind-judged yet.
+
+**First comparison, walking a Paris street, 3 runs each: we are no better.** Every run covered the whole street in order.
+Without us 2.3 to 2.4 minutes and 92,000 to 106,000 tokens; with us 2.5 to 3.3 minutes and 87,000 to 105,000. Lost time:
+`collect` and place names refuse "Arbre-Sec" for "Arbre Sec", and a 90 s survey only to learn where the street runs.
 
 What agents already do well without us (few runs, no rates yet):
 - **Facts:** all 4 runs in Paris and Strasbourg found the national or city laser scan unaided. 3 match the main heights,
@@ -10,8 +14,9 @@ What agents already do well without us (few runs, no rates yet):
 - **Rainy evening:** Paris and Strasbourg, convincing single pictures from real photos, inventions listed.
 - **Around 1970:** Strasbourg 29 pictures, Sharjah 17 files, Paris 17, dated with care. Paris has none of the whole corner
   from 1968 to 1972 and says so; 10 of its 17 are watermarked agency previews that need a licence.
-- **Walking a street in Paris (1 run):** 12 pictures over 112 m, 8 to 12 m apart, in order, with positions and dates, in
-  2.3 minutes. The open pictures there allow little better.
+- **Walking a street in Paris (3 runs):** complete every time, see above.
+- **All angles of a Paris building (1 run):** 65 pictures from 1868 to 2025, both street faces, sources and licences given.
+  Three hardly show the building. 32 minutes, 181,000 tokens.
 - **Rebuilding the Paris corner (1 run):** strong. Real facade photos on real footprints, roofs from the national scan,
   street recognisable. Agreement with its own source, not accuracy: 0.96 overlap and 0.17 m
   median height difference to the scan it was built from. 35 minutes, 298,000 tokens.
@@ -21,7 +26,7 @@ Where they are weak:
   model only one background building is named as estimated, the front is not, nor in the screenshots.
 - None of the 4 facts runs in Paris and Strasbourg looked in an open street picture archive.
 
-Not known yet: rebuilding in Strasbourg, the other street tasks, anything with Agent Map.
+Not known yet: rebuilding in Strasbourg, the other street tasks.
 
 ## Third place: Strasbourg, Place Benjamin Zix (48.5813, 7.7424)
 Half-timbered Petite France. 825 open pictures in a box of about 90 x 90 m, nearly all 360 degrees, 2020 to 2026
