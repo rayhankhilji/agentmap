@@ -199,6 +199,7 @@
  },
  {
   "id": "jp-plateau-lod2-textured",
+  "reach_m": 700,
   "name": "Project PLATEAU building models (LOD2, textured)",
   "publisher": "国土交通省 (MLIT)",
   "area": [
@@ -251,6 +252,8 @@
  },
  {
   "id": "hk-planning-photo-mesh",
+  "most": 110,
+  "reach_m": 500,
   "name": "3D photo-realistic model",
   "publisher": "Planning Department, Hong Kong SAR",
   "area": {
@@ -327,6 +330,7 @@
  },
  {
   "id": "de-hamburg-mesh-2022",
+  "reach_m": 500,
   "name": "Oberflächenmodelle Hamburg - 3D-Mesh",
   "publisher": "Landesbetrieb Geoinformation und Vermessung (LGV) Hamburg",
   "area": {

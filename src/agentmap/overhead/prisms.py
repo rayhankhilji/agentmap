@@ -43,7 +43,9 @@ def levels(z: np.ndarray, cell_m2: float) -> list[float]:
 
 def _filled(z: np.ndarray, inside: np.ndarray) -> np.ndarray:
     """Without the holes that glass and dark roofs leave in a laser survey, and without antennas."""
-    from scipy.ndimage import distance_transform_edt, grey_closing, median_filter
+    from scipy.ndimage import distance_transform_edt, grey_closing
+
+    from .march import median
 
     z = np.where(np.isfinite(z) & inside, z, -1e4)
     z = grey_closing(z, 9)
@@ -53,7 +55,7 @@ def _filled(z: np.ndarray, inside: np.ndarray) -> np.ndarray:
     if gone.any():
         i, j = distance_transform_edt(gone, return_distances=False, return_indices=True)
         z = z[i, j]
-    return median_filter(z, 9)
+    return median(z.astype(np.float32), 7)
 
 
 def _straight(p, under: list):

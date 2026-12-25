@@ -7,7 +7,7 @@ import pytest
 from PIL import Image
 
 from agentmap.core import Frame, LatLon
-from agentmap.overhead import cities, cog, dates, gltf, prisms, proj, readers, sources
+from agentmap.overhead import cities, cog, dates, gltf, prisms, proj, readers, sight, sources
 from agentmap.overhead.api import cost, editions, locate
 
 
@@ -218,7 +218,7 @@ def test_a_3d_city_comes_in_metres_and_as_fine_as_asked(tmp_path, monkeypatch, d
         cities._TREES, "3dtiles", lambda c, p: cities._tileset("http://x/tileset.json", p, np.eye(4), fetch)
     )
     city = next(c for c in cities.catalog() if c.id == "nl-3dbag-lod22")
-    got = cities._block(city, at, 50, detail, 100, 50)
+    got = cities._block(city, cities._Place(at, 50, detail, 50), 100)
     xyz = np.concatenate([p.xyz for p in got.parts])
     assert got.parts[0].color == colour
     assert np.allclose(xyz.min(0), (-5, -5, 0), atol=0.01) and np.allclose(xyz.max(0), (5, 5, 20), atol=0.01)
@@ -284,3 +284,22 @@ def test_files_come_out_of_a_zip_on_a_server_one_by_one(monkeypatch):
     assert read("a/packed.txt") == b"x" * 5000 and read("a/stored.txt") == b"as it is"
     with pytest.raises(cities.AgentMapError):
         read("a/none.txt")
+
+
+def test_a_camera_asks_only_for_what_it_sees():
+    eye = sight.Eye.make(0, -300, 200, 0, -35, 60, 1400)
+    assert eye.need(0, 0, 10) and eye.need(0, -900, 10) is None and eye.need(-400, -250, 10) is None
+    assert eye.need(0, 600, 10) > 1.5 * eye.need(0, 0, 10)
+    west, south, east, north = sight.seen([eye], 1000)
+    assert south > -310 and north > 500 and abs(west + east) < 1
+    down = sight.Eye.make(0, 0, 200, 0, -90, 60, 1400)
+    assert down.half == np.pi and down.need(0, -50, 5)
+
+
+def test_medians_agree_with_the_textbook():
+    from scipy.ndimage import median_filter
+
+    from agentmap.overhead.march import median
+
+    z = np.random.default_rng(1).normal(size=(40, 50)).astype(np.float32)
+    assert np.array_equal(median(z, 5), median_filter(z, 5, mode="nearest"))
