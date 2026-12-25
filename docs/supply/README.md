@@ -113,8 +113,9 @@ and Sweden; we found no licence for them. Usually one search per country, and no
 
 ## City-wide 360° surveys
 Many cities order a drive of all their streets for asset registers, trees or property tax. A first pass found about 60
-surveys. **None is open data, and no contract we read settles that the city may license the pictures to others.** Lengths are as
-stated in the source; a tender's length is what was ordered, not proof of delivery. No picture was opened.
+surveys and firms. **We found no big city that offers its survey as an open download, and no contract we read settles that the
+city may license the pictures to others.** Detroit films its own streets and shares them
+[through Mapillary](https://detroitdata.org/dataset/detroit-street-view-panoramic-imagery). Lengths are as stated in the source; a tender's length is what was ordered, not proof of delivery. No picture was opened.
 
 | place | what is stated | rights to the pictures |
 |---|---|---|
