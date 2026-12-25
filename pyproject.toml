@@ -17,7 +17,7 @@ dependencies = [
 street = []
 finds = []
 ground = []
-recon = []
+recon = ["pycolmap>=4.2", "opencv-python-headless>=4.10", "scipy>=1.13", "numba>=0.60"]
 forge = []
 atmosphere = []
 surface = []
