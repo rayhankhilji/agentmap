@@ -9,7 +9,7 @@ import numpy as np
 from pyproj import Transformer
 
 CENTRE = (48.8600, 2.3410)
-GEOID = 44.0  # metres between the ellipsoid and IGN69 in central Paris, to the nearest decimetre or so
+GEOID = 43.8  # metres between the ellipsoid and IGN69 sea level at CENTRE
 A, E2 = 6378137.0, 0.00669437999014
 
 
