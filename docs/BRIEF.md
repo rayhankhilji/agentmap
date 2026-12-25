@@ -23,10 +23,10 @@ A wonderful walk through a few cities is a demo. The goal is a database of the p
 | archive | size, as its owner states it | can we use it |
 |---|---|---|
 | Google Street View | over 280 billion images, 110+ countries | not without a written licence |
-| Mapillary | about 3 billion images, 190 countries | open licence; token needed, terms for bulk use to be read |
+| Mapillary | about 3 billion images, 190 countries | open licence; needs our own token, and written approval before any copy of the whole index |
 | Panoramax | 126,867,199 pictures, 1.17 million km of sequences | yes, weekly full export of all metadata |
 | KartaView | not established | open licence |
-| Bing Streetside | withdrawn from the public site in October 2025 | not without a written licence |
+| Bing Streetside | reported gone from the public site since October 2025; no announcement found | not without a written licence |
 
 Counts are not comparable one to one: each owner counts differently. The measure that matters is ours: **the share of
 the world's streets, weighted by where people live, that an agent can walk, and at what quality.** Three ways to
@@ -83,6 +83,8 @@ Work out what a place has before promising anything about it.
   the right spot. This only changes with a written licence.
 - **YouTube:** its terms restrict downloading. We may find a video and link to it. Frames come from video we may
   download (Wikimedia Commons, suitable Internet Archive items) or files the user provides.
+- **Filming:** some countries require approval for collecting geographic pictures, with criminal penalties. We ask nobody
+  to film anywhere until the local law is clear.
 - Every record keeps its licence. Share-alike follows the picture into what is made from it; exports say so.
 - Blurred faces and number plates stay blurred. This is about places, never about finding or following people.
 
