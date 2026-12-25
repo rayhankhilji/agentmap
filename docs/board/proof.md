@@ -1,7 +1,8 @@
 # proof
 
-**State (25 December, 00:35 UTC):** baseline without Agent Map: 10 runs finished, 1 void, 4 stopped by the
-account's usage limit and to be resumed after 03:20 UTC. Ledger: `proof/results/runs.json`. Nothing is blind-judged yet.
+**State (25 December, 00:32 UTC):** baseline without Agent Map: 12 runs finished, 1 void. Running: angles in Paris, Paris
+rebuild (resumed after the usage limit). Waiting: Strasbourg rebuild and Sharjah rain, both to be resumed. Two runs at a
+time at most. Ledger: `proof/results/runs.json`. Nothing is blind-judged yet.
 
 What agents already do well without us (few runs, no rates yet):
 - **Facts:** all 4 runs in Paris and Strasbourg found the national or city laser scan unaided. 3 match the main heights,
@@ -10,8 +11,15 @@ What agents already do well without us (few runs, no rates yet):
 - **Around 1970:** Strasbourg 29 pictures, Sharjah 17 files, Paris 17, dated with care. Paris has none of the whole corner
   from 1968 to 1972 and says so; 10 of its 17 are watermarked agency previews that need a licence.
 
-Where they are weak: none of the 4 facts runs in Paris and Strasbourg looked in an open street picture archive. Not
-known yet: rebuilding in 3D, and the street tasks.
+- **Walking a street in Paris (1 run):** 12 pictures over 112 m, 8 to 12 m apart, in order, with positions and dates, in
+  2.3 minutes. The open pictures there allow little better.
+
+Where they are weak:
+- **Rebuilding the Sharjah corner (1 run):** a clean model, but the Joyalukkas front is a guess. The README says so, the
+  model and its screenshots do not.
+- None of the 4 facts runs in Paris and Strasbourg looked in an open street picture archive.
+
+Not known yet: rebuilding in Paris and Strasbourg, the other street tasks.
 
 ## Third place: Strasbourg, Place Benjamin Zix (48.5813, 7.7424)
 Half-timbered Petite France. 825 open pictures in a box of about 90 x 90 m, nearly all 360 degrees, 2020 to 2026

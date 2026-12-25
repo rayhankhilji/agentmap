@@ -51,7 +51,12 @@ def _ready() -> None:
 
 
 def _say(q, digits: int = 1) -> str:
-    return "unknown" if q is None else f"{q.value:.{digits}f} ± {q.error:.{digits}f} {q.unit} ({q.evidence})"
+    if q is None:
+        return "unknown"
+    if q.range95:
+        low, high = q.range95
+        return f"{low:.0f} to {high:.0f} {q.unit}, middle {q.value:.0f} ({q.evidence})"
+    return f"{q.value:.{digits}f} ± {q.error:.{digits}f} {q.unit} ({q.evidence})"
 
 
 @tool("survey_place", read_only=True)
@@ -59,7 +64,7 @@ def survey_place(lat: float, lon: float, size_m: float = 500) -> SurveySummary:
     """Measure a square of the real world around a point: buildings, streets, terrain, trees, street furniture.
 
     Every height and width carries a one-sigma error, a source and a kind of evidence: measured (laser survey),
-    observed (recorded in a map), derived (such as floors x storey height) or assumed (like comparable buildings).
+    observed (recorded in a map), derived (such as floors x storey height) or assumed (what buildings nearby are like, given as a range).
     Returns a summary and writes to the workspace: scene.json with all geometry in metres (x east, y north, z up,
     origin at the centre), a north-up plan and an oblique view as PNG, and terrain and surface height grids (.npy).
 

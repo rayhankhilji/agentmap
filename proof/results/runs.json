@@ -113,17 +113,21 @@
    "run": "rebuild-sharjah-1",
    "arm": "without",
    "rules": 1,
-   "status": "interrupted",
-   "why": "account usage limit, not the agent; to be resumed",
-   "minutes_before_stop": 25.1
+   "status": "done",
+   "why": "stopped by the account usage limit at about 00:19 UTC, same agent resumed at about 00:27 UTC; the pause is not counted",
+   "interrupted": true,
+   "tokens": 258698,
+   "tool_calls": 66,
+   "minutes": 27.5
   },
   {
    "run": "rebuild-paris-1",
    "arm": "without",
    "rules": 1,
-   "status": "interrupted",
+   "status": "running",
    "why": "account usage limit, not the agent; to be resumed",
-   "minutes_before_stop": 23.7
+   "minutes_before_stop": 23.7,
+   "interrupted": true
   },
   {
    "run": "rebuild-strasbourg-1",
@@ -140,6 +144,21 @@
    "status": "interrupted",
    "why": "account usage limit, not the agent; to be resumed",
    "minutes_before_stop": 1.2
+  },
+  {
+   "run": "walk-paris-1",
+   "arm": "without",
+   "rules": 2,
+   "status": "done",
+   "tokens": 105515,
+   "tool_calls": 12,
+   "minutes": 2.3
+  },
+  {
+   "run": "angles-paris-1",
+   "arm": "without",
+   "rules": 2,
+   "status": "running"
   }
  ]
 }

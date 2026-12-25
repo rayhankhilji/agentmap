@@ -90,6 +90,16 @@ def index(
         return list(pool.map(ask, chosen))
 
 
+def _around(
+    client: Net, center: LatLon, radius_m: float, since: date | None, until: date | None, quick: bool = True
+) -> tuple[list[Found], Place]:
+    """The listed pictures and the walls and streets, asked for at the same time."""
+    with ThreadPoolExecutor(1) as pool:
+        place = pool.submit(load, client, Area(center=center, radius_m=radius_m))
+        found = index(center, radius_m, since=since, until=until, quick=quick, client=client)
+        return found, place.result()
+
+
 def _source_gaps(found: list[Found], where: LatLon) -> list[Gap]:
     """Sources that failed or were cut short. One that needs a token is mentioned where the others have little."""
     plenty = sum(len(f.views) for f in found) >= PLENTY
@@ -105,8 +115,7 @@ def coverage(
 ) -> Coverage:
     """What exists around a point, by source, day and camera, and which streets have nothing."""
     client = net()
-    found = index(center, radius_m, since=since, until=until, client=client)
-    place = load(client, Area(center=center, radius_m=radius_m))
+    found, place = _around(client, center, radius_m, since, until, quick=False)
     views = [v for f in found for v in f.views]
     vp = plan.Viewpoints(views, place)
     gaps = _source_gaps(found, center) + place.gaps
@@ -254,8 +263,7 @@ def walk(
         radius = span / 2 + 80
     else:
         center, radius = start, length_m + 60
-    found = index(center, min(radius, 2000), since=since, until=until, quick=True, client=client)
-    place = load(client, Area(center=center, radius_m=min(radius, 2000)))
+    found, place = _around(client, center, min(radius, 2000), since, until)
     vp = plan.Viewpoints([v for f in found for v in f.views], place)
     gaps = _source_gaps(found, center) + place.gaps
     tried = [f.source for f in found if not f.problem]
@@ -347,8 +355,7 @@ def angles(
     the sides of a building apart.
     """
     ws, client = ws or Workspace(), net()
-    found = index(target, reach_m + 40, since=since, until=until, client=client)
-    place = load(client, Area(center=target, radius_m=reach_m + 40))
+    found, place = _around(client, target, reach_m + 40, since, until, quick=False)
     vp = plan.Viewpoints([v for f in found for v in f.views], place)
     gaps = _source_gaps(found, target) + place.gaps
     tried = [f.source for f in found if not f.problem]
@@ -600,11 +607,10 @@ def look(
         heading = next((v.camera.heading for v in ws.all(KIND, View) if v.id == place), None)
 
     radius = 340.0  # as far as `ways` are followed, plus a little
-    found = index(where, radius, since=since, until=until, quick=True, client=client)
+    found, ground = _around(client, where, radius, since, until)
     if picture and all(v.id != picture for f in found for v in f.views):
         # The dates asked for exclude the picture one stands on; then its spot counts, not the picture.
         picture = None
-    ground = load(client, Area(center=where, radius_m=radius))
     vp = plan.Viewpoints([v for f in found for v in f.views], ground)
     gaps = _source_gaps(found, where) + ground.gaps
     tried = [f.source for f in found if not f.problem]
