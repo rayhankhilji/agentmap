@@ -6,13 +6,18 @@ the national laser survey. Numbers are metres; z = 0 is 34.3 m above the nationa
 
 from __future__ import annotations
 
+from dataclasses import replace
+from pathlib import Path
+
 import numpy as np
 
-from agentmap.core import Evidence, Frame, LatLon, License, Provenance
+from agentmap.core import Evidence, Frame, LatLon, License, Projection, Provenance
+from agentmap.forge.camera import Pose, Shot
 from agentmap.forge.elements import (
     CORNICE,
     awning,
     console,
+    drape,
     fit,
     glazing,
     guard,
@@ -20,6 +25,7 @@ from agentmap.forge.elements import (
     panel_door,
     panes,
     pediment,
+    photo_face,
     railing,
     surround,
     voussoirs,
@@ -27,14 +33,18 @@ from agentmap.forge.elements import (
 )  # fmt: skip
 from agentmap.forge.facade import Element, Facade
 from agentmap.forge.geo import Geo
+from agentmap.forge.glb import linear
 from agentmap.forge.ops import bar, box, extrude, face, sweep
-from agentmap.forge.plane import Plane
+from agentmap.forge.plane import Plane, rectify
+from agentmap.forge.render import srgb
 from agentmap.forge.scene import Fact, Material, Model, Node, at
-from agentmap.forge.shape import moulding, opening
+from agentmap.forge.shape import mitres, moulding, opening
 
 NW, NE, SE, S, SW = (-2.109, 83.581), (26.15, 69.69), (26.38, 35.52), (16.16, 32.32), (-15.871, 43.294)
 COURT = [(1.25, 50.44), (18.18, 44.56), (20.8, 52.09), (22.89, 58.07), (6.52, 66.06), (4.27, 59.35)]
-BASE, GROUND, TOP = 0.3, 0.7, 19.55
+STONE = (0.76, 0.69, 0.60)
+BASE, GROUND, TOP = 0.3, 0.7, 19.5
+PANEL = 0.36
 
 ETALAB = License(id="etalab-2.0", url="https://www.etalab.gouv.fr/licence-ouverte-open-licence/",
                  attribution="Ville de Paris / Immergis; IGN", commercial=True, derivatives=True)  # fmt: skip
@@ -53,6 +63,7 @@ SLAB = moulding(
 )
 CORONA = moulding(("line", 0.05, 0), ("ovolo", 0.08, 0.1), ("line", 0.02, 0), ("line", 0, 0.12), ("cyma", 0.1, 0.12),
                   ("line", 0, 0.03))  # fmt: skip
+COVE = moulding(("line", 0.01, 0), ("cavetto", 0.12, 0.25), ("line", 0, 0.02))
 STRING = moulding(("cavetto", 0.06, 0.06), ("line", 0.02, 0), ("line", 0, 0.05), ("line", -0.02, 0.02))
 IMPOST = moulding(
     ("cavetto", 0.03, 0.05), ("line", 0.02, 0), ("line", 0, 0.05), ("line", 0.02, 0), ("line", 0, 0.03)
@@ -64,23 +75,25 @@ def noble_window(shutters: str | None = "folded") -> Element:
     o = opening(1.56, 3.42)
     return window(1.56, 3.42, rows=(2.42,), reveal=0.3, frame=0.07, bars=0.07, shutters=shutters, name="window_noble").plus(
         surround(o, 0.24, 0.05, ears=(0.05, 0.42), bead=0.035),
-        bar(-1.02, 1.02, 3.66, 4.02, 0, 0.05, "stone", "-z"),
-        ledge(2.04, fit(CORNICE, 0.36, 0.4), "stone", 0.05, 4.02),
-        bar(-1.38, 1.38, 4.42, 4.435, 0, 0.4, "zinc", "-z"),
+        ledge(2.04, fit(COVE, 0.13, 0.27), "stone", 0.05, 3.62),
+        ledge(2.3, fit(CORNICE, 0.24, 0.36), "stone", 0.18, 3.89),
+        bar(-1.4, 1.4, 4.25, 4.265, 0, 0.44, "zinc", "-z"),
     )  # fmt: skip
 
 
 def second_window(shutters: str | None = "folded") -> Element:
-    o = opening(1.32, 2.68)
-    return window(1.32, 2.68, reveal=0.28, shutters=shutters, meeting=0.13, name="window_second").plus(
-        surround(o, 0.2, 0.05, ears=(0.03, 0.3), bead=0.03), guard(1.48, 0.44, 0.09)
+    o = opening(1.32, 2.62)
+    return window(1.32, 2.62, reveal=0.28, shutters=shutters, meeting=0.13, name="window_second").plus(
+        surround(o, 0.2, 0.05, ears=(0.03, 0.3), bead=0.03),
+        guard(1.48, 0.44, 0.09),
+        bar(-0.6, 0.6, 2.42, 2.58, -0.24, -0.2, "frame"),
     )
 
 
 def attic_window(shutters: str | None = "folded") -> Element:
     o = opening(1.27, 2.1)
     return window(1.27, 2.1, reveal=0.25, meeting=0.13, shutters=shutters, name="window_attic").plus(
-        surround(o, 0.2, 0.04, bead=0.03)
+        surround(o, 0.2, 0.04, bead=0.03), bar(-0.58, 0.58, 1.76, 2.05, -0.2, -0.16, "stone")
     )
 
 
@@ -124,7 +137,7 @@ def shop_bay() -> Element:
             low, panes(low, (-0.45, 0.45), (2.0,), 0.08, 0.09, None, 0.5), -0.34, "shopfront", "glass", 0.08
         )
     )
-    parts += [bar(-1.45, 1.45, 3.1, 4.42, -0.35, -0.22, "shopfront"), arcade()]
+    parts += [bar(-1.45, 1.45, 3.1, 4.42, -0.35, -0.22, "shopfront")]
     return Element("shop_bay", Geo.join(parts), "shopfront", o, 0.36)
 
 
@@ -151,19 +164,20 @@ def rivoli_window(rich: bool) -> Element:
     )
 
 
-def rail_run(length: float, bays: int, height: float) -> list[tuple[Geo, float]]:
-    """A balcony rail as one repeated module with its ringed panel in the middle of each pier."""
-    step = length / bays
-    module = railing(step, height, 0.145, panel="rings", panel_width=0.36)
-    return [(module, k * step) for k in range(bays)]
+def rails(street: np.ndarray, side: int, bays: int, w: float, v: float, height: float) -> list[Node]:
+    """One side's balcony rail, from corner to corner of the balcony: equal modules and a closing panel."""
+    corners = street + mitres(street, False) * w
+    plane = Plane.between(corners[side], corners[side + 1], v)
+    step = (plane.length - PANEL) / bays
+    module = railing(step, height, 0.145, panel="rings", panel_width=PANEL)
+    end = railing(PANEL, height, 1.0, panel="rings", panel_width=PANEL)
+    out = [Node("railing", module, plane.matrix @ at(k * step), kind="railing", up="y") for k in range(bays)]
+    return [*out, Node("railing_end", end, plane.matrix @ at(bays * step), kind="railing", up="y")]
 
 
-def street_front(
-    plane: Plane, name: str, centres: np.ndarray, rivoli: bool = False, last: bool = False
-) -> Node:
+def street_front(plane: Plane, name: str, centres: np.ndarray, rivoli: bool = False) -> Facade:
     """Everything between the corners of one street side, except its ground floor and the mouldings all around."""
     f = Facade.box(plane.length, TOP, "stone", name, BASE, MEASURED)
-    n = len(centres)
     if rivoli:
         f.place(rivoli_window(True), centres, 8.2).place(rivoli_window(False), centres, 13.2)
         f.place(attic_window(), centres, 16.7)
@@ -174,7 +188,7 @@ def street_front(
     small, big = console(0.24, 0.24, 0.13), console(0.52, 0.52, 0.2)
     for geo, gap, v, w, label in (
         (big, step / 7, 7.63, 0.0, "console"),
-        (small, step / 12, 16.42, 0.0, "modillion"),
+        (small, step / 12, 16.6, 0.0, "modillion"),
     ):
         count = int((plane.length - 0.3) / gap)
         first = (plane.length - (count - 1) * gap) / 2
@@ -182,31 +196,28 @@ def street_front(
             f.nodes.append(
                 Node(label, geo, at(first + k * gap, v, w), kind="ornament", up="y", collide=False)
             )
-    for v, w, h in ((7.93, 0.6, 0.95), (16.88, 0.36, 0.93), (19.98, 0.02, 0.92)):
-        for geo, u in rail_run(plane.length, n, h):
-            f.nodes.append(Node("railing", geo, at(u, v, w), kind="railing", up="y"))
-    return f.node(plane), f
+    return f
 
 
 def dormer() -> Geo:
     """Zinc-roofed dormer with a small pediment; front face at w = 0, its body runs back into the roof."""
-    w, h, back = 1.56, 1.72, -1.9
-    o = opening(0.96, 1.62)
+    w, h, back = 1.52, 1.95, -2.2
+    o = opening(0.96, 1.78)
     front = Geo.join([
         extrude([(-w / 2, 0), (w / 2, 0), (w / 2, h), (-w / 2, h)], -0.14, 0, "frame",
-                [np.array([[-0.48, 0.001], [0.48, 0.001], [0.48, 1.62], [-0.48, 1.62]])]),
+                [np.array([[-0.48, 0.001], [0.48, 0.001], [0.48, 1.78], [-0.48, 1.78]])]),
         glazing(o, panes(o, 2, (), 0.06, 0.05, 0.12, 0.12), -0.12),
     ])  # fmt: skip
     cheeks = [bar(s * w / 2 - 0.03, s * w / 2 + 0.03, 0, h, back, -0.14, "zinc") for s in (-1, 1)]
     roof = [
         (-w / 2 - 0.12, h + 0.02),
         (w / 2 + 0.12, h + 0.02),
-        (w / 2 + 0.12, h + 0.3),
-        (0, h + 0.62),
-        (-w / 2 - 0.12, h + 0.3),
+        (w / 2 + 0.12, h + 0.24),
+        (0, h + 0.54),
+        (-w / 2 - 0.12, h + 0.24),
     ]
     lid = extrude(roof, back, 0.1, "zinc_dark")
-    inner = [(-w / 2 + 0.05, h + 0.32), (w / 2 - 0.05, h + 0.32), (0, h + 0.52)]
+    inner = [(-w / 2 + 0.05, h + 0.2), (w / 2 - 0.05, h + 0.2), (0, h + 0.42)]
     return Geo.join(
         [
             front,
@@ -228,7 +239,39 @@ def chimney(length: float, height: float, thick: float = 0.55, pots: int = 7) ->
                      *(pot.move(x, 0, height + 0.14) for x in xs)])  # fmt: skip
 
 
-def build() -> Model:
+# Where the survey car stood: position, heading, pitch, roll, solved jointly from the four pictures (about 2 cm).
+CAMERAS = {
+    "14b6": ((-23.819, 62.190, 2.364), 15.495, 1.410, -1.346),
+    "ca74": ((-27.131, 64.770, 2.221), 194.985, 0.104, 2.810),
+    "b756": ((-19.925, 76.292, 2.481), 13.975, 0.952, -1.880),
+    "7e3d": ((-28.349, 47.869, 2.202), 16.857, 1.356, -2.171),
+}
+
+
+def shots(folder) -> dict[str, Shot]:
+    """The survey panoramas used here, from `<folder>/<id>*.jpg` (Panoramax, 12288 x 6144)."""
+    out = {}
+    for key, (position, *angles) in CAMERAS.items():
+        for path in Path(folder).glob(f"{key}*.jpg"):
+            pose = Pose(position, *angles, 12288, 6144, Projection.EQUIRECTANGULAR)
+            if path.stat().st_size > 2e6:
+                out[key] = Shot(pose, path, key)
+    return out
+
+
+def exposure(shot: Shot, plane: Plane) -> np.ndarray:
+    """Gain that brings this wall's limestone in the photo to the reflectance assumed for it (`STONE`)."""
+    wall = rectify(shot, plane, (18.7, 20.3), (13.6, 15.6), 30)
+    table = np.array(linear(np.arange(256) / 255))
+    return np.array(linear(STONE)) / np.median(table[wall].reshape(-1, 3), 0)
+
+
+def brighten(image: np.ndarray, gain) -> np.ndarray:
+    table = np.array(linear(np.arange(256) / 255))
+    return (srgb(table[image] * np.asarray(gain)) * 255 + 0.5).astype(np.uint8)
+
+
+def build(photos: dict[str, Shot] | None = None) -> Model:
     west, south = Plane.between(NW, SW), Plane.between(SW, S)
     east, north = Plane.between(S, SE), Plane.between(NE, NW)
     wc = 21.35 + 3.737 * np.arange(-5, 6)
@@ -240,9 +283,22 @@ def build() -> Model:
     walls = {}
     for plane, name, centres, rivoli in ((west, "west_front", wc, False), (south, "south_front", sc, False),
                                          (east, "south_east_front", ec, False), (north, "rivoli_front", nc, True)):  # fmt: skip
-        walls[name] = street_front(plane, name, centres, rivoli)[1]
+        walls[name] = street_front(plane, name, centres, rivoli)
     w = walls["west_front"]
-    w.place(shop_bay(), wc[[0, 1, 2, 4, 5, 6]], GROUND).place(carriage_door(), wc[[3, 7]], GROUND)
+    skins = []
+    for k, view in ((0, "b756"), (1, "14b6"), (2, "14b6"), (4, "b756"), (5, "b756"), (6, "14b6")):
+        bay = shop_bay()
+        if photos and view in photos:
+            shot = photos[view]
+            gain = exposure(shot, west)
+            name = f"shop_{k}"
+            skin, look = drape(
+                bay.geo, [shot], west, name, u=wc[k], v=GROUND, w=-0.12, gain=gain, roughness=0.35
+            )
+            skins.append(look)
+            bay = replace(bay, geo=skin)
+        w.place(bay.plus(arcade()), wc[k], GROUND)
+    w.place(carriage_door(), wc[[3, 7]], GROUND)
     w.place(cafe_bay(), wc[8:], GROUND)
     w.add(awning(11.0, 1.3, 0.62, 0.42).move(36.4, 4.42, 0.02), "awning", "awning")
     s = walls["south_front"]
@@ -289,16 +345,19 @@ def build() -> Model:
 
     # Mouldings that run around the street sides in one piece, mitred at the corners.
     street = np.array([NE, NW, SW, S, SE])
-    for name, prof, z, d in (("balcony", SLAB, 7.63, 0.56), ("main_cornice", CORONA, 16.4, 0.2),
-                             ("string_course", STRING, 13.04, 0.0), ("bed_mould", IMPOST, 16.05, 0.0),
-                             ("top_cornice", CORNICE, 19.55, 0.0)):  # fmt: skip
+    for side, bays in ((0, 10), (1, 11), (2, 9), (3, 3)):
+        for v, reach, h in ((7.93, 0.6, 0.95), (16.9, 0.36, 0.93), (19.87, 0.02, 1.02)):
+            root.add(*rails(street, side, bays, reach, v, h))
+    for name, prof, z, d in (("balcony", SLAB, 7.63, 0.56), ("main_cornice", CORONA, 16.56, 0.2),
+                             ("string_course", STRING, 13.04, 0.0), ("bed_mould", IMPOST, 16.14, 0.0),
+                             ("top_cornice", fit(CORNICE, 0.2, 0.36), 19.5, 0.0)):  # fmt: skip
         p = np.asarray(prof) + (d, z)
         closed = np.vstack([[0, p[0, 1]], p, [0, p[-1, 1]]]) if d else p
         root.add(Node(name, sweep(street, closed, "stone"), kind="cornice", collide=name == "balcony"))
     root.add(
         Node(
             "roof_edge",
-            sweep(street, [(0, 19.96), (0.24, 19.96), (0.24, 20.0), (0, 20.0)], "zinc"),
+            sweep(street, [(-0.5, 19.86), (0.21, 19.86), (0.21, 19.885), (-0.5, 19.9)], "zinc"),
             kind="roof",
         )
     )
@@ -306,14 +365,12 @@ def build() -> Model:
     laser = Fact(Evidence.MEASURED, ("laser", "panorama"), "heights from the laser surface model", 0.25)
     t = np.linspace(0, 1, 9)
     curve = np.column_stack(
-        [-0.62 - 1.35 * (1 - np.cos(t * np.pi / 2)) ** 0.9, 19.98 + 3.1 * np.sin(t * np.pi / 2)]
+        [-0.2 - 1.5 * (1 - np.cos(t * np.pi / 2)) ** 0.9, 19.9 + 3.35 * np.sin(t * np.pi / 2)]
     )
-    curve = np.vstack([[0, 19.98], curve, [-3.1, 24.5], [-4.2, 25.5], [-5.3, 26.2]])
+    curve = np.vstack([[0, 19.9], curve, [-3.1, 24.5], [-4.2, 25.5], [-5.3, 26.2]])
     root.add(
         Node("mansard", sweep(street, curve[::-1], "zinc", caps=False).flipped(), kind="roof", fact=laser)
     )
-    from agentmap.forge.shape import mitres
-
     inner = street - mitres(street, False) * 5.3
     root.add(Node("roof_top", face(np.vstack([inner, [SE], [NE]]), "zinc", z=26.2), kind="roof", fact=laser))
     party = Plane.between(SE, NE)
@@ -324,13 +381,13 @@ def build() -> Model:
     for plane, centres in ((west, wc), (south, sc), (east, ec), (north, nc)):
         m = plane.matrix
         for c in centres:
-            root.add(Node("dormer", d, m @ at(c, 20.02, -0.72), kind="dormer", up="y"))
+            root.add(Node("dormer", d, m @ at(c, 19.95, -0.25), kind="dormer", up="y"))
         rib = Geo.of("zinc", *_strip(seam))
         for u in np.arange(0.9, plane.length - 0.8, 0.62):
             if np.abs(centres - u).min() > 0.86:
                 root.add(Node("seam", rib, m @ at(u), kind="roof", up="y", collide=False))
     guess = Fact(Evidence.DERIVED, ("panorama", "laser"), "position from sight lines, length estimated", 0.5)
-    for plane, us in ((west, (10.6, 19.4, 23.6, 33.9)), (south, (8.6, 18.9, 23.2, 32.0)),
+    for plane, us in ((west, (9.95, 19.15, 23.3, 34.15)), (south, (8.6, 18.9, 23.2, 32.0)),
                       (north, (2.4, 9.3, 14.3, 19.0, 23.2))):  # fmt: skip
         for u in us:
             x, y, _ = plane.to_world([u, 0, -4.2])
@@ -338,14 +395,21 @@ def build() -> Model:
             root.add(Node("chimney", chimney(4.2, 5.6), at(x, y, 23.0, angle), kind="chimney", fact=guess))
 
     model = Model("louvre_block", root, sources=SOURCES, frame=Frame(origin=LatLon(lat=48.860, lon=2.341)))
+    if photos and "14b6" in photos:
+        text, look = photo_face(photos["14b6"], west.to_world([30.92, 3.4, 1.335]), west.matrix[:3, 0] * 10.96,
+                                np.array([0, 0, 0.4]), 130, "awning_text", roughness=0.9)  # fmt: skip
+        look.texture = brighten(look.texture, exposure(photos["14b6"], west))
+        root.add(Node("awning_text", text, kind="sign", fact=MEASURED, collide=False))
+        skins.append(look)
+    model.paint(*skins)
     return model.paint(
-        Material("stone", (0.76, 0.67, 0.57), 0.85), Material("render", (0.72, 0.68, 0.62), 0.9),
+        Material("stone", STONE, 0.85), Material("render", (0.72, 0.68, 0.62), 0.9),
         Material("frame", (0.88, 0.87, 0.84), 0.5), Material("shutter", (0.80, 0.78, 0.72), 0.6),
-        Material("glass", (0.07, 0.09, 0.11), 0.05), Material("iron", (0.10, 0.13, 0.12), 0.5),
+        Material("glass", (0.16, 0.19, 0.2), 0.05), Material("iron", (0.10, 0.13, 0.12), 0.5),
         Material("wood", (0.36, 0.21, 0.15), 0.45), Material("shopfront", (0.25, 0.25, 0.25), 0.5),
         Material("shopfront_red", (0.36, 0.22, 0.2), 0.5), Material("shopfront_white", (0.7, 0.7, 0.68), 0.5),
         Material("awning", (0.80, 0.50, 0.32), 0.85), Material("awning_red", (0.68, 0.16, 0.2), 0.85),
-        Material("zinc", (0.55, 0.56, 0.57), 0.45, 0.2), Material("zinc_dark", (0.27, 0.29, 0.3), 0.5, 0.2),
+        Material("zinc", (0.68, 0.69, 0.69), 0.45, 0.2), Material("zinc_dark", (0.4, 0.41, 0.41), 0.5, 0.2),
         Material("clay", (0.66, 0.4, 0.3), 0.8),
     )  # fmt: skip
 
