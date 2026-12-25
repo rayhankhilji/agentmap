@@ -7,7 +7,7 @@ import pytest
 from PIL import Image
 
 from agentmap.core import Frame, LatLon
-from agentmap.overhead import cog, dates, proj, readers, sources
+from agentmap.overhead import cities, cog, dates, gltf, proj, readers, sources
 from agentmap.overhead.api import cost, editions, locate
 
 
@@ -75,6 +75,8 @@ def test_empty_paper_is_not_a_picture():
         ("20230601", "2023-06-01"),
         (1685577600000, "2023-06-01"),
         ("01.06.2023", "2023-06-01"),
+        ("8/27/2024", "2024-08-27"),
+        ("2020131231", None),
         ("2019", "2019"),
         (None, None),
         ("unknown", None),
@@ -238,3 +240,14 @@ def test_3d_cities_cover_their_own_tests():
         assert c.terms.quote and c.license.url
         for lat, lon in c.tests:
             assert sources.covers(c.area, LatLon(lat=lat, lon=lon)), c.id
+
+
+def test_only_triangles_that_hang_apart_are_dropped():
+    def ground(z):
+        xyz = np.array([[0, 0, 0], [1, 0, 0], [0, 1, 0]], float) + (0, 0, z)
+        return gltf.Part(xyz, np.array([[0, 1, 2]]), None, None, (9, 9, 9))
+
+    town = [ground(z % 40) for z in range(2000)]
+    assert len(cities._without_strays([*town, ground(-140)], 0.0)) == 2000
+    cliff = [ground(-z) for z in range(0, 140, 10)]
+    assert len(cities._without_strays([*town, *cliff], 0.0)) == 2014

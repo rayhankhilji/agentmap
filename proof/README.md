@@ -133,3 +133,6 @@ A difference is only quoted with at least three runs on each side.
   have no street pictures near the centre of Guilin and some in Saint Petersburg. Two runs in Guilin were stopped unread.
   No city replaces them, so the test is smaller than planned: Abidjan, Québec and Soacha, one run on each side. When Agent
   Map can answer the question in one step, the three are repeated together with places from a new draw.
+- 25 December 2026: Québec is scored over street sides with a building within 15 m, since many there have none. Photos that
+  a city gives per building count for that building's side on the named street. What exists on KartaView is taken from the
+  lists both agents fetched, because the service limits requests. SHA-256 of that list: `4ef60c893d11da4cb15a2c911ea2c04abc2df3a7e4863a07a6fb6d9044be3122`.

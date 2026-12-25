@@ -72,25 +72,14 @@ class Block:
         return sum(len(p.faces) for p in self.parts)
 
     def glb(self) -> bytes:
-        """As .glb: y up and -z north, as that format wants it."""
-        import trimesh
-        from PIL import Image
+        """As .glb: y up and -z north, as that format wants it, with the licence named in the file."""
+        from agentmap.core import Provenance
+        from agentmap.forge.glb import glb
+        from agentmap.forge.load import from_meshes
 
-        scene = trimesh.Scene()
-        for p in self.parts:
-            xyz = p.xyz[:, [0, 2, 1]] * (1, 1, -1)
-            if p.image is not None and p.uv is not None:
-                look = trimesh.visual.TextureVisuals(
-                    uv=p.uv * (1, -1) + (0, 1),
-                    material=trimesh.visual.material.PBRMaterial(
-                        baseColorTexture=Image.fromarray(p.image), metallicFactor=0.0, roughnessFactor=1.0
-                    ),
-                )
-            else:
-                look = trimesh.visual.ColorVisuals(face_colors=np.tile((*p.color, 255), (len(p.faces), 1)))
-            scene.add_geometry(trimesh.Trimesh(xyz, p.faces, visual=look, process=False))
-        scene.metadata["copyright"] = f"{self.city.license.attribution} ({self.city.license.id})"
-        return scene.export(file_type="glb")
+        c = self.city
+        source = Provenance(source=c.id, url=c.terms.url, license=c.license)
+        return glb(from_meshes(c.name, self.parts, self.frame, source))
 
 
 @functools.cache
@@ -221,6 +210,7 @@ def _block(city: City, at: LatLon, half: float, detail: float, most: int, even: 
     if not pieces:
         raise AgentMapError(f"nothing of it at this place{'; ' + problems[0] if problems else ''}")
     floor = float(np.percentile(np.concatenate([p.xyz[:: max(len(p.xyz) // 5000, 1), 2] for p in pieces]), 2))
+    pieces = _without_strays(pieces, floor) if city.kind == "mesh" else pieces
     for p in pieces:
         p.xyz[:, 2] -= floor
         p.xyz = p.xyz.astype(np.float32)
@@ -245,6 +235,18 @@ def _lift(city: City, at: LatLon) -> float:
     from agentmap.ground.geoid import undulation
 
     return undulation("EPSG:3855", at.lat, at.lon)[0]
+
+
+def _without_strays(pieces: list[gltf.Part], floor: float) -> list[gltf.Part]:
+    """Without the few triangles that hang apart, over 20 m of nothing below everything else. A cliff has no gap."""
+    tops = [p.xyz[p.faces][..., 2].max(1) for p in pieces]
+    z = np.sort(np.concatenate(tops))
+    low = z[: max(len(z) // 1000, 1) + 1]
+    gaps = np.flatnonzero((np.diff(low) > 20) & (low[:-1] < floor - 20))
+    if not len(gaps):
+        return pieces
+    cut = low[gaps[-1]]
+    return [_only(p, top > cut) for p, top in zip(pieces, tops, strict=True) if (top > cut).any()]
 
 
 def _only(part: gltf.Part, keep: np.ndarray) -> gltf.Part:
