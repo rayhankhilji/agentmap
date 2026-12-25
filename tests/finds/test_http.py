@@ -7,7 +7,7 @@ from agentmap.finds import licenses
 
 @pytest.fixture(autouse=True)
 def fast(monkeypatch):
-    monkeypatch.setattr(h.Http, "_interval", lambda self, host: 0)
+    monkeypatch.setattr(h.Http, "_lane", staticmethod(lambda host: (host, 0)))
 
 
 def client(tmp_path, answers, **kw):
@@ -49,7 +49,7 @@ def test_errors_are_not_cached_and_oversized_files_leave_nothing(tmp_path):
         c.json("https://x.test/a")
     with pytest.raises(h.Unavailable):
         c.download("https://x.test/f", tmp_path / "out" / "f", limit=10)
-    assert not list((tmp_path / "out").iterdir())
+    assert not (tmp_path / "out").exists() or not list((tmp_path / "out").iterdir())
 
 
 def test_user_agent_carries_a_contact_only_when_the_user_sets_one(monkeypatch):
@@ -74,3 +74,27 @@ def test_licences(name, url, id, sa, commercial, derivatives):
     got = licenses.parse(name, url)
     assert (got.id, got.share_alike, got.commercial, got.derivatives) == (id, sa, commercial, derivatives)
     assert licenses.is_open(got) is (derivatives is True)
+
+
+def test_a_failure_inside_a_200_is_raised_and_not_remembered(tmp_path, monkeypatch):
+    monkeypatch.setattr(h.time, "sleep", lambda s: None)
+    broken = httpx.Response(200, json={"error": {"code": "badvalue"}})
+    busy = httpx.Response(200, json={"error": {"code": "cirrussearch-too-busy-error"}})
+    c, seen = client(tmp_path, [broken, busy, httpx.Response(200, json={"query": 1})])
+    with pytest.raises(h.Unavailable, match="badvalue"):
+        c.json("https://x.test/a")
+    assert c.json("https://x.test/a") == {"query": 1}
+    assert len(seen) == 3
+
+
+def test_slots_are_shared_between_clients_and_a_budget_ends_the_waiting(tmp_path, monkeypatch):
+    monkeypatch.setattr(h.Http, "_lane", staticmethod(lambda host: ("lane", 0.05)))
+    a, _ = client(tmp_path, [httpx.Response(200, json=1)])
+    b, _ = client(tmp_path, [httpx.Response(200, json=1)], budget=0.02)
+    began = h.time.time()
+    a.json("https://x.test/a")
+    a.json("https://y.test/b")
+    assert h.time.time() - began >= 0.05
+    with pytest.raises(h.Throttled):
+        b.json("https://z.test/c")
+    assert b.json("https://x.test/a") == 1

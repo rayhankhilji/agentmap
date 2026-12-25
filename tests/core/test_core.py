@@ -1,4 +1,8 @@
 import math
+import os
+import sys
+from concurrent.futures import ProcessPoolExecutor
+from multiprocessing import get_context
 
 import pytest
 
@@ -89,3 +93,23 @@ def test_one_broken_area_does_not_hide_the_rest(monkeypatch):
     monkeypatch.setattr(registry, "broken", {})
     assert isinstance(registry.discover(), list)
     assert registry.broken == {"surface": "ImportError: missing extra"}
+
+
+def _put_many(args):
+    root, start = args
+    for i in range(start, start + 50):
+        Workspace(root).put("views", *[view(f"{i}-{n}") for n in range(20)])
+
+
+def test_parallel_writers_do_not_mix_lines(tmp_path):
+    with ProcessPoolExecutor(4, mp_context=get_context("spawn")) as pool:
+        list(pool.map(_put_many, [(str(tmp_path), s) for s in range(0, 200, 50)]))
+    assert len(Workspace(tmp_path).all("views", View)) == 4000
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX permissions")
+def test_written_files_get_ordinary_permissions(tmp_path):
+    ws = Workspace(tmp_path)
+    (tmp_path / "plain").write_bytes(b"x")
+    relative = ws.write("street", "a.bin", b"x")
+    assert os.stat(ws.path(relative)).st_mode == os.stat(tmp_path / "plain").st_mode
