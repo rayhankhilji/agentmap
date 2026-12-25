@@ -11,10 +11,11 @@ import time
 from pathlib import Path
 from typing import Any
 
-from agentmap.core import AgentMapError
+from agentmap.core import AgentMapError, Workspace
 
 COMMANDS = {
     "tools": "list the tools; --cost for their context tokens, --json for full schemas",
+    "explore": "look around in this workspace in the browser, live while an agent works",
     "setup": "add Agent Map to the agents on this machine; --print only shows what would change",
     "feedback": "read drafts of feedback an agent wrote and decide what happens to them",
     "mcp": "run the MCP server on stdin and stdout",
@@ -63,6 +64,10 @@ def _main(argv: list[str]) -> int:
 
         return listen(rest)
     settle()
+    if command == "explore":
+        from .explore import main as explore
+
+        return explore(rest)
     if command == "feedback":
         from .feedback import main as feedback
 
@@ -110,8 +115,6 @@ def _overview() -> int:
 
 
 def _home() -> str:
-    from agentmap.core import Workspace
-
     settle()
     return str(Workspace().root)
 
@@ -233,7 +236,7 @@ def _parse(tool, rest: list[str]) -> tuple[dict[str, Any], bool]:
 
 
 def _call(name: str, rest: list[str]) -> int:
-    from . import catalog, jobs
+    from . import catalog, jobs, journal
     from .present import LIMIT, show
 
     if name.replace("-", "_") not in catalog.tools() and name.startswith("-"):
@@ -256,7 +259,11 @@ def _call(name: str, rest: list[str]) -> int:
     out, sys.stdout = sys.stdout, sys.stderr
     jobs.reporting(_printer())
     try:
-        shown = show(tool.name, catalog.run(tool, args), limit=None if full else LIMIT)
+        started, shown = time.time(), None
+        try:
+            shown = show(tool.name, catalog.run(tool, args), limit=None if full else LIMIT)
+        finally:
+            journal.record(tool, {k: args[k] for k in given}, started, shown, Workspace())
         real.write(
             (shown.data if isinstance(shown.data, str) else json.dumps(shown.data, ensure_ascii=False)) + "\n"
         )
