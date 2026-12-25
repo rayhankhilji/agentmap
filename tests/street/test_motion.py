@@ -71,6 +71,8 @@ def drive(count, heading=None):
 
 
 class Files:
+    withheld = 0
+
     def __init__(self, root):
         self.root = root
 
