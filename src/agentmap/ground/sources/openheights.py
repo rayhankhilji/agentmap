@@ -223,6 +223,24 @@ def _cells(height: np.ndarray, t: tuple, epsg: int) -> Iterator[tuple[Any, float
 _WSF3D = "https://download.geoservice.dlr.de/WSF3D/files/global/WSF3D_V02_BuildingHeight.tif"
 
 
+WSF3D_LICENSE = License(
+    id="CC-BY-4.0",
+    url="https://download.geoservice.dlr.de/WSF3D/files/READMEs/README_BuildingHeight.txt",
+    attribution="WSF3D, DLR, Esch et al. 2022",
+    commercial=True,
+    derivatives=True,
+)
+
+
+TEMPO_LICENSE = License(
+    id="CDLA-Permissive-2.0",
+    url="https://cdla.dev/permissive-2-0/",
+    attribution="Microsoft Building Density & Height Dataset (TEMPO), from Planet imagery",
+    commercial=True,
+    derivatives=True,
+)
+
+
 def wsf3d(where: Bounds) -> list[HeightRecord]:
     got = window(_WSF3D, where)
     if got is None:
@@ -230,13 +248,7 @@ def wsf3d(where: Bounds) -> list[HeightRecord]:
     prov = Provenance(
         source="wsf3d",
         url="https://download.geoservice.dlr.de/WSF3D/files/",
-        license=License(
-            id="CC-BY-4.0",
-            url="https://download.geoservice.dlr.de/WSF3D/files/READMEs/README_BuildingHeight.txt",
-            attribution="WSF3D, DLR, Esch et al. 2022",
-            commercial=True,
-            derivatives=True,
-        ),
+        license=WSF3D_LICENSE,
     )
     a, t, epsg = got
     return [HeightRecord(g, h, None, CELL_MEAN, 2012, prov, False) for g, h in _cells(a[0] * 0.1, t, epsg)]
@@ -263,13 +275,7 @@ def tempo(where: Bounds) -> list[HeightRecord]:
     prov = Provenance(
         source="tempo",
         url="https://github.com/microsoft/buildings",
-        license=License(
-            id="CDLA-Permissive-2.0",
-            url="https://cdla.dev/permissive-2-0/",
-            attribution="Microsoft Building Density & Height Dataset (TEMPO), from Planet imagery",
-            commercial=True,
-            derivatives=True,
-        ),
+        license=TEMPO_LICENSE,
     )
     out = []
     for url in tempo_tiles(where):
