@@ -406,3 +406,38 @@ def test_tools_are_registered():
 def test_many_pictures_lost_for_one_reason_are_one_sentence():
     gap = api._failed(["panoramax:a: no answer", "panoramax:b: no answer", "kartaview:c: gone"], HERE)[0]
     assert (gap.what, gap.why) == ("3 pictures", "no answer (2 of them); gone")
+
+
+def test_a_picture_named_by_id_is_the_one_shown(ws, monkeypatch):
+    # The lists leave it out, as KartaView's do where others have enough.
+    real = api.index
+
+    def without(*a, **k):
+        found = real(*a, **k)
+        for f in found:
+            f.views = [v for v in f.views if v.id != "panoramax:pic3"]
+        return found
+
+    monkeypatch.setattr(api, "index", without)
+    assert street.look("panoramax:pic3", heading=1, ws=ws).id.startswith("street:panoramax:pic3:")
+
+
+def test_kartaview_is_asked_only_where_others_have_next_to_nothing(monkeypatch):
+    asked = []
+
+    class Source:
+        def __init__(self, name, n):
+            self.name, self.n = name, n
+
+        def index(self, area, **_):
+            asked.append(self.name)
+            return api.Found(source=self.name, views=[api._bare(self.name, str(i)) for i in range(self.n)])
+
+    def run(n, quick):
+        asked.clear()
+        monkeypatch.setattr(api, "all_sources", lambda c: [Source("panoramax", n), Source("kartaview", 5)])
+        return api.index(HERE, 100, quick=quick, client=Net())
+
+    assert "KartaView was not asked" in run(30, False)[-1].problem and "kartaview" not in asked
+    assert run(30, True) and "kartaview" not in asked
+    assert run(3, True) and "kartaview" in asked

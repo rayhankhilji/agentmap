@@ -10,7 +10,7 @@ from pydantic import BaseModel, Field
 
 from agentmap.core import AgentMapError, Gap, LatLon, View, Workspace, tool
 
-from .places import Place
+from .places import Place, Unfetched
 
 Shot = Literal["exterior", "street", "aerial", "courtyard", "interior", "detail"]
 
@@ -24,6 +24,7 @@ class PlacePictures(BaseModel):
     gaps: list[Gap] = Field(default_factory=list)
     landmarks: list[Place] = Field(default_factory=list)
     views: list[View] = Field(default_factory=list)
+    not_fetched: list[Unfetched] = Field(default_factory=list, description="Found only, nearest first")
     links: list[dict[str, str]] = Field(
         default_factory=list, description="Unchecked searches for a person to open"
     )
@@ -89,6 +90,7 @@ def place_pictures(
         gaps=wrong + got.gaps,
         landmarks=got.places,
         views=got.pictures,
+        not_fetched=got.not_fetched,
     )
 
 
