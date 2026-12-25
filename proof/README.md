@@ -153,3 +153,5 @@ A difference is only quoted with at least three runs on each side.
 - 25 December 2026, 23:01 UTC: the two rounds above are replaced by 6760420 (street) and 6760430 (district). Proof had reckoned with a round
   every 3 seconds; it is one every 30. None of the four existed at the time of the change. The script for the street is
   `proof/tasks/street/draw_street.py <round> fronts`.
+- 25 December 2026, 23:30 UTC: the repaired walk (one call, views ahead only) is tested on a third street, drawn like the second with drand round
+  6760450, which falls at 00:22 UTC. If the lot gives a street already used, the next one in the list counts.
