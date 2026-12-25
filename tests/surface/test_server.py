@@ -44,7 +44,7 @@ def test_list_and_call(tmp_path):
 
     listed, result = talk(tmp_path, go)
     tools = {t.name: t for t in listed.tools}
-    assert {"look", "workspace", "job"} <= set(tools)
+    assert {"show", "workspace", "job"} <= set(tools)
     long = tools["long"].inputSchema["properties"]
     assert long["kind"] == {"default": "a", "enum": ["a", "b"], "type": "string"}
     assert long["names"] == {"items": {"type": "string"}, "type": "array"}
@@ -88,7 +88,7 @@ def test_output_of_libraries_does_not_reach_the_protocol(tmp_path):
         ("job", {"id": "../../x"}, "no job"),
         ("job", {"idd": "x"}, "parameters: id, cancel"),
         ("workspace", {"path": "../../../etc/passwd"}, "outside the workspace"),
-        ("look", {"paths": ["/etc/*"]}, "outside the workspace"),
+        ("show", {"paths": ["/etc/*"]}, "outside the workspace"),
     ],
 )
 def test_errors_say_what_is_possible(tmp_path, name, args, said):

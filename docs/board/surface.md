@@ -2,9 +2,9 @@
 
 One function marked `@tool` becomes four things with one name and one set of parameters:
 
-    MCP      street_views {"lat": 48.8606, "lon": 2.3376}
-    shell    agentmap street_views --lat 48.8606 --lon 2.3376        (JSON on stdout, progress on stderr)
-    Python   agentmap.street_views(lat=48.8606, lon=2.3376)          (your real objects, nothing shortened)
+    MCP      street_views {"place": "Rue de Rivoli 99, Paris"}
+    shell    agentmap street_views --place "48.8606,2.3376"          (JSON on stdout, progress on stderr)
+    Python   agentmap.street_views("48.8606,2.3376")                 (your real objects, nothing shortened)
     HTTP     POST /tools/street_views                                (local only, off by default)
 
 An agent with a shell gets furthest with Python and plain files; an agent without one has only MCP. So write a good
@@ -23,8 +23,8 @@ Our area names and project words are not known outside.
 
 | parameter | meaning |
 |---|---|
-| `lat`, `lon` | WGS84 degrees, two plain floats |
-| `radius_m` | metres around that point |
+| `place` | one string: `"48.8606,2.3376"`, an address, a landmark, or the id of a view |
+| `radius_m` | metres around that place |
 | `heading`, `pitch`, `hfov` | degrees, as in `core.geo` |
 | `views` | list of `View` ids |
 | `path`, `paths` | file inside the workspace, relative or absolute |
@@ -79,8 +79,7 @@ listed, on a machine without your extra.
 
     @tool("street_views", read_only=True)
     def street_views(
-        lat: float,
-        lon: float,
+        place: str,
         radius_m: Annotated[float, Field(gt=0, le=2000)] = 150,
         since: Annotated[date | None, Field(description="earliest capture date")] = None,
     ) -> StreetViews:
@@ -88,6 +87,12 @@ listed, on a machine without your extra.
 
         Sources: Panoramax, KartaView. Pictures are downloaded at up to 4096 px. About 0.3 s per picture.
         """
+
+## The heart: go, look, move, collect (with street)
+`look(place, heading, pitch, hfov, toward, move_m, since, until)` returns the picture, where it was taken, and `ways`:
+the directions one can go on from there. An id plus a heading is the whole position; no hidden state.
+`collect(place, to, radius_m, every_m, headings)` does it by the hundred, into files. Names `look`, `collect` and
+`show` (pictures already in the workspace) are taken. `resolve(place)` in finds turns the string into coordinates.
 
 ## State
 Everything above is in place and tested, except `agentmap setup` (installer, being verified).
