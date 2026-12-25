@@ -342,7 +342,12 @@ def _licenses(views: list[View]) -> dict[str, int]:
     return dict(Counter(v.provenance.license.id for v in views).most_common())
 
 
-def _failed(problems: list[str], where: LatLon) -> list[Gap]:
+def _failed(problems: list[str], where: LatLon, views: Sequence[View] = ()) -> list[Gap]:
+    """What could not be fetched, and what could not be done to the pictures that were."""
+    bare = [v.extra["privacy"]["not_covered"] for v in views if "not_covered" in v.extra.get("privacy", {})]
+    if bare:
+        what = f"covering of faces and number plates in {len(bare)} pictures"
+        return [*_failed(problems, where), Gap(what=what, why=bare[0], where=where)]
     if not problems:
         return []
     # The same reason for many pictures is said once.
@@ -506,7 +511,7 @@ def walk(
         preview=sheets,
         folder=f"files/street/{name}",
         licenses=_licenses(views),
-        gaps=gaps + _failed(lost + problems, start),
+        gaps=gaps + _failed(lost + problems, start, views),
         views=views,
         street=street,
         length_m=round(length, 1),
@@ -672,7 +677,7 @@ def fronts(
         preview=sheets,
         folder=f"files/street/{name}",
         licenses=_licenses(used),
-        gaps=gaps + _failed(lost, start),
+        gaps=gaps + _failed(lost, start, used),
         views=used,
         street=street,
         length_m=round(length, 1),
@@ -686,6 +691,7 @@ def streets(
     radius_m: float = 250,
     *,
     limit: int = 200,
+    open_sides: bool = False,
     since: date | None = None,
     until: date | None = None,
     no_share_alike: bool = False,
@@ -695,7 +701,8 @@ def streets(
     """Both sides of every street within a radius, from as few pictures as show them well, with an index.
 
     Every ten metres of every side get the best picture there is, chosen before anything is downloaded, or a row that
-    says there is none. `limit` is the number of source pictures; one panorama can serve several sides.
+    says there is none. `limit` is the number of source pictures; one panorama can serve several sides, and `views`
+    has each picture once. `open_sides` also shows sides without a building, such as squares and parks.
     """
     ws, client = ws or Workspace(), net()
     client.no_share_alike = no_share_alike
@@ -714,8 +721,8 @@ def streets(
     parts = district.pieces(place, ways, radius_m)
     if not parts:
         gaps.append(Gap(what="streets", why=f"none is mapped within {radius_m:.0f} m", where=center))
-        return Streets(count=0, gaps=gaps)
-    district.match(vp, place, parts)
+        return Streets(count=0, radius_m=radius_m, gaps=gaps)
+    district.match(vp, place, parts if open_sides else [p for p in parts if p.building is not None])
     chosen = district.choose(parts, limit)
 
     planned = district.shots(vp, place, ways, parts, chosen)
@@ -732,9 +739,15 @@ def streets(
     rows: list[dict] = []
     row_of: dict[int, dict] = {}
     for v, blocked in zip(made, hidden, strict=True):
+        turned = None
+        if not v.extra.get("levelled") and "source_px_per_degree" not in v.extra:
+            with Image.open(ws.path(v.path)) as im:
+                turned = level.lean(im)
         for k in of[v.id]:
-            _, away, angle = chosen[k]
-            label = "no building" if parts[k].building is None else "front" if angle <= 50 else "partly"
+            _, away, angle, aside = chosen[k]
+            label = district.label(parts[k], away, angle, aside)
+            if label == "front" and abs(turned or 0) > 8:
+                label = "partly"
             row_of[k] = {
                 "label": "blocked" if blocked else label,
                 "file": v.path,
@@ -745,6 +758,7 @@ def streets(
                 "heading": round(v.camera.heading) if v.camera.heading is not None else "",
                 "distance_m": round(away),
                 "off_square_deg": round(angle),
+                "tilted_deg": "" if turned is None else round(turned),
                 "date": v.provenance.captured_at.date().isoformat() if v.provenance.captured_at else "",
                 "license": v.provenance.license.id,
                 "attribution": v.provenance.license.attribution or "",
@@ -753,6 +767,7 @@ def streets(
     empty = dict.fromkeys(next(iter(row_of.values()), {"label": "", "file": "", "why": ""}), "")
     for k, p in enumerate(parts):
         house = buildings[p.building] if p.building is not None else None
+        nothing_there = p.building is None and not open_sides
         why = "limit reached" if p.options else f"no open picture shows it; asked: {asked}"
         why = "the listed file could not be had" if k in chosen else why
         spot = place.world(p.target)
@@ -766,6 +781,8 @@ def streets(
             "at_lat": round(spot.lat, 6),
             "at_lon": round(spot.lon, 6),
         } | row_of.get(k, empty | {"label": "none", "why": why})
+        if nothing_there:
+            row |= {"label": "no building", "why": "no building stands along this side; not looked for"}
         rows.append(row | {"_street": p.street})
     order = sorted(range(len(rows)), key=lambda k: (rows[k]["_street"], rows[k]["side"], rows[k]["from_m"]))
     rows = [rows[k] for k in order]
@@ -774,21 +791,27 @@ def streets(
     for n, w in enumerate(ways):
         mine = [r for r in rows if r["_street"] == n]
         if mine:
-            left, right = ([r["label"] != "none" for r in mine if r["side"] == s] for s in ("left", "right"))
+            left, right = (
+                [bool(r["file"]) for r in mine if r["side"] == s and (open_sides or r["building"])]
+                for s in ("left", "right")
+            )
             sides.append(
                 StreetSides(
                     street=w.name,
                     length_m=round(sum(r["to_m"] - r["from_m"] for r in mine) / 2),
-                    left_shown=round(sum(left) / max(len(left), 1), 2),
-                    right_shown=round(sum(right) / max(len(right), 1), 2),
+                    left_shown=round(sum(left) / len(left), 2) if left else None,
+                    right_shown=round(sum(right) / len(right), 2) if right else None,
                 )
             )
     for r in rows:
         del r["_street"]
     labels = Counter(r["label"] for r in rows)
-    bare = [f"{s.street} ({s.length_m} m)" for s in sides if s.left_shown == s.right_shown == 0]
+    sought = len(rows) if open_sides else sum(bool(r["building"]) for r in rows)
+    bare = [
+        f"{s.street} ({s.length_m} m)" for s in sides if {s.left_shown, s.right_shown} in ({0.0}, {0.0, None})
+    ]
     if labels["none"]:
-        what = f"{labels['none']} of {len(rows)} street sides of ten metres"
+        what = f"{labels['none']} of {sought} street sides of ten metres"
         if bare:
             more = f" and {len(bare) - 10} more" if len(bare) > 10 else ""
             what += f"; nothing at all of {', '.join(bare[:10])}{more}"
@@ -809,10 +832,11 @@ def streets(
         preview=contact_sheet(ws, captions, name, title, columns=8) if made else [],
         folder=f"files/street/{name}",
         licenses=_licenses(made),
-        gaps=gaps + _failed(lost + problems, center),
+        gaps=gaps + _failed(lost + problems, center, made),
         views=made,
         index=ws.write("street", f"{name}/index.csv", district.table(rows)),
-        shown=round(1 - labels["none"] / len(rows), 3),
+        shown=round(1 - labels["none"] / sought, 3) if sought else None,
+        radius_m=radius_m,
         labels=dict(labels),
         streets=sides,
     )
@@ -934,7 +958,7 @@ def angles(
         preview=contact_sheet(ws, labels, name, title) if labels else [],
         folder=f"files/street/{name}",
         licenses=_licenses(views + square),
-        gaps=gaps + _failed(lost + problems, target),
+        gaps=gaps + _failed(lost + problems, target, views),
         views=views,
         seen_by=len(sights),
         blocked=len(blocked),
@@ -1148,7 +1172,7 @@ def nearby(
         preview=contact_sheet(ws, labels, name, title) if views else [],
         folder=f"files/street/{name}",
         licenses=_licenses(views),
-        gaps=gaps + _failed(lost + problems, center),
+        gaps=gaps + _failed(lost + problems, center, views),
         views=views,
     )
 
@@ -1209,6 +1233,18 @@ def locate(place: str) -> tuple[LatLon, str | None]:
             f"{place!r} is not a view id or a 'lat,lon' pair such as '48.860,2.341'"
         ) from None
     return resolve(place).position, None
+
+
+def doubt(place: str) -> str | None:
+    """Why a name may have been taken for the wrong place; None for coordinates, ids and certain names."""
+    if _coordinates(place) or re.match(r"[a-z]+:\S+$", place.strip()):
+        return None
+    try:
+        from agentmap.finds.places import resolve
+
+        return resolve(place).doubt
+    except (ImportError, AgentMapError):  # a street is found without it
+        return None
 
 
 def _named(client: Net, id: str) -> View | None:
@@ -1459,7 +1495,7 @@ def look(
         source=v.provenance.source,
         license=v.provenance.license.id,
         attribution=v.provenance.license.attribution,
-        gaps=gaps + _failed(lost + problems, where),
+        gaps=gaps + _failed(lost + problems, where, views),
     )
 
 
