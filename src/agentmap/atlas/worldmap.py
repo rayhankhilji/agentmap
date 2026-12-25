@@ -167,10 +167,15 @@ def write(image: Image.Image, report: dict) -> None:
         (end, 144), "of the streets around the average person's home can be walked by an agent", 48, INK, 500
     )
     more = f"{shown} if only the countries shown are counted. " if report["left_out"] else ""
-    text((end, 200), more + "Grey is where people live, blue is where we can walk.", 38, QUIET)
+    text(
+        (end, 200),
+        more + "Blue is drawn wider and stronger than true, or it would hardly be seen.",
+        38,
+        QUIET,
+    )
     x, y = 80, image.height - 640
     for colour, words in (
-        (WALK, "walkable: 360° panoramas along the street; the more, the brighter"),
+        (WALK, "walkable: 360° panoramas along the street"),
         (PHOTO, "ordinary photos only"),
         (PEOPLE, "people live here, no picture we may use"),
     ):
