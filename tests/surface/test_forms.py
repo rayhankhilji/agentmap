@@ -183,3 +183,12 @@ def test_any_script_can_be_printed_whatever_the_system_prefers(tmp_path):
     env = {**os.environ, "PYTHONIOENCODING": "cp1252", "AGENTMAP_WORKSPACE": str(tmp_path)}
     done = subprocess.run([sys.executable, "-c", code], capture_output=True, env=env)
     assert done.returncode == 1 and "قلعة.jpg" in done.stderr.decode()
+
+
+def test_tools_fails_when_an_area_is_missing(monkeypatch, capsys):
+    from agentmap.core import broken
+    from agentmap.surface.cli import _tools
+
+    monkeypatch.setitem(broken, "finds", "ModuleNotFoundError: No module named 'fcntl'")
+    monkeypatch.setattr("agentmap.surface.catalog.tools", dict)
+    assert _tools([]) == 1 and "the finds tools could not be loaded" in capsys.readouterr().err

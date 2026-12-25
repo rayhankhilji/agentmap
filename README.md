@@ -53,8 +53,8 @@ are over 7,000. In the centre of Sharjah there were 33, all dashcam pictures of 
 says so and names the nearest. Mapillary needs a free token of your own (`MAPILLARY_TOKEN`), and that part has not yet
 been tried against the real service.
 
-Building heights were checked against laser surveys in France only. Where nothing measured a building, its height is
-missing or marked as assumed.
+Building heights are measured where a country publishes a laser survey. Elsewhere they are estimates that can be far off.
+Each height says which it is and how large its error may be; where nothing is known, it is missing or marked as assumed.
 
 ## Good to know
 
