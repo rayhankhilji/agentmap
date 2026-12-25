@@ -230,7 +230,11 @@ def _open_locked(part: Path):
     while True:
         with part.open("a+b") as f:
             _lock(f)
-            if part.exists() and os.path.samestat(part.stat(), os.fstat(f.fileno())):
+            try:
+                current = os.path.samestat(part.stat(), os.fstat(f.fileno()))
+            except FileNotFoundError:
+                current = False
+            if current:
                 yield f
                 return
 

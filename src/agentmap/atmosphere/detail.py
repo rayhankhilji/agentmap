@@ -103,8 +103,12 @@ def cut_sky(photo: np.ndarray, sky: np.ndarray, unsure: np.ndarray, band: int):
     inner = cv2.erode(sky.astype(np.uint8), kernel) > 0
     outer = cv2.dilate(sky.astype(np.uint8), kernel) > 0
     closer = (outer & ~inner) | unsure
-    solid = ~outer & ~unsure
     luma = photo @ LUMA
+    # Gaps between poles and leaves are as bright as the sky next to them, whatever the rough mask says.
+    reach = 12 * band
+    beside = cv2.boxFilter(sky.astype(np.float32), -1, (2 * reach + 1, 2 * reach + 1)) > 0.02
+    closer |= beside & ~sky & (luma > 0.7 * np.median(luma[sky] if sky.any() else 1.0))
+    solid = ~outer & ~closer
     backdrop = _spread(photo, inner.astype(np.float32), band * 1.0)
     # What stands in front is judged by its darker parts: near a bright sky, bright pixels are mixtures.
     dark = solid | (closer & (luma < 0.35 * (backdrop @ LUMA)))
