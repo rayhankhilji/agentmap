@@ -28,7 +28,9 @@ def main() -> None:
     layer = Layer(a.atlas / a.layer)
     atlas = Atlas([layer])
     print(f"open: {(time.perf_counter() - began) * 1000:.0f} ms, {layer.manifest['pictures']:,} pictures")
-    print(f"{layer.manifest['bytes'] / layer.manifest['pictures']:.2f} bytes a picture, {len(layer.leaves['rows'])} leaves")
+    print(
+        f"{layer.manifest['bytes'] / layer.manifest['pictures']:.2f} bytes a picture, {len(layer.leaves['rows'])} leaves"
+    )
     r = np.random.default_rng(7)
     leaf = r.choice(len(layer.leaves["rows"]), a.n, p=layer.leaves["rows"] / layer.leaves["rows"].sum())
     places = []

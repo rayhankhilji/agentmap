@@ -227,10 +227,18 @@ def squares_with_pictures(layers: list[Layer]) -> tuple[np.ndarray, np.ndarray, 
 
 
 def measure(
-    atlas: Path, workers: int = 4, near: float = NEAR, along: float = ALONG, part: float = 1.0
+    atlas: Path,
+    workers: int = 4,
+    near: float = NEAR,
+    along: float = ALONG,
+    part: float = 1.0,
+    layers: list[str] | None = None,
 ) -> pa.Table:
-    """Metres per square and tier, for all squares with streets in blocks with pictures. `part` samples blocks."""
-    folders = [str(p.parent) for p in sorted(atlas.glob("*/leaves.parquet")) if p.parent.name != "streets"]
+    """Metres per square and tier, for all squares with streets in blocks with pictures. `part` samples blocks,
+    `layers` names the sources to use."""
+    have = {p.parent.name: str(p.parent) for p in sorted(atlas.glob("*/leaves.parquet"))}
+    have.pop("streets", None)
+    folders = [have[n] for n in layers or have]
     square, count, panoramas = squares_with_pictures([Layer(p) for p in folders])
     blocks = np.unique(np.column_stack([square // COLUMNS // BLOCK, square % COLUMNS // BLOCK]), axis=0)
     if part < 1:
@@ -261,9 +269,10 @@ def main() -> None:
     p.add_argument("--near", type=float, default=NEAR)
     p.add_argument("--along", type=float, default=ALONG)
     p.add_argument("--part", type=float, default=1.0)
+    p.add_argument("--layers", nargs="+", help="only these sources")
     p.add_argument("--out", type=Path)
     a = p.parse_args()
-    t = measure(a.atlas, a.workers, a.near, a.along, a.part)
+    t = measure(a.atlas, a.workers, a.near, a.along, a.part, a.layers)
     pq.write_table(t, a.out or a.atlas / "coverage.parquet", compression="zstd")
     total = {n: float(np.sum(t[n].to_numpy().astype(float))) / 1000 for n in MEASURES}
     print({n: f"{v:,.0f} km" for n, v in total.items()})
