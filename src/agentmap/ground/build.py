@@ -417,6 +417,7 @@ class _Builder:
         for b, shape, claims in zip(out, shapes, extra, strict=True):
             self._measure(b, shape, claims)
         self._sample_neighbours(out, shapes)
+        self._sightings(out)
         self._fill(out, shapes)
         unknown = sum(b.height is None for b in out)
         guessed = sum(b.height is not None and b.height.evidence == Evidence.ASSUMED for b in out)
@@ -424,7 +425,8 @@ class _Builder:
             self.gap(
                 "building heights",
                 f"{unknown + guessed} of {len(out)} buildings have no recorded or measured height: "
-                f"{unknown} are unknown, {guessed} carry an assumed value with a range, from buildings nearby"
+                f"{unknown} are unknown, {guessed} carry an assumed value with a range, from buildings nearby. "
+                "height_from_view reads a height off a street photo"
                 + (
                     ""
                     if self.sampled or self.laser
@@ -731,6 +733,18 @@ class _Builder:
                 b.height, b.conflicts = heights.weigh(b.id, b.height_claims)
             elif b.height is None:
                 b.height = claim
+
+    def _sightings(self, buildings: list[Building]) -> None:
+        """Heights that somebody read off street photos in this workspace, with `height_from_view`."""
+        from .sighting import KIND
+
+        seen: dict[str, list[Quantity]] = {}
+        for q in self.ws.all(KIND, Quantity):
+            seen.setdefault(q.id.split("/height/")[0], []).append(q)
+        for b in buildings:
+            if b.id in seen:
+                b.height_claims += seen[b.id]
+                b.height, b.conflicts = heights.weigh(b.id, b.height_claims)
 
     def _fill(self, buildings: list[Building], shapes) -> None:
         """A few buildings nobody measured, among many that somebody did: what comparable ones are like.
