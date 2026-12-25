@@ -192,3 +192,56 @@ def test_everything_names_its_sources(tmp_path):
         assert "survey" in (tmp_path / target / "CREDITS.txt").read_text()
     with pytest.raises(AgentMapError):
         export(house(), tmp_path, "paper")
+
+
+def test_pictures_copied_into_textures_are_named_with_parts_and_terms(tmp_path):
+    import numpy as np
+
+    from agentmap.core import License, Provenance
+    from agentmap.forge.export import export
+    from agentmap.forge.glb import save_glb
+    from agentmap.forge.load import load_glb
+    from agentmap.forge.ops import box
+    from agentmap.forge.scene import Material, Model, Node
+
+    def source(name, id, alike):
+        lic = License(id=id, attribution=f"by {name}", share_alike=alike)
+        return Provenance(source=name, source_id=name, license=lic)
+
+    root = Node(
+        "house", children=[Node("wall", box((1, 1, 1), "stone")), Node("door", box((1, 1, 1), "wood"))]
+    )
+    pixels = np.full((8, 8, 3), 120, np.uint8)
+    model = Model("house", root).paint(
+        Material("stone", texture=pixels, pictures=("street",)), Material("wood", (0.4, 0.2, 0.1))
+    )
+    model.sources = {
+        "street": source("street", "CC-BY-SA-4.0", True),
+        "laser": source("laser", "etalab-2.0", False),
+    }
+    back = load_glb(save_glb(model, tmp_path / "a.glb"))
+    (copied,) = back.copied_pictures()
+    assert copied["picture"] == "street" and copied["share_alike"] and copied["attribution"] == "by street"
+    assert copied["materials"] == ["stone"] and copied["parts"] == ["wall"]
+    export(model, tmp_path / "out", "gltf")
+    text = (tmp_path / "out" / "CREDITS.txt").read_text()
+    head, every = text.split("All sources")
+    assert "street | CC-BY-SA-4.0, share-alike | by street" in head and "on parts: wall" in head
+    assert "laser | " not in head and "laser" in every
+    model.sources.pop("street")
+    assert any("holds pixels of 'street'" in p for p in model.check())
+
+
+def test_the_example_becomes_a_file_with_one_command(tmp_path, monkeypatch, capsys):
+    from agentmap.forge.examples import louvre_block
+    from agentmap.forge.load import load_glb
+
+    out = tmp_path / "block.glb"
+    monkeypatch.setattr("sys.argv", ["louvre_block", str(out)])
+    louvre_block.main()
+    assert "block.glb" in capsys.readouterr().out
+    model = load_glb(out)
+    assert {c["picture"] for c in model.copied_pictures()} == {
+        i[:4] for i in louvre_block.PANORAMAS + louvre_block.VIEWS
+    }
+    assert not model.check()
