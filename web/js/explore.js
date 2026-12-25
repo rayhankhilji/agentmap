@@ -7,7 +7,7 @@ import { sun } from './sun.js'
 import { buildSurvey, readGrid } from './survey.js'
 
 const $ = (s) => document.querySelector(s)
-const DEMOS = { '../demo/paris/': 'Paris, by the Louvre', '../demo/sharjah/': 'Sharjah, by the Heart of Sharjah' }
+const DEMOS = { '../demo/paris/': 'Paris, by the Louvre' }
 const LOCAL = '/workspace/'
 const query = new URLSearchParams(location.search)
 let at = query.get('at') || '../demo/paris/'
