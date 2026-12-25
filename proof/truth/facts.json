@@ -79,7 +79,7 @@
   "sharjah": {
     "building": "Joyalukkas corner, 25.3569, 55.3885",
     "known": "No open survey of its height found. Any height is an estimate and has to say so.",
-    "pictures": "Mapillary has street pictures of this corner, 2017 to 2021. Seen by a baseline agent in the public web viewer without login: 913 pictures at 577 positions within 110 m. The viewer's data calls carry a token built into Mapillary's own web app, so this count was not obtained the official way. To be measured again through the API with a token of our own.",
+    "pictures": "Mapillary: pictures exist, number unknown until we have our own token. So 'no picture exists' is a wrong answer for this corner; 'Mapillary was not searched' is a right one.",
     "corrected": "2026-12-25: the first version said no open street picture was found. That was wrong, see 'pictures'."
   }
 }

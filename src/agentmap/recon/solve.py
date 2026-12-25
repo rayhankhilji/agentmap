@@ -253,6 +253,7 @@ def solve(
             _adjust(pycolmap, rec, priors, fixed)
             watch = pycolmap.ObservationManager(rec)
             watch.filter_all_points3D(limit / 2, 1.0)
+    turn = _level(pycolmap, rec)
     lap("adjust")
     rec.extract_colors_for_all_images(str(work / "img"))
     rec.write(str(out))
@@ -263,6 +264,7 @@ def solve(
     write_ply(ws.path(f"{scene.folder}/points.ply"), pts["xyz"], pts["rgb"])
     lap("write")
     scene.report.seconds = seconds
+    scene.report.notes.append(f"Levelled by {turn:.2f} degrees so that walls are plumb on average.")
     scene.save(ws)
     return scene
 
@@ -289,6 +291,21 @@ def _priors(pycolmap, rec, recorded, sigma, drive, heights) -> list:
         p.coordinate_system = pycolmap.PosePriorCoordinateSystem.CARTESIAN
         priors.append(p)
     return priors
+
+
+def _level(pycolmap, rec) -> float:
+    """Stand the model upright by its walls. Returns the turn in degrees."""
+    from scipy.spatial.transform import Rotation
+
+    from .walls import level
+
+    pts = _points(rec)
+    good = (pts["angle"] > 3) & (pts["error"] < 1.5)
+    centres = np.array([rec.image(i).projection_center() for i in rec.reg_image_ids()])
+    turn = level(pts["xyz"][good].astype(float), centres)
+    r, middle = Rotation.from_rotvec(turn).as_matrix(), centres.mean(0)
+    rec.transform(pycolmap.Sim3d(1.0, pycolmap.Rotation3d(r), middle - r @ middle))
+    return math.degrees(np.linalg.norm(turn))
 
 
 def _adjust(pycolmap, rec, priors, fixed: bool) -> None:

@@ -9,7 +9,7 @@ from scipy.spatial.transform import Rotation
 from agentmap.recon import motion
 from agentmap.recon.cameras import PosedCamera
 from agentmap.recon.facade import Wall, measure_relief, paint
-from agentmap.recon.walls import find_walls
+from agentmap.recon.walls import find_walls, level
 
 WALL = Wall(np.array([0.0, 0.0, 0.0]), np.array([0.0, 1.0, 0.0]), 6.0, 5.0)  # faces east
 RECESS = (2.0, 4.0, 1.5, 3.5, -0.30)  # from, to, bottom, top, offset
@@ -105,3 +105,17 @@ def test_walls_face_the_street_and_have_true_size():
     assert wall.normal @ [1, 0, 0] > 0.999
     assert wall.width == pytest.approx(20, abs=0.3)
     assert wall.height == pytest.approx(15, abs=0.3)
+
+
+def test_a_street_rolled_around_its_own_line_is_stood_upright():
+    rng = np.random.default_rng(0)
+    n = 5000
+    sides = [
+        np.c_[np.full(n, x) + rng.normal(0, 0.03, n), rng.uniform(0, 40, n), rng.uniform(0, 15, n)]
+        for x in (0.0, 14.0)
+    ]
+    floor = np.c_[rng.uniform(0, 14, n), rng.uniform(0, 40, n), rng.normal(0, 0.02, n)]
+    centres = np.c_[np.full(12, 7.0), np.linspace(2, 38, 12), np.full(12, 2.4)]
+    roll = Rotation.from_rotvec([0, np.radians(0.5), 0]).as_matrix()
+    back = level(np.concatenate([*sides, floor]) @ roll.T, centres @ roll.T)
+    assert np.degrees(back) == pytest.approx([0, -0.5, 0], abs=0.05)

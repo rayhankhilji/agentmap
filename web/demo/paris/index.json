@@ -7,6 +7,14 @@
  },
  "files": [
   {
+   "path": "files/ground/g_48.86000_2.34100_320/scene.json",
+   "size": 1732672
+  },
+  {
+   "path": "files/ground/g_48.86000_2.34100_320/terrain.npy",
+   "size": 48528
+  },
+  {
    "path": "files/site/place/ground-s.webp",
    "size": 71508
   },
@@ -24,7 +32,7 @@
   },
   {
    "path": "files/site/place/place.json",
-   "size": 20335
+   "size": 20340
   },
   {
    "path": "files/site/place/points.bin",

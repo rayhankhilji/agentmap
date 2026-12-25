@@ -256,7 +256,7 @@ ws.put(
 
 used = info["sel"]
 meta = dict(
-    origin=[*CENTRE], height="IGN69", range=[128, 128], ground=info["ground"], walls=walls, lines=lines,
+    origin=[*CENTRE, GEOID], height="IGN69", range=[128, 128], ground=info["ground"], walls=walls, lines=lines,
     share_seen=dict(walls=round(seen_area / wall_area, 3), ground=round(float((g_who != UNSEEN).mean()), 3)),
     views=[dict(id=f"panoramax:{v['id']}", p=[round(v["x"], 2), round(v["y"], 2), round(v["z"], 2)], h=v["h"]) for v in used],
 )  # fmt: skip

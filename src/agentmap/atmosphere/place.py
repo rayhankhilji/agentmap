@@ -111,7 +111,7 @@ def understand(
     thick = np.array([DEPTH_OF[Kind(i)] for i in range(len(Kind))], np.float32)[k]
 
     far = tuple(cv2.resize(a, (1024, 512), interpolation=cv2.INTER_NEAREST) for a in (d, thick))
-    gw, gh = 768, 384
+    gw, gh = 512, 256
     small = shrink(photo, 4 * gw, 4 * gh)
     turn = rays(NORTH, gw * 2, gh * 2)
     px, py = project(camera, small.shape[1], small.shape[0], turn)
@@ -129,7 +129,7 @@ def understand(
     exposure = 0.5
     for _ in range(4):
         glow = np.where(seen[..., None], flat / exposure, 0).astype(np.float32)
-        light, _ = gather(points, normal, sky, glow, *far, 64, 0)
+        light, _ = gather(points, normal, sky, glow, *far, 48, 0)
         light = _smooth(light, near, normal)
         ratios = []
         for known, value in REFLECTS.items():
