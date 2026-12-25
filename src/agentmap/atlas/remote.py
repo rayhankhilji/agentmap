@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import io
-import re
 import time
 
 import httpcore
@@ -21,13 +20,12 @@ class Refused(AgentMapError):
 
 
 def worth_repeating(error: AgentMapError) -> bool:
-    """Only a connection that broke, or a server that is down for a moment (502 to 504). Everything else is final,
-    above all a 429: a service that asks us to stop is not asked again in this round. What is not recognised here
-    counts as final too, so a new wording in core makes us quieter and never louder."""
-    if isinstance(error, web._BrokenBody) or re.search(r" answered 50[234]\b", str(error)):
-        return True
+    """Only a connection that broke, or a server that is down for a moment (502 to 504) and names no time to come
+    back. Everything else is final, above all a 429: who asks us to stop is not asked again in this round."""
+    if isinstance(error, web.HttpError) and error.status in (502, 503, 504):
+        return error.again_at is None
     broken = (httpcore.NetworkError, httpcore.ConnectTimeout, httpcore.RemoteProtocolError)
-    return isinstance(error.__cause__, broken)
+    return isinstance(error, web._BrokenBody) or isinstance(error.__cause__, broken)
 
 
 class RemoteFile(io.RawIOBase):

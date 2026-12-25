@@ -121,7 +121,8 @@ def block(
     problems: list[str] = []
     wanted = [c for c in covering(at) if source in (None, c.id)]
     if not wanted:
-        raise AgentMapError("no open 3D city here" + (f" by the name of {source}" if source else ""))
+        named = f" by the name of {source}" if source else ""
+        raise AgentMapError(f"no open 3D city here{named}; the nearest: {', '.join(_nearest(at))}")
     for city in wanted:
         try:
             got = _block(city, _Place(at, half_m, detail_m, even_m or half_m, need), most)
@@ -131,6 +132,22 @@ def block(
         got.problems[:0] = problems
         return got
     raise AgentMapError("; ".join(problems))
+
+
+def _nearest(at: LatLon, count: int = 4) -> list[str]:
+    """The closest places known to have a model, as 'name (lat,lon), distance'."""
+    found = {}
+    for c in catalog():
+        if c.block_access and c.format in _TREES:
+            for lat, lon in c.tests:
+                x, y = (
+                    np.radians(lon - at.lon) * np.cos(np.radians((lat + at.lat) / 2)),
+                    np.radians(lat - at.lat),
+                )
+                far = float(np.hypot((x + np.pi) % (2 * np.pi) - np.pi if abs(x) > np.pi else x, y)) * 6371
+                if far < found.get(c.id, (1e9,))[0]:
+                    found[c.id] = (far, f"{c.id} ({lat:g},{lon:g}), {far:.0f} km")
+    return [text for _, text in sorted(found.values())[:count]]
 
 
 # ---- the tree ---------------------------------------------------------------------------------------------------
