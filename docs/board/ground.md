@@ -16,10 +16,12 @@ here.at(point); here.nearest_street(point)                      # -> Outline | N
 `Facade` gives the wall's ends, the direction it faces, distance and viewing angle: enough to rectify it.
 It works on the ground plan: trees and vehicles are unknown, the ground is taken as level. `radius_m` up to 1000.
 
+**Agent tool:** `map_around(place, radius_m)`: nearest streets with centreline, nearest buildings, all as GeoJSON; 2 to 5 s.
+
 ## Full: the measured scene
 ```python
 from agentmap.ground import survey, load, raster
-scene = survey(LatLon(lat=48.860, lon=2.341), size_m=500)       # Scene; 5 to 30 s fresh, up to 2000 m
+scene = survey(LatLon(lat=48.860, lon=2.341), size_m=500)       # Scene; 15 s with an empty cache, up to 2000 m
 ```
 Needs `agentmap[ground]`. `model.py` defines the types; its docstrings define every field.
 - **Coordinates:** `scene.frame`, metres, x east, y north, z up, z = 0 at the terrain under the centre.
@@ -32,21 +34,24 @@ Needs `agentmap[ground]`. `model.py` defines the types; its docstrings define ev
 - **Agent tools:** `survey_place(place, size_m)`, `measure_place`. **Share-alike:** `scene.licenses`, `scene.share_alike`.
 
 ## Measured height error
-Every source against laser (IGN LiDAR HD) on 14 French sites of 1 km², buildings from 40 m². Differences in metres.
-Repeat with `python -m agentmap.ground.validate collect DIR` and `score DIR`.
+What a scene says without a laser survey, against surveyed heights (airborne laser; in Japan the national 3D model) of
+20,285 buildings from 40 m2 on 26 sites of 1 km2: 14 in France, 6 in the US, 3 in Japan, 3 in New Zealand. Every number is for
+buildings the constants never saw. Repeat with `python -m agentmap.ground.validate collect DIR` and `score DIR`.
 
-| what a scene without laser says | buildings | bias | mean error | within 1 sigma | within 2 sigma |
-|---|---|---|---|---|---|
-| all sources, with the national database | 13,742 | -0.3 | 1.9 | 71 % | 93 % |
-| worldwide sources only (map tags, floors) | 5,434 | -1.1 | 2.6 | 71 % | 91 % |
-| ... of these, 6 to 12 m tall | 1,434 | -0.1 | 1.4 | 87 % | 98 % |
-| ... of these, over 30 m tall | 222 | -5.0 | 8.5 | 44 % | 70 % |
+| what was left out of the fit | sources | buildings | bias | mean error | within 1 sigma | within 2 sigma |
+|---|---|---|---|---|---|---|
+| the site | worldwide maps: tags, floors | 9,445 | -0.6 | 3.6 | 77 % | 93 % |
+| the whole country | worldwide maps | 9,445 | -0.3 | 3.7 | 80 % | 94 % |
+| ... said 30 to 60 m | | 797 | +0.8 | 7.2 | 62 % | 88 % |
+| ... said over 60 m | | 257 | -1.5 | 10.2 | 74 % | 92 % |
+| the site | with national records | 19,133 | 0.0 | 2.5 | 73 % | 92 % |
 
-Floors to height: 3.7 m + 2.95 m per floor (mean error 2.6 m on sites left out of the fit; guessing the site's median
-gives 3.7 m). Heights by Microsoft in Overture read about 30 % low here and are corrected.
-**Weak:** the constants of the error model were set on these same 14 sites, all French. Errors are too small for towers
-and in Strasbourg and Alsace (steep roofs, 35 to 46 % within 1 sigma). Outside France they are untested. The laser
-height itself is not checked against an independent survey; differences include outline errors and later construction.
+Floors to height depends on use, not on country: homes 3.5 m + 3.07 m per floor, offices, shops and schools 3.2 + 3.97,
+use unknown 2.7 + 3.37 with a wider error. One rule for all, as before, read towers 20 m low.
+**Weak:** 30 to 60 m is still a little overconfident; single cities stay off (Strasbourg and an Alsatian village 44 % within 1 sigma
+for steep roofs, Minneapolis 55 %, Denver 56 %). No site in Africa, South America, or poor or informal districts. Some differences are
+buildings that changed between map and survey. US records named `usgs-lidar` come from the same surveys as the truth
+and flatter the last row.
 
 ## Where nobody surveyed: heights from orbit
 `sample_heights(place)` reads the photons of NASA's ICESat-2 laser (CC0, no account) over 10 x 10 km anywhere on Earth.
@@ -62,8 +67,9 @@ Left-out test in Sharjah, using only samples over 200 m away (`python -m agentma
 | the centre, towers and shops mixed | 47 | 10.1 m | 13.6 m | 96 % | 70 % |
 
 So the range is honest but wide (often 3 to 50 m): it does not tell a tower from a shop. Use the range, not the middle
-value, and mark such a building when you draw it. The laser itself reads podiums where it misses the tower. To do
-better: floors seen from the street, or shadows from above. The Sharjah scene: 178 buildings, 38 with a record.
+value, and mark such a building when you draw it. Against airborne laser (Paris, 55
+crossings) the satellite height is within 3 m for 73 %, median -0.4 m; most of the rest crossed only a low wing and read
+5 to 22 m low. To do better: floors seen from the street, or shadows from above. The Sharjah scene: 178 buildings, 38 with a record.
 
 ## Wanted from others
 - forge: a GLB of the block-out from `scene.json`; agents ask for one file they can open.
