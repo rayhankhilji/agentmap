@@ -47,7 +47,7 @@ Local frame everywhere: `core.Frame`, metres, x east, y north, z up. On a wall: 
 | `elements` | windows, doors, surrounds, pediments, guards, awnings, `drape` (photo on real relief) |
 | `align` | `level` (tilt from vertical edges), `resect` (pose from known points) |
 | `compare` | `compare(model, shot, look_at=, wall=)` -> shift per part in cm, matched/contradicted/faint/hidden, `sheet()`; `fit_camera(model, shot)` |
-| `load` | `load_glb(path)` -> `Model`, from any program (no Draco or meshopt compression) |
+| `load` | `load_glb(path)` -> `Model`, from any program (no Draco or meshopt); `from_meshes(name, meshes, frame, source)` for published triangles with pictures |
 | `scene` | `Model`, `Node`, `Material`, `Fact` (evidence, sources, error) |
 | `glb` | `save_glb(model, path)` |
 | `roof` | `roof(footprint, kind, holes=, eaves=, ridge=)`: 12 kinds, closed bodies; dormers, chimneys, wind towers |

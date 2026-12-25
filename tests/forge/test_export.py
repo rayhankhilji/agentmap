@@ -109,6 +109,25 @@ def house():
     )
 
 
+@pytest.fixture(autouse=True, scope="module")
+def simplified_once():
+    """All targets simplify the same house in the same way, so do that once; every target still writes it."""
+    from agentmap.forge import export as module
+
+    real, done = module.reduce, {}
+
+    def reduce(model, error, *rest):
+        if model.name != "Test house":
+            return real(model, error, *rest)
+        if error not in done:
+            done[error] = real(model, error, *rest)
+        return done[error]
+
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(module, "reduce", reduce)
+        yield
+
+
 def corners(path):
     from agentmap.forge.load import load_glb
 
@@ -245,3 +264,45 @@ def test_the_example_becomes_a_file_with_one_command(tmp_path, monkeypatch, caps
         i[:4] for i in louvre_block.PANORAMAS + louvre_block.VIEWS
     }
     assert not model.check()
+
+
+def test_published_meshes_with_many_pictures_become_one_file(tmp_path):
+    from types import SimpleNamespace
+
+    from agentmap.forge.glb import save_glb
+    from agentmap.forge.load import from_meshes, load_glb
+
+    rng = np.random.default_rng(0)
+    square, faces = (
+        np.array([[0, 0, 0], [4, 0, 0], [4, 0, 3], [0, 0, 3]], float),
+        np.array([[0, 1, 2], [0, 2, 3]]),
+    )
+    uv = np.array([[0, 1], [1, 1], [1, 0], [0, 0]], float)  # v down from the top of the picture
+    meshes = [
+        SimpleNamespace(
+            xyz=square + (5 * i, 0, 0), faces=faces, uv=uv, image=rng.integers(0, 255, (16, 32, 3), np.uint8)
+        )
+        for i in range(60)
+    ]
+    top = np.zeros((64, 64, 3), np.uint8)
+    top[:32] = 255  # the upper half of the picture is white
+    meshes[0].image = top
+    meshes += [
+        SimpleNamespace(xyz=square + (0, 5 + i, 0), faces=faces, color=(200, 10, 10)) for i in range(2)
+    ]
+    lic = License(id="CC-BY-SA-4.0", attribution="City", share_alike=True)
+    model = from_meshes(
+        "city", meshes, Frame(origin=LatLon(lat=1, lon=2)), Provenance(source="city", license=lic)
+    )
+    back = load_glb(save_glb(model, tmp_path / "city.glb"))
+    assert np.allclose(back.flat().bounds, model.flat().bounds, atol=1e-4)
+    assert len(back.materials) == 61
+    (copied,) = back.copied_pictures()
+    assert copied["share_alike"] and len(copied["materials"]) == 60
+
+    pytest.importorskip("embreex")
+    from agentmap.forge.camera import Pose
+    from agentmap.forge.render import Scene
+
+    seen = Scene(back).render(Pose((2, -4, 1.5), 0, 0, 0, 80, 60, hfov=50), sky_rays=4).color
+    assert seen[10:25, 30:50].mean() > 120 > 60 > seen[36:50, 30:50].mean()
