@@ -7,8 +7,7 @@ OpenStreetView-5M and Chania. Kentucky's state photolog is large, but its licenc
 going around a licence, login or limit. No filming in the United Arab Emirates by or for the project until a
 lawyer or the competent authority has answered.
 
-**In progress:** road agencies in the United States, Asia, Western Europe. **Done, first pass:** Africa, the Gulf, road
-agencies elsewhere.
+**In progress:** Western Europe. **Done, first pass:** Asia, Africa, the Gulf, road agencies in the United States and elsewhere.
 
 **Watch out**
 - atlas: do not use GLIC-SLI (Zenodo, labelled CC0). Its pictures carry a Google tag.
