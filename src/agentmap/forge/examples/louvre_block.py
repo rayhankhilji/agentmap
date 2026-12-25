@@ -41,21 +41,47 @@ from agentmap.forge.scene import Fact, Material, Model, Node, at
 from agentmap.forge.shape import mitres, moulding, opening
 
 NW, NE, SE, S, SW = (-2.109, 83.581), (26.15, 69.69), (26.38, 35.52), (16.16, 32.32), (-15.871, 43.294)
+STORE = "https://panoramax-storage-public-fast.s3.gra.perf.cloud.ovh.net/main-pictures"
+LUMINANCE = np.array([0.2126, 0.7152, 0.0722])
+STONE_SIZE = (6.4, 3.545)
 COURT = [(1.25, 50.44), (18.18, 44.56), (20.8, 52.09), (22.89, 58.07), (6.52, 66.06), (4.27, 59.35)]
-STONE = (0.76, 0.69, 0.60)
+STONE = (0.82, 0.74, 0.68)
 BASE, GROUND, TOP = 0.3, 0.7, 19.5
 PANEL = 0.36
 
 ETALAB = License(id="etalab-2.0", url="https://www.etalab.gouv.fr/licence-ouverte-open-licence/",
                  attribution="Ville de Paris / Immergis; IGN", commercial=True, derivatives=True)  # fmt: skip
+PANORAMAS = (
+    "14b6c42e-0bb8-4eda-9b65-abeb5bb9395d",
+    "ca74b4d7-5689-4182-98f4-b3e4a53fc024",
+    "b756d677-4386-464f-8130-f17ca3cf53ac",
+    "7e3da65a-6bbe-4064-a9a6-a8e1c12f59c2",
+)
+PHOTOS = tuple(id[:4] for id in PANORAMAS)
+VIEWS = (
+    "19a5d5bc-1c43-4cd8-ab81-af634a8f4bdd",
+    "f2235847-3067-488f-b811-f3970a90e101",
+    "d9d42083-6687-4fb1-9f08-dbf89dd5d337",
+    "eeaee8e8-6ef3-4295-a6b5-09d68243ca3d",
+)
+# Red and blue over green (linear) of the wall in those views, with the granite road in the same picture taken as
+# (1.03, 0.95). The panoramas show the wall in blue shade and read 1.04 to 1.12 and 0.78 to 0.86 without a reference.
+TINTS = ((1.22, 0.84), (1.28, 0.81), (1.18, 0.87), (1.31, 0.80))
+TINT = tuple(float(x) for x in np.median(TINTS, 0))
 SOURCES = {
-    "panorama": Provenance(
-        source="panoramax", source_id="ca74b4d7", url="https://panoramax.ign.fr", license=ETALAB
-    ),
+    **{
+        id[:4]: Provenance(
+            source="panoramax",
+            source_id=id,
+            license=ETALAB,
+            url=f"https://api.panoramax.xyz/#focus=pic&pic={id}",
+        )
+        for id in PANORAMAS + VIEWS
+    },
     "cadastre": Provenance(source="ign-parcellaire-express", url="https://data.geopf.fr", license=ETALAB),
     "laser": Provenance(source="ign-lidar-hd", url="https://data.geopf.fr", license=ETALAB),
 }
-MEASURED = Fact(Evidence.MEASURED, ("panorama", "cadastre"), "read from rectified panoramas", 0.03)
+MEASURED = Fact(Evidence.MEASURED, (*PHOTOS, "cadastre"), "read from rectified panoramas", 0.03)
 ASSUMED = Fact(Evidence.ASSUMED, (), "not visible from the street")
 
 SLAB = moulding(
@@ -259,6 +285,56 @@ def shots(folder) -> dict[str, Shot]:
     return out
 
 
+def stone() -> Material:
+    """The limestone of the west front, made from the four panoramas by `measure_stone`."""
+    fact = Fact(
+        Evidence.DERIVED,
+        PHOTOS,
+        "photos evened out; tint from four street views against the grey of the road, red over green 1.18 to 1.31; "
+        "brightness assumed from what is usual for limestone",
+    )
+    file = Path(__file__).with_name("louvre_stone.jpg")
+    return Material(
+        "stone",
+        STONE,
+        0.88,
+        texture=file,
+        size=STONE_SIZE,
+        fact=fact,
+        pictures=PHOTOS + tuple(id[:4] for id in VIEWS),
+    )
+
+
+def measure_stone(photos: dict[str, Shot]) -> Material:
+    """Read the stone between the second floor windows: what all views agree on, light removed, made to repeat."""
+    from agentmap.forge.material import clean_patch, from_patch
+
+    west = Plane.between(NW, SW)
+    order = [photos[k] for k in ("ca74", "14b6", "b756", "7e3d") if k in photos]
+    seen = [rectify(s, west, (12.6, 27.8), (11.95, 16.35), 110) for s in order]
+    patch = clean_patch(seen, 110, like=(6.1, 1.7, 7.6, 3.6), sources=tuple(s.id for s in order))
+    made = from_patch(patch, name="stone", kind="limestone", size=(6.4, 3.5), texel=160)
+    light = np.array(linear(np.arange(256) / 255))[made.texture]
+    mean = light.mean((0, 1))
+    want = np.array([TINT[0], 1, TINT[1]])
+    want *= (mean @ LUMINANCE) / (want @ LUMINANCE)
+    image = (srgb(light * want / mean) * 255 + 0.5).astype(np.uint8)
+    return replace(made, texture=image, color=tuple(float(x) for x in srgb(want)))
+
+
+def fetch(folder) -> Path:
+    """Download the four panoramas (about 6 MB each, once) for the shop windows and signs."""
+    from agentmap.core.http import download
+
+    folder = Path(folder)
+    for id in PANORAMAS:
+        path = folder / f"{id}.jpg"
+        if not path.exists():
+            folder.mkdir(parents=True, exist_ok=True)
+            download(f"{STORE}/{id[:2]}/{id[2:4]}/{id[4:6]}/{id[6:8]}/{id[9:]}.jpg", path)
+    return folder
+
+
 def exposure(shot: Shot, plane: Plane) -> np.ndarray:
     """Gain that brings this wall's limestone in the photo to the reflectance assumed for it (`STONE`)."""
     wall = rectify(shot, plane, (18.7, 20.3), (13.6, 15.6), 30)
@@ -362,7 +438,7 @@ def build(photos: dict[str, Shot] | None = None) -> Model:
         )
     )
 
-    laser = Fact(Evidence.MEASURED, ("laser", "panorama"), "heights from the laser surface model", 0.25)
+    laser = Fact(Evidence.MEASURED, ("laser", *PHOTOS), "heights from the laser surface model", 0.25)
     t = np.linspace(0, 1, 9)
     curve = np.column_stack(
         [-0.2 - 1.5 * (1 - np.cos(t * np.pi / 2)) ** 0.9, 19.9 + 3.35 * np.sin(t * np.pi / 2)]
@@ -386,7 +462,7 @@ def build(photos: dict[str, Shot] | None = None) -> Model:
         for u in np.arange(0.9, plane.length - 0.8, 0.62):
             if np.abs(centres - u).min() > 0.86:
                 root.add(Node("seam", rib, m @ at(u), kind="roof", up="y", collide=False))
-    guess = Fact(Evidence.DERIVED, ("panorama", "laser"), "position from sight lines, length estimated", 0.5)
+    guess = Fact(Evidence.DERIVED, (*PHOTOS, "laser"), "position from sight lines, length estimated", 0.5)
     for plane, us in ((west, (9.95, 19.15, 23.3, 34.15)), (south, (8.6, 18.9, 23.2, 32.0)),
                       (north, (2.4, 9.3, 14.3, 19.0, 23.2))):  # fmt: skip
         for u in us:
@@ -403,13 +479,13 @@ def build(photos: dict[str, Shot] | None = None) -> Model:
         skins.append(look)
     model.paint(*skins)
     return model.paint(
-        Material("stone", STONE, 0.85), Material("render", (0.72, 0.68, 0.62), 0.9),
+        stone(), Material("render", (0.78, 0.71, 0.64), 0.9),
         Material("frame", (0.88, 0.87, 0.84), 0.5), Material("shutter", (0.80, 0.78, 0.72), 0.6),
-        Material("glass", (0.16, 0.19, 0.2), 0.05), Material("iron", (0.10, 0.13, 0.12), 0.5),
-        Material("wood", (0.36, 0.21, 0.15), 0.45), Material("shopfront", (0.25, 0.25, 0.25), 0.5),
+        Material("glass", (0.26, 0.3, 0.29), 0.05), Material("iron", (0.10, 0.13, 0.12), 0.5),
+        Material("wood", (0.38, 0.25, 0.2), 0.45), Material("shopfront", (0.25, 0.25, 0.25), 0.5),
         Material("shopfront_red", (0.36, 0.22, 0.2), 0.5), Material("shopfront_white", (0.7, 0.7, 0.68), 0.5),
         Material("awning", (0.80, 0.50, 0.32), 0.85), Material("awning_red", (0.68, 0.16, 0.2), 0.85),
-        Material("zinc", (0.68, 0.69, 0.69), 0.45, 0.2), Material("zinc_dark", (0.4, 0.41, 0.41), 0.5, 0.2),
+        Material("zinc", (0.68, 0.69, 0.69), 0.45, 0.2), Material("zinc_dark", (0.54, 0.55, 0.55), 0.5, 0.2),
         Material("clay", (0.66, 0.4, 0.3), 0.8),
     )  # fmt: skip
 
@@ -434,3 +510,23 @@ def _strip(points, half: float = 0.02, lift: float = 0.045):
             f += [(a, b, b + 4), (a, b + 4, a + 4)]
     v, f = np.array(v), np.array(f)
     return v, f[:, ::-1]
+
+
+def main() -> None:
+    import argparse
+
+    from agentmap.forge.glb import save_glb
+
+    a = argparse.ArgumentParser(description="Write this block as a .glb file.")
+    a.add_argument("out", nargs="?", default="louvre_block.glb")
+    a.add_argument(
+        "--photos", metavar="FOLDER", help="put real photos in the shop windows; downloads them to here"
+    )
+    args = a.parse_args()
+    model = build(shots(fetch(args.photos)) if args.photos else None)
+    path = save_glb(model, args.out)
+    print(f"{path}  {path.stat().st_size / 1e6:.1f} MB")
+
+
+if __name__ == "__main__":
+    main()
