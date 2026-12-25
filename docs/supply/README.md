@@ -28,7 +28,7 @@ service behind the viewer is undocumented: a few small requests only, one at a t
 | source | size | step |
 |---|---|---|
 | Mapillary | "More than 3,000,000,000" pictures (stated) | free token; terms ask that an app not "substantially replicate" Mapillary, and forbid extraction methods it has not approved |
-| Hong Kong Streetscape 360 | 3,370,477 positions (tested) | free key; terms carry an indemnity clause |
+| Hong Kong Streetscape 360 | 3,370,477 positions (tested) | free key; terms allow copying and distributing, also commercially, but do not mention derived works, and carry an uncapped indemnity |
 | Vienna, whole city, 2020 | every 3 m (stated) | order by area with e-mail confirmation; CC BY 4.0 |
 | Geograph, Britain and Ireland | 8.4 M photos | free key; CC BY-SA 2.0; mostly 640 px single views |
 
@@ -81,6 +81,8 @@ datasets and AI models) must be published back under LO 2.0, CC-BY 4.0 or ODbL 1
   "Street View Download 360" in their metadata.
 - "Street View Dataset for Mapping Road Surface Types in Africa" (Figshare 27719577) is labelled CC BY 4.0; the
   pictures are Mapillary's, whose licence is CC BY-SA.
+- "Urban visual perception varies by weather conditions" (Zenodo 17655373, ten cities) is labelled CC BY 4.0; its own
+  description says the pictures are Google Street View.
 
 ## Road agencies outside the United States
 A first pass found none that offers its road survey pictures in bulk under an open licence, apart from Norway. Pictures
@@ -88,7 +90,8 @@ are reported to exist in Flanders, Brazil, Finland, India, France, England, Brit
 and Sweden; we found no licence for them. Usually one search per country, and no picture was opened.
 
 ## Not searched, or barely
-Western Europe, Asia and road agencies in the United States are in progress. Africa and the Gulf had one pass, which
+Western Europe and road agencies in the United States are in progress. Asia had one pass: Hong Kong is the only large
+archive found; small Korean sets exist (Jeju, 4,748 panoramas at 107 visitor sites). Africa and the Gulf had one pass, which
 found no new open archive for the Gulf. Light or failed searches: Canada,
 Australia, New Zealand, Brazil, Poland, Czechia, Hungary, most of the Balkans, the Caucasus, Central Asia. No entry here
 means "not found yet", never "does not exist".
