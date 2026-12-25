@@ -111,9 +111,7 @@ def _by_language(*packed: str) -> dict[str, list[str]]:
 def _from_query_service(http: Http, lat: float, lon: float, radius_m: float) -> list[Place]:
     here = LatLon(lat=lat, lon=lon)
     query = _QUERY % {"lat": lat, "lon": lon, "km": radius_m / 1000}
-    answer = http.json(
-        WIKIDATA, {"query": query}, headers={"Accept": "application/sparql-results+json"}, timeout=60
-    )
+    answer = http.json(WIKIDATA, {"query": query}, headers={"Accept": "application/sparql-results+json"})
     places: dict[str, Place] = {}
     for row in answer["results"]["bindings"]:
         v = {k: cell["value"] for k, cell in row.items()}
@@ -167,7 +165,7 @@ def _claims(entity: dict, prop: str) -> list:
     return [c["mainsnak"]["datavalue"]["value"] for c in claims if "datavalue" in c["mainsnak"]]
 
 
-def _from_entity_api(http: Http, lat: float, lon: float, radius_m: float, limit: int = 150) -> list[Place]:
+def _from_entity_api(http: Http, lat: float, lon: float, radius_m: float, limit: int = 100) -> list[Place]:
     """The nearest `limit` items. Several requests where the query service needs one, but another door."""
     here = LatLon(lat=lat, lon=lon)
     ask = {"action": "query", "list": "geosearch", "format": "json", "gscoord": f"{lat}|{lon}"}
@@ -182,7 +180,7 @@ def _from_entity_api(http: Http, lat: float, lon: float, radius_m: float, limit:
     wanted = list(
         dict.fromkeys([*countries, *(i for ids in (*kinds.values(), *areas.values()) for i in ids)])
     )
-    known = _entities(http, wanted, "labels|claims") if wanted else {}
+    known = _entities(http, wanted[:50], "labels|claims") if wanted else {}
     spoken = sorted({v["id"] for c in countries if c in known for v in _claims(known[c], "P37")})
     languages = _entities(http, spoken, "claims") if spoken else {}
     codes = {"en", "mul"} | {c for e in languages.values() for c in _claims(e, "P424")}
@@ -231,6 +229,11 @@ def from_wikidata(http: Http, lat: float, lon: float, radius_m: float) -> list[P
         return _from_query_service(http.hurried(20), lat, lon, radius_m)
     except AgentMapError:
         return _from_entity_api(http, lat, lon, radius_m)
+
+
+def from_wikidata_query(http: Http, lat: float, lon: float, radius_m: float) -> list[Place]:
+    """One request or none: the way around costs several of the few that Wikimedia grants a minute."""
+    return _from_query_service(http.hurried(10), lat, lon, radius_m)
 
 
 def from_openstreetmap(http: Http, lat: float, lon: float, radius_m: float) -> list[Place]:
@@ -294,6 +297,30 @@ def from_openstreetmap(http: Http, lat: float, lon: float, radius_m: float) -> l
     return places
 
 
+def from_geonames(http: Http, lat: float, lon: float, radius_m: float) -> list[Place]:
+    """Fewer landmarks than the others and no categories, but no request once the country's file is here."""
+    from . import gazetteer
+
+    here = LatLon(lat=lat, lon=lon)
+    city, seen = gazetteer.near(here, radius_m)
+    return [
+        Place(
+            id=f"geonames:{e.id}",
+            name=e.name,
+            names={"": list(e.names)},
+            position=e.at,
+            distance_m=round(distance(here, e.at), 1),
+            kinds=[gazetteer.KINDS[e.kind]],
+            within=[city.name],
+            provenance=[e.provenance()],
+        )
+        for e in seen
+    ]
+
+
+ALL = (from_wikidata, from_openstreetmap, from_geonames)
+FEW_REQUESTS = (from_wikidata_query, from_geonames)
+
 _OSM_FACTS = {"height": "height", "floors": "building:levels", "start": "start_date"}
 
 
@@ -328,7 +355,11 @@ def merge(places: list[Place]) -> list[Place]:
 
 
 def landmarks(
-    lat: float, lon: float, radius_m: float = 1000, http: Http | None = None
+    lat: float,
+    lon: float,
+    radius_m: float = 1000,
+    http: Http | None = None,
+    sources: tuple = (from_wikidata, from_openstreetmap, from_geonames),
 ) -> tuple[list[Place], list[str]]:
     """Notable places, best known first, and one line for each source that could not be asked."""
     if http is None:
@@ -343,7 +374,7 @@ def landmarks(
             return [], f"{source.__name__.removeprefix('from_')}: {e}"
 
     with ThreadPoolExecutor() as pool:
-        answers = list(pool.map(ask, (from_wikidata, from_openstreetmap)))
+        answers = list(pool.map(ask, sources))
     silent = [failure for _, failure in answers if failure]
     if len(silent) == len(answers):
         raise AgentMapError("no source of places answered; " + "; ".join(silent))

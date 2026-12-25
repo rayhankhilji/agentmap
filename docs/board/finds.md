@@ -13,7 +13,7 @@ landmarks(lat, lon, radius_m=1000)  # -> (list[Place], list of sources that did 
 from agentmap.finds.footage  import import_footage
 import_footage(ws, source, *, track=None, max_views=300, clock_offset_s=None, license="private")  # -> Footage
 
-from agentmap.finds.pictures import find_pictures   # (ws, lat, lon, radius_m=500, *, names, looking_for, shots, years, limit)
+from agentmap.finds.pictures import find_pictures   # (ws, lat, lon, radius_m=500, *, name, context, looking_for, shots, years, limit, seconds=15)
 from agentmap.finds.videos   import find_videos, fetch
 from agentmap.finds.frames   import probe, extract
 from agentmap.finds.quality  import assess, fingerprint, near_duplicate
@@ -30,7 +30,7 @@ in the name it answers from GeoNames files (CC BY 4.0) in 1 to 2 s, the first ti
 |---|---|
 | `path`, `width`, `height` | upright picture on disk, ordinary colours (HDR and wide gamut converted) |
 | `camera.position`, `position_error_m` | from EXIF, embedded GPS or a GPX track; absent when nothing recorded it |
-| `camera.heading`, `extra.heading_source` | `device` is where the camera pointed; `travel_direction` is only the way walked, about 90 degrees off when somebody films a facade in passing |
+| `camera.heading`, `extra.heading_source` | `device` is where the camera pointed; `travel_direction` is the way walked, given only while the picture grows as when walking where one looks |
 | `camera.hfov` | only when the file states a focal length that determines it |
 | `extra.footage_id`, `order`, `segment` | which import, place in it, and uninterrupted run |
 | `extra.sequence`, `index`, `density` | the same facts under street's names |
@@ -42,7 +42,7 @@ A video that states only where it began does not place its frames; that point is
 
 ### What a View from an archive carries
 Keys are listed in `finds/sources/__init__.py`. `extra.shows` names the landmarks and the grounds: `stated` (filed
-under it), `named` (in its text), `nearby` (camera position only). `extra.shot` is what a small vision model takes
+under it), `named` (in its text), `matched` (shares details with such a picture), `nearby` (camera position only). `extra.shot` is what a small vision model takes
 it for: a ranking aid, not a fact.
 
 ## Sources and access, measured 24 and 25 December 2026
@@ -63,7 +63,15 @@ No open archive tested has a picture of Sharjah around 1970.
 Known but not open: https://archive.org/details/elshandawily11020/page/n1485 (Al-Arabi, November 1971, no licence).
 
 ## Weak or untested
-- A first picture search takes minutes while Wikimedia throttles our address. Answers are cached.
+- `place_pictures` answers in about 15 s with what it has and names in `gaps` what is missing; the search goes on
+  behind it and the same call joins in. Wikimedia often refuses even our first request, as many share this address:
+  then the first answer is empty and says for how long. `seconds=None` in Python asks everything and takes minutes.
+- Around the Louvre colonnade 7 of 24 pictures showed ordinary streets or squares, 14 landmarks, 3 neither.
+  Elsewhere Commons has far fewer streets than landmarks.
+- Frames from footage: evenly spaced in time. Choosing them by camera movement reconstructed fewer frames than even
+  spacing in COLMAP on two videos; what we have now places as many (51 of 51, 60 of 60), not more.
+- `extra.same_subject` ties pictures that share details, checked by geometry: 18 ties among 40 Paris pictures, all
+  right. It misses many: no tie says nothing. Only in a thorough search, and with OpenCV installed.
 - The wording behind `extra.shot` was tuned on 61 pictures of one place and not yet measured on another.
 - Footage: heading checked on one real GoPro file; a full street walk is being tested now.
 - `finds/http.py` duplicates `core/http.py` until core has what is listed in the message to surface.

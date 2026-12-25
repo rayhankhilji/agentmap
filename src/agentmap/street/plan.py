@@ -44,6 +44,8 @@ class Viewpoints:
         # Within a building outline means under an arcade, indoors, or a bad fix. None of them helps a walk.
         self.outside = ~place.inside(self.xy) if len(views) else np.zeros(0, bool)
 
+        self.below = place.below_street(self.xy)
+
     def __len__(self) -> int:
         return len(self.views)
 
@@ -51,7 +53,8 @@ class Viewpoints:
         """How much worse than the best possible picture, expressed in metres one would walk to avoid it."""
         blur = 4 * np.log2(np.maximum(36 / np.maximum(self.density, 1), 1))
         age = 0.4 * np.maximum(self.year.max(initial=0) - self.year, 0)
-        return blur + age + 0.5 * self.error + np.where(self.outside, 0, 30)
+        under = np.array([b is not None for b in self.below], bool)
+        return blur + age + 0.5 * self.error + np.where(self.outside, 0, 30) + np.where(under, 25, 0)
 
 
 def turn(a: np.ndarray | float, b: np.ndarray | float) -> np.ndarray:
@@ -132,6 +135,14 @@ def smooth(line: np.ndarray, reach: float = 12.0) -> np.ndarray:
     kernel = np.hanning(2 * n + 3)[1:-1]
     kernel /= kernel.sum()
     return np.stack([np.convolve(padded[:, k], kernel, "valid") for k in (0, 1)], axis=1)
+
+
+def between(line: np.ndarray, a: np.ndarray, b: np.ndarray) -> np.ndarray:
+    """The part of a line between the points on it nearest to `a` and `b`, in that direction."""
+    fine = resample(line, 1.0)
+    i, j = (int(np.argmin(np.linalg.norm(fine - p, axis=1))) for p in (a, b))
+    part = fine[min(i, j) : max(i, j) + 1]
+    return part if i <= j else part[::-1]
 
 
 def cut(line: np.ndarray, near: np.ndarray, length: float) -> np.ndarray:

@@ -154,8 +154,11 @@ class _Writer:
             out["alphaMode"] = "BLEND"
         if m.two_sided:
             out["doubleSided"] = True
-        if m.fact:
-            out["extras"] = {"agentmap": m.fact.as_dict()}
+        info = m.fact.as_dict() if m.fact else {}
+        if m.pictures:
+            info["pixels_copied_from"] = list(m.pictures)
+        if info:
+            out["extras"] = {"agentmap": info}
         self.doc["materials"].append(out)
         return len(self.doc["materials"]) - 1
 
@@ -233,9 +236,14 @@ def glb(model: Model, *, texture_limit: int | None = 4096) -> bytes:
         k: p.model_dump(mode="json", exclude_none=True, exclude_defaults=True)
         for k, p in model.sources.items()
     }
+    copied = model.copied_pictures()
     credit = sorted({p.license.attribution or p.source for p in model.sources.values()})
     info: dict = {
         "sources": sources,
+        # Pictures whose pixels are in the textures, apart from sources that were only measured or read.
+        "pictures_copied": copied,
+        "measured_or_read_only": sorted(set(sources) - {c["picture"] for c in copied}),
+        "contains_share_alike_pixels": any(c["share_alike"] for c in copied),
         "evidence": "extras.agentmap on nodes and materials; inherited from the parent",
     }
     if model.frame:

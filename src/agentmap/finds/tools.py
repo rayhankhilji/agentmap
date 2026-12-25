@@ -7,13 +7,11 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field
 
-from agentmap.core import Gap, View, Workspace, tool
+from agentmap.core import AgentMapError, Gap, LatLon, View, Workspace, tool
 
 from .places import Place
 
-Shot = Literal[
-    "exterior", "street", "aerial", "courtyard", "interior", "detail", "object", "people", "graphic"
-]
+Shot = Literal["exterior", "street", "aerial", "courtyard", "interior", "detail"]
 
 
 class PlacePictures(BaseModel):
@@ -28,37 +26,38 @@ class PlacePictures(BaseModel):
 
 @tool("place_pictures", read_only=True)
 def place_pictures(
-    lat: float,
-    lon: float,
-    radius_m: Annotated[float, Field(gt=0, le=5000)] = 500,
-    names: Annotated[list[str] | None, Field(description="only these landmarks")] = None,
-    looking_for: Annotated[str | None, Field(description="rank by this description")] = None,
+    place: Annotated[str, Field(description="name, address or 'lat,lon'")],
+    radius_m: Annotated[float, Field(gt=0, le=5000)] = 300,
+    looking_for: str | None = None,
     shots: list[Shot] | None = None,
-    year_from: int | None = None,
-    year_to: int | None = None,
-    limit: Annotated[int, Field(ge=1, le=300)] = 48,
+    years: Annotated[str | None, Field(description="1970 or 1960-1980")] = None,
+    limit: Annotated[int, Field(ge=1, le=300)] = 24,
 ) -> PlacePictures:
-    """Openly licensed photos of a place and its landmarks from public archives, historical ones included.
+    """Openly licensed photos of a place, also historical; more landmarks than ordinary streets.
 
-    Searches by position, category and landmark names in local languages; drops duplicates; most useful first,
-    varied. Each view states which landmark it shows and why: `stated` by the archive, `named` in its text, or
-    taken `nearby`. At most 1920 px wide; `extra.original_url` is full size. A first search takes 1 to 4 minutes.
+    Answers in about 15 s with the best so far; `gaps` name what is missing, and the same call again goes on from
+    there. Varied, no duplicates; `looking_for` ranks by a description. Views say which landmark they show and why:
+    `stated` by the archive, `named` in the text, or `nearby`. `extra.original_url` is full size.
     """
     from agentmap.surface import jobs, pictures
 
     from .pictures import find_pictures
 
     ws = Workspace()
-    years = (year_from or 1800, year_to or 9999) if year_from or year_to else None
+    span = [int(y) for y in re.findall(r"\d{4}", years or "")]
+    if years and len(span) not in (1, 2):
+        raise AgentMapError(f"years is a year or two joined by a hyphen, not {years!r}")
+    at, name, context = _where(place)
     got = find_pictures(
         ws,
-        lat,
-        lon,
+        at.lat,
+        at.lon,
         radius_m,
-        names=names,
+        name=name,
+        context=context,
         looking_for=looking_for,
         shots=shots,
-        years=years,
+        years=(span[0], span[-1]) if span else None,
         limit=limit,
         progress=jobs.progress,
     )
@@ -66,7 +65,7 @@ def place_pictures(
     for i in range(0, min(len(got.pictures), 4 * pictures.PER_SHEET), pictures.PER_SHEET):
         page = got.pictures[i : i + pictures.PER_SHEET]
         labelled = [(ws.path(v.path), _label(v)) for v in page]
-        name = f"sheets/{lat:.4f}_{lon:.4f}_{i + 1}-{i + len(page)}"
+        name = f"sheets/{at.lat:.4f}_{at.lon:.4f}_{i + 1}-{i + len(page)}"
         sheets.append(pictures.sheet(labelled, name, "finds", ws, start=i + 1))
     return PlacePictures(
         count=len(got.pictures),
@@ -132,10 +131,10 @@ def footage_views(
 ) -> FootageViews:
     """Sharp, distinct, ordered views from a person's own videos and photos, placed on the map where the files say.
 
-    Frames are chosen by camera movement, so neighbours overlap enough for 3D reconstruction. Positions come
-    from photo or video GPS or the GPX track; without them views have an order but no place. In
-    `extra.heading_source`, `travel_direction` is the way walked, not where the camera pointed. The files
-    are not changed and nothing leaves this machine.
+    Frames are evenly spaced in time while the camera moves, closer where neighbours would overlap too little.
+    Positions come from photo or video GPS or the GPX track; without them views have an order but no place.
+    `extra.heading_source` `travel_direction` is the way walked, used only while the picture grows as it does when
+    walking where one looks. The files are not changed and nothing leaves this machine.
     """
     from agentmap.surface import pictures
 
@@ -167,6 +166,18 @@ def footage_views(
         gaps=got.gaps,
         views=views,
     )
+
+
+def _where(place: str) -> tuple[LatLon, str | None, list[str]]:
+    """A place as coordinates, the name to look for, and the names of what it lies in."""
+    from agentmap.street.api import locate
+
+    at, _ = locate(place)
+    head, *rest = (part.strip() for part in place.split(","))
+    name = re.sub(r"^\d+\s*(bis|ter|[a-z])?\b\s*", "", head, flags=re.I)  # "32 rue de ..." is filed by street
+    if not re.search(r"[^\W\d_]{3}", name) or ":" in name:
+        return at, None, []
+    return at, name, [p for p in rest if re.search(r"[^\W\d_]{3}", p)]
 
 
 def _label(view: View) -> str:

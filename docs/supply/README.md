@@ -84,6 +84,15 @@ datasets and AI models) must be published back under LO 2.0, CC-BY 4.0 or ODbL 1
 - "Urban visual perception varies by weather conditions" (Zenodo 17655373, ten cities) is labelled CC BY 4.0; its own
   description says the pictures are Google Street View.
 
+## Western and Northern Europe outside Panoramax
+One pass found no new archive that is both large and clearly licensed. Three with open questions:
+- **Catalonia**, [3DCarrers](https://www.icgc.cat/en/Geoinformation-and-Maps/Data-and-products/Digital-twins/Urban-Digital-Twin-Catalonia):
+  360° pictures of urban streets that "any user can freely consult". The product page says CC BY 4.0; the viewer was
+  read as saying CC BY-NC-ND 4.0. No download is offered.
+- **Vigo**: the city has 360° pictures of its streets from 2019; we found no licence for them.
+- **Sweden**, [PMSv4](https://pmsv4.trafikverket.se/): road photos since 2010. Its CC0 sentence covers "data", excludes map images and
+  does not mention photos.
+
 ## Road agencies in the United States
 Of 52 agencies (50 states, Washington DC, Puerto Rico), 29 have a roadway picture archive by a first pass; for many
 smaller states this rests on search extracts. None offers a bulk file that we found, and only Kentucky states an open licence
@@ -102,8 +111,25 @@ A first pass found none that offers its road survey pictures in bulk under an op
 are reported to exist in Flanders, Brazil, Finland, India, France, England, British Columbia, New South Wales, Poland
 and Sweden; we found no licence for them. Usually one search per country, and no picture was opened.
 
+## City-wide 360° surveys
+Many cities order a drive of all their streets for asset registers, trees or property tax. A first pass found about 60
+surveys and firms. **We found no big city that offers its survey as an open download, and no contract we read settles that the
+city may license the pictures to others.** Detroit films its own streets and shares them
+[through Mapillary](https://detroitdata.org/dataset/detroit-street-view-panoramic-imagery). Lengths are as stated in the source; a tender's length is what was ordered, not proof of delivery. No picture was opened.
+
+| place | what is stated | rights to the pictures |
+|---|---|---|
+| Munich | about 3,500 km (2019/20) and 3,900 km (2023/24) of streets and paths, held by the city ([tender 833883-2026](https://ted.europa.eu/en/notice/-/detail/833883-2026)); faces and plates blurred, offered to the city archive ([privacy notice](https://lhm.muenchen.swm.de/dam/jcr:5a9fd030-86f7-47bb-b70f-db2fa1502129/2023-12-15_Datenschutzhinweis-InformationStrassenbefahrung_GSM.pdf)) | copyright owner not stated |
+| Los Angeles County | about 10,000 miles, [contract adopted October 2025](https://file.lacounty.gov/SDSInter/bos/supdocs/207799.pdf); one part says unincorporated areas, another the whole county | clauses conflict: the county owns its "copy of all raw images", yet "raw images" are also listed as licensed data |
+| Mumbai | 4,800 km by car and 480 km on foot, [tender 2023](https://www.mcgm.gov.in/irj/go/km/docs/documents/Tenders/ETH/ETH_8000054009_231023.pdf) | "All the data created within the scope of this contract shall be owned by BMC", the city; signed contract not seen |
+| Istanbul | 6,000 km of measurable panoramas being published, [report for 2018](https://uploads.ibb.istanbul/uploads/faaliyet_raporu_2018_a52e9343d1.pdf) | none found |
+| London | [Gaist](https://www.gaist.co.uk/news/smll-smart-mobility-living-labs), a firm: 360° pictures along 14,000 km, "every road" | none found |
+| Abuja, Zomba, Abidjan, Accra | 100 to 1,000 km each, by [PLACE](https://thisisplace.org/legal/) with governments; read by one helper only | PLACE says rights pass to the government; its current user licences are research and non-commercial |
+
+India and Turkey have their own rules for street surveys or geographic data. Most tender portals were not searched.
+
 ## Not searched, or barely
-Western Europe is in progress. Asia had one pass: Hong Kong is the only large
+In Europe, many national portals refused or did not answer, and most city portals were not read one by one. Asia had one pass: Hong Kong is the only large
 archive found; small Korean sets exist (Jeju, 4,748 panoramas at 107 visitor sites). Africa and the Gulf had one pass, which
 found no new open archive for the Gulf. Light or failed searches: Canada,
 Australia, New Zealand, Brazil, Poland, Czechia, Hungary, most of the Balkans, the Caucasus, Central Asia. No entry here

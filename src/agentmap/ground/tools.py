@@ -57,7 +57,7 @@ def _say(q, digits: int = 1) -> str:
     return f"{q.value:.{digits}f} ± {q.error:.{digits}f} {q.unit} ({q.evidence})"
 
 
-@tool("survey_place", read_only=True)
+@tool("survey_place", read_only=True, within_s=300)
 def survey_place(place: str, size_m: float = 500) -> SurveySummary:
     """Measure a square of the real world around a place: buildings, streets, terrain, trees, street furniture.
 
@@ -68,7 +68,8 @@ def survey_place(place: str, size_m: float = 500) -> SurveySummary:
     Returns a summary and writes to the workspace: scene.json with all geometry in metres (x east, y north, z up,
     origin at the centre), buildings.geojson, a north-up plan and an oblique view as PNG, and terrain and surface height grids (.npy).
 
-    size_m is 20 to 2000. Takes 5 to 60 seconds the first time. Laser surveys exist for some countries only;
+    size_m is 20 to 2000. Takes 15 to 40 seconds for new ground, up to 2 minutes in the United States.
+    For streets and outlines alone, map_around answers in a few seconds. Laser surveys exist for some countries only;
     elsewhere many heights are derived or assumed, and `gaps` says how many. Interiors and facades are not covered.
     """
     from .build import geojson, survey
@@ -107,6 +108,95 @@ def survey_place(place: str, size_m: float = 500) -> SurveySummary:
     )
 
 
+class NearStreet(BaseModel):
+    name: str | None
+    kind: str
+    distance_m: float = Field(description="From the place to the centreline")
+    length_m: float
+    heading: float = Field(description="0 to 180 from north, at the point nearest to the place")
+    line: list[tuple[float, float]] = Field(description="Centreline as (lat, lon)")
+
+
+class NearBuilding(BaseModel):
+    id: str
+    name: str | None
+    use: str | None
+    distance_m: float = Field(description="To the nearest wall; 0 when the place is inside")
+    height: str
+
+
+class Around(BaseModel):
+    at: tuple[float, float] = Field(description="(lat, lon)")
+    buildings_total: int
+    streets_total: int
+    streets: list[NearStreet]
+    buildings: list[NearBuilding]
+    geojson: str = Field(description="Every outline and centreline in degrees, relative to the workspace")
+
+
+@tool("map_around", read_only=True)
+def map_around(place: str, radius_m: float = 200, limit: int = 12) -> Around:
+    """The map around a place: which streets run where, and which buildings stand there. The quick look.
+
+    Centrelines, outlines, names, use and recorded heights, nearest first; all of them in a GeoJSON file. A few
+    seconds. For measured heights, street widths, terrain and trees use survey_place, which takes longer.
+    radius_m up to 1000.
+    """
+    import json
+
+    import shapely
+
+    from .local import shape_of
+    from .locate import around
+
+    center = _find(place)
+    here = around(center, radius_m)
+    at = shapely.Point(0, 0)
+    streets, features = [], []
+    for s in here.streets:
+        line = shapely.LineString(s.line)
+        spot = line.project(at)
+        a, b = line.interpolate(max(0, spot - 5)), line.interpolate(min(line.length, spot + 5))
+        streets.append(
+            NearStreet(
+                name=s.name,
+                kind=s.kind,
+                distance_m=round(line.distance(at), 1),
+                length_m=round(line.length, 1),
+                heading=round(math.degrees(math.atan2(b.x - a.x, b.y - a.y)) % 180, 1),
+                line=[(round(y, 6), round(x, 6)) for y, x in s.points],
+            )
+        )
+        shape = {"type": "LineString", "coordinates": [[round(x, 7), round(y, 7)] for y, x in s.points]}
+        about = {"id": s.id, "street": s.name, "kind": s.kind}
+        features.append({"type": "Feature", "properties": about, "geometry": shape})
+    buildings = []
+    for b in here.buildings:
+        distance = round(shape_of(b.polygons).distance(at), 1)
+        buildings.append(
+            NearBuilding(id=b.id, name=b.name, use=b.use, distance_m=distance, height=_say(b.height))
+        )
+        ring = [[round(x, 7), round(y, 7)] for y, x in [*b.ring, b.ring[0]]]
+        h = b.height
+        about = {"id": b.id, "building": b.name, "use": b.use}
+        about |= {"height_m": h.value if h else None, "height_error_m": h.error if h else None}
+        features.append(
+            {"type": "Feature", "properties": about, "geometry": {"type": "Polygon", "coordinates": [ring]}}
+        )
+    sources = [x.provenance.license.attribution for x in (*here.streets, *here.buildings)]
+    credit = "; ".join(dict.fromkeys(x for x in sources if x))
+    file = {"type": "FeatureCollection", "attribution": credit, "features": features}
+    path = f"around_{center.lat:.5f}_{center.lon:.5f}_{radius_m:.0f}.geojson".replace("-", "m")
+    return Around(
+        at=(center.lat, center.lon),
+        buildings_total=len(buildings),
+        streets_total=len(streets),
+        streets=sorted(streets, key=lambda s: s.distance_m + (0 if s.name else 15))[:limit],
+        buildings=sorted(buildings, key=lambda b: b.distance_m)[:limit],
+        geojson=Workspace().write("ground", path, json.dumps(file, ensure_ascii=False).encode()),
+    )
+
+
 class HeightSamples(BaseModel):
     buildings_measured: int
     median_height_m: float
@@ -114,7 +204,7 @@ class HeightSamples(BaseModel):
     next_step: str
 
 
-@tool("sample_heights", read_only=True)
+@tool("sample_heights", read_only=True, within_s=900)
 def sample_heights(place: str, reach_m: float = 5000) -> HeightSamples:
     """Measure buildings around a place with a satellite laser, for places without an open laser survey.
 
@@ -130,6 +220,69 @@ def sample_heights(place: str, reach_m: float = 5000) -> HeightSamples:
         median_height_m=round(float(sorted(s.laser)[len(s.ids) // 2]), 1),
         tallest_m=round(float(s.laser.max()), 1),
         next_step="run survey_place again; it now uses these samples",
+    )
+
+
+class HeightInView(BaseModel):
+    building_id: str
+    name: str | None = None
+    height_m: float
+    error_m: float = Field(description="one standard deviation")
+    range95_m: list[float]
+    distance_m: float = Field(description="from the camera to the wall")
+    map_says: str = Field(description="height by tags, floors or national data, without this picture")
+    all_views: str | None = Field(default=None, description="all pictures of this building taken together")
+    source: str
+    license: str
+
+
+@tool("height_from_view")
+def height_from_view(view: str, top: list[float], foot: list[float]) -> HeightInView:
+    """Height of a building from one street picture, given two pixels on the same wall.
+
+    `view` is the id of a picture made by look or another street tool. `top` is [x, y] of the roof edge against the
+    sky, `foot` where that wall meets the ground straight below, both in pixels of the full-size picture from its top
+    left corner. The distance comes from the building map, the camera's tilt from vertical edges in the picture.
+    Median miss 2 m on 15 roofs against airborne laser, 100 % inside the 95 % range. Fails where the picture has
+    too few vertical edges or no mapped wall fits. The result is kept, and survey_place uses it. A few seconds.
+    """
+    import math
+
+    from PIL import Image
+
+    from agentmap.core import View
+
+    from .heights import weigh
+    from .locate import around
+    from .model import Quantity
+    from .sighting import KIND, height_in_view
+
+    ws = Workspace()
+    v = next((x for x in reversed(ws.all("views", View)) if x.id == view), None)
+    if v is None or not v.path:
+        raise AgentMapError(f"no picture {view!r} in this workspace; look makes one")
+    if len(top) != 2 or len(foot) != 2:
+        raise AgentMapError("top and foot are two numbers each: [x, y]")
+    if v.camera.position is None:
+        raise AgentMapError(f"{view} does not say where it was taken")
+    here = around(v.camera.position, 300)
+    with Image.open(ws.path(v.path)) as image:
+        q = height_in_view(v, tuple(top), tuple(foot), image.convert("RGB"), here)
+    ws.put(KIND, q)
+    b = here.building(q.id.split("/height/")[0])
+    seen = [x for x in ws.all(KIND, Quantity) if x.id.startswith(f"{b.id}/height/")]
+    a, z = (here.frame.to_local(p) for p in q.line)
+    return HeightInView(
+        building_id=b.id,
+        name=b.name,
+        height_m=q.value,
+        error_m=q.error,
+        range95_m=list(q.range95),
+        distance_m=round(math.dist(a[:2], z[:2]), 1),
+        map_says=_say(b.height),
+        all_views=_say(weigh(b.id, seen)[0]) + f" from {len(seen)} pictures" if len(seen) > 1 else None,
+        source=q.provenance.url or q.provenance.source,
+        license=q.provenance.license.id,
     )
 
 

@@ -2,7 +2,7 @@ import zipfile
 
 import pytest
 
-from agentmap.core import AgentMapError
+from agentmap.core import AgentMapError, LatLon
 from agentmap.finds import gazetteer
 from agentmap.finds.places import resolve
 
@@ -67,3 +67,10 @@ def test_resolve_needs_no_other_source_when_the_name_is_known():
     assert (got.id, got.kind) == ("geonames:21", "museum, FR")
     assert got.alternatives[0].id == "geonames:20"
     assert got.provenance.license.attribution == "GeoNames"
+
+
+def test_what_stands_near_a_point_without_hotels_and_districts():
+    city, seen = gazetteer.near(LatLon(lat=50.9410, lon=6.9580), 300)
+    assert city.name == "Köln" and [e.id for e in seen] == ["10"]
+    assert [e.id for e in gazetteer.near(LatLon(lat=48.8600, lon=2.3380), 500)[1]] == ["21"]
+    assert gazetteer.near(LatLon(lat=-40, lon=100), 300) == (None, [])

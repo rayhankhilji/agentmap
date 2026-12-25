@@ -1,3 +1,5 @@
+import threading
+import time
 from datetime import UTC, datetime
 
 import httpx
@@ -5,7 +7,7 @@ import numpy as np
 import pytest
 from PIL import Image, ImageDraw
 
-from agentmap.core import Camera, LatLon, License, Provenance, View, Workspace
+from agentmap.core import AgentMapError, Camera, LatLon, License, Provenance, View, Workspace
 from agentmap.finds import http as h
 from agentmap.finds import look, pictures
 from agentmap.finds.places import Place
@@ -93,17 +95,26 @@ def test_a_search_keeps_open_distinct_pictures_and_reports_the_rest(tmp_path, mo
             return httpx.Response(200, json={"query": {q["list"]: [{"pageid": p["pageid"]} for p in pages]}})
         return httpx.Response(200, json={"query": {"pages": pages}})
 
-    monkeypatch.setattr(h.Http, "_lane", staticmethod(lambda host: (host, 10**6)))
-    monkeypatch.setattr(pictures, "landmarks", lambda *a: ([FORT], ["openstreetmap: no answer"]))
+    monkeypatch.setenv("AGENTMAP_CACHE", str(tmp_path / "cache"))
+    web = httpx.Client(transport=httpx.MockTransport(answer))
+    monkeypatch.setattr(
+        h.core,
+        "download",
+        lambda url, sink, *a: (
+            sink.parent.mkdir(parents=True, exist_ok=True),
+            sink.write_bytes(web.get(url).content),
+        ),
+    )
+    monkeypatch.setattr(pictures, "landmarks", lambda *a, **kw: ([FORT], ["openstreetmap: no answer"]))
     monkeypatch.setattr(look, "available", lambda: False)
-    http = h.Http(tmp_path / "cache", transport=httpx.MockTransport(answer))
+    http = h.Http(client=web)
     ws = Workspace(tmp_path / "ws")
     got = pictures.find_pictures(ws, HERE.lat, HERE.lon, http=http)
 
     assert got.found == 4
     assert {v.id for v in got.pictures} == {"commons:1", "commons:3"}
     assert got.left_out == {"licence does not clearly allow adaptation": 1, "duplicate": 1}
-    assert {g.what for g in got.gaps} == {"landmarks", "picture contents"}
+    assert {g.what for g in got.gaps} == {"picture contents"}
     first = next(v for v in ws.all("views", View) if v.id == "commons:1")
     assert first.extra["duplicates"] == ["commons:2"]
     assert ws.path(first.path).stat().st_size > 1000
@@ -119,19 +130,63 @@ def test_commons_text_is_cleaned_and_positions_keep_their_meaning():
     assert v.camera.position is None and v.extra["subject_position"] == [1, 2]
 
 
-def test_a_source_that_stops_answering_midway_leaves_what_it_gave_and_a_gap(tmp_path, monkeypatch):
-    def details(http, matched):
-        if 51 in matched:
-            raise h.Throttled("commons.wikimedia.org", 300)
-        return [commons.to_view(page(i, f"p{i}"), m) for i, m in matched.items()]
+def search(tmp_path, monkeypatch, glance, **kw):
+    monkeypatch.setenv("AGENTMAP_CACHE", str(tmp_path / "cache"))
+    monkeypatch.setattr(commons, "glance", glance)
+    monkeypatch.setattr(pictures, "landmarks", lambda *a, **k: ([FORT], []))
+    monkeypatch.setattr(look, "available", lambda: False)
+    monkeypatch.setattr(pictures, "_going", {})
 
-    monkeypatch.setattr(commons, "near", lambda *a: list(range(1, 81)))
-    monkeypatch.setattr(commons, "text", lambda *a: [])
-    monkeypatch.setattr(commons, "details", details)
-    gaps = []
-    views, _ = pictures.gather(h.Http(tmp_path), HERE, 500, [FORT], [], gaps)
-    assert len(views) == 50
-    assert "30 of 80" in gaps[0].why
+    def download(self, url, sink, limit=0):
+        sink.parent.mkdir(parents=True, exist_ok=True)
+        drawing(int(url.split("/")[-1].split(".")[0])).save(sink, "PNG")
+
+    monkeypatch.setattr(h.Http, "download", download)
+    ws = Workspace(tmp_path / "ws")
+    return lambda seconds: pictures.find_pictures(ws, HERE.lat, HERE.lon, seconds=seconds, **kw)
+
+
+def test_a_refusal_is_told_in_time_and_the_same_call_goes_on(tmp_path, monkeypatch):
+    refused = threading.Event()
+
+    def glance(http, lat, lon, radius_m, words=None, page=0):
+        if not refused.is_set():
+            raise AgentMapError("no request sent: commons.wikimedia.org asked for a pause, 300 s left")
+        return [commons.to_view(page_(1, "Sharjah Fort gate"), "near")] if not (words or page) else []
+
+    page_ = globals()["page"]
+    ask = search(tmp_path, monkeypatch, glance)
+    first = ask(2)
+    assert (
+        first.pictures == [] and "300 s left" in first.gaps[0].why and "more may exist" in first.gaps[0].why
+    )
+    refused.set()
+    assert [v.id for v in ask(2).pictures] == ["commons:1"]
+
+
+def test_a_slow_source_does_not_hold_back_the_others(tmp_path, monkeypatch):
+    page_ = globals()["page"]
+
+    def glance(http, lat, lon, radius_m, words=None, page=0):
+        if words:
+            time.sleep(20)
+        return [commons.to_view(page_(1, "Sharjah Fort gate"), "near")] if not page else []
+
+    ask, started = search(tmp_path, monkeypatch, glance), time.monotonic()
+    got = ask(2)
+    assert time.monotonic() - started < 3.5 and [v.id for v in got.pictures] == ["commons:1"]
+    assert any("no answer within 2 s" in g.why and "Sharjah Fort" in g.what for g in got.gaps)
+
+
+def test_what_was_asked_by_name_is_searched_first(tmp_path, monkeypatch):
+    asked = []
+
+    def glance(http, lat, lon, radius_m, words=None, page=0):
+        asked.append(words)
+        return []
+
+    search(tmp_path, monkeypatch, glance, name="Rue Bailleul")(2)
+    assert asked == ['"Rue Bailleul"', None]
 
 
 def test_renditions_come_in_standard_sizes_and_tiny_pictures_as_they_are():
@@ -149,15 +204,22 @@ def test_renditions_come_in_standard_sizes_and_tiny_pictures_as_they_are():
 
 
 def test_details_are_asked_once_per_picture(tmp_path, monkeypatch):
-    monkeypatch.setattr(h.Http, "_lane", staticmethod(lambda host: (host, 10**6)))
+    monkeypatch.setenv("AGENTMAP_CACHE", str(tmp_path / "cache"))
     asked = []
 
     def answer(request):
         asked.append(request.url.params["pageids"])
         return httpx.Response(200, json={"query": {"pages": [page(int(i), i) for i in asked[-1].split("|")]}})
 
-    http = h.Http(tmp_path, transport=httpx.MockTransport(answer))
+    http = h.Http(client=httpx.Client(transport=httpx.MockTransport(answer)))
     assert len(commons.details(http, {1: "near", 2: "near"})) == 2
     again = commons.details(http, {2: "category", 3: "text"})
     assert asked == ["1|2", "3"]
     assert [v.extra["matched"] for v in again] == ["category", "text"]
+
+
+def test_a_numbered_series_does_not_crowd_out_other_pictures():
+    many = [view(f"s{i}", f"Church - {i:03}.jpg") for i in range(30)]
+    for v in [*many, other := view("other", "Church seen from the lane.jpg")]:
+        v.extra["shows"] = [{"place": "church", "certainty": "named"}]
+    assert other in pictures._in_turn([*many, other])[:2]

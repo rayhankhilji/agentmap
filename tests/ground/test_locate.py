@@ -100,3 +100,33 @@ def test_limits(here):
         here.looking_at(at(400, 0), 0)
     with pytest.raises(AgentMapError):
         around(CENTER, 5000)
+
+
+def test_the_quick_map_names_the_street_you_stand_on(here, monkeypatch, tmp_path):
+    import json
+
+    from agentmap.ground.tools import map_around
+
+    monkeypatch.setenv("AGENTMAP_HOME", str(tmp_path))
+    m = map_around("52.0, 5.0", 100)
+    first = m.streets[0]
+    assert (first.name, first.distance_m, first.heading) == ("North Street", 0, 0)
+    assert m.streets[1].distance_m == 8 and m.streets[1].heading == 90
+    assert [b.id for b in m.buildings] == ["low", "unknown", "tower"] and m.buildings[1].height == "unknown"
+    shapes = json.loads((tmp_path / m.geojson).read_text())["features"]
+    assert len(shapes) == 5
+
+
+def test_one_table_tells_which_files_cover_a_place():
+    import pyarrow as pa
+    import pyarrow.parquet as pq
+
+    base = "https://bucket.s3.us-west-2.amazonaws.com/release/x"
+    box = {"xmin": 0.0, "ymin": 1.0, "xmax": 2.0, "ymax": 3.0}
+    rows = [
+        {"collection": "water", "assets": {"aws": {"href": f"{base}/{i}.parquet"}}, "bbox": box} for i in "ab"
+    ]
+    sink = pa.BufferOutputStream()
+    pq.write_table(pa.Table.from_pylist(rows), sink)
+    index = overture._index(sink.getvalue().to_pybytes())
+    assert index == {"water": [["release/x/a.parquet", [0, 1, 2, 3]], ["release/x/b.parquet", [0, 1, 2, 3]]]}

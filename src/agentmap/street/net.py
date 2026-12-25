@@ -25,6 +25,8 @@ class Net:
     """`max_age` is in seconds; None keeps a response for good, which is right for pictures."""
 
     def __init__(self, root: Path | None = None, transport: httpx.BaseTransport | None = None):
+        self.live = transport is None
+        self.no_share_alike = False  # what the request at hand accepts; see `api.index`
         self.root = root or http.cache_dir() / "street"
         self._client = httpx.Client(transport=transport) if transport else http.client()
         self._locks: dict[str, threading.Lock] = {}

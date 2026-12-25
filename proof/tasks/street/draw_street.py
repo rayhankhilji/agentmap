@@ -1,0 +1,71 @@
+"""Draw one more street for the walk by lot, so that nobody tunes the tools to the first one.
+
+    uv run python proof/tasks/street/draw_street.py <drand round>
+
+Fixed before the draw: GeoNames places with at least 100,000 people, in the order of SHA-256(random number + id). The
+first with at least 300 Panoramax pictures in a box of 1 km around its centre is taken. There, named OpenStreetMap
+streets of 100 to 250 m in the same box, in the order of SHA-256(random number + name). The first with a 360 degree
+picture within 8 m of every 10 m of its length is the street. Paris and Strasbourg are left out.
+"""
+
+import hashlib
+import io
+import json
+import math
+import sys
+import urllib.parse
+import zipfile
+
+from agentmap.core import http
+
+number = int(sys.argv[1])
+drawn = http.get_json(f"https://api.drand.sh/public/{number}")["randomness"]
+frame = http.get("https://download.geonames.org/export/dump/cities15000.zip")
+rows = [r.split("\t") for r in zipfile.ZipFile(io.BytesIO(frame)).read("cities15000.txt").decode().splitlines()]
+
+
+def lot(what) -> str:
+    return hashlib.sha256(f"{drawn}{what}".encode()).hexdigest()
+
+
+def panoramax(lat, lon, dx, dy) -> list:
+    box = f"{lon - dx:.6f},{lat - dy:.6f},{lon + dx:.6f},{lat + dy:.6f}"
+    return http.get_json(f"https://api.panoramax.xyz/api/search?bbox={box}&limit=1000")["features"]
+
+
+def along(line, step=10):
+    left = 0.0
+    for (a, b), (c, d) in zip(line, line[1:], strict=False):
+        length = math.hypot(c - a, d - b)
+        while left < length:
+            yield a + (c - a) * left / length, b + (d - b) * left / length
+            left += step
+        left -= length
+
+
+cities = sorted((r for r in rows if int(r[14]) >= 100_000 and r[1] not in {"Paris", "Strasbourg"}), key=lambda r: lot(r[0]))
+for tried, row in enumerate(cities, 1):
+    lat, lon = float(row[4]), float(row[5])
+    ky, kx = 111200, 111320 * math.cos(math.radians(lat))
+    if len(panoramax(lat, lon, 500 / kx, 500 / ky)) < 300:
+        continue
+    box = f"{lat - 500 / ky:.6f},{lon - 500 / kx:.6f},{lat + 500 / ky:.6f},{lon + 500 / kx:.6f}"
+    query = f"[out:json][timeout:60];way[highway~'^(residential|tertiary|secondary|living_street|unclassified)$'][name]({box});out geom;"
+    ways = {}
+    for way in http.get_json("https://overpass-api.de/api/interpreter?data=" + urllib.parse.quote(query))["elements"]:
+        ways.setdefault(way["tags"]["name"], []).append([((p["lon"] - lon) * kx, (p["lat"] - lat) * ky) for p in way["geometry"]])
+    for name in sorted(ways, key=lot):
+        points = [p for line in ways[name] for p in along(line)]
+        if not 10 <= len(points) <= 25:
+            continue
+        x, y = [p[0] for p in points], [p[1] for p in points]
+        middle = lat + (min(y) + max(y)) / 2 / ky, lon + (min(x) + max(x)) / 2 / kx
+        found = panoramax(*middle, ((max(x) - min(x)) / 2 + 10) / kx, ((max(y) - min(y)) / 2 + 10) / ky)
+        seen = [((f["geometry"]["coordinates"][0] - lon) * kx, (f["geometry"]["coordinates"][1] - lat) * ky) for f in found
+                if f["properties"].get("pers:interior_orientation", {}).get("field_of_view") == 360]
+        if all(any(math.dist(p, s) <= 8 for s in seen) for p in points):
+            print(json.dumps({"drand_round": number, "randomness": drawn, "city": row[1], "country": row[8], "cities_tried": tried,
+                              "street": name, "length_m": len(points) * 10, "lat": round(middle[0], 6),
+                              "lon": round(middle[1], 6)}, indent=1, ensure_ascii=False))
+            sys.exit()
+sys.exit("no street fits")
