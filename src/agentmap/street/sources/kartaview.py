@@ -8,7 +8,8 @@ Checked live on 24 December 2026 against Paris, Sharjah, Berlin, Cluj, Detroit, 
   0 that nothing was calculated. Only `headers` is reported as the heading; the other is
   `extra["track_heading"]`, which equals the view direction only if the camera looked along the road.
 * The storageN.openstreetcam.org hosts did not answer; the same files come from cdn.kartaview.org. A good part
-  of the older ones is gone there too (HTTP 500), which is why `detail` tries the thumbnail.
+  of the older ones is gone there too (HTTP 500). Drives are lost whole: in 11 drives sampled, all photos tried
+  were there or none. So one or two thumbnails decide about a drive, and lost ones are not listed.
 * Around a point the API lists one photo of each drive, and not always the nearest: 1 near the Sharjah test
   point, where the drive itself has 48 within 500 m. So the area query only finds the drives; their photos come
   from the drive, which is listed in order, 150 a page, about 2 s each.
@@ -20,6 +21,7 @@ Checked live on 24 December 2026 against Paris, Sharjah, Berlin, Cluj, Detroit, 
 from __future__ import annotations
 
 import math
+import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from typing import Any
@@ -105,7 +107,11 @@ class KartaView:
         if problem is None and drives:
             with ThreadPoolExecutor(4) as pool:
                 parts = list(pool.map(lambda d: self._drive(area, d, seeds[d]), drives))
-            views |= {v.id: v for part, _ in parts for v in part}
+            for drive, (part, _) in zip(drives, parts, strict=True):
+                if part is None:
+                    views = {k: v for k, v in views.items() if v.extra["sequence"] != drive}
+                else:
+                    views |= {v.id: v for v in part}
             problem = next((p for _, p in parts if p), None)
             if len(seeds) > len(drives) and not problem:
                 problem = (
@@ -114,8 +120,8 @@ class KartaView:
                 )
         return Found(source=self.name, views=list(views.values()), complete=problem is None, problem=problem)
 
-    def _drive(self, area: Area, drive: str, pages: set[int]) -> tuple[list[View], str | None]:
-        """A drive's photos in the area: from the pages known to be near outwards, while photos stay near.
+    def _drive(self, area: Area, drive: str, pages: set[int]) -> tuple[list[View] | None, str | None]:
+        """A drive's photos in the area, None if its files are lost: from the pages known to be near outwards, while photos stay near.
 
         A drive that leaves and comes back much later is seen again only if the area query named that part too.
         """
@@ -143,7 +149,22 @@ class KartaView:
                 todo.append(page - 1)
             if inside[-1] and result.get("hasMoreData") and page + 1 not in seen:
                 todo.append(page + 1)
+        if views and self._gone(drive, views):
+            return None, None
         return views, "a KartaView drive goes on beyond what was read" if todo else None
+
+    def _gone(self, drive: str, views: list[View]) -> bool:
+        mark = self.net.root / "kartaview-lost" / drive
+        if mark.exists():
+            return time.time() - mark.stat().st_mtime < 4 * WEEK
+        try:
+            if any(self._available(v) for v in (views[0], views[len(views) // 2])):
+                return False
+        except AgentMapError:  # not an answer about the file
+            return False
+        mark.parent.mkdir(parents=True, exist_ok=True)
+        mark.touch()
+        return True
 
     def hfov(self, drive: str) -> float | None:
         """Horizontal field of view the phone reported for a whole drive."""
