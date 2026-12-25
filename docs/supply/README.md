@@ -89,7 +89,7 @@ One pass found no new archive that is both large and clearly licensed. Three wit
 - **Catalonia**, [3DCarrers](https://www.icgc.cat/en/Geoinformation-and-Maps/Data-and-products/Digital-twins/Urban-Digital-Twin-Catalonia):
   360° pictures of urban streets that "any user can freely consult". The product page says CC BY 4.0; the viewer was
   read as saying CC BY-NC-ND 4.0. No download is offered.
-- **Vigo**: 70,099 pictures in 360°, 2019 and 2020; no licence stated for them.
+- **Vigo**: the city has 360° pictures of its streets from 2019; we found no licence for them.
 - **Sweden**, [PMSv4](https://pmsv4.trafikverket.se/): road photos since 2010. Its CC0 sentence covers "data", excludes map images and
   does not mention photos.
 

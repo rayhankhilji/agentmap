@@ -264,6 +264,58 @@
     "covered": 1.0
    },
    "note": "collect refused the street name over a hyphen; the agent then dropped our picture tools and wrote its own. The survey used for the street's line took about 90 s."
+  },
+  {
+   "run": "district-abidjan-1",
+   "arm": "without",
+   "rules": 2,
+   "status": "done",
+   "tokens": 190967,
+   "tool_calls": 35,
+   "minutes": 7.8,
+   "district": {
+    "pictures": 222,
+    "shown_of_what_exists": 0.94,
+    "range_over_settings": [
+     0.65,
+     0.98
+    ],
+    "claims_checked": "Says which archive it could not search. No false claim found."
+   }
+  },
+  {
+   "run": "district-abidjan-with-1",
+   "arm": "with",
+   "tool": "ea7bf39",
+   "rules": 2,
+   "status": "done",
+   "tokens": 178690,
+   "tool_calls": 30,
+   "minutes": 11.6,
+   "district": {
+    "pictures": 133,
+    "views": 226,
+    "shown_of_what_exists": 0.8,
+    "range_over_settings": [
+     0.51,
+     0.94
+    ],
+    "claims_checked": "Says which archive it could not search. No false claim found."
+   },
+   "note": "Survey 85 s, picture and video searches 308 s, partly in the background, nothing found. Views are cropped to one side, so 0.80 is the most it can be. Every view is labelled front, partly, wall or none."
+  },
+  {
+   "run": "district-guilin-1",
+   "arm": "without",
+   "rules": 2,
+   "status": "running"
+  },
+  {
+   "run": "district-guilin-with-1",
+   "arm": "with",
+   "tool": "ea7bf39",
+   "rules": 2,
+   "status": "running"
   }
  ]
 }
