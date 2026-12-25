@@ -54,8 +54,10 @@ def look(
 def collect(
     place: Place,
     what: Annotated[
-        Literal["sides", "fronts", "streets", "facade", "building", "nearby"],
-        Field(description="sides or straightened fronts of one street; all streets around, with index"),
+        Literal["sides", "ahead", "fronts", "streets", "facade", "building", "nearby"],
+        Field(
+            description="sides, level views ahead or straightened fronts of one street; all streets around"
+        ),
     ] = "sides",
     start: Annotated[str | None, Field(description="a cross street")] = None,
     to: Annotated[str | None, Field(description="another")] = None,
@@ -70,16 +72,19 @@ def collect(
     until: Until = None,
     no_share_alike: NoShareAlike = False,
 ) -> Views:
-    """Hundreds of street-level photos as files with pose, date and licence, and numbered contact sheets.
+    """Hundreds of street-level photos as files with pose, date and licence, numbered contact sheets and an index.
 
     About 1 s per photo; the same call again continues."""
     from . import api
 
     shared = {"limit": limit, "since": since, "until": until, "no_share_alike": no_share_alike}
     shared["progress"] = _progress()
-    if what in ("sides", "fronts"):
+    if what in ("sides", "ahead", "fronts"):
         along = {"begin": start, "to": to, "length_m": length_m} | shared
-        made = api.fronts(place, **along) if what == "fronts" else api.walk(place, every_m=every_m, **along)
+        if what == "fronts":
+            return _doubted(api.fronts(place, **along), place)
+        look = ("ahead",) if what == "ahead" else ("left", "right")
+        made = api.walk(place, every_m=every_m, look=look, **along)
         return _doubted(made, place)
     where, _ = api.locate(place)
     if what == "streets":

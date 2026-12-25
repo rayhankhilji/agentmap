@@ -295,8 +295,14 @@ def _detailed(client: Net, shots: list[Shot]) -> tuple[list[Shot], list[str]]:
     return [replace(s, source=full[s.source.id]) for s in shots if s.source.id in full], problems
 
 
+LEVEL_HFOV = 75.0  # a level view is not made narrower than this to leave the camera car out
+
+
 def _without_car(client: Net, shots: list[Shot], listed: Sequence[View]) -> list[Shot]:
-    """Tilt views out of panoramas up until the camera car is gone, and say for flat pictures which part is free."""
+    """Leave the camera car out of views from panoramas, and say for flat pictures which part is free of it.
+
+    A level view stays level: it is narrowed a little, and what is left of the car is stated. Others are tilted up.
+    """
     drives: dict[str, list[View]] = {}
     for v in listed:
         drives.setdefault(v.extra.get("sequence") or v.id, []).append(v)
@@ -322,7 +328,15 @@ def _without_car(client: Net, shots: list[Shot], listed: Sequence[View]) -> list
             highest = 90 - 180 * found.highest(middle - half, middle + half)
             down = math.degrees(math.atan(math.tan(math.radians(s.hfov) / 2) * s.height / s.width))
             tilt = math.ceil(min(highest + 1 - (s.pitch - down), 25))
-            if tilt > 0:
+            if tilt > 0 and s.pitch == 0:
+                free = math.tan(math.radians(max(1.0, -highest - 1)))
+                narrow = 2 * math.degrees(math.atan(free * s.width / s.height))
+                hfov = min(s.hfov, max(narrow, LEVEL_HFOV))
+                half = math.tan(math.radians(hfov) / 2) * s.height / s.width
+                covers = round(50 * (1 - free / half))
+                facts = {"camera_car": f"in the lowest {covers} % of the picture"} if covers > 1 else {}
+                s = replace(s, hfov=round(hfov, 2), facts=s.facts | facts)
+            elif tilt > 0:
                 facts = {"camera_car": f"tilted up {tilt} degrees to leave it out"}
                 s = replace(s, pitch=round(s.pitch + tilt, 2), facts=s.facts | facts)
             out.append(s)
@@ -406,6 +420,13 @@ def _way(
                 line = plan.between(line, *(origin if p is None else p for p in points))
             else:
                 line = plan.cut(line, origin, length_m)
+            # A street is mapped to the edge of the one it ends at; the walk goes on to the middle of that.
+            for n, last in ((names[0], False), (names[1], True)):
+                other = place.named(n.split(",")[0]) if n else None
+                end = line[-1] if last else line[0]
+                spot = place.nearest_on(other, end) if other else None
+                if spot is not None and 1 < np.linalg.norm(spot - end) < 15:
+                    line = np.vstack([line, spot]) if last else np.vstack([spot, line])
             if _length(line) > 1500:
                 raise AgentMapError(f"{_length(line):.0f} m is too far for one walk; the limit is 1500 m")
     if line is None or not len(vp):
@@ -503,12 +524,14 @@ def walk(
         for i, v in enumerate(views)
     ]
     title = f"{street if street and slug(street) else 'Walk'}   {length:.0f} m, {len(views)} views"
+    title += ", level" if views and all(v.camera.pitch == 0 for v in views) else ""
     pairs = len(look) if len(look) > 1 else None
     columns = None if not pairs else max(pairs, round(8 / pairs) * pairs)
     sheets = contact_sheet(ws, labels, name, title, columns=columns) if views else []
     return Walk(
         count=len(views),
         preview=sheets,
+        index=_index(ws, name, title, views),
         folder=f"files/street/{name}",
         licenses=_licenses(views),
         gaps=gaps + _failed(lost + problems, start, views),
@@ -517,6 +540,36 @@ def walk(
         length_m=round(length, 1),
         route=[place.world(p) for p in plan.resample(line, max(every_m, 5))],
     )
+
+
+def _index(ws: Workspace, name: str, title: str, views: Sequence[View]) -> str | None:
+    """A table of the views in their order, next to their files."""
+    if not views:
+        return None
+    rows = [
+        f"# {title}",
+        "",
+        "| no. | file | at | side | lat, lon | heading | pitch | date | credit | licence | original |",
+        "|---|---|---|---|---|---|---|---|---|---|---|",
+    ]
+    for n, v in enumerate(views):
+        c, p, x = v.camera, v.provenance, v.extra
+        file = v.path.removeprefix(f"files/street/{name}/")
+        cells = [
+            n,
+            f"[{file}]({file})",
+            f"{x['at_m']:.0f} m" if "at_m" in x else "",
+            x.get("side", ""),
+            f"{c.position.lat:.6f}, {c.position.lon:.6f}",
+            "" if c.heading is None else f"{c.heading:.0f}",
+            "" if c.pitch is None else f"{c.pitch:.0f}",
+            p.captured_at.date().isoformat() if p.captured_at else "",
+            (p.license.attribution or "").replace("|", "/"),
+            p.license.id,
+            f"[{p.source}]({p.url})" if p.url else p.source,
+        ]
+        rows.append("| " + " | ".join(map(str, cells)) + " |")
+    return ws.write("street", f"{name}/index.md", ("\n".join(rows) + "\n").encode())
 
 
 def _length(line: np.ndarray) -> float:
