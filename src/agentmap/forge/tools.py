@@ -47,7 +47,7 @@ class ModelComparison(BaseModel):
     gaps: list[Gap] = []
 
 
-@tool("compare_model", read_only=True)
+@tool("compare_model", read_only=True, within_s=300)
 def compare_model(
     model: Annotated[str, Field(description=".glb file, in metres")],
     views: Annotated[list[str], Field(min_length=1, max_length=24, description="ids from look or collect")],

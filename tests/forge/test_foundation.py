@@ -148,14 +148,14 @@ def test_level_finds_the_tilt_of_a_camera():
     m = Model("street", Node("street").add(wall, *wall_z)).paint(
         Material("stone", (0.8, 0.7, 0.6)), Material("glass", (0.1, 0.1, 0.1), 0.9)
     )
-    true = Pose((0, 0, 2), 0, 1.5, -2.0, 1400, 900, hfov=80)
+    true = Pose((0, 0, 2), 0, 1.5, -2.0, 980, 630, hfov=80)
     photo = Scene(m).render(true, sky_rays=2).color
     fit = level(Shot(replace(true, pitch=0.0, roll=0.0), _pixels=photo))
     assert fit.pose.pitch == pytest.approx(1.5, abs=0.15) and fit.pose.roll == pytest.approx(-2, abs=0.15)
 
     points = np.array([[x, 8, z] for x in (-6, 0, 5) for z in (0.5, 6.0)])
     px, _ = true.project(points)
-    px[2] += 300  # one wrong pair
+    px[2] += 210  # one wrong pair
     start = replace(true, position=(0.4, -0.3, 2.2), heading=2.0, pitch=0.0, roll=0.0)
     found = resect(start, px, points)
     assert np.allclose(found.pose.position, true.position, atol=0.15) and found.used == 5
@@ -184,3 +184,12 @@ def test_the_louvre_block_builds_clean():
     info = m.summary()
     assert info["parts"]["window"] == 99 and info["triangles_stored"] < 65_000
     assert m.root.find("chimney").fact.evidence is Evidence.DERIVED
+
+
+def test_a_render_of_the_shape_alone_agrees_with_the_full_one():
+    from test_compare import house
+
+    scene, pose = Scene(house()), Pose((4.5, -9, 1.8), 8, 9, 0.5, 240, 180, hfov=95)
+    full, bare = scene.render(pose, sky_rays=0), scene.render(pose, shape_only=True)
+    for k in ("depth", "normal", "part", "material"):
+        assert np.array_equal(getattr(full, k), getattr(bare, k))

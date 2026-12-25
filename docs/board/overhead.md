@@ -38,6 +38,9 @@ overhead.picture(overhead.Window(LatLon(...), width=400, height=400, step=0.2)) 
 - A view whose middle is blocked by something taller says so in `gaps`.
 - `commercial` on every answer: false as soon as one source in the picture is NC. `city_block` adds `share_alike` and
   `conditions`. All 15 published 3D cities allow commercial use without share-alike; each wants its credit shown.
+- London is open but not readable: the Environment Agency gives 40 cm (2008) and 20 cm at night (2012) under OGL, as ECW
+  files only. ECW is a closed format and we have no open decoder for it. Its picture service holds only index maps. So
+  London stays at 10 m until another source is found or the agency is asked for GeoTIFF.
 - "Best" weighs detail against age: eight years count as much as one doubling of the pixel size.
 
 ## Fifty places

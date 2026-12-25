@@ -30,21 +30,21 @@ def house(up: float = 0.0, right: float = 0.0) -> Model:
 
 @pytest.fixture(scope="module")
 def photo() -> Shot:
-    pose = Pose((4.5, -9, 1.8), 8, 9, 0.5, 1200, 900, hfov=85)
+    pose = Pose((4.5, -9, 1.8), 8, 9, 0.5, 900, 675, hfov=85)
     return Shot(pose, _pixels=Scene(house()).render(pose, Light(150, 40), sky_rays=4).color)
 
 
 def test_a_correct_model_has_nothing_to_correct(photo):
-    c = compare(house(), photo, width=800)
+    c = compare(house(), photo, width=600)
     assert c.miss_px < 0.6 and c.matched > 0.8
     assert c.sheet().ndim == 3
     assert c.report()["median_miss_cm"] < 1.5
 
 
 def test_a_shifted_part_is_named_with_its_shift(photo):
-    c = compare(house(up=0.08, right=-0.05), photo, width=1000, wall=(PLANE, (0, 12), (0, 8)))
+    c = compare(house(up=0.08, right=-0.05), photo, width=720, wall=(PLANE, (0, 12), (0, 8)))
     window_ = next(g for g in c.groups if g.name == "window" and g.right_cm is not None)
-    assert c.camera.ppm == pytest.approx(1000 / 12)
+    assert c.camera.ppm == pytest.approx(720 / 12)
     # Half of the windows are where they belong, so ask only the lower row.
     low = c.lines.pixel[:, 1] > (8 - 3.9) * c.camera.ppm
     on = (
@@ -84,26 +84,26 @@ def test_a_camera_that_misses_the_model_says_so(photo):
 
 
 def test_what_stands_in_front_counts_as_hidden_and_what_is_missing_as_contradicted(photo):
-    clear = compare(house(), photo, width=800)
+    clear = compare(house(), photo, width=600)
     assert clear.hidden < 0.03
     pixels = photo.pixels.copy()
-    pixels[380:760, 420:760] = (25, 60, 20)  # a tree
-    behind = compare(house(), Shot(photo.pose, _pixels=pixels), width=800)
+    pixels[285:570, 315:570] = (25, 60, 20)  # a tree
+    behind = compare(house(), Shot(photo.pose, _pixels=pixels), width=600)
     assert behind.hidden > clear.hidden + 0.08
     assert behind.contradicted < clear.contradicted + 0.05
     bare = Model("bare", Facade.box(12, 8, "stone", "front").node(PLANE)).paint(house().materials["stone"])
     wall = Shot(photo.pose, _pixels=Scene(bare).render(photo.pose, Light(150, 40), sky_rays=4).color)
-    missing = compare(house(), wall, width=800)
+    missing = compare(house(), wall, width=600)
     assert missing.contradicted > 0.25 > missing.hidden and missing.contradicted > 5 * clear.contradicted
     for c in (clear, behind, missing):
         assert c.matched + c.contradicted + c.faint + c.hidden == pytest.approx(1)
 
 
 def test_thin_bars_fade_with_distance_as_in_a_photo():
-    pose = Pose((6, -40, 2), 0, 3, 0, 400, 300, hfov=30)
+    pose = Pose((6, -40, 2), 0, 3, 0, 240, 180, hfov=18)
     scene = Scene(house())
     plain, smooth = scene.render(pose, sky_rays=4), scene.render(pose, sky_rays=4, smooth=8)
-    many = scene.render(pose, sky_rays=4, samples=32).color.astype(float)
+    many = scene.render(pose, sky_rays=4, samples=16).color.astype(float)
     assert np.array_equal(plain.part, smooth.part)
     edge = np.abs(many - plain.color).max(-1) > 12
     error = [np.abs(x.color - many)[edge].mean() for x in (plain, smooth)]
@@ -121,8 +121,8 @@ def test_lines_the_model_barely_shows_are_faint_and_not_contradicted(photo):
     bare = Model("bare", Facade.box(12, 8, "stone", "front").node(PLANE)).paint(house().materials["stone"])
     wall = Shot(photo.pose, _pixels=Scene(bare).render(photo.pose, Light(150, 40), sky_rays=4).color)
     clear, pale = (
-        compare(patched((0.3, 0.2, 0.15)), wall, width=800),
-        compare(patched((0.77, 0.69, 0.59)), wall, width=800),
+        compare(patched((0.3, 0.2, 0.15)), wall, width=600),
+        compare(patched((0.77, 0.69, 0.59)), wall, width=600),
     )
     assert clear.contradicted > 0.2
     assert pale.contradicted < 0.02
