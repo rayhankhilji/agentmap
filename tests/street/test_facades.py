@@ -161,3 +161,22 @@ def test_side_streets_are_named_on_the_side_they_leave():
     right = place.leaving(place.streets[0][1], "right", "Main")
     assert {n for _, n in right} == {"Lane"} and right[0][0] == pytest.approx(30, abs=1)
     assert place.leaving(place.streets[0][1], "left", "Main") == []
+
+
+def test_a_wall_in_a_bend_takes_no_more_of_the_street_than_its_width():
+    # The street runs round a house on three sides, so the ends of its front are nearest to far parts of the way.
+    place = place_with([(0, 0), (20, 0), (20, 20), (0, 20)], tops=[10])
+    line = np.array([[-6.0, 40.0], [-6.0, -8.0], [26.0, -8.0], [26.0, 40.0]])
+    for w in facades.along(place, line):
+        assert w.to_m - w.from_m <= 1.2 * w.facade.width + 0.1
+
+
+def test_names_are_written_with_letters_the_font_has(monkeypatch):
+    from types import SimpleNamespace
+
+    from agentmap.street import sheet
+
+    monkeypatch.setattr(sheet, "_font", lambda _: SimpleNamespace(getname=lambda: ("Aileron", "Regular")))
+    assert sheet.plain("Boulevard Frédéric") == "Boulevard Frederic"
+    monkeypatch.setattr(sheet, "_font", lambda _: SimpleNamespace(getname=lambda: ("DejaVu Sans", "Book")))
+    assert sheet.plain("Boulevard Fre\u0301de\u0301ric") == "Boulevard Frédéric"

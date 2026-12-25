@@ -84,6 +84,14 @@ def along(place: Place, line: np.ndarray) -> list[Stretch]:
         if key in found or np.linalg.norm(right - left) < 2.5:
             continue
         ends = sorted(_reach(fine, way, p) for p in (left, right))
+        wide = float(np.linalg.norm(right - left))
+        if (
+            ends[1] - ends[0] > 1.2 * wide
+        ):  # the way bends round it; a wall never takes more of it than its width
+            mid = float(
+                np.clip(_reach(fine, way, (left + right) / 2), ends[0] + wide / 2, ends[1] - wide / 2)
+            )
+            ends = [mid - wide / 2, mid + wide / 2]
         top = float(place.top[i])
         to_wall = -offset[k]
         side = "left" if way[k][0] * to_wall[1] - way[k][1] * to_wall[0] > 0 else "right"
@@ -343,7 +351,7 @@ def _wrapped(draw: ImageDraw.ImageDraw, box: tuple[int, int, int], text: str) ->
     """Small text from a corner on, broken to a width."""
     x, y, width = box
     line = ""
-    for word in text.split():
+    for word in sheet.plain(text).split():
         if line and draw.textlength(f"{line} {word}", sheet._font(12)) > width:
             draw.text((x, y), line, sheet.MUTED, sheet._font(12))
             y, line = y + 15, ""
@@ -395,7 +403,7 @@ def elevation(
         image = Image.new("RGB", (width, 34 + sum(high)), sheet.PAPER)
         draw = ImageDraw.Draw(image)
         suffix = f"   {page // 2 + 1}/{(len(rows) + 1) // 2}" if len(rows) > 2 else ""
-        draw.text((8, 9), title + suffix, sheet.INK, sheet._font(16))
+        draw.text((8, 9), sheet.plain(title) + suffix, sheet.INK, sheet._font(16))
         base = 34
         for (origin, row), h in zip(part, high, strict=True):
             base += h
