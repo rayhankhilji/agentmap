@@ -652,6 +652,7 @@ def fronts(
                 f.oblique, f.oblique_part = oblique[n].path, oblique[n].extra.get("part")
                 f.captured, f.license = _month(oblique[n]), oblique[n].provenance.license.id
                 why += "; seen from the side instead"
+            f.empty_parts = [k for k, v in enumerate(all_parts) if v is None] if parts else []
             notes.append((f, why, part))
         if parts:
             widths = [p.width for p in w.pieces]
@@ -670,7 +671,8 @@ def fronts(
     for side in ("left", "right"):
         if mine := [f for f in out if f.side == side]:
             title = f"{street or 'Street'}, {side} side, {length:.0f} m, as one faces it, brightness evened"
-            sheets += facades.elevation(ws, mine, side, name, title)
+            whys = {f.number: why.removesuffix("; seen from the side instead") for f, why, _ in notes}
+            sheets += facades.elevation(ws, mine, side, name, title, place.leaving(line, side, street), whys)
     used = [*best.values(), *oblique.values()]
     return Fronts(
         count=sum(f.preview is not None for f in out),

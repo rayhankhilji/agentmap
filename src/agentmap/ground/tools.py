@@ -71,6 +71,16 @@ def _say(q, digits: int = 1) -> str:
     return said + (", not known well enough to build from" if q.vague else "")
 
 
+def _floors(b) -> str | None:
+    if b.floors is None:
+        return None
+    said = f"{b.floors.value:.0f} ({b.floors.evidence})"
+    # Halls and palaces do have storeys of 7 m and more, so the record stays and the doubt is spoken.
+    if b.height and not b.height.vague and not 2.2 <= b.height.value / max(b.floors.value, 1) <= 7:
+        said += f", hard to believe at a height of {b.height.value:.0f} m; count the rows of windows in a street picture"
+    return said
+
+
 @tool("survey_place", read_only=True, within_s=300)
 def survey_place(place: str, size_m: float = 500) -> SurveySummary:
     """Heights of buildings, widths of streets, terrain and trees of a place, in metres, each with its error and source.
@@ -349,7 +359,7 @@ def measure_place(
             "height_method": b.height.method if b.height else None,
             "claims": [f"{_say(c)}: {c.method} [{c.provenance.source}]" for c in b.height_claims],
             "conflicts": [f"{c.spread} m apart: {', '.join(c.claims)}" for c in b.conflicts],
-            "floors": b.floors.value if b.floors else None,
+            "floors": _floors(b),
             "roof": {
                 "shape": b.roof.shape,
                 "eaves": _say(b.roof.eaves),
