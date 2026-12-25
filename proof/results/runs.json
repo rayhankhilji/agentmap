@@ -234,6 +234,22 @@
    "run": "walk-paris-3",
    "arm": "without",
    "rules": 2,
+   "status": "done",
+   "tokens": 91752,
+   "tool_calls": 10,
+   "minutes": 2.4,
+   "walk": {
+    "pictures": 12,
+    "in_order": true,
+    "longest_gap_m": 11.5,
+    "covered": 1.0
+   }
+  },
+  {
+   "run": "walk-paris-with-3",
+   "arm": "with",
+   "rules": 2,
+   "tool": "af11b25",
    "status": "running"
   }
  ]

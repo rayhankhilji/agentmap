@@ -106,3 +106,7 @@ A difference is only quoted with at least three runs on each side.
 - 25 December 2026: the shape score in Paris and Strasbourg is close to circular when an agent builds from the same public
   scan it is scored against. Such a score is reported as "agreement with its own source", for both arms, never as
   accuracy. Where a second independent survey exists, that one is used.
+- 25 December 2026: a test of `compare_model` on two buildings of different kinds, one outside France, is written but kept
+  sealed, so that nobody tunes to it. SHA-256 of the rules for choosing, damaging and scoring:
+  `fc4d89d0f5671e862297f175a21930847f0ef17fb0366d5fbf7cbee2d2af789b`. The buildings are drawn with public drand round
+  6757767, published at 02:00 UTC. The rules are opened together with the result.
