@@ -174,7 +174,7 @@ class Scene:
             != -1
         )
 
-    def _surface(self, hit: dict, sel: np.ndarray, d: np.ndarray):
+    def _normals(self, hit: dict, sel: np.ndarray, d: np.ndarray):
         t = hit["tri"][sel]
         b1, b2 = hit["u"][sel][:, None], hit["v"][sel][:, None]
         b0 = 1 - b1 - b2
@@ -185,6 +185,10 @@ class Scene:
         g = np.where(back[:, None], -g, g)
         n = np.where(((n * g).sum(1) < 0)[:, None], -n, n)
         n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-9)
+        return n, g, t, f, (b0, b1, b2)
+
+    def _surface(self, hit: dict, sel: np.ndarray, d: np.ndarray):
+        n, g, t, f, (b0, b1, b2) = self._normals(hit, sel, d)
         mat = self.mat[t]
         c = self.color[mat].copy()
         uv = self.uv[f[:, 0]] * b0 + self.uv[f[:, 1]] * b1 + self.uv[f[:, 2]] * b2
@@ -210,12 +214,16 @@ class Scene:
         background: np.ndarray | None = None,
         mirror: bool = True,
         seed: int = 0,
+        shape_only: bool = False,
     ) -> Picture:
         """Render from a camera. `background` is a picture of the same size shown where no part is hit, and is
         what glass reflects when absent from the model. `samples` shoots every pixel several times. `smooth`
         does so only where parts, materials or directions meet: thin railings then fade with distance as they do
-        in a photo, at a fraction of the cost."""
+        in a photo, at a fraction of the cost.
+        `shape_only` leaves the colour black, for when depth, direction, part and material are all that is needed."""
         light = light or Light()
+        if shape_only:
+            return self._shape(pose)
         self._pixel = 1 / pose.focal  # width of a pixel at one metre, which picks the size of texture to read
         h, w = pose.height, pose.width
         rng = np.random.default_rng(seed)
@@ -271,6 +279,20 @@ class Scene:
             return self._sky(d, light)
         t = np.clip((d[:, 2:] - 0.2) / 0.14, 0, 1)
         return np.array(light.ground) * 0.6 * (1 - t) + np.array(light.mirrored) * t
+
+    def _shape(self, pose: Pose) -> Picture:
+        h, w = pose.height, pose.width
+        d = pose.rays(np.stack(np.meshgrid(np.arange(w) + 0.5, np.arange(h) + 0.5), -1).reshape(-1, 2))
+        hit = self.cast(np.asarray(pose.position), d)
+        ok = np.flatnonzero(hit["tri"] >= 0)
+        t, depth, normal = hit["tri"][ok], np.full(h * w, np.inf), np.zeros((h * w, 3))
+        part, mat = np.full(h * w, -1), np.full(h * w, -1)
+        part[ok], mat[ok], depth[ok] = self.part[t], self.mat[t], hit["t"][ok]
+        if len(ok):
+            normal[ok] = self._normals(hit, ok, d[ok])[0]
+        shape = (h, w)
+        return Picture(np.zeros((h, w, 3), np.uint8), depth.reshape(shape), normal.reshape(h, w, 3), part.reshape(shape),
+                       mat.reshape(shape), self.names, self.material_names)  # fmt: skip
 
     @staticmethod
     def _edges(part, mat, depth, normal, h, w) -> np.ndarray:
