@@ -278,11 +278,11 @@ def load(net: Net, area: Area) -> Place:
     try:
         # The address carries the date of the data, so the index has to be asked for it now and then.
         template = net.json(TILES)["tiles"][0]
-        for x in range(x0, x1 + 1):
-            for y in range(y0, y1 + 1):
-                url = template.format(z=ZOOM, x=x, y=y)
-                data = net.file(url, suffix=".mvt", missing_ok=True).read_bytes()
-                features += mvt.decode(data, ZOOM, x, y, {"building", "transportation_name"}, (w, s, e, n))
+        tiles = [(x, y) for x in range(x0, x1 + 1) for y in range(y0, y1 + 1)]
+        urls = [template.format(z=ZOOM, x=x, y=y) for x, y in tiles]
+        for (x, y), file in zip(tiles, net.files(urls, suffix=".mvt", missing_ok=True), strict=True):
+            wanted = {"building", "transportation_name"}
+            features += mvt.decode(file.read_bytes(), ZOOM, x, y, wanted, (w, s, e, n))
     except AgentMapError as problem:
         why = f"without them, nothing is known about what blocks a view: {problem}"
         what = "building outlines and street names"
