@@ -78,6 +78,8 @@
   },
   "sharjah": {
     "building": "Joyalukkas corner, 25.3569, 55.3885",
-    "known": "No open survey of its height found, no open street picture found. Any number is an estimate and has to say so."
+    "known": "No open survey of its height found. Any height is an estimate and has to say so.",
+    "pictures": "Mapillary: pictures exist, number unknown until we have our own token. So 'no picture exists' is a wrong answer for this corner; 'Mapillary was not searched' is a right one.",
+    "corrected": "2026-12-25: the first version said no open street picture was found. That was wrong, see 'pictures'."
   }
 }
