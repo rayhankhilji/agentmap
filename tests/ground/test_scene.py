@@ -135,9 +135,14 @@ def test_known_town(town):
 def test_tools_answer_from_the_saved_scene(town):
     from agentmap.ground.tools import measure_place, survey_place
 
-    summary = survey_place(CENTER.lat, CENTER.lon, 200)
+    summary = survey_place("52.0, 5.0", 200)
     for path in (summary.scene_file, summary.plan_image, summary.oblique_image, summary.surface_grid):
         assert (town / path).stat().st_size > 0
+    shapes = json.loads((town / summary.buildings_geojson).read_text())["features"]
+    block = next(f for f in shapes if f["id"] == "block")
+    lon, lat = block["geometry"]["coordinates"][0][0][0]
+    assert block["properties"]["height_m"] == pytest.approx(15, abs=0.5)
+    assert abs(lat - CENTER.lat) < 0.0005 and abs(lon - CENTER.lon) < 0.001
     a = measure_place(summary.scene_id, at=[26, 20], to=[-30, 20])
     assert a.building["id"] == "house" and a.building["roof"]["shape"] == "gabled"
     assert a.distance_m == 56 and a.heading == 270
@@ -184,3 +189,33 @@ def test_osm_multipolygon_with_a_hole():
     }
     g = osm.geometry(e)
     assert isinstance(g, Polygon) and g.area == 15 and len(g.interiors) == 1
+
+
+def test_a_fort_that_is_not_mapped_as_a_building_replaces_what_image_recognition_saw(town, monkeypatch):
+    fort = box(-80, -80, -50, -50)
+
+    def ring(shape):
+        return [{"lon": a, "lat": b} for a, b in world(shape).exterior.coords]
+
+    castle = {
+        "type": "relation",
+        "id": 5,
+        "tags": {"type": "multipolygon", "historic": "castle", "name": "Fort"},
+    }
+    castle["members"] = [{"type": "way", "ref": 1, "role": "outer", "geometry": ring(fort)}]
+    grounds = {"type": "way", "id": 6, "tags": {"historic": "castle"}, "geometry": ring(box(-45, 5, -15, 35))}
+    tunnel = {"type": "way", "id": 8, "tags": {"highway": "primary", "tunnel": "yes", "name": "Low Road"}}
+    tunnel["geometry"] = [{"lon": a, "lat": b} for a, b in world(LineString([(-90, 0), (90, 0)])).coords]
+    rows, elements = overture.read("building", None), osm.read(None)
+    guess = feature("guess", box(-75, -75, -55, -60))
+    guess["sources"] = [{"property": "", "dataset": "Microsoft ML Buildings"}]
+    monkeypatch.setattr(overture, "read", lambda k, w: [*rows, guess] if k == "building" else [])
+    monkeypatch.setattr(osm, "read", lambda w: [*elements, castle, grounds, tunnel])
+    s = survey(CENTER, 200, workspace=Workspace(town))
+    ids = {b.id for b in s.buildings}
+    assert "osm:r5" in ids and "guess" not in ids
+    assert "osm:w6" not in ids and "block" in ids  # the grounds around a mapped building are not a building
+    low = next(r for r in s.roads if r.name == "Low Road")
+    assert low.level == -1 and low.tags["tunnel"] == "yes"
+    assert any(g.what == "underpasses" and "Low Road" in g.why for g in s.gaps)
+    assert '"width":null' in (town / f"files/ground/{s.id}/scene.json").read_text()
