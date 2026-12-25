@@ -49,6 +49,7 @@ atmosphere = [
 ]
 finds = [
     { name = "onnxruntime" },
+    { name = "opencv-python-headless" },
     { name = "tokenizers" },
 ]
 forge = [
@@ -119,6 +120,7 @@ requires-dist = [
     { name = "numpy", specifier = ">=1.26" },
     { name = "onnxruntime", marker = "extra == 'finds'", specifier = ">=1.18" },
     { name = "opencv-python-headless", marker = "extra == 'atmosphere'", specifier = ">=4.9" },
+    { name = "opencv-python-headless", marker = "extra == 'finds'", specifier = ">=4.10" },
     { name = "opencv-python-headless", marker = "extra == 'forge'", specifier = ">=4.9" },
     { name = "opencv-python-headless", marker = "extra == 'recon'", specifier = ">=4.10" },
     { name = "opencv-python-headless", marker = "extra == 'street'", specifier = ">=4.10" },
