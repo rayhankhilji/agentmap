@@ -19,7 +19,7 @@ from agentmap.finds.frames   import probe, extract
 from agentmap.finds.quality  import assess, fingerprint, near_duplicate
 from agentmap.finds.look     import embed, encode, classify   # needs the extra agentmap[finds]
 ```
-Agent tools: `footage_views`, `place_pictures`, `place_videos`.
+Agent tools: `footage_views`, `place_pictures` (with `kind="videos"` for films).
 
 `resolve` raises AgentMapError with the nearest misses instead of guessing. Landmarks work in many languages;
 street addresses in France and the USA, elsewhere with a Nominatim server named in `AGENTMAP_GEOCODER`. With the city
@@ -62,6 +62,11 @@ it for: a ranking aid, not a fact.
 No open archive tested has a picture of Sharjah around 1970.
 Known but not open: https://archive.org/details/elshandawily11020/page/n1485 (Al-Arabi, November 1971, no licence).
 
+## Blockers before a release or a licence of our own
+1. The number plate model. Its author labels it MIT, but input name, module names and export mode in the file are those
+   of the original YOLOv9 code, which is GPL-3.0, and its training pictures are not named. That is strong evidence, not
+   proof. Until a clean model is in, `finds.blur` fetches it from its author's page; it is never copied in here.
+
 ## Weak or untested
 - `place_pictures` answers in about 15 s with what it has. Views from street panoramas come first (4 to 6 s, small,
   replaced by full size on the next call), then archive items one by one. `gaps` name what is missing, `again_in_s`
@@ -79,16 +84,18 @@ Known but not open: https://archive.org/details/elshandawily11020/page/n1485 (Al
   width, 0.92 from 20 px, 0.68 below; Morocco 40 of 40, Bangladesh 39 of 42, Iran 29 of 36 (artificial fog).
   Not measured: Gulf plates, recall in panoramas. Missed faces were mostly profiles, masks and backs of heads.
   False covers cost the median facade 0.3 % of its area, an auditorium 65 %.
-  The face model learned from pictures under CC BY-NC-ND. The plate model is labelled MIT, but its file shows that it
-  was made with the GPL-3.0 code of YOLOv9; it is being replaced.
+  The face model learned from pictures under CC BY-NC-ND. For the plate model see Blockers.
 - Around the Louvre colonnade 7 of 24 pictures showed ordinary streets or squares, 14 landmarks, 3 neither.
   Elsewhere Commons has far fewer streets than landmarks.
-- `place_videos(place)` answers in about 15 s in the same way; a film whose description alone mentions the place is
+- `place_pictures(place, kind="videos")` answers in about 15 s in the same way; a film whose description alone mentions the place is
   left out and counted.
 - Footage with a GPX track, checked on 6 vehicle clips from Panoramax with published positions, a track point for
   every third picture: median error 0.4 to 2.5 m. A camera looking ahead got a heading in 113 of 196 frames, 112 of
-  them within 10 degrees; looking aside or back it stays empty but for 2 of 201, both 93 degrees wrong. With the
-  clock 2 s off the error is 10 to 17 m, more than the 8 to 9 m the view then states, and nothing warns of it. No
+  them within 10 degrees; looking aside or back it stays empty but for 2 of 201, both 93 degrees wrong. A clock
+  2 s off moves positions 10 to 17 m at those speeds. The stated error therefore allows for 2 s, at the speed around
+  that moment: checked again, it held for every frame with the clock right, 2 s early and 2 s late. The price: with a
+  right clock it states 20 to 26 m in a vehicle where 0.4 to 2.5 m is true. A gap says that the clock was not checked;
+  one further off is not noticed. Clock errors also cost headings in bends (31 instead of 43 of 43 within 10 degrees). No
   phone walk with its own GPS has been tested.
 - Footage located in the UAE can be used on its owner's machine; `gaps` say that it cannot be shared through us.
 - Frames from footage: evenly spaced in time. Choosing them by camera movement reconstructed fewer frames than even

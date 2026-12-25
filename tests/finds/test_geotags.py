@@ -115,6 +115,16 @@ def write_gpx(path, points):
     return path
 
 
+def test_a_doubtful_clock_costs_what_the_track_covers_in_that_time(tmp_path):
+    step = 10 / 111_320  # ten metres of latitude: standing until second 10, then driving at 10 m/s
+    rows = [(s, 48 + max(0, s - 10) * step, 2) for s in range(31)]
+    track, t0 = geotags.gpx(write_gpx(tmp_path / "d.gpx", rows)), START.timestamp()
+    cost = lambda s: track.at(t0 + s, 2).error_m - track.at(t0 + s).error_m  # noqa: E731
+    assert cost(5) == 0
+    assert cost(9.5) == pytest.approx(15, abs=0.3)  # still standing, but two seconds later it was driving
+    assert cost(20) == pytest.approx(20, abs=0.3)
+
+
 def test_a_gpx_track_is_interpolated_and_never_extended(tmp_path):
     step = 1.4 / 111_320  # a walker's second, in degrees of latitude
     track = geotags.gpx(
