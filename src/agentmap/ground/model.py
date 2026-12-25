@@ -22,6 +22,7 @@ class Quantity(Measurement):
     """A Measurement that also says how it was reached."""
 
     method: str = ""
+    raw: float | None = Field(default=None, description="What the source itself says, before any correction")
 
 
 class Polygon(BaseModel):

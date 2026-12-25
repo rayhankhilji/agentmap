@@ -435,9 +435,11 @@ class _Builder:
                 provenance=source,
                 method="recorded in the map",
             )
-            b.height_claims.append(heights.from_floors(b.id, r["num_floors"], source))
+            b.height_claims.append(
+                heights.from_floors(b.id, r["num_floors"], source, r.get("roof_shape") == "flat")
+            )
         if r.get("height"):
-            b.height_claims.append(heights.from_tag(b.id, r["height"], _overture_provenance(r, "height")))
+            b.height_claims.append(heights.from_record(b.id, r["height"], _overture_provenance(r, "height")))
         return b
 
     def _extra_claims(self, shapes) -> list[dict]:
@@ -468,7 +470,7 @@ class _Builder:
         r = extra.get("bdtopo")
         if r and r.get("hauteur"):
             p = Provenance(source="ign-bdtopo", source_id=r["cleabs"], license=ETALAB_IGN, retrieved_at=now())
-            s = math.hypot(r.get("precision_altimetrique") or 2.5, 1.0)
+            s = r.get("precision_altimetrique") or 2.5
             b.roof.eaves = Quantity(
                 id=f"{b.id}/eaves/ign-bdtopo",
                 what="eaves",
@@ -478,18 +480,7 @@ class _Builder:
                 provenance=p,
                 method="gutter height in BD TOPO",
             )
-            add, spread = heights.EAVES_TO_TOP
-            b.height_claims.append(
-                Quantity(
-                    id=f"{b.id}/height/ign-bdtopo",
-                    what="height",
-                    value=round(r["hauteur"] + add, 2),
-                    error=round(math.hypot(s, spread), 2),
-                    evidence=Evidence.DERIVED,
-                    provenance=p,
-                    method=f"BD TOPO gutter height + {add} m of roof",
-                )
-            )
+            b.height_claims.append(heights.from_record(b.id, r["hauteur"], p, "BD TOPO gutter height"))
             if b.floors is None and r.get("nombre_d_etages"):
                 b.floors = Quantity(
                     id=f"{b.id}/floors",
