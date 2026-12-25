@@ -17,7 +17,7 @@ did not test it.
 | source | size and access | licence | measured 24/25 December 2026 |
 |---|---|---|---|
 | Panoramax | about 127 M pictures; `api.panoramax.xyz`, STAC search, z15 vector tiles, weekly GeoParquet export | per picture: etalab-2.0, CC BY-SA 4.0 | Paris 48.860,2.341: 7,222 within 300 m |
-| KartaView | `api.kartaview.org/2.0/photo/`, no key, about 100 requests an hour | CC BY-SA 4.0 | within 340 m: Paris 488, Berlin 52.52,13.40 at least 2,077 of 298 drives |
+| KartaView | `api.kartaview.org/2.0/photo/`, no key; no documented limit found | CC BY-SA 4.0 | within 340 m: Paris 488, Berlin 52.52,13.40 at least 2,077 of 298 drives |
 | Mapillary | free token needed; z14 vector tiles and `graph.mapillary.com` | CC BY-SA 4.0 | not run: no token |
 | Amsterdam | `api.data.amsterdam.nl/panorama`, no key, 20 s and more per area | see `sources/amsterdam.py` | read live |
 
