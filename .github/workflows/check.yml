@@ -20,12 +20,13 @@ jobs:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
       - run: uv run --python 3.13 --all-extras pytest -q tests/core
-      - run: uv run --python 3.13 --all-extras pytest -q tests/surface/test_install.py
+      - run: uv run --python 3.13 --all-extras pytest -q tests/surface
       # As a person would: install, register, use.
       - run: uvx --from . agentmap setup cursor codex
         shell: bash
       - run: |
           PATH="$(uv tool dir --bin):$PATH"
+          agentmap tools  # fails if the tools of any area could not be loaded
           agentmap workspace
           agentmap survey_place --help
           agentmap look --place "48.8591,2.3418"

@@ -25,6 +25,9 @@ COMMANDS = {
 
 def main(argv: list[str] | None = None) -> None:
     argv = list(sys.argv[1:] if argv is None else argv)
+    for stream in (sys.stdout, sys.stderr):  # Windows would take an encoding that lacks most of the world's names
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="backslashreplace")
     try:
         sys.exit(_main(argv))
     except AgentMapError as e:
@@ -127,6 +130,8 @@ def _say_broken() -> None:
 
 
 def _tools(rest: list[str]) -> int:
+    from agentmap.core import broken
+
     from . import catalog
 
     known = catalog.tools()
@@ -151,7 +156,7 @@ def _tools(rest: list[str]) -> int:
         for t in known.values():
             print(f"{t.name}\t{_first(t.description)}")
     _say_broken()
-    return 0
+    return 1 if broken else 0
 
 
 def _usage(tool) -> str:

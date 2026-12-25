@@ -7,7 +7,6 @@ machine shares them. A host that throttles us is left alone until the time it na
 from __future__ import annotations
 
 import copy
-import fcntl
 import hashlib
 import json
 import os
@@ -24,6 +23,7 @@ from urllib.parse import urlsplit
 import httpx
 
 from agentmap.core import AgentMapError
+from agentmap.core.http import _lock  # works on Windows too
 
 # Requests a minute. Wikimedia allows 10 to clients without contact details and 200 with them, for all its
 # APIs together; https://www.mediawiki.org/wiki/Wikimedia_APIs/Rate_limits
@@ -107,7 +107,7 @@ class Http:
         """The lane's shared notes, held only for the moment it takes to read and change them."""
         path = self.cache / f"{hashlib.sha256(lane.encode()).hexdigest()[:16]}.lane"
         with path.open("a+") as f:
-            fcntl.flock(f, fcntl.LOCK_EX)
+            _lock(f)
             f.seek(0)
             state = json.loads(f.read() or "{}")
             yield state
@@ -240,6 +240,14 @@ class Http:
         if not self._fresh(path, ttl):
             self._keep(path, self._send("GET", url, params=params, **kw))
         return path.read_bytes()
+
+    def recall(self, key: str, ttl: float = 30 * _DAY) -> Any | None:
+        """What `remember` stored under this key, unless it is older than `ttl` seconds."""
+        path = self._cached(key, None, {})
+        return json.loads(path.read_bytes()) if self._fresh(path, ttl) else None
+
+    def remember(self, key: str, value: Any) -> None:
+        self._keep(self._cached(key, None, {}), json.dumps(value).encode())
 
     def _cached(self, url: str, params: dict[str, Any] | None, kw: dict[str, Any]) -> Path:
         key = hashlib.sha256(json.dumps([url, params, kw], sort_keys=True).encode()).hexdigest()

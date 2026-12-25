@@ -527,9 +527,7 @@ class _Builder:
                 provenance=source,
                 method="recorded in the map",
             )
-            b.height_claims.append(
-                heights.from_floors(b.id, r["num_floors"], source, r.get("roof_shape") == "flat")
-            )
+            b.height_claims.append(heights.from_floors(b.id, r["num_floors"], source, b.use))
         if r.get("height"):
             b.height_claims.append(heights.from_record(b.id, r["height"], overture_provenance(r, "height")))
         return b
@@ -588,7 +586,7 @@ class _Builder:
                 provenance=p,
                 method="city planning survey, through the national 3D city model",
             )
-            b.height_claims.append(heights.from_floors(b.id, r["floors"], p))
+            b.height_claims.append(heights.from_floors(b.id, r["floors"], p, b.use))
 
     def _measure(self, b: Building, shape, extra: dict) -> None:
         ground = self._ground(shape)
@@ -620,7 +618,7 @@ class _Builder:
                     provenance=p,
                     method="tax register, through BD TOPO",
                 )
-                b.height_claims.append(heights.from_floors(b.id, r["nombre_d_etages"], p))
+                b.height_claims.append(heights.from_floors(b.id, r["nombre_d_etages"], p, b.use))
         if extra.get("plateau"):
             self._plateau(b, extra["plateau"])
         if self.laser and b.ground_z is not None:
@@ -1261,8 +1259,8 @@ def outline_heights(r: dict) -> Quantity | None:
     """The height that map records alone give an Overture building, or None."""
     claims = []
     if r.get("num_floors"):
-        flat = r.get("roof_shape") == "flat"
-        claims.append(heights.from_floors(r["id"], r["num_floors"], overture_provenance(r), flat))
+        use = r.get("class") or r.get("subtype")
+        claims.append(heights.from_floors(r["id"], r["num_floors"], overture_provenance(r), use))
     if r.get("height"):
         claims.append(heights.from_record(r["id"], r["height"], overture_provenance(r, "height")))
     return heights.weigh(r["id"], claims)[0]

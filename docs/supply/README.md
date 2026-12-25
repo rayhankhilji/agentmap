@@ -7,9 +7,10 @@ Machine-readable records with licence quotes: [catalogue.json](catalogue.json). 
 ## Usable now, largest first
 | source | area | size | pictures | licence |
 |---|---|---|---|---|
-| Panoramax | 152 countries and territories, mostly France | 126.7 M, of which 56.8 M marked 360 (tested) | varies | per picture: Etalab 2.0, CC BY-SA 4.0 |
+| Panoramax | 151 countries and territories, 70% France | 126.9 M, of which 56.8 M in 360 (tested) | varies | per picture: Licence Ouverte (Etalab) 2.0 or CC BY-SA 4.0 with a rule on derived data, see below |
 | Vegbilder | Norway, state and county roads | 21.6 M in 360, 2021-2025, more in flat (tested) | up to 8192x4096 | NLOD |
 | OpenStreetView-5M | world, sparse | 5.1 M | about 910x512 | CC BY-SA 4.0 |
+| L2D driving set | Germany, 735 h, much of it repeated | 26.5 M frames per camera, six cameras (tested) | 1920x1080, position and heading | Apache-2.0 (stated); blur not stated |
 | KartaView | world | not established | varies | CC BY-SA 4.0 |
 | Amsterdam | city | see `sources/amsterdam.py` | 360, 8000x4000 | CC BY 4.0 |
 | Chania | Crete | 205,567 (tested) | 360, 8000x4000 and 8192x4096, full pose | CC BY 4.0 |
@@ -27,13 +28,18 @@ service behind the viewer is undocumented: a few small requests only, one at a t
 | source | size | step |
 |---|---|---|
 | Mapillary | "More than 3,000,000,000" pictures (stated) | free token; terms ask that an app not "substantially replicate" Mapillary, and forbid extraction methods it has not approved |
-| Hong Kong Streetscape 360 | 3,370,477 positions (tested) | free key; terms carry an indemnity clause |
+| Hong Kong Streetscape 360 | 3,370,477 positions (tested) | free key; terms allow copying and distributing, also commercially, but do not mention derived works, and carry an uncapped indemnity |
 | Vienna, whole city, 2020 | every 3 m (stated) | order by area with e-mail confirmation; CC BY 4.0 |
-| Geograph, Britain and Ireland | 8.4 M photos | free key; CC BY-SA |
+| Geograph, Britain and Ireland | 8.4 M photos | free key; CC BY-SA 2.0; mostly 640 px single views |
 
 ## Panoramax by country
-From the public export of 20 December 2026, millions of pictures (tested). 46.9 M pictures record no field of view, so
-the 360 column is a lower bound.
+From the public export of 20 December 2026, millions of pictures (tested). 46.9 M pictures record no field of view;
+almost none of them has the 2:1 shape of a panorama, so they count as flat.
+
+**Two licences, two sets of duties.** 61.4 M pictures (48%), nearly all from the French mapping agency, carry Licence Ouverte 2.0:
+attribution only. 65.2 M (51%) carry CC BY-SA 4.0, and the federation adds: "CC-BY-SA derivatives (including derived databases,
+datasets and AI models) must be published back under LO 2.0, CC-BY 4.0 or ODbL 1.0"
+(https://api.panoramax.xyz/llms.txt). It asks bulk users to take the export and not to crawl the API.
 
 | country | pictures | marked 360 |
 |---|---|---|
@@ -71,8 +77,34 @@ the 360 column is a lower bound.
 - Texture2LoD3 (Munich) is labelled CC BY but contains Google Street View panoramas.
 - RissWächter (Aachen): the portal says CC BY 4.0, the package itself says no licence is set.
 - "MIT" copies of Google Street View on Hugging Face and Zenodo: the uploader cannot license them.
+- GLIC-SLI (Zenodo 17828522) is labelled CC0, but six of six pictures opened carry a Google tag and the name
+  "Street View Download 360" in their metadata.
+- "Street View Dataset for Mapping Road Surface Types in Africa" (Figshare 27719577) is labelled CC BY 4.0; the
+  pictures are Mapillary's, whose licence is CC BY-SA.
+- "Urban visual perception varies by weather conditions" (Zenodo 17655373, ten cities) is labelled CC BY 4.0; its own
+  description says the pictures are Google Street View.
+
+## Road agencies in the United States
+Of 52 agencies (50 states, Washington DC, Puerto Rico), 29 have a roadway picture archive by a first pass; for many
+smaller states this rests on search extracts. None offers a bulk file that we found, and only Kentucky states an open licence
+on its own site. "Can be viewed" does not mean "may be reused".
+
+| state | what exists | terms found for the pictures |
+|---|---|---|
+| Kentucky | 97.2 M frames | CC0 "for this data"; pictures not confirmed |
+| New York | since 1975, every 26.4 or 52.8 feet, about every two years since 2003; [on request](https://dot.ny.gov/divisions/engineering/technical-services/data/photolog) | none stated |
+| Oregon | every 26 feet, both directions; [no new pictures from 2026](https://www.oregon.gov/odot/Data/Pages/Road-Assets-Mileage.aspx); the viewer's robots.txt excludes all robots | none found |
+| Washington | two-year cycle, [viewer](https://wsdot.wa.gov/about/transportation-data/roadway-data/state-route-imagery-collection) with some 360° pictures | "Unauthorized attempts to alter or modify these views are prohibited" |
+| Vermont | 5 M pictures, [on Mapillary](https://blog.mapillary.com/update/2018/03/28/vermont-opens-up-5-years-of-road-imagery.html) (stated by Mapillary) | CC BY-SA for those copies |
+
+## Road agencies outside the United States
+A first pass found none that offers its road survey pictures in bulk under an open licence, apart from Norway. Pictures
+are reported to exist in Flanders, Brazil, Finland, India, France, England, British Columbia, New South Wales, Poland
+and Sweden; we found no licence for them. Usually one search per country, and no picture was opened.
 
 ## Not searched, or barely
-Western Europe, Africa, the Gulf, Asia and research datasets are in progress. Light or failed searches: Canada,
+Western Europe is in progress. Asia had one pass: Hong Kong is the only large
+archive found; small Korean sets exist (Jeju, 4,748 panoramas at 107 visitor sites). Africa and the Gulf had one pass, which
+found no new open archive for the Gulf. Light or failed searches: Canada,
 Australia, New Zealand, Brazil, Poland, Czechia, Hungary, most of the Balkans, the Caucasus, Central Asia. No entry here
 means "not found yet", never "does not exist".

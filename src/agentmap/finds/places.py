@@ -7,7 +7,6 @@ from __future__ import annotations
 
 import os
 import re
-import unicodedata
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
 from difflib import SequenceMatcher
@@ -18,6 +17,8 @@ from urllib.parse import unquote
 from pydantic import BaseModel, Field
 
 from agentmap.core import AgentMapError, LatLon, License, Provenance, distance
+
+from .names import agree, fold
 
 if TYPE_CHECKING:  # tools import this module for its types; the network client can wait
     from .http import Http
@@ -91,13 +92,6 @@ class Place(BaseModel):
         for name in [self.name, *(n for group in self.names.values() for n in group)]:
             seen.setdefault(fold(name), name)
         return list(seen.values())
-
-
-def fold(text: str) -> str:
-    """Lower case without accents, vowel marks or punctuation, for comparing names in any script."""
-    text = unicodedata.normalize("NFKD", text).casefold()
-    text = "".join(c for c in text if not unicodedata.combining(c))
-    return re.sub(r"[\W_]+", " ", text).strip()
 
 
 def _point(wkt: str) -> LatLon | None:
@@ -395,6 +389,27 @@ def _agreement(asked: str, *texts: str | None) -> float:
     return sum(w in known for w in words) / len(words) if words else 0
 
 
+def _by_gazetteer(http: Http, asked: str) -> list[tuple[float, Match]]:
+    from . import gazetteer
+
+    def kind(code: str) -> str:
+        return gazetteer.KINDS.get(code) or ("place or district" if code[:3] in ("PPL", "ADM") else code)
+
+    return [
+        (
+            score,
+            Match(
+                name=e.name,
+                position=e.at,
+                kind=f"{kind(e.kind)}, {e.country}",
+                id=f"geonames:{e.id}",
+                provenance=e.provenance(),
+            ),
+        )
+        for score, e in gazetteer.search(asked)[:12]
+    ]
+
+
 def _by_landmark(http: Http, asked: str) -> list[tuple[float, Match]]:
     params = {"action": "query", "format": "json", "formatversion": 2, "generator": "search", "gsrlimit": 10}
     params |= {"gsrsearch": f"{fold(asked)} haswbstatement:P625", "prop": "coordinates|entityterms"}
@@ -549,7 +564,10 @@ def _address(asked, label, lonlat, source, license, kind="address") -> tuple[flo
     # A street without the house number is another place, sometimes kilometres away.
     numbers = re.findall(r"\d+", asked)
     right = all(n in re.findall(r"\d+", label) for n in numbers)
-    return _agreement(asked, label) if right else 0.5, Match(
+    # Postcodes are extra, any other extra word is not: "Louvre, Paris" is not Rue du Louvre.
+    plain = re.sub(r"\b\d+\b", " ", label)
+    score = agree(re.sub(r"\b\d+\b", " ", asked), plain)
+    return score if right else min(score, 0.5), Match(
         name=label, position=at, kind=kind, provenance=provenance
     )
 
@@ -557,7 +575,7 @@ def _address(asked, label, lonlat, source, license, kind="address") -> tuple[flo
 def resolve(place: str, http: Http | None = None) -> Resolved:
     """Coordinates for "48.8606,2.3376", a landmark in any language ("Louvre, Paris"), or a street address.
 
-    Landmarks come from Wikidata and Wikipedia, addresses from the public services of France and the USA, or
+    Landmarks come from GeoNames, when the city is named too, then from Wikidata and Wikipedia; addresses from the public services of France and the USA, or
     anywhere from the Nominatim server named in AGENTMAP_GEOCODER. A name with several meanings gives the best
     match and lists the others in `alternatives`. No good match raises AgentMapError with the nearest misses.
     """
@@ -579,9 +597,10 @@ def resolve(place: str, http: Http | None = None) -> Resolved:
         http = Http(patience=45)
 
     has_number = bool(re.search(r"\d", asked))
-    steps = [[_by_landmark], [_by_article], [_by_photos]]
-    if has_number:
-        steps.insert(0, [_by_french_address, _by_us_address])
+    # Files on this machine and address services first; the encyclopaedias allow only a few requests a minute.
+    steps = [[_by_gazetteer, _by_french_address], [_by_landmark], [_by_article], [_by_photos]]
+    if has_number:  # most likely a house, and the file of a large country takes a while to read
+        steps = [[_by_french_address, _by_us_address], [_by_gazetteer], *steps[1:]]
     if os.environ.get("AGENTMAP_GEOCODER"):
         steps.insert(0, [_by_own_geocoder])
     found: list[tuple[float, Match]] = []
@@ -602,7 +621,10 @@ def resolve(place: str, http: Http | None = None) -> Resolved:
     found.sort(key=lambda hit: -hit[0])
     distinct: list[Match] = []
     for score, match in found:
-        if score >= 0.6 and all(distance(match.position, d.position) > 30 for d in distinct):
+        if score >= 0.6 and all(
+            distance(match.position, d.position) > (150 if fold(match.name) == fold(d.name) else 30)
+            for d in distinct
+        ):
             distinct.append(match)
     if distinct:
         best, *others = distinct
