@@ -1,0 +1,608 @@
+"""Open 3D cities: a block of streets as textured triangles, in metres.
+
+`cities3d.json` lists who published what under which terms. Every list entry is a tree of ever finer tiles, in
+3D Tiles or Esri's i3s; `block` opens only what touches the place, down to the detail asked for.
+"""
+
+from __future__ import annotations
+
+import functools
+import gzip
+import io
+import json
+import math
+import zipfile
+from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass, field
+from importlib.resources import files
+from urllib.parse import urljoin, urlparse
+
+import numpy as np
+from pydantic import BaseModel, ConfigDict, Field
+
+from agentmap.core import AgentMapError, Frame, LatLon, License
+
+from . import gltf
+from .model import Terms
+from .net import get, ranged
+from .sources import covers
+
+# Viewers swap a tile for finer ones once its error covers this many pixels, and publishers tune it for that.
+PIXELS = 16
+_A, _E2 = 6378137.0, 6.69437999014e-3
+
+
+class City(BaseModel):
+    """One published 3D city."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    id: str
+    name: str
+    publisher: str
+    area: dict | list[str]
+    kind: str = Field(description="mesh: everything seen from the air; lod2: modelled buildings; points")
+    textured: bool = False
+    texture_cm: float | None = None
+    captured: str | None = None
+    license: License
+    terms: Terms
+    format: str
+    access: dict
+    heights: str = Field(default="ellipsoid", description="what heights count from: ellipsoid or sea")
+    tests: list[tuple[float, float]] = Field(default_factory=list)
+    block_access: bool = True
+    notes: str | None = None
+
+
+@dataclass
+class Block:
+    """Triangles around a place, x east, y north, z up in metres of `frame`."""
+
+    city: City
+    frame: Frame
+    half_m: float
+    parts: list[gltf.Part]
+    detail_m: float  # of the coarsest tile used, in metres per pixel of a view it was made for
+    problems: list[str] = field(default_factory=list)
+
+    @property
+    def triangles(self) -> int:
+        return sum(len(p.faces) for p in self.parts)
+
+    def glb(self) -> bytes:
+        """As .glb: y up and -z north, as that format wants it."""
+        import trimesh
+        from PIL import Image
+
+        scene = trimesh.Scene()
+        for p in self.parts:
+            xyz = p.xyz[:, [0, 2, 1]] * (1, 1, -1)
+            if p.image is not None and p.uv is not None:
+                look = trimesh.visual.TextureVisuals(
+                    uv=p.uv * (1, -1) + (0, 1),
+                    material=trimesh.visual.material.PBRMaterial(
+                        baseColorTexture=Image.fromarray(p.image), metallicFactor=0.0, roughnessFactor=1.0
+                    ),
+                )
+            else:
+                look = trimesh.visual.ColorVisuals(face_colors=np.tile((*p.color, 255), (len(p.faces), 1)))
+            scene.add_geometry(trimesh.Trimesh(xyz, p.faces, visual=look, process=False))
+        scene.metadata["copyright"] = f"{self.city.license.attribution} ({self.city.license.id})"
+        return scene.export(file_type="glb")
+
+
+@functools.cache
+def catalog() -> tuple[City, ...]:
+    raw = json.loads((files(__package__) / "cities3d.json").read_text())
+    return tuple(City.model_validate(c) for c in raw)
+
+
+def names() -> set[str]:
+    return {c.id for c in catalog()}
+
+
+def covering(at: LatLon) -> list[City]:
+    """Published 3D cities that may hold this place, best first: seen with pictures, then modelled."""
+    found = [c for c in catalog() if c.block_access and c.format in _TREES and covers(c.area, at)]
+    return sorted(found, key=lambda c: (not c.textured, c.kind != "mesh"))
+
+
+def block(
+    at: LatLon,
+    half_m: float = 75,
+    *,
+    detail_m: float = 0.05,
+    source: str | None = None,
+    most: int = 400,
+    even_m: float | None = None,
+) -> Block:
+    """The published 3D city `half_m` metres around a place.
+
+    `detail_m`: metres per pixel of the view it is wanted for; finer takes more tiles. `most`: number of tiles
+    at which it stops getting finer. `even_m`: beyond this distance tiles may be coarser in proportion.
+    """
+    problems: list[str] = []
+    wanted = [c for c in covering(at) if source in (None, c.id)]
+    if not wanted:
+        raise AgentMapError("no open 3D city here" + (f" by the name of {source}" if source else ""))
+    for city in wanted:
+        try:
+            got = _block(city, at, half_m, detail_m, most, even_m or half_m)
+        except AgentMapError as e:
+            problems.append(f"{city.name}: {e}")
+            continue
+        got.problems[:0] = problems
+        return got
+    raise AgentMapError("; ".join(problems))
+
+
+# ---- the tree ---------------------------------------------------------------------------------------------------
+
+
+@dataclass
+class _Node:
+    detail: float  # metres per pixel for which it is good enough
+    parts: Callable[[], list[tuple[np.ndarray, gltf.Part]]] | None  # triangles with earth-centred corners
+    kids: Callable[[], list[_Node]] | None
+    adds: bool = False  # finer tiles come on top of it, not in its place
+    away: float = 0.0  # metres from the place to its nearest edge
+
+
+@dataclass
+class _Place:
+    at: LatLon
+    half: float
+
+    def __post_init__(self):
+        frame = Frame(origin=LatLon(lat=self.at.lat, lon=self.at.lon, alt=0))
+        self.turn, self.base = frame._rotation(), ecef(self.at.lat, self.at.lon, 0.0)
+
+    def local(self, xyz: np.ndarray) -> np.ndarray:
+        return (np.asarray(xyz, float) - self.base) @ self.turn.T
+
+    def away(self, corners: np.ndarray, extra: float = 0) -> float:
+        """Metres along x or y from the place to what the corners enclose, 0 inside it."""
+        p = self.local(corners)[:, :2]
+        return float(max((p.min(0) - extra).max(), (-p.max(0) - extra).max(), 0.0))
+
+
+def ecef(lat, lon, alt) -> np.ndarray:
+    p, q = np.radians(lat), np.radians(lon)
+    n = _A / np.sqrt(1 - _E2 * np.sin(p) ** 2)
+    return np.stack(
+        [(n + alt) * np.cos(p) * np.cos(q), (n + alt) * np.cos(p) * np.sin(q), (n * (1 - _E2) + alt) * np.sin(p)],
+        -1,
+    )  # fmt: skip
+
+
+def _block(city: City, at: LatLon, half: float, detail: float, most: int, even: float) -> Block:
+    place, problems = _Place(at, half), []
+
+    def coarse(n: _Node) -> bool:
+        return bool(n.kids) and (not n.parts or n.detail > detail * max(1.0, n.away / even))
+
+    with ThreadPoolExecutor(12) as pool:
+        front, done = _TREES[city.format](city, place), []
+        while front:
+            deeper = [n for n in front if coarse(n)]
+            done += [n for n in front if not coarse(n)]
+            if len(done) + 2 * len(deeper) > most:
+                done += [n for n in deeper if n.parts]
+                deeper = [n for n in deeper if not n.parts]
+            done += [n for n in deeper if n.adds and n.parts]
+            front = []
+            for node, kids in zip(deeper, pool.map(_try, [n.kids for n in deeper]), strict=True):
+                if isinstance(kids, str):
+                    problems.append(kids)
+                    done += [node] if node.parts and not node.adds else []
+                else:
+                    front += kids
+        done = [n for n in done if n.parts]
+        got = list(pool.map(_try, [n.parts for n in done]))
+    pieces, lift = [], _lift(city, at)
+    for one in got:
+        if isinstance(one, str):
+            problems.append(one)
+            continue
+        for xyz, part in one:
+            part.xyz = place.local(xyz)
+            part.xyz[:, 2] += lift
+            if city.kind == "mesh" or part.feature is None:
+                inside = np.abs(part.xyz[part.faces][..., :2].mean(1)).max(-1) < half
+            else:  # whole buildings: cut through, they would lose their walls
+                ids, back = np.unique(part.feature, return_inverse=True)
+                size = np.bincount(back)
+                mid = np.stack([np.bincount(back, part.xyz[:, k]) / size for k in (0, 1)], -1)
+                inside = (np.abs(mid).max(-1) < half)[back][part.faces[:, 0]]
+            if inside.any():
+                pieces.append(_only(part, inside))
+    if not pieces:
+        raise AgentMapError(f"nothing of it at this place{'; ' + problems[0] if problems else ''}")
+    floor = float(np.percentile(np.concatenate([p.xyz[:: max(len(p.xyz) // 5000, 1), 2] for p in pieces]), 2))
+    for p in pieces:
+        p.xyz[:, 2] -= floor
+        p.xyz = p.xyz.astype(np.float32)
+    frame = Frame(origin=LatLon(lat=at.lat, lon=at.lon, alt=round(floor, 3)))
+    return Block(
+        city, frame, half, pieces, max(n.detail for n in done if n.away <= even), sorted(set(problems))
+    )
+
+
+def _try(job):
+    try:
+        return job()
+    except AgentMapError as e:
+        return str(e)
+    except (ValueError, KeyError, OSError, zipfile.BadZipFile) as e:
+        return f"a tile could not be read ({type(e).__name__})"
+
+
+def _lift(city: City, at: LatLon) -> float:
+    if city.heights == "ellipsoid":
+        return 0.0
+    from agentmap.ground.geoid import undulation
+
+    return undulation("EPSG:3855", at.lat, at.lon)[0]
+
+
+def _only(part: gltf.Part, keep: np.ndarray) -> gltf.Part:
+    used, faces = np.unique(part.faces[keep], return_inverse=True)
+    uv = None if part.uv is None else part.uv[used].astype(np.float32)
+    return gltf.Part(part.xyz[used], faces.reshape(-1, 3).astype(np.int32), uv, part.image, part.color)
+
+
+# ---- 3D Tiles ---------------------------------------------------------------------------------------------------
+
+
+def _corners(volume: dict, m: np.ndarray) -> np.ndarray | None:
+    if "region" in volume:
+        w, s, e, n, low, high = volume["region"]
+        lat, lon, alt = np.meshgrid(np.linspace(s, n, 3), np.linspace(w, e, 3), (low, high))
+        return ecef(np.degrees(lat.ravel()), np.degrees(lon.ravel()), alt.ravel())
+    signs = np.array([[i, j, k] for i in (-1, 1) for j in (-1, 1) for k in (-1, 1)], float)
+    if "box" in volume:
+        b = np.array(volume["box"], float).reshape(4, 3)
+        return (b[0] + signs @ b[1:]) @ m[:3, :3].T + m[:3, 3]
+    if "sphere" in volume:
+        *c, r = volume["sphere"]
+        return m[:3, :3] @ c + m[:3, 3] + signs * r * np.linalg.norm(m[:3, 0])
+    return None
+
+
+def _tileset(url: str, place: _Place, m: np.ndarray, fetch: Callable[[str], bytes] = get) -> list[_Node]:
+    """The tree under one tileset file; `m` leads from its coordinates to earth-centred ones."""
+    query = urlparse(url).query
+
+    def link(base: str, to: str) -> str:
+        out = urljoin(base, to)
+        return out + ("&" if "?" in out else "?") + query if query and query not in out else out
+
+    def open_file(url: str, m: np.ndarray, adds: bool) -> list[_Node]:
+        js = json.loads(fetch(url))
+        up = js.get("asset", {}).get("gltfUpAxis", "Y").upper()
+        return tile(js["root"], url, m, up, adds)
+
+    def triangles(url: str, m: np.ndarray, up: str):
+        out = []
+        for raw, centre in gltf.unwrap(fetch(url)):
+            parts, own = gltf.decode(raw, lambda to: fetch(link(url, to)))
+            shift = np.array(centre or own or (0, 0, 0), float)
+            for p in parts:
+                xyz = p.xyz @ gltf.Y_UP[:3, :3].T if up == "Y" else p.xyz
+                out.append(((xyz + shift) @ m[:3, :3].T + m[:3, 3], p))
+        return out
+
+    def tile(t: dict, base: str, m: np.ndarray, up: str, adds: bool) -> list[_Node]:
+        if "transform" in t:
+            m = m @ np.array(t["transform"], float).reshape(4, 4).T
+        corners = _corners(t.get("boundingVolume", {}), m)
+        away = 0.0 if corners is None else place.away(corners)
+        if away > place.half:
+            return []
+        adds = t["refine"].upper() == "ADD" if "refine" in t else adds
+        inside = t.get("contents") or ([t["content"]] if t.get("content") else [])
+        urls = [link(base, c.get("uri") or c["url"]) for c in inside]
+        more = [u for u in urls if urlparse(u).path.lower().endswith(".json")]
+        own = [u for u in urls if u not in more]
+        kids = t.get("children", [])
+
+        def deeper() -> list[_Node]:
+            return [n for u in more for n in open_file(u, m, adds)] + [
+                n for k in kids for n in tile(k, base, m, up, adds)
+            ]
+
+        return [
+            _Node(
+                t.get("geometricError", 0) / PIXELS,
+                (lambda: [x for u in own for x in triangles(u, m, up)]) if own else None,
+                deeper if more or kids else None,
+                adds,
+                away,
+            )
+        ]
+
+    return open_file(url, m, False)
+
+
+def _plain(city: City, place: _Place) -> list[_Node]:
+    return _tileset(city.access["url"], place, np.eye(4))
+
+
+def _plateau(city: City, place: _Place) -> list[_Node]:
+    """Japan: one tileset for each town, listed in an index of ten megabytes."""
+    from agentmap.ground.grid import Bounds
+
+    d = place.half / 111_000
+    box = Bounds(place.at.lat - d, place.at.lon - 1.3 * d, place.at.lat + d, place.at.lon + 1.3 * d)
+    where = f"r:{box.west:.6f},{box.south:.6f},{box.east:.6f},{box.north:.6f}"
+    towns = json.loads(get(f"https://api.plateauview.mlit.go.jp/datacatalog/citygml/{where}"))["cities"]
+    codes = {c["cityCode"] for c in towns}
+    index = json.loads(get(city.access["index"], max_age_s=30 * 86400))["latest_datasets"]
+    found = [
+        x for x in index
+        if x.get("type_en") == "bldg" and x.get("texture") and str(x.get("lod")) >= "2"
+        and {x.get("city_code"), x.get("ward_code")} & codes
+    ]  # fmt: skip
+    if not found:
+        raise AgentMapError("this town has no textured buildings")
+    return [n for x in found for n in _tileset(x["url"], place, np.eye(4))]
+
+
+class _Far(io.RawIOBase):
+    """A file on a server, or a stretch of it, read in pieces of 256 KB."""
+
+    PIECE = 1 << 18
+
+    def __init__(self, url: str, start: int = 0, size: int | None = None):
+        from .net import client
+
+        self.url, self.start, self.at = url, start, 0
+        self.size = size or int(client().head(url).headers["content-length"])
+
+    def seekable(self):
+        return True
+
+    def readable(self):
+        return True
+
+    def tell(self):
+        return self.at
+
+    def seek(self, offset, whence=0):
+        self.at = offset + (0, self.at, self.size)[whence]
+        return self.at
+
+    def readinto(self, b):
+        n = max(min(len(b), self.size - self.at), 0)
+        if not n:
+            return 0
+        first, last = self.at // self.PIECE, (self.at + n - 1) // self.PIECE
+        data = b"".join(
+            ranged(self.url, self.start + i * self.PIECE, min(self.PIECE, self.size - i * self.PIECE))
+            for i in range(first, last + 1)
+        )
+        skip = self.at - first * self.PIECE
+        b[:n] = data[skip : skip + n]
+        self.at += n
+        return n
+
+
+def _reader(z: zipfile.ZipFile) -> Callable[[str], bytes]:
+    """Files of a zip by name. A zip on a server has one reading position, so its readers take turns."""
+    import threading
+
+    turn = threading.Lock()
+
+    def read(name: str) -> bytes:
+        with turn:
+            return z.read(name)
+
+    return read
+
+
+def _hamburg(city: City, place: _Place) -> list[_Node]:
+    """Zips, stored as they are, inside one zip of 13 GB."""
+    url, top = city.access["url"], "3Dtiles_reduziert-aufgeloest/"
+    outer = _hamburg_directory(url)
+    names = {i.filename: i for i in outer.infolist()}
+    read = _reader(outer)
+
+    @functools.cache
+    def inner(name: str):
+        i = names[name]
+        head = ranged(url, i.header_offset, 30)
+        skip = 30 + int.from_bytes(head[26:28], "little") + int.from_bytes(head[28:30], "little")
+        return _reader(zipfile.ZipFile(_Far(url, i.header_offset + skip, i.file_size)))
+
+    def fetch(u: str) -> bytes:
+        path = urlparse(u).path.lstrip("/")
+        if top + path in names:
+            return read(top + path)
+        district, tile, rest = path.split("/", 2)
+        if f"{top}{district}/{tile}.zip" in names:
+            return inner(f"{top}{district}/{tile}.zip")(f"{tile}/{rest}")
+        return read(f"{top}{district}/{tile}/{tile}/{rest}")
+
+    return _tileset("http://zip/tileset_reduziert-aufgeloest.json", place, np.eye(4), fetch)
+
+
+@functools.cache
+def _hamburg_directory(url: str) -> zipfile.ZipFile:
+    return zipfile.ZipFile(_Far(url))
+
+
+def _hong_kong(city: City, place: _Place) -> list[_Node]:
+    """One zip for each square of 250 m, two districts with different habits."""
+    import csv
+
+    from pyproj import Transformer
+
+    there = Transformer.from_crs(4326, 2326, always_xy=True)
+    e, n = there.transform(place.at.lon, place.at.lat)
+    text = get(city.access["index"]).decode("utf-16")
+    out = []
+    for r in csv.DictReader(io.StringIO(text), delimiter="\t"):
+        try:
+            x0, y0, x1, y1 = (float(r[k]) for k in ("MIN_X", "MIN_Y", "MAX_X", "MAX_Y"))
+        except (KeyError, TypeError, ValueError):
+            continue
+        h = place.half
+        if not (x0 < e + h and x1 > e - h and y0 < n + h and y1 > n - h):
+            continue
+        # The list spells a folder in a way that the server does not know.
+        url = r["FILE_URL"].replace("/Cesium/", "/CESIUM/").replace("_Cesium.zip", "_CESIUM.zip")
+        if r["GRID_NAME"].startswith("Tile_"):
+            z = zipfile.ZipFile(_Far(url))
+        else:  # hundreds of small files: quicker in one piece
+            z = zipfile.ZipFile(io.BytesIO(get(url)))
+        root = min((i for i in z.namelist() if i.endswith("tileset.json")), key=len)[: -len("tileset.json")]
+        read = _reader(z)
+        m = np.eye(4)
+        if "transform" not in json.loads(read(root + "tileset.json"))["root"]:
+            # Kowloon: metres from a corner that is written down nowhere, found by comparing with the list.
+            lon, lat = there.transform(835786, 820849, direction="INVERSE")
+            m[:3, :3] = Frame(origin=LatLon(lat=lat, lon=lon))._rotation().T
+            m[:3, 3] = ecef(lat, lon, 0.0)
+        fetch = functools.partial(
+            lambda u, read, root: read(root + urlparse(u).path.lstrip("/")), read=read, root=root
+        )
+        out += _tileset("http://zip/tileset.json", place, m, fetch)
+    return out
+
+
+# ---- i3s --------------------------------------------------------------------------------------------------------
+
+_I3S = {"Float32": "f4", "Float64": "f8", "UInt8": "u1", "UInt16": "u2", "UInt32": "u4", "UInt64": "u8", "Int16": "i2"}  # fmt: skip
+
+
+def _i3s(city: City, place: _Place) -> list[_Node]:
+    out = []
+    for part in city.access["parts"]:
+        w, s, e, n = part["box"]
+        d = place.half / 111_000
+        if w - 2 * d < place.at.lon < e + 2 * d and s - d < place.at.lat < n + d:
+            out += _scene(part["url"] + "/layers/0", place)
+    return out
+
+
+def _bytes(url: str) -> bytes:
+    raw = get(url)
+    return gzip.decompress(raw) if raw[:2] == b"\x1f\x8b" else raw
+
+
+def _scene(layer: str, place: _Place) -> list[_Node]:
+    from pyproj import Transformer
+
+    js = json.loads(_bytes(layer + "?f=json"))
+    crs = js["spatialReference"]
+    epsg, schema = crs.get("latestWkid", crs.get("wkid")), js["store"].get("defaultGeometrySchema")
+    if not schema:
+        raise AgentMapError("the layer does not say how its corners are stored")
+    degrees = Transformer.from_crs(epsg, 4326, always_xy=True)
+
+    def world(x, y, z):
+        lon, lat = degrees.transform(x, y)
+        return ecef(np.asarray(lat), np.asarray(lon), np.asarray(z, float))
+
+    def away(c, r) -> float:
+        return place.away(world(np.array([c[0]]), np.array([c[1]]), np.array([0.0])), r)
+
+    def triangles(where: str, picture: str | None, c) -> list:
+        raw, o, count = _bytes(where), 0, 0
+        for h in schema["header"]:
+            size = 8 if h["type"] == "UInt64" else 4
+            if h["property"] == "vertexCount":
+                count = int.from_bytes(raw[o : o + size], "little")
+            o += size
+        have = {}
+        for key in schema["ordering"]:
+            a = schema["vertexAttributes"][key]
+            dtype, k = np.dtype("<" + _I3S[a["valueType"]]), a["valuesPerElement"]
+            if o + count * k * dtype.itemsize > len(raw):
+                break
+            have[key] = np.frombuffer(raw, dtype, count * k, o).reshape(count, k)
+            o += count * k * dtype.itemsize
+        xyz = have["position"].astype(float) + np.array(c[:3], float)
+        uv = have["uv0"].astype(float) if "uv0" in have else None
+        if uv is not None and "region" in have:  # repeats inside its own corner of the picture
+            r = have["region"] / 65535.0
+            uv = r[:, :2] + (uv - np.floor(uv)) * (r[:, 2:] - r[:, :2])
+        image = gltf.image(_bytes(picture)) if picture and uv is not None else None
+        part = gltf.Part(xyz, np.arange(count).reshape(-1, 3), uv, image)
+        return [(world(*xyz.T), part)]
+
+    if "nodePages" not in js:
+        root = js["store"].get("rootNode", "./nodes/root").rsplit("/", 1)[-1]
+
+        def document(i: str) -> _Node:
+            n = json.loads(_bytes(f"{layer}/nodes/{i}?f=json"))
+            c, r = n["mbs"][:3], n["mbs"][3]
+            kids = [k["id"] for k in n.get("children") or [] if away(k["mbs"], k["mbs"][3]) < place.half]
+            seen = {s["metricType"]: s["maxError"] for s in n.get("lodSelection") or []}
+            across = seen.get("maxScreenThreshold") or math.sqrt(
+                seen.get("maxScreenThresholdSQ", 0) * 4 / math.pi
+            )
+            shape = f"{layer}/nodes/{i}/geometries/0" if n.get("geometryData") else None
+            picture = f"{layer}/nodes/{i}/textures/0_0" if n.get("textureData") else None
+            return _Node(
+                2 * r / across if across else math.inf,
+                (lambda: triangles(shape, picture, c)) if shape else None,
+                (lambda: [document(k) for k in kids]) if n.get("children") else None,
+                away=away(c, r),
+            )
+
+        return [document(root)]
+
+    per = js["nodePages"]["nodesPerPage"]
+    square = js["nodePages"].get("lodSelectionMetricType", "").endswith("SQ")
+
+    @functools.cache
+    def page(k: int) -> list[dict]:
+        return json.loads(_bytes(f"{layer}/nodepages/{k}"))["nodes"]
+
+    def shape_of(mesh: dict) -> str:
+        buffers = js["geometryDefinitions"][mesh["geometry"]["definition"]]["geometryBuffers"]
+        plain = [i for i, b in enumerate(buffers) if "compressedAttributes" not in b]
+        return f"{layer}/nodes/{mesh['geometry']['resource']}/geometries/{plain[0] if plain else 0}"
+
+    def picture_of(mesh: dict) -> str | None:
+        m = mesh.get("material")
+        found = m and js["materialDefinitions"][m["definition"]].get("pbrMetallicRoughness", {}).get(
+            "baseColorTexture"
+        )
+        if not found:
+            return None
+        formats = js["textureSetDefinitions"][found["textureSetDefinitionId"]]["formats"]
+        best = next((f for f in formats if f["format"] in ("jpg", "png")), formats[0])
+        return f"{layer}/nodes/{m['resource']}/textures/{best['name']}"
+
+    def paged(i: int) -> list[_Node]:
+        n = page(i // per)[i % per]
+        c, r = n["obb"]["center"], math.hypot(*n["obb"]["halfSize"])
+        if i and away(c, r) > place.half:
+            return []
+        limit, mesh, kids = n.get("lodThreshold") or 0, n.get("mesh"), n.get("children") or []
+        across = math.sqrt(limit * 4 / math.pi) if square else limit
+        return [
+            _Node(
+                2 * r / across if across else math.inf,
+                (lambda: triangles(shape_of(mesh), picture_of(mesh), c)) if mesh else None,
+                (lambda: [x for k in kids for x in paged(k)]) if kids else None,
+                away=away(c, r),
+            )
+        ]
+
+    return paged(0)
+
+
+def _zipped(city: City, place: _Place) -> list[_Node]:
+    return (_hamburg if city.id.startswith("de-hamburg") else _hong_kong)(city, place)
+
+
+def _tiles(city: City, place: _Place) -> list[_Node]:
+    return (_plateau if city.id.startswith("jp-plateau") else _plain)(city, place)
+
+
+_TREES = {"3dtiles": _tiles, "3dtiles-zip": _zipped, "i3s": _i3s}
