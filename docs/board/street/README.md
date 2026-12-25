@@ -4,3 +4,6 @@ cropped, reprojected and arranged.
 
 - `walk-arbre-sec.jpg`: `walk(p, street="Rue de l'Arbre Sec", length_m=250)`, first 60 of 100 views
 - `mairie-rectified.jpg`: `angles(p).rectified[0]`, the original is 4078 px wide at 6 mm per pixel
+
+- `walk-sharjah.jpg`: `walk` from 25.3575,55.3880, 300 m, looking ahead. Pictures: © Grab and KartaView Contributors,
+  CC BY-SA 4.0, November 2022; reduced and laid out as a sheet. Headings measured, not recorded.

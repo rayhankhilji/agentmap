@@ -6,6 +6,7 @@ import re
 from collections import Counter
 from collections.abc import Callable, Iterable
 from concurrent.futures import ThreadPoolExecutor
+from itertools import zip_longest
 from pathlib import Path
 
 import numpy as np
@@ -16,7 +17,7 @@ from agentmap.core import AgentMapError, Gap, LatLon, View, Workspace, distance
 from . import licenses, look, quality
 from .http import Http
 from .places import Place, fold, landmarks
-from .sources import commons
+from .sources import Query, commons, internet_archive, ksamsok, loc, openverse
 
 # How much a kind of shot helps someone who wants to rebuild a place.
 _WORTH = {
@@ -24,6 +25,7 @@ _WORTH = {
     "street": 1.0,
     "aerial": 0.85,
     "courtyard": 0.85,
+    "plan": 0.7,
     "detail": 0.6,
     "interior": 0.45,
     "nature": 0.1,
@@ -146,7 +148,13 @@ def _phrases(places: list[Place], longest: int = 280) -> list[str]:
 
 
 def gather(
-    http: Http, here: LatLon, radius_m: float, places: list[Place], gaps: list[Gap]
+    http: Http,
+    here: LatLon,
+    radius_m: float,
+    places: list[Place],
+    context: list[str],
+    gaps: list[Gap],
+    progress=lambda *a: None,
 ) -> tuple[list[View], dict[str, set[str]]]:
     """Everything the archives offer, and which pictures they file under which place."""
     jobs: dict[str, Callable[[], object]] = {
@@ -159,7 +167,19 @@ def gather(
             )
     for n, words in enumerate(_phrases(places), 1):
         jobs[f"commons: names in text, part {n}"] = lambda words=words: commons.text(http, words, 100)
+    # Other archives know nothing of position, so only landmarks with a distinctive name are worth asking for.
+    names = [n for p in places[:6] for n in p.all_names()[:2]]
+    query = Query(names=names, context=context[:2], lat=here.lat, lon=here.lon, radius_m=radius_m, limit=60)
+    others = http.hurried(30)
+    if names:
+        jobs["internet archive"] = lambda: internet_archive.search(others, query, media="photo")
+        jobs["library of congress"] = lambda: loc.search(others, query)
+        jobs["openverse"] = lambda: openverse.search(others, query)
+    if 55 < here.lat < 69.5 and 10.5 < here.lon < 24.5:
+        jobs["k-samsok (Sweden)"] = lambda: ksamsok.search(others, query)
     answers = _ask(jobs, gaps, here)
+    elsewhere = [v for found in answers.values() for v in found if isinstance(v, View)]
+    answers = {name: found for name, found in answers.items() if not any(isinstance(v, View) for v in found)}
     matched: dict[int, str] = {}
     filed: dict[str, set[str]] = {}
     for p in places:
@@ -169,7 +189,17 @@ def gather(
     for name, ids in answers.items():
         for i in ids:
             matched.setdefault(i, "near" if name.endswith("by location") else "text")
-    return commons.details(http, matched), filed
+    views: list[View] = []
+    ids = list(matched)
+    for i in range(0, len(ids), 50):
+        try:
+            views += commons.details(http, {id: matched[id] for id in ids[i : i + 50]})
+        except AgentMapError as e:
+            why = f"{len(ids) - i} of {len(ids)} pictures found were not looked up: {e}"
+            gaps.append(Gap(what="commons: details", why=why, where=here, tried=["commons"]))
+            break
+        progress(0.1 + 0.2 * i / len(ids), 1, f"details of {len(ids)} pictures")
+    return views + elsewhere, filed
 
 
 def _namesake(view: View, context: set[str]) -> bool:
@@ -217,8 +247,9 @@ def find_pictures(
     # The best known, the nearest, and whatever has a category of its own.
     asked = sorted(places, key=lambda p: (p.commons_category is None, -p.notability, p.distance_m))[:12]
     progress(0.1, 1, f"archives, for {len(asked)} landmarks")
-    offered, filed = gather(http, here, radius_m, asked, gaps)
-    around = {fold(c) for c in [*(context or []), *(a for p in asked for a in p.within)]}
+    cities = list(dict.fromkeys([*(context or []), *(a for p in asked for a in p.within)]))
+    offered, filed = gather(http, here, radius_m, asked, cities, gaps, progress)
+    around = {fold(c) for c in cities}
 
     out: Counter[str] = Counter()
     views: list[View] = []
@@ -228,6 +259,10 @@ def find_pictures(
         when = year(v)
         if v.extra.get("media") == "video":
             out["video"] += 1
+        elif not v.remote_url:
+            out["no file offered, only a page"] += 1
+        elif not v.extra["shows"] and not v.camera.position:
+            out["found by a word in its text, but names no landmark here"] += 1
         elif not licenses.is_open(v.provenance.license):
             out["licence does not clearly allow adaptation"] += 1
         elif _namesake(v, around):
@@ -239,7 +274,12 @@ def find_pictures(
         else:
             views.append(v)
 
-    small = _first_look(http, views, out, progress)
+    on_record = {s["place"] for v in views for s in v.extra["shows"] if s["certainty"] != "nearby"}
+    views = _in_turn(views)
+    if len(views) > max(200, 4 * limit):
+        out["not looked at, beyond the most promising 200 or 4 x limit"] += len(views) - max(200, 4 * limit)
+        views = views[: max(200, 4 * limit)]
+    small = _first_look(http, views, gaps, progress)
     views = [v for v in views if v.id in small]
     vectors = None
     if views and look.available():
@@ -272,7 +312,7 @@ def find_pictures(
     keep = [
         i for i, v in enumerate(views) if (v.extra.get("shot") in set(shots) if shots else worth[i] >= 0.3)
     ]
-    out["shows no part of the place (objects, people, maps, animals)"] += len(views) - len(keep)
+    out["shows no part of the place (objects, people, signs, animals)"] += len(views) - len(keep)
     keep.sort(key=lambda i: -scores[i])
     ranked = [views[i] for i in keep]
     chosen = vectors[keep] if vectors is not None else None
@@ -292,7 +332,11 @@ def find_pictures(
     covered = {s["place"] for v in best for s in v.extra["shows"] if s["certainty"] != "nearby"}
     for p in asked:
         if p.id not in covered:
-            why = "no open picture is filed under it or names it"
+            why = (
+                "open pictures exist but none could be fetched or passed"
+                if p.id in on_record
+                else ("no open picture was found that is filed under it or names it")
+            )
             gaps.append(Gap(what=f"pictures of {p.name}", why=why, where=p.position, tried=["commons"]))
     left_out = {k: n for k, n in out.items() if n}
     return PictureSearch(
@@ -300,9 +344,19 @@ def find_pictures(
     )
 
 
-def _first_look(http: Http, views: list[View], out: Counter, progress) -> dict[str, Path]:
+def _in_turn(views: list[View]) -> list[View]:
+    """One picture of each landmark after another, so that a large collection does not crowd out the rest."""
+    groups: dict[str, list[View]] = {}
+    for v in views:
+        top = next(iter(v.extra["shows"]), {"place": "", "certainty": "nearby"})
+        groups.setdefault(top["place"] + top["certainty"], []).append(v)
+    return [v for row in zip_longest(*groups.values()) for v in row if v]
+
+
+def _first_look(http: Http, views: list[View], gaps: list[Gap], progress) -> dict[str, Path]:
     """Small renditions of all candidates, kept in the cache."""
     folder, done = http.cache.parent / "small", 0
+    failures: Counter[str] = Counter()
 
     def get(v: View) -> tuple[str, Path | None]:
         nonlocal done
@@ -310,7 +364,8 @@ def _first_look(http: Http, views: list[View], out: Counter, progress) -> dict[s
         try:
             http.download(v.extra.get("small_url") or v.remote_url, sink, limit=40_000_000)
             quality.fingerprint(sink)  # a file that cannot be read is no picture
-        except (AgentMapError, OSError):
+        except (AgentMapError, OSError) as e:
+            failures[str(e) if isinstance(e, AgentMapError) else "not a readable picture"] += 1
             return v.id, None
         done += 1
         if done % 20 == 0:
@@ -319,7 +374,10 @@ def _first_look(http: Http, views: list[View], out: Counter, progress) -> dict[s
 
     with ThreadPoolExecutor(2) as pool:  # Wikimedia asks for at most two downloads at a time
         got = list(pool.map(get, views))
-    out["could not be fetched"] += sum(path is None for _, path in got)
+    if failures:
+        why = f"{failures.total()} of {len(views)} pictures could not be fetched, so they are missing here: "
+        why += failures.most_common(1)[0][0]
+        gaps.append(Gap(what="pictures found but not looked at", why=why))
     return {id: path for id, path in got if path}
 
 

@@ -345,7 +345,10 @@ def test_user_agent(serve, monkeypatch):
     with net.client() as c:
         c.get(server.url)
     first, second = (s[2] for s in server.seen)
-    assert first["User-Agent"].endswith("(open data client)") and "github" not in first["User-Agent"]
+    assert (
+        first["User-Agent"].startswith("place-research/1.0 (open data client)")
+        and "github" not in first["User-Agent"]
+    )
     assert (first["X-Mine"], second["User-Agent"]) == ("1", "mine/1")
 
 
@@ -644,18 +647,50 @@ def test_an_unwritable_cache_costs_only_the_cache(serve, monkeypatch, tmp_path):
 
 def test_another_process_keeps_the_pace_and_the_pause(serve, slept, monkeypatch):
     server = serve(reply)
-    monkeypatch.setitem(net.PACE, "127.0.0.1", 5)
+    monkeypatch.setitem(net.ALLOWANCES, "127.0.0.1", net.Allowance("slow", per_s=5))
     net.get(server.url, {"n": 1})
     net._gates.clear()  # as a new process would start
     net.get(server.url, {"n": 2})
     assert 4 < max(slept) <= 5
-    net._gates["127.0.0.1"].pause("127.0.0.1", 300)
+    net._gate("127.0.0.1").pause(300)
     net._gates.clear()
     with pytest.raises(AgentMapError, match="asked for a pause"):
         net.get(server.url, {"n": 3})
 
 
-def test_wikimedia_is_paced_by_whether_a_contact_is_given(monkeypatch):
-    assert net._pace("commons.wikimedia.org") == 6.5
+def test_bursts_within_an_allowance(serve, slept, monkeypatch):
+    server = serve(reply)
+    monkeypatch.setitem(net.ALLOWANCES, "127.0.0.1", net.Allowance("burst", 3, 60))
+    for n in range(3):
+        net.get(server.url, {"n": n})
+    assert max(slept) < 0.1
+    for _ in range(2):  # a refused turn is not used up
+        with pytest.raises(AgentMapError, match=r"allows only so many requests, (59|60) s"):
+            net.get(server.url, {"n": 3}, patience_s=5)
+    net.get(server.url, {"n": 3})
+    assert 58 < max(slept) <= 60
+
+
+def test_wikimedia_counts_as_one_service(monkeypatch):
+    names = [net._gate(h) for h in ("commons.wikimedia.org", "www.wikidata.org", "fr.wikipedia.org")]
+    assert len(set(map(id, names))) == 1 and (names[0].allowance.count, names[0].open) == (10, 3)
+    assert net._gate("upload.wikimedia.org") is net._gate("thumb.wikimedia.org") is not names[0]
+    assert net._allowance("notwikimedia.org") is None
     monkeypatch.setenv("AGENTMAP_CONTACT", "https://example.org/contact")
-    assert net._pace("commons.wikimedia.org") == 0.4 and "example.org" in net.user_agent()
+    assert net._gate("commons.wikimedia.org").allowance.count == 200 and "example.org" in net.user_agent()
+
+
+def test_an_error_inside_a_200_is_not_cached(serve):
+    bodies = [b'{"error": "busy"}', b"<html>", b'{"ok": 1}']
+    server = serve(lambda h: reply(h, body=bodies.pop(0)))
+
+    def check(answer):
+        if "error" in answer:
+            raise AgentMapError(answer["error"])
+
+    with pytest.raises(AgentMapError, match="busy"):
+        net.get_json(server.url, check=check)
+    with pytest.raises(AgentMapError, match="not answer with JSON"):
+        net.get_json(server.url, check=check)
+    assert net.get_json(server.url, check=check) == {"ok": 1} == net.get_json(server.url, check=check)
+    assert len(server.seen) == 3

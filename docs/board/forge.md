@@ -5,8 +5,21 @@ From facts and pictures to production-ready 3D. The agent designs, the kit makes
 ## State
 - Working: exact cameras (pinhole, fisheye, equirectangular), rectified true-scale elevations from a photo, geometry
   kit, evidence per part, GLB with instances (0 issues in the Khronos validator), ray-cast render from any camera.
-- In progress: facade grammar, compare loop, first Paris building (block on the Louvre colonnade side, rue de
-  l'Amiral de Coligny), roofs, materials from photos, engine exports, Sharjah historic centre.
+- First building: the block on the Louvre colonnade side, rue de l'Amiral de Coligny (`examples/louvre_block.py`).
+  Against the photo from the same camera, matched lines are off by 6.3 cm (median) over the whole west view; the
+  first-floor windows sit within 1 cm. Only 43 % of the model's outline finds a photo line at all (people, cars, soft
+  stone edges), so the figure speaks for that part. Checked closely: west front. Less checked: the other sides.
+  Weak: stone colour, mansard slope (about 15 cm), chimneys (about 25 cm), courtyard and roof top (assumed).
+- **Agent tool `compare_model(model.glb, views)`**: any GLB (ours, Blender's, another agent's) against `look` or
+  `collect` ids from the same workspace. It finds the true camera from the recorded one, returns each part's error in
+  cm and a sheet: photo, model, matched lines, strips. About 5 s per view.
+  On 8 street views not used for tuning (one shared a panorama with those): 7 cameras found, all right by eye, 1
+  refused (a close-up). Two views cut from one panorama and solved apart agree within 11 cm.
+- On a drawn scene with known truth `compare` leaves 0.4 px on an identical model, and the camera comes back to 2 cm.
+- Limits: the test "is this camera certain" was set on one Paris building. It refuses the neighbouring window bay, but a
+  start 8 degrees or more off, beyond the promised 2 m and 3 degrees, passed wrongly in 2 of 5 drawn cases. An error
+  shared by the whole model is absorbed by the camera.
+- In progress: roofs, materials from photos, engine exports, Sharjah historic centre.
 
 ## Interface (`agentmap.forge.*`), extra `forge`
 Local frame everywhere: `core.Frame`, metres, x east, y north, z up. On a wall: u right, v up, w out.
@@ -17,6 +30,11 @@ Local frame everywhere: `core.Frame`, metres, x east, y north, z up. On a wall: 
 | `plane` | `Plane.between(left, right, z)`, `rectify(shot, plane, u, v, ppm)` -> elevation in true scale |
 | `shape` | outlines: `opening(w, h, kind)` with seven arch kinds, `moulding(...)`, `offset` |
 | `ops` | `extrude`, `sweep` (mitred: cornices, surrounds, kerbs), `lathe`, `tube`, `box`, `face` -> `Geo` |
+| `facade` | `Facade.box(w, h, ...)`, `.place(element, u, v)` cuts the wall and sets the element; repeats are instances |
+| `elements` | windows, doors, surrounds, pediments, guards, awnings, `drape` (photo on real relief) |
+| `align` | `level` (tilt from vertical edges), `resect` (pose from known points) |
+| `compare` | `compare(model, shot, look_at=, wall=)` -> shift per part in cm, `sheet()`; `fit_camera(model, shot)` |
+| `load` | `load_glb(path)` -> `Model`, from any program (no Draco or meshopt compression) |
 | `scene` | `Model`, `Node`, `Material`, `Fact` (evidence, sources, error) |
 | `glb` | `save_glb(model, path)` |
 | `render` | `Scene(model).render(pose, light)` -> colour, depth, normal, part and material per pixel |

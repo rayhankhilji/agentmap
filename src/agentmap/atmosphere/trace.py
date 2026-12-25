@@ -36,8 +36,9 @@ def _pixel(x, y, z, w, h):
 
 
 @njit(cache=True, fastmath=True)
-def _march(px, py, pz, dx, dy, dz, reach, near, jitter, dist, thick):
-    """Follow one ray. Returns (hit, row, column, length); row and column of the direction if it escapes."""
+def _march(px, py, pz, dx, dy, dz, reach, near, jitter, haste, dist, thick):
+    """Follow one ray. Returns (hit, row, column, length); row and column of the direction if it escapes. `haste`: how
+    fast its steps grow."""
     h, w = dist.shape
     pixel = 2 * math.pi / w
     t = near
@@ -63,7 +64,7 @@ def _march(px, py, pz, dx, dy, dz, reach, near, jitter, dist, thick):
         # Advance by a set angle as seen from the camera, coarser the farther the ray has gone.
         cx, cy, cz = dy * qz - dz * qy, dz * qx - dx * qz, dx * qy - dy * qx
         turn = math.sqrt(cx * cx + cy * cy + cz * cz) / r2
-        angle = pixel * min(1.0 + 0.04 * step, 5.0)
+        angle = pixel * min(1.0 + haste * step, 5.0 + 20 * haste)
         dt = min(angle / (turn + 1e-9), 0.05 + 0.15 * t)
         if step == 0:
             dt *= jitter
@@ -107,7 +108,12 @@ def shine(points, normals, lights, reach, dist, thick, near=0.03):
             if not px * px + py * py + pz * pz < 1e8:
                 continue
             seen = 0.0
+            asked = 0
             for s in range(count):
+                # Most points see all of a light or none of it: four rays that agree settle it.
+                if s == 4 and (seen == 0 or seen == 4):
+                    break
+                asked += 1
                 dx, dy, dz = lights[s]
                 far = 400.0
                 if reach > 0:
@@ -123,10 +129,10 @@ def shine(points, normals, lights, reach, dist, thick, near=0.03):
                 lift = 0.01 + 0.003 * math.sqrt(px * px + py * py + pz * pz)
                 hit, _, _, _ = _march(
                     px + nx * lift, py + ny * lift, pz + nz * lift, dx, dy, dz, far, near,
-                    0.3 + _hash(x, y, s), dist, thick,
+                    0.3 + _hash(x, y, s), 0.04, dist, thick,
                 )  # fmt: skip
                 seen += not hit
-            out[y, x] = seen / count
+            out[y, x] = seen / asked
     return out
 
 
@@ -163,8 +169,8 @@ def gather(points, normals, sky, glow, dist, thick, rays=128, seed=0):
                 dy = ty * e + by * f + ny * c
                 dz = tz * e + bz * f + nz * c
                 hit, j, i, _ = _march(
-                    px + nx * lift, py + ny * lift, pz + nz * lift, dx, dy, dz, 150.0, 0.05,
-                    0.3 + shift, dist, thick,
+                    px + nx * lift, py + ny * lift, pz + nz * lift, dx, dy, dz, 60.0, 0.05,
+                    0.3 + shift, 0.3, dist, thick,
                 )  # fmt: skip
                 if hit:
                     p = glow[j * gh // dh, i * gw // dw]
@@ -231,7 +237,7 @@ def mirror(points, normals, views, rough, sky, glow, dist, thick, rays=24, seed=
                     continue
                 hit, j, i, _ = _march(
                     px + nx * 0.02, py + ny * 0.02, pz + nz * 0.02, dx, dy, dz, 300.0, 0.03,
-                    0.3 + shift, dist, thick,
+                    0.3 + shift, 0.06, dist, thick,
                 )  # fmt: skip
                 p = glow[j * gh // dh, i * gw // dw] if hit else sky[j * sh // dh, i * sw // dw]
                 r, g, b, n = r + p[0], g + p[1], b + p[2], n + 1

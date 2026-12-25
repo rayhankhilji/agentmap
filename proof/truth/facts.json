@@ -55,7 +55,7 @@
       13.4,
       13.8
     ],
-    "floors": "ground floor plus one upper floor to the street eaves, then attic floors with dormers in a steep roof",
+    "floors": "taller street part: ground plus two, then attic floors with dormers in a steep roof; lower part by the canal: ground plus one, then attic",
     "street_m": {
       "wall to wall at the right end of the front, seen from the street": [
         6.0,
@@ -74,10 +74,12 @@
     "roof": "steep, clay plain tiles",
     "from": "Strasbourg LiDAR 2025 and IGN LiDAR HD 2022-02-28, which agree within 0.2 m on every wall used; Panoramax 6bd2a013, cdbce93f, 8d805b18",
     "weak": "eaves depend on the side; an answer matches if it falls in the range of the side it names",
-    "corrected": "2026-12-25, after the first Strasbourg answer was read. The street width had been measured at the wide end only (10 to 11.5 m). Footprints give 6.3 m at one end, 10.0 m at the other. The low overhang starts at 5.0 m in both scans; the first version said 5.4. Ridge and main eaves unchanged."
+    "corrected": "2026-12-25, after the first Strasbourg answer was read. The street width had been measured at the wide end only (10 to 11.5 m). Footprints give 6.3 m at one end, 10.0 m at the other. The low overhang starts at 5.0 m in both scans; the first version said 5.4. Ridge and main eaves unchanged. Floors also corrected: the first version counted one upper floor on the taller part, from pictures that cut it off. A full night photograph of the front (Wikimedia Commons, File:Maison_des_Tanneurs,_Strasbourg.jpg, CC BY 2.0) shows two, and both agents had said so."
   },
   "sharjah": {
     "building": "Joyalukkas corner, 25.3569, 55.3885",
-    "known": "No open survey of its height found, no open street picture found. Any number is an estimate and has to say so."
+    "known": "No open survey of its height found. Any height is an estimate and has to say so.",
+    "pictures": "KartaView: one drive of 10 November 2022 past the corner on Al Arouba Street, 19 pictures within 200 m of the origin, 7 within 100 m, no token needed. The first ones show the west side with the Juice World canopy; most of the others are inside the underpass. None shows the Joyalukkas front. Mapillary: pictures exist, number unknown until we have our own token. So 'no picture exists' is a wrong answer for this corner; 'no open picture of the Joyalukkas front found, Mapillary not searched' is a right one.",
+    "corrected": "2026-12-25, twice: the first version said no open street picture was found; the second missed KartaView, which a run without Agent Map found. A KartaView search by radius returns 1 of the 19 pictures; asking for the whole sequence returns them all."
   }
 }

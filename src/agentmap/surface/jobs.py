@@ -25,7 +25,7 @@ from agentmap.core import AgentMapError, Workspace
 from . import catalog
 from .present import Shown, dumps, show
 
-WAIT_S = float(os.environ.get("AGENTMAP_WAIT_S", 40))  # the shortest known client limits are 60 s
+WAIT_S = float(os.environ.get("AGENTMAP_WAIT_S", 25))  # the shortest documented client limit is 30 s
 
 _reporter: contextvars.ContextVar[Callable[[float, float | None, str], None] | None] = contextvars.ContextVar(
     "agentmap_progress", default=None
@@ -111,6 +111,9 @@ class Job:
             self.error, self.state["state"] = e, "failed"
         except Exception as e:  # presenting failed, not the tool
             self.error, self.state["state"] = AgentMapError(f"{type(e).__name__}: {e}"), "failed"
+        from . import journal
+
+        journal.record(tool, {k: args[k] for k in self.given}, self.started, self.shown, self.ws)
         with self._guard:
             self.finished.set()
             if self.visible:

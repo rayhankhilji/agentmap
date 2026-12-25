@@ -1,35 +1,72 @@
 # ground: the measured truth of a place
 
-**State:** `survey` works anywhere: Overture outlines, OpenStreetMap streets and furniture, Copernicus terrain;
-in France also the 0.5 m laser survey, in Paris the city's kerbs, trees and lamps. Paris takes 30 s fresh and 8 s
-cached, Sharjah 23 s and 4 s. Next: calibrated height errors, more countries' laser surveys, better heights where
-there is no laser (Sharjah today: most heights are `assumed`, treat them as such).
+**State:** `around` and `survey` work anywhere. Heights carry a tested error where a laser survey or map record exists.
+Where neither does, the height is `None` plus a `Gap`, or in Sharjah an `assumed` range (below).
 
-## Interface
+## Light: what is around, what am I looking at
 ```python
-from agentmap.ground import survey, load
-scene = survey(LatLon(lat=48.860, lon=2.341), size_m=500)    # -> agentmap.ground.model.Scene
-scene = load(scene.id)                                      # from the workspace
+from agentmap.ground import around
+here = around(LatLon(lat=48.860, lon=2.341), radius_m=300)      # -> Surroundings; about 5 s fresh, 0.1 s after
+here.buildings    # Outline: id, name, ring [(lat, lon)], polygons [m], height (Quantity | None)
+here.streets      # Street: id, name, kind, points [(lat, lon)], line [m]
+here.looking_at(position, heading, fov=60, reach=150)           # -> Sight: facades by share of view, street ahead
+here.line_of_sight(a, b, height_a_m=2, height_b_m=2)            # -> clear, blocked_by, blocked_at_m, certain
+here.at(point); here.nearest_street(point)                      # -> Outline | None; (Street, metres) | None
 ```
-Needs `pip install agentmap[ground]`. `model.py` holds the types: `Scene`, `Building`, `Road`, `Tree`, `Thing`,
-`Area`, `Line`, `Raster`. Read its docstrings; they define every field.
+`Facade` gives the wall's ends, the direction it faces, distance and viewing angle: enough to rectify it.
+It works on the ground plan: trees and vehicles are unknown, the ground is taken as level. `radius_m` up to 1000.
 
+## Full: the measured scene
+```python
+from agentmap.ground import survey, load, raster
+scene = survey(LatLon(lat=48.860, lon=2.341), size_m=500)       # Scene; 5 to 30 s fresh, up to 2000 m
+```
+Needs `agentmap[ground]`. `model.py` defines the types; its docstrings define every field.
 - **Coordinates:** `scene.frame`, metres, x east, y north, z up, z = 0 at the terrain under the centre.
-  `frame.origin.alt` is an ellipsoidal height, so `Frame.to_world` gives GPS-comparable altitudes.
-- **Quantities** (`Quantity`, a core `Measurement` plus `method`): value, one-sigma error, evidence, source.
-  `building.height` is ground to roof top; `building.roof.eaves` is ground to roof edge. All competing values stay
-  in `height_claims`, disagreements in `conflicts`.
-- **Rasters:** `scene.terrain` (bare ground) and `scene.surface` (roofs and trees) are `.npy` grids in the scene
-  frame. Where a laser survey exists `surface` is 0.5 m: real roof shapes, use it rather than guessing a roof.
-- **Unknown stays visible:** a height nobody recorded has `evidence == "assumed"`, a wide error and a `Gap`, or is
-  `None`. Check `evidence` before you build on a number.
-- **Agent tools:** `survey_place`, `measure_place`. **Pictures:** `render.plan(scene)`, `render.oblique(scene)`.
-- **Arrays:** `build.raster(scene, "surface")`. `building.ground_z + building.height.value` is the roof top in z.
-- **Share-alike:** `scene.licenses`, `scene.share_alike`. Anything using OSM or Overture geometry is ODbL.
+- **Quantities:** value, one-sigma error, evidence, source, method. `building.height` is ground to roof top,
+  `building.roof.eaves` ground to roof edge; `ground_z + height.value` is the roof top in z. Every source's claim
+  stays in `height_claims`, disagreements in `conflicts`. Check `evidence` before building on a number.
+- **Rasters:** `raster(scene, "terrain")`, `raster(scene, "surface")`. With a laser survey `surface` is 0.5 m and
+  holds the real roofs.
+- **Files:** `files/ground/<id>/scene.json` (every key present, `null` where unknown), `buildings.geojson` (degrees), `terrain.npy`, `surface.npy`, `plan.png`, `oblique.png`.
+- **Agent tools:** `survey_place(place, size_m)`, `measure_place`. **Share-alike:** `scene.licenses`, `scene.share_alike`.
+
+## Measured height error
+Every source against laser (IGN LiDAR HD) on 14 French sites of 1 km², buildings from 40 m². Differences in metres.
+Repeat with `python -m agentmap.ground.validate collect DIR` and `score DIR`.
+
+| what a scene without laser says | buildings | bias | mean error | within 1 sigma | within 2 sigma |
+|---|---|---|---|---|---|
+| all sources, with the national database | 13,742 | -0.3 | 1.9 | 71 % | 93 % |
+| worldwide sources only (map tags, floors) | 5,434 | -1.1 | 2.6 | 71 % | 91 % |
+| ... of these, 6 to 12 m tall | 1,434 | -0.1 | 1.4 | 87 % | 98 % |
+| ... of these, over 30 m tall | 222 | -5.0 | 8.5 | 44 % | 70 % |
+
+Floors to height: 3.7 m + 2.95 m per floor (mean error 2.6 m on sites left out of the fit; guessing the site's median
+gives 3.7 m). Heights by Microsoft in Overture read about 30 % low here and are corrected.
+**Weak:** the constants of the error model were set on these same 14 sites, all French. Errors are too small for towers
+and in Strasbourg and Alsace (steep roofs, 35 to 46 % within 1 sigma). Outside France they are untested. The laser
+height itself is not checked against an independent survey; differences include outline errors and later construction.
+
+## Sharjah, 500 x 500 m
+181 buildings: 38 with a recorded height or floors, 143 `assumed`. For those, use `height.range95`, not the middle value.
+The range comes from 1,927 buildings in 10 x 13 km that satellite laser lines (ICESat-2) crossed, weighted by distance,
+ground area and modelled height. Left-out test, using only samples over 200 m away (`python -m agentmap.ground.neighbours`):
+
+| | buildings | mean error | guessing the median | inside the 95 % range | within the stated error |
+|---|---|---|---|---|---|
+| whole area | 1,818 | 3.5 m | 4.4 m | 93 % | 77 % |
+| within 0.8 km of the scene | 47 | 10.1 m | 13.6 m | 96 % | 70 % |
+
+So the range is honest but wide (typically 3 to 50 or more metres): it does not tell a tower from a shop. The laser
+itself reads podiums where it misses the tower. To do better: floors seen from the street, or shadows from above.
+The first survey there downloads a 67 MB file. **Drawing one:** do not build an assumed height without marking it.
 
 ## Wanted from others
-- street / finds: floor counts per facade, as `(building id or facing point, floors, view id)`.
+- forge: a GLB of the block-out from `scene.json`; agents ask for one file they can open.
+- street / finds: floor counts per facade, as `(building id, floors, view id)`.
 
 ## Sources and licences
-Overture buildings (ODbL), OpenStreetMap (ODbL), IGN LiDAR HD and BD TOPO (Etalab 2.0), Paris open data (ODbL),
-Copernicus GLO-30 (free, attribution).
+Overture and OpenStreetMap (ODbL), IGN LiDAR HD and BD TOPO (Etalab 2.0), Paris open data (ODbL), Copernicus
+GLO-30 (free with attribution), ICESat-2 (CC0), 3D-GloBFP (CC BY 4.0 on Zenodo). OpenStreetMap comes from public Overpass servers, which are often overloaded; the
+editing API is the last resort for small boxes.

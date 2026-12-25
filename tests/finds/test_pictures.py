@@ -66,6 +66,12 @@ def drawing(seed):
     return im
 
 
+@pytest.fixture(autouse=True)
+def only_commons(monkeypatch):
+    for source in (pictures.internet_archive, pictures.loc, pictures.openverse):
+        monkeypatch.setattr(source, "search", lambda *a, **kw: [])
+
+
 def test_a_search_keeps_open_distinct_pictures_and_reports_the_rest(tmp_path, monkeypatch):
     pages = [
         page(1, "Sharjah Fort gate"),
@@ -111,3 +117,32 @@ def test_commons_text_is_cleaned_and_positions_keep_their_meaning():
     assert v.extra["description"] == "The gate"
     assert v.provenance.license.attribution == "A"
     assert v.camera.position is None and v.extra["subject_position"] == [1, 2]
+
+
+def test_a_source_that_stops_answering_midway_leaves_what_it_gave_and_a_gap(tmp_path, monkeypatch):
+    def details(http, matched):
+        if 51 in matched:
+            raise h.Throttled("commons.wikimedia.org", 300)
+        return [commons.to_view(page(i, f"p{i}"), m) for i, m in matched.items()]
+
+    monkeypatch.setattr(commons, "near", lambda *a: list(range(1, 81)))
+    monkeypatch.setattr(commons, "text", lambda *a: [])
+    monkeypatch.setattr(commons, "details", details)
+    gaps = []
+    views, _ = pictures.gather(h.Http(tmp_path), HERE, 500, [FORT], [], gaps)
+    assert len(views) == 50
+    assert "30 of 80" in gaps[0].why
+
+
+def test_renditions_come_in_standard_sizes_and_tiny_pictures_as_they_are():
+    def sizes(full):
+        thumb = "https://thumb.test/a.jpg/500px-a.jpg" if full > 500 else "https://upload.test/a.jpg"
+        info = {"url": "https://upload.test/a.jpg", "width": full, "height": full // 2, "thumburl": thumb}
+        return [commons._rendition(info, w) for w in (500, 1920)]
+
+    assert sizes(4000) == [
+        ("https://thumb.test/a.jpg/500px-a.jpg", 500, 250),
+        ("https://thumb.test/a.jpg/1920px-a.jpg", 1920, 960),
+    ]
+    assert [w for _, w, _ in sizes(1200)] == [500, 960]
+    assert sizes(400)[1] == ("https://upload.test/a.jpg", 400, 200)

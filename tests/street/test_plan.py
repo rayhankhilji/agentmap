@@ -81,7 +81,8 @@ def test_a_walk_looks_both_ways_and_reports_the_stretch_nobody_photographed():
     first = shots[:2]
     assert [s.facts["side"] for s in first] == ["left", "right"]
     assert [round(s.heading) for s in first] == [270, 90]
-    assert len(holes) == 1 and 45 <= holes[0][0] <= 50 and 70 <= holes[0][1] <= 75
+    ((sides, a, b),) = holes
+    assert sides == "left and right" and 45 <= a <= 50 and 70 <= b <= 75
     left = [s.source.id for s in shots if s.facts["side"] == "left"]
     assert len(left) == len(set(left))  # no picture twice
 

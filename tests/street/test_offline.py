@@ -12,6 +12,7 @@ from agentmap import street
 from agentmap.core import AgentMapError, LatLon, Workspace, discover
 from agentmap.street import api, mvt
 from agentmap.street.net import Net
+from agentmap.street.sources.panoramax import Panoramax
 
 HERE = LatLon(lat=48.86, lon=2.341)
 N = 12
@@ -84,6 +85,8 @@ def city(request: httpx.Request) -> httpx.Response:
             content=_tile("building", [({"render_height": 12}, [houses])])
             + _tile("transportation_name", [({"name": "Test Street"}, [ring((0, -15), (0, 15))])]),
         )
+    if "api.kartaview.org" in url:
+        return httpx.Response(200, json={"result": {"data": []}})
     if "/map/15/" in url:
         x, y = mvt.tile_of(HERE.lat, HERE.lon, 15)
         if f"/{x}/{y}.mvt" not in url:
@@ -191,9 +194,9 @@ def test_look_stands_on_the_street_and_knows_the_ways_on(ws):
 def test_look_goes_on_from_a_view_until_pictures_end(ws):
     first = street.look("48.86,2.341", heading=0, ws=ws)
     then = street.look(first.id, move_m=8, ws=ws)
-    assert 6 <= then.moved_m <= 12 and then.lat > first.lat and not then.gaps
+    assert 6 <= then.moved_m <= 12 and then.lat > first.lat
     end = street.look(first.id, move_m=200, ws=ws)
-    assert end.moved_m < 25 and "no picture further on" in end.gaps[0].why
+    assert end.moved_m < 25 and any("no picture further on" in g.why for g in end.gaps)
 
 
 def test_look_faces_a_place(ws):
@@ -202,9 +205,57 @@ def test_look_faces_a_place(ws):
     assert street.look("48.86,2.341", toward=house, ws=ws).heading == pytest.approx(90, abs=15)
 
 
+def test_a_picture_faces_the_way_that_was_asked_even_after_a_move(ws):
+    r = street.look("48.86,2.341", heading=30, move_m=12, ws=ws)
+    assert r.heading == 30 and r.moved_heading in (0, 360)
+    assert any("straight on at heading 30" in g.what for g in r.gaps)
+    onward = street.look("48.86,2.341", move_m=12, ws=ws)
+    assert onward.heading == pytest.approx(onward.moved_heading, abs=1)
+
+
+def test_look_says_when_the_place_to_face_is_behind_a_building(ws):
+    front = LatLon(lat=HERE.lat, lon=HERE.lon + 8 / 73_250)
+    behind = LatLon(lat=HERE.lat, lon=HERE.lon + 40 / 73_250)
+    assert street.look("48.86,2.341", toward=front, ws=ws).target_visible
+    r = street.look("48.86,2.341", toward=behind, ws=ws)
+    assert r.target_visible is False and any("stands between" in g.why for g in r.gaps)
+
+
+def test_look_takes_the_next_picture_when_a_file_is_gone(ws, monkeypatch):
+    best = street.look("48.86,2.341", heading=0, ws=ws)
+    gone = best.id.split(":")[2]
+    detail = Panoramax.detail
+
+    def some(self, views):
+        return detail(self, [v for v in views if v.provenance.source_id != gone])
+
+    monkeypatch.setattr(Panoramax, "detail", some)
+    r = street.look("48.86,2.341", heading=0, ws=ws)
+    assert r.preview and r.id != best.id and r.asked_distance_m < 5
+    monkeypatch.setattr(Panoramax, "detail", lambda self, views: [])
+    r = street.look("48.86,2.341", heading=0, ws=ws)
+    assert r.id is None and "no longer has the files" in r.gaps[0].why
+
+
 def test_look_where_nobody_took_a_picture(ws):
     r = street.look("10,10", ws=ws)
-    assert r.id is None and "2 km" in r.gaps[0].why
+    assert r.id is None and "1 km" in r.gaps[0].why
+
+
+def test_a_picture_without_a_direction_is_shown_as_it_is(ws, monkeypatch):
+    full = Panoramax._from_item
+
+    def without(self, item):
+        view = full(self, item)
+        return view.model_copy(update={"camera": view.camera.model_copy(update={"heading": None})})
+
+    monkeypatch.setattr(Panoramax, "_from_item", without)
+    tile = Panoramax._from_tile
+    monkeypatch.setattr(Panoramax, "_from_tile", lambda self, p, at: tile(self, {**p, "heading": None}, at))
+    r = street.look("48.86,2.341", ws=ws)
+    assert r.preview and r.heading is None and "recorded none" in r.gaps[-1].why
+    everything = street.nearby(HERE, 100, ws=ws)
+    assert everything.count == N and everything.views[0].extra["distance_m"] < 2
 
 
 def test_a_place_that_is_neither_id_nor_coordinates(ws, monkeypatch):

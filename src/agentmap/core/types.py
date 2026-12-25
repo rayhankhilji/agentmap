@@ -87,6 +87,7 @@ class Measurement(BaseModel):
     error: float | None = None
     evidence: Evidence
     provenance: Provenance
+    line: list[LatLon] | None = Field(default=None, description="Where it was measured, as points in order")
 
 
 class Gap(BaseModel):

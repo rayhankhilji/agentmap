@@ -35,12 +35,15 @@ def test_a_throttled_host_is_left_alone_until_the_time_it_named(tmp_path):
     assert 490 < e.value.wait <= 500
 
 
-def test_retry_after_is_honoured_then_succeeds(tmp_path):
+def test_retry_after_is_honoured_then_succeeds(tmp_path, monkeypatch):
+    monkeypatch.setattr(h.time, "sleep", lambda s: clock.__setitem__(0, clock[0] + s))
+    clock = [1000.0]
+    monkeypatch.setattr(h.time, "time", lambda: clock[0])
     c, seen = client(
-        tmp_path, [httpx.Response(429, headers={"retry-after": "0"}), httpx.Response(200, json=[1])]
+        tmp_path, [httpx.Response(429, headers={"retry-after": "30"}), httpx.Response(200, json=[1])]
     )
     assert c.json("https://x.test/a") == [1]
-    assert len(seen) == 2
+    assert len(seen) == 2 and clock[0] == 1030
 
 
 def test_errors_are_not_cached_and_oversized_files_leave_nothing(tmp_path):
@@ -108,3 +111,11 @@ def test_no_minute_holds_more_than_the_allowance_and_a_budget_ends_the_waiting(t
     with pytest.raises(h.Throttled, match="time is used up"):
         late.json("https://late2.test/")
     assert late.json("https://host0.test/") == 1
+
+
+def test_a_host_that_refuses_is_not_asked_again_and_again(tmp_path):
+    c, seen = client(tmp_path, [httpx.Response(403)])
+    for i in range(10):
+        with pytest.raises(h.Unavailable):
+            c.json(f"https://x.test/{i}")
+    assert len(seen) == 3

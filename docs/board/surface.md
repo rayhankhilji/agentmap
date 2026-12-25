@@ -53,7 +53,7 @@ result is saved as JSON with its path in `_full`. So put the best items first an
 pictures are attached and the model sees them, at most 1568 px on the long side; elsewhere it is a path. For many
 pictures make one sheet: `agentmap.surface.pictures.sheet(items)`, numbered and labelled. Full-size originals stay files.
 
-**8. Slow is fine, silent is not.** Write an ordinary blocking function. Any call that is not finished in 40 seconds
+**8. Slow is fine, silent is not.** Write an ordinary blocking function. Any call that is not finished in 25 seconds
 is handed to the agent as a job it can come back to; you do nothing for that. Two things make it good:
 - call `agentmap.surface.jobs.progress(done, total, "what is happening")` in your loop (it does nothing outside a job,
   and it is also where a cancelled job stops);
@@ -95,7 +95,13 @@ the directions one can go on from there. An id plus a heading is the whole posit
 `show` (pictures already in the workspace) are taken. `resolve(place)` in finds turns the string into coordinates.
 
 ## State
-Everything above is in place and tested, except `agentmap setup` (installer, being verified).
+Everything above is in place and tested. `docs/install.md` has the installer and what each client does with results.
+- Clean machine, 25 December: one line to installed in 8.5 s (fast connection, 1.1 GB on disk), server ready in 0.4 s,
+  first picture 4.5 s after asking, next step 3.1 s.
+- All tools together cost about 2,200 context tokens, plus about 300 for `job` and `feedback`.
+- Fresh agents without hints: Paris church by MCP only (toured it; names, height and "walk around" missing), Sharjah
+  by shell (usable block-out; wrong heights, a missing landmark), Paris street (cut off by a usage limit).
+- Next: names as places, then the same three requests again.
 
 ## Known facts for others
 - The name `agentmap` on PyPI belongs to an unrelated project. `uvx agentmap` and `pip install agentmap` install that

@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import importlib.util
 import math
 from collections import Counter
 
@@ -14,6 +13,7 @@ from agentmap.core import AgentMapError, LatLon, Workspace, tool
 class SurveySummary(BaseModel):
     scene_id: str
     scene_file: str = Field(description="Full scene as JSON, relative to the workspace")
+    buildings_geojson: str = Field(description="Outlines in degrees with height, error, evidence and name")
     plan_image: str
     oblique_image: str
     terrain_grid: str | None
@@ -42,36 +42,40 @@ class Answer(BaseModel):
     heading: float | None = None
 
 
-def _ready() -> None:
-    missing = [
-        m for m in ("pyarrow", "pyproj", "rasterio", "scipy", "shapely") if not importlib.util.find_spec(m)
-    ]
-    if missing:
-        raise AgentMapError(f"surveying needs {', '.join(missing)}: pip install 'agentmap[ground]'")
+def _find(place: str) -> LatLon:
+    from agentmap.street.api import locate
+
+    return locate(place)[0]
 
 
 def _say(q, digits: int = 1) -> str:
-    return "unknown" if q is None else f"{q.value:.{digits}f} ± {q.error:.{digits}f} {q.unit} ({q.evidence})"
+    if q is None:
+        return "unknown"
+    if q.range95:
+        low, high = q.range95
+        return f"{low:.0f} to {high:.0f} {q.unit}, middle {q.value:.0f} ({q.evidence})"
+    return f"{q.value:.{digits}f} ± {q.error:.{digits}f} {q.unit} ({q.evidence})"
 
 
 @tool("survey_place", read_only=True)
-def survey_place(lat: float, lon: float, size_m: float = 500) -> SurveySummary:
-    """Measure a square of the real world around a point: buildings, streets, terrain, trees, street furniture.
+def survey_place(place: str, size_m: float = 500) -> SurveySummary:
+    """Measure a square of the real world around a place: buildings, streets, terrain, trees, street furniture.
+
+    `place` is an address or name, 'lat,lon', or the id of a street view.
 
     Every height and width carries a one-sigma error, a source and a kind of evidence: measured (laser survey),
-    observed (recorded in a map), derived (such as floors x storey height) or assumed (like comparable buildings).
+    observed (recorded in a map), derived (such as floors x storey height) or assumed (what buildings nearby are like, given as a range).
     Returns a summary and writes to the workspace: scene.json with all geometry in metres (x east, y north, z up,
-    origin at the centre), a north-up plan and an oblique view as PNG, and terrain and surface height grids (.npy).
+    origin at the centre), buildings.geojson, a north-up plan and an oblique view as PNG, and terrain and surface height grids (.npy).
 
     size_m is 20 to 2000. Takes 5 to 60 seconds the first time. Laser surveys exist for some countries only;
     elsewhere many heights are derived or assumed, and `gaps` says how many. Interiors and facades are not covered.
     """
-    _ready()
-    from .build import survey
+    from .build import geojson, survey
     from .render import oblique, plan
 
     ws = Workspace()
-    s = survey(LatLon(lat=lat, lon=lon), size_m, workspace=ws)
+    s = survey(_find(place), size_m, workspace=ws)
     known = [b for b in s.buildings if b.height]
     tall = sorted((b for b in known if not b.part_of), key=lambda b: -b.height.value)[:5]
     errors = sorted(b.height.error for b in known)
@@ -83,6 +87,7 @@ def survey_place(lat: float, lon: float, size_m: float = 500) -> SurveySummary:
     return SurveySummary(
         scene_id=s.id,
         scene_file=f"files/ground/{s.id}/scene.json",
+        buildings_geojson=geojson(s, ws),
         plan_image=plan(s, ws),
         oblique_image=oblique(s, ws),
         terrain_grid=s.terrain.path if s.terrain else None,
@@ -118,7 +123,6 @@ def measure_place(
     With `to`, also the horizontal distance, terrain height difference and heading. Works on scenes made by
     survey_place; it fetches nothing.
     """
-    _ready()
     import numpy as np
     import shapely
     from shapely.geometry import LineString, Point

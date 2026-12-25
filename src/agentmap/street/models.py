@@ -36,12 +36,18 @@ class Look(BaseModel):
     lon: float | None = None
     position_error_m: float | None = None
     heading: float | None = None
+    heading_error_deg: float | None = Field(default=None, description="if worked out from the drive")
     pitch: float | None = None
     hfov: float | None = None
     street: str | None = None
     captured_at: datetime | None = None
     asked_distance_m: float | None = Field(default=None, description="from the place asked for to the camera")
     moved_m: float | None = None
+    moved_heading: float | None = Field(default=None, description="from start to end of the move")
+    target_visible: bool | None = Field(
+        default=None,
+        description="no mapped building between here and `toward`; trees and traffic are unknown",
+    )
     wall_m: float | None = Field(default=None, description="to the mapped building straight ahead")
     finest_hfov: float | None = Field(
         default=None, description="a narrower view than this magnifies without showing more"
@@ -104,6 +110,9 @@ class Walk(Views):
 
 class Angles(Views):
     seen_by: int = Field(default=0, description="pictures that see the target by geometry, before selection")
+    blocked: int = Field(
+        default=0, description="of those compared, pictures that show something in front of it"
+    )
     facade: list[LatLon] = Field(default_factory=list, description="left and right end, seen from outside")
     facade_width_m: float | None = None
     rectified: list[View] = Field(default_factory=list)

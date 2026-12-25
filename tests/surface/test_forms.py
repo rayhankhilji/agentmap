@@ -1,15 +1,18 @@
 import json
 import subprocess
 import sys
+import threading
+from pathlib import Path
 
 import fake
+import httpx
 import pytest
 from PIL import Image
 from starlette.testclient import TestClient
 
 import agentmap
-from agentmap.core import AgentMapError, Workspace
-from agentmap.surface import catalog, cli, pictures, present
+from agentmap.core import AgentMapError, Camera, LatLon, License, Provenance, View, Workspace
+from agentmap.surface import catalog, cli, explore, pictures, present
 from agentmap.surface.http import app
 
 
@@ -124,3 +127,51 @@ def test_our_own_tools_follow_the_guide():
     for t in catalog.tools().values():
         if t.area == "surface":
             assert not catalog.remarks(t), t.name
+
+
+def test_picture_records_are_brief_and_kept_whole(tmp_path):
+    views = [
+        View(
+            id=f"v{i}",
+            camera=Camera(position=LatLon(lat=48.86, lon=2.34), heading=90),
+            provenance=Provenance(
+                source="s", license=License(id="CC-BY-4.0", attribution="Someone"), url="x" * 900
+            ),
+            extra={"distance_m": 12.5, "camera_model": "Z"},
+        )
+        for i in range(12)
+    ]
+    shown = present.show("t", {"views": views}, Workspace(tmp_path)).data
+    assert len(shown["views"]) == 12 and shown["_cut"] == {"views": "short form"}
+    assert shown["views"][0] == {
+        "id": "v0", "lat": 48.86, "lon": 2.34, "heading": 90, "distance_m": 12.5, "license": "CC-BY-4.0",
+    }  # fmt: skip
+    whole = json.loads(Path(shown["_full"]).read_text())["views"][0]
+    assert whole["provenance"]["license"]["attribution"] == "Someone"
+
+
+def test_the_journal_says_no_more_than_the_results(tmp_path, capfd):
+    ws = Workspace(tmp_path)
+    ws.write("street", "home.jpg", pictures.jpeg(Image.new("RGB", (40, 30))))
+    shell(capfd, "show", "--paths", "files/street/home.jpg", "--limit", "3")
+    shell(capfd, "long", "--kind", "b", "--names", "12 Secret Street", "b0")
+    shell(capfd, "show", "--paths", "12 Secret Street")
+    shell(capfd, "workspace")
+    text = (tmp_path / "records/calls.jsonl").read_text()
+    calls = [json.loads(line) for line in text.splitlines()]
+    assert [c["tool"] for c in calls] == ["show", "long", "show"] and "Secret" not in text
+    assert calls[0]["arguments"]["limit"] == 3 and (tmp_path / calls[0]["preview"][0]).is_file()
+    assert calls[1]["arguments"] == {"kind": "b", "names": ["b0"]}
+    assert calls[2]["failed"] and calls[2]["arguments"] == {}
+
+
+def test_explore_serves_the_workspace_and_only_locally(tmp_path):
+    ws = Workspace(tmp_path)
+    ws.write("street", "a.txt", b"x")
+    running = explore.server(ws, 0)
+    threading.Thread(target=running.serve_forever, daemon=True).start()
+    web = httpx.Client(base_url=f"http://127.0.0.1:{running.server_port}", trust_env=False)
+    assert "Explorer" in web.get("/explore/").text
+    assert web.get("/workspace/index.json").json()["files"][0]["path"].endswith("a.txt")
+    assert web.get("/explore/", headers={"Host": "evil.example"}).status_code == 403
+    running.shutdown()

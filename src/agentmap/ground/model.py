@@ -22,6 +22,10 @@ class Quantity(Measurement):
     """A Measurement that also says how it was reached."""
 
     method: str = ""
+    range95: tuple[float, float] | None = Field(
+        default=None, description="95 % range, given where the error is lopsided and +- would mislead"
+    )
+    raw: float | None = Field(default=None, description="What the source itself says, before any correction")
 
 
 class Polygon(BaseModel):

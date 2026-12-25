@@ -17,6 +17,7 @@ from agentmap.core import Projection, View
 from .place import Facade, Place
 from .shots import Shot, Wall
 
+SPARSE = 45.0  # metres to the next picture where a phone took one every few seconds in a moving car
 EYE = 2.5  # metres above ground, assumed for every camera: a car roof or a raised arm
 SIDES = {"ahead": 0.0, "right": 90.0, "back": 180.0, "left": 270.0}
 FAR = 1e9
@@ -26,7 +27,7 @@ class Viewpoints:
     """The pictures of a place as arrays, in the place's local metres."""
 
     def __init__(self, views: Sequence[View], place: Place):
-        # A picture without position or heading cannot be aimed.
+        # A picture without position or heading cannot be aimed at anything.
         views = [v for v in views if v.camera.position and v.camera.heading is not None]
         self.views = views
         at = [(v.camera.position.lat, v.camera.position.lon) for v in views]
@@ -161,14 +162,16 @@ def steps(line: np.ndarray, every: float) -> list[Step]:
 
 def walk_shots(
     vp: Viewpoints, place: Place, line: np.ndarray, every: float, look: Sequence[str]
-) -> tuple[list[Shot], list[tuple[float, float]]]:
-    """Shots for every step and direction, and the stretches (from, to, in metres) without any picture."""
-    plan, holes = steps(line, every), []
+) -> tuple[list[Shot], list[tuple[str, float, float]]]:
+    """Shots for every step and direction, and the stretches (sides, from, to, in metres) without a picture."""
+    plan = steps(line, every)
+    holes: dict[tuple[float, float], list[str]] = {}
     shots: list[Shot] = []
     base = vp.cost()
     reach = max(every, 8.0)
     for side in look:
         used: set[int] = set()
+        missing: list[float] = []
         previous = None
         for n, step in enumerate(plan):
             offset = vp.xy - step.point
@@ -194,14 +197,16 @@ def walk_shots(
                 None,
             )
             if choice is None:
-                holes.append(step.at_m)
+                missing.append(step.at_m)
                 continue
             used.add(int(choice))
             previous = vp.sequence[choice]
             facts = {"step": n, "at_m": round(step.at_m, 1), "side": side}
             shots.append(_street_shot(vp, place, int(choice), aim, side, f"{n:03d}_{side}", facts))
+        for stretch in _stretches(missing, every):
+            holes.setdefault(stretch, []).append(side)
     shots.sort(key=lambda s: (s.facts["step"], list(look).index(s.facts["side"])))
-    return shots, _stretches(sorted(set(holes)), every)
+    return shots, [(" and ".join(sides), a, b) for (a, b), sides in sorted(holes.items())]
 
 
 def _street_shot(vp: Viewpoints, place: Place, i: int, aim: float, side: str, name: str, facts: dict) -> Shot:
@@ -248,6 +253,8 @@ def follow(vp: Viewpoints, place: Place, start: int, heading: float, length: flo
         far = np.linalg.norm(d, axis=1)
         off = turn(heading_of(d), ahead)
         near = np.flatnonzero((far > 2) & (far < 18) & (off < 50) & vp.outside)
+        if not len(near):
+            near = np.flatnonzero((far > 2) & (far < SPARSE) & (off < 25) & vp.outside)
         # Steps of about 6 m keep the direction steady in spite of a few metres of position error.
         rank = near[np.argsort(np.abs(far[near] - 6) + off[near] / 6 + cost[near] * 0.3)][:8]
         step = next((i for i in rank if not place.crosses(here[None], vp.xy[i][None])[0]), None)
@@ -265,6 +272,8 @@ def directions(vp: Viewpoints, place: Place, here: int) -> list[tuple[float, int
     d = vp.xy - vp.xy[here]
     far = np.linalg.norm(d, axis=1)
     ring = np.flatnonzero((far > 5) & (far < 16) & vp.outside)
+    if not len(ring):
+        ring = np.flatnonzero((far > 5) & (far < SPARSE) & vp.outside)
     if not len(ring):
         return []
     ring = ring[~place.crosses(np.repeat(vp.xy[here][None], len(ring), 0), vp.xy[ring])]
@@ -317,7 +326,7 @@ def sights(vp: Viewpoints, place: Place, facade: Facade, reach: float) -> list[S
             framed = np.ones(len(grid), bool)
         else:
             framed = turn(heading_of(toward), vp.heading[i]) < vp.hfov[i] / 2
-        if framed.mean() < 0.3:
+        if framed.mean() < (0.3 if vp.pano[i] else 0.5):
             continue
         seen = float((place.clear(vp.xy[i], grid, EYE) & framed).mean())
         side = math.degrees(math.atan2(offset[i] @ facade.along, front[i]))
@@ -393,10 +402,16 @@ def facade_shot(vp: Viewpoints, facade: Facade, s: Sight, name: str) -> Shot:
     return _framed(view, name, aim, middle - vfov / 2, middle + vfov / 2, _facts(s))
 
 
-def square_on(vp: Viewpoints, facade: Facade, s: Sight, name: str, max_px: int = 4096) -> Shot:
+def survey_scale(facade: Facade) -> float:
+    """Metres per pixel at which a facade has about 27,000 pixels: enough to tell it from a hedge."""
+    return math.sqrt(facade.width * 1.08 * ((facade.height or 18.0) * 1.12 + 1.0) / 27_000)
+
+
+def square_on(vp: Viewpoints, facade: Facade, s: Sight, name: str, scale: float | None = None) -> Shot:
     """The facade as an elevation drawing: every metre on the wall has the same size in the picture.
 
     The scale follows from the mapped wall and the recorded camera position, so it is as good as those are.
+    `scale` in metres per pixel overrides the finest useful one.
     """
     eye = vp.xy[s.index]
     height = (facade.height or 18.0) * 1.12 + 1.0
@@ -404,7 +419,7 @@ def square_on(vp: Viewpoints, facade: Facade, s: Sight, name: str, max_px: int =
     width = facade.width * 1.08
     front = (eye - facade.middle) @ facade.outward
     native = front * math.radians(1) / vp.density[s.index]
-    px = max(native, width / max_px, height / max_px, 0.004)
+    px = scale or max(native, width / 4096, height / 4096, 0.004)
     top = height - 1.0 - EYE
     wall = Wall(
         (float(corner[0]), float(corner[1]), float(top)),
