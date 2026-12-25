@@ -81,3 +81,30 @@ def test_a_camera_that_misses_the_model_says_so(photo):
     away = Shot(replace(photo.pose, heading=180), _pixels=photo.pixels)
     with pytest.raises(AgentMapError, match="not visible"):
         compare(house(), away, width=300)
+
+
+def test_what_stands_in_front_counts_as_hidden_and_what_is_missing_as_contradicted(photo):
+    clear = compare(house(), photo, width=800)
+    assert clear.hidden < 0.03
+    pixels = photo.pixels.copy()
+    pixels[380:760, 420:760] = (25, 60, 20)  # a tree
+    behind = compare(house(), Shot(photo.pose, _pixels=pixels), width=800)
+    assert behind.hidden > clear.hidden + 0.08
+    assert behind.contradicted < clear.contradicted + 0.05
+    bare = Model("bare", Facade.box(12, 8, "stone", "front").node(PLANE)).paint(house().materials["stone"])
+    wall = Shot(photo.pose, _pixels=Scene(bare).render(photo.pose, Light(150, 40), sky_rays=4).color)
+    missing = compare(house(), wall, width=800)
+    assert missing.contradicted > 0.5 > missing.hidden
+    for c in (clear, behind, missing):
+        assert c.matched + c.contradicted + c.hidden == pytest.approx(1)
+
+
+def test_thin_bars_fade_with_distance_as_in_a_photo():
+    pose = Pose((6, -40, 2), 0, 3, 0, 400, 300, hfov=30)
+    scene = Scene(house())
+    plain, smooth = scene.render(pose, sky_rays=4), scene.render(pose, sky_rays=4, smooth=8)
+    many = scene.render(pose, sky_rays=4, samples=32).color.astype(float)
+    assert np.array_equal(plain.part, smooth.part)
+    edge = np.abs(many - plain.color).max(-1) > 12
+    error = [np.abs(x.color - many)[edge].mean() for x in (plain, smooth)]
+    assert error[1] < 0.5 * error[0]
