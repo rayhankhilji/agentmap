@@ -24,6 +24,7 @@ _WORTH = {
     "street": 1.0,
     "aerial": 0.85,
     "courtyard": 0.85,
+    "plan": 0.7,
     "detail": 0.6,
     "interior": 0.45,
     "nature": 0.1,
@@ -146,7 +147,7 @@ def _phrases(places: list[Place], longest: int = 280) -> list[str]:
 
 
 def gather(
-    http: Http, here: LatLon, radius_m: float, places: list[Place], gaps: list[Gap]
+    http: Http, here: LatLon, radius_m: float, places: list[Place], gaps: list[Gap], progress=lambda *a: None
 ) -> tuple[list[View], dict[str, set[str]]]:
     """Everything the archives offer, and which pictures they file under which place."""
     jobs: dict[str, Callable[[], object]] = {
@@ -169,7 +170,17 @@ def gather(
     for name, ids in answers.items():
         for i in ids:
             matched.setdefault(i, "near" if name.endswith("by location") else "text")
-    return commons.details(http, matched), filed
+    views: list[View] = []
+    ids = list(matched)
+    for i in range(0, len(ids), 50):
+        try:
+            views += commons.details(http, {id: matched[id] for id in ids[i : i + 50]})
+        except AgentMapError as e:
+            why = f"{len(ids) - i} of {len(ids)} pictures found were not looked up: {e}"
+            gaps.append(Gap(what="commons: details", why=why, where=here, tried=["commons"]))
+            break
+        progress(0.1 + 0.2 * i / len(ids), 1, f"details of {len(ids)} pictures")
+    return views, filed
 
 
 def _namesake(view: View, context: set[str]) -> bool:
@@ -217,7 +228,7 @@ def find_pictures(
     # The best known, the nearest, and whatever has a category of its own.
     asked = sorted(places, key=lambda p: (p.commons_category is None, -p.notability, p.distance_m))[:12]
     progress(0.1, 1, f"archives, for {len(asked)} landmarks")
-    offered, filed = gather(http, here, radius_m, asked, gaps)
+    offered, filed = gather(http, here, radius_m, asked, gaps, progress)
     around = {fold(c) for c in [*(context or []), *(a for p in asked for a in p.within)]}
 
     out: Counter[str] = Counter()
@@ -272,7 +283,7 @@ def find_pictures(
     keep = [
         i for i, v in enumerate(views) if (v.extra.get("shot") in set(shots) if shots else worth[i] >= 0.3)
     ]
-    out["shows no part of the place (objects, people, maps, animals)"] += len(views) - len(keep)
+    out["shows no part of the place (objects, people, signs, animals)"] += len(views) - len(keep)
     keep.sort(key=lambda i: -scores[i])
     ranked = [views[i] for i in keep]
     chosen = vectors[keep] if vectors is not None else None
