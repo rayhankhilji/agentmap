@@ -323,6 +323,11 @@ def test_a_street_by_name_says_which_one_was_meant(ws):
 
 
 def test_every_front_of_a_street_in_one_call(ws, monkeypatch):
+    # The pictures here are noise, which looks like leaves.
+    assert any(
+        facades.GREEN in g.why for g in street.fronts(HERE, street="Test Street", length_m=40, ws=ws).gaps
+    )
+    monkeypatch.setattr(facades, "leafy", lambda *_: 0.0)
     doubtful = street.fronts(HERE, street="Test Street", length_m=40, ws=ws)
     assert doubtful.count == 0 and any(
         "confirm" in g.why for g in doubtful.gaps
@@ -441,3 +446,38 @@ def test_kartaview_is_asked_only_where_others_have_next_to_nothing(monkeypatch):
     assert "KartaView was not asked" in run(30, False)[-1].problem and "kartaview" not in asked
     assert run(30, True) and "kartaview" not in asked
     assert run(3, True) and "kartaview" in asked
+
+
+def test_kartaview_pictures_are_covered_or_say_that_they_are_not(ws, monkeypatch):
+    from types import SimpleNamespace
+
+    from agentmap.finds import blur
+    from agentmap.street import shots
+
+    monkeypatch.setattr(shots, "COVER", ("panoramax",))
+    done = SimpleNamespace(faces=2, plates=1, version="test 1")
+    monkeypatch.setattr(blur, "blur", lambda im, panorama: SimpleNamespace(picture=im, **vars(done)))
+    look = street.look("panoramax:pic3", heading=1, ws=ws)
+    view = next(v for v in ws.all("views", View) if v.id == look.id)
+    assert view.extra["privacy"] == {"faces_covered": 2, "plates_covered": 1, "by": "test 1"}
+    assert "covered where detected" in view.extra["changed"]
+
+    def fails(*a, **k):
+        raise AgentMapError("no model")
+
+    monkeypatch.setattr(blur, "blur", fails)
+    bare = street.look("panoramax:pic4", heading=1, ws=ws)
+    assert any("covering of faces" in g.what and g.why == "no model" for g in bare.gaps)
+
+
+def test_a_doubtful_place_is_said_to_be_one(ws, monkeypatch):
+    from types import SimpleNamespace
+
+    from agentmap.finds import places
+    from agentmap.street import tools
+
+    assert api.doubt("48.86,2.341") is None and api.doubt("panoramax:pic3") is None
+    meant = SimpleNamespace(doubt="it is 90 km from the town named", position=HERE)
+    monkeypatch.setattr(places, "resolve", lambda _: meant)
+    seen = tools._doubted(street.look("48.86,2.341", ws=ws), "The Fort, Sometown")
+    assert seen.gaps[0].why == meant.doubt and "The Fort" in seen.gaps[0].what

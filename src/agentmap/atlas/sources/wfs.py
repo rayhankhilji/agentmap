@@ -13,7 +13,7 @@ from agentmap.core import AgentMapError
 from agentmap.core import http as web
 
 from ..layout import KIND, NO_HEADING, SCALE, pack
-from ..remote import REFUSALS, Refused
+from ..remote import REFUSALS, Refused, worth_repeating
 
 ATTEMPTS = 5
 
@@ -27,7 +27,7 @@ class Service:
         self.requests = self.received = 0
 
     def ask(self, layer: str, **more) -> bytes:
-        """The body of a GetFeature. The client repeats a failed request quickly; this one waits longer."""
+        """The body of a GetFeature. The client repeats a broken connection quickly; this one waits longer."""
         asked = {
             "service": "WFS",
             "version": "2.0.0",
@@ -39,8 +39,8 @@ class Service:
                 self.requests += 1
                 response = self.client.get(self.url, params=asked | more)
                 break
-            except AgentMapError:
-                if attempt == ATTEMPTS - 1:
+            except AgentMapError as e:
+                if attempt == ATTEMPTS - 1 or not worth_repeating(e, attempt):
                     raise
                 time.sleep(10 * 2**attempt)
         self.received += response.num_bytes_downloaded

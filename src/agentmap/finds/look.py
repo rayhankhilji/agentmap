@@ -108,7 +108,9 @@ def _session(name: str):
     except ImportError as e:
         raise AgentMapError("seeing what pictures show needs the extra: pip install 'agentmap[finds]'") from e
     onnxruntime.set_default_logger_severity(3)
-    return onnxruntime.InferenceSession(str(_file(name)), providers=["CPUExecutionProvider"])
+    options = onnxruntime.SessionOptions()
+    options.enable_cpu_mem_arena = options.enable_mem_pattern = False  # otherwise it keeps all it ever needed
+    return onnxruntime.InferenceSession(str(_file(name)), options, providers=["CPUExecutionProvider"])
 
 
 def _unit(vectors: np.ndarray) -> np.ndarray:

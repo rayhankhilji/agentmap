@@ -185,6 +185,8 @@ class _Search(Errands):
         self.most: float = float("inf") if seconds else max(200, 4 * wanted["limit"])
         self.ahead = 2 * wanted["limit"]  # how many to have fetched, if need be after the answer
         self.silent: list[str] = []
+        self.wide = False
+        self.one_street = threading.Lock()  # full panoramas are large: one job at a time opens them
         self.offered: dict[str, View] = {}
         self.filed: dict[str, set[str]] = {}
         self.places: list[Place] = [self.about] if self.about else []
@@ -254,14 +256,13 @@ class _Search(Errands):
     def know(self, answer: object) -> None:
         """The landmarks are known: ask for pictures of them, and in archives that know names only."""
         places, silent = answer
-        if not self.seconds:
-            self.silent = silent
+        self.silent = silent
         self.places = merge([*self.places, *places])
         best = sorted(self.places, key=lambda p: (p.commons_category is None, -p.notability, p.distance_m))[
             :12
         ]
         self.context = list(dict.fromkeys([*self.context, *(a for p in best for a in p.within)]))
-        queries = _phrases([p for p in best if p is not self.about])
+        queries = _phrases([p for p in best if not self.about or p.id != self.about.id])
         if not self.seconds:
             self.by_words(queries)
         elif not self.about and self.pages == 1 and any("by location" in p for p in self.pending):
@@ -291,6 +292,37 @@ class _Search(Errands):
             self.begin("openverse", lambda: openverse.search(http, query), self.take)
         if 55 < h.lat < 69.5 and 10.5 < h.lon < 24.5:
             self.begin("k-samsok (Sweden)", lambda: ksamsok.search(http, query), self.take)
+
+    def widen(self) -> None:
+        """Too few so far: ask every source for landmarks and search for the best of them, once per search."""
+        if self.wide or not self.seconds:
+            return
+        self.wide, h = True, self.here
+        self.begin(
+            "a wider search by more landmarks",
+            lambda: landmarks(h.lat, h.lon, self.radius_m, self.http, sources=ALL),
+            self.know_more,
+        )
+
+    def know_more(self, answer: object) -> None:
+        places, self.silent = answer
+        self.places = merge([*self.places, *places])
+        around = [p for p in self.places if not self.about or p.id != self.about.id]
+        best = sorted(around, key=lambda p: (p.commons_category is None, -p.notability, p.distance_m))[:6]
+        filed = [f'deepcat:"{p.commons_category}"' for p in best if p.commons_category]
+        asked = {name.removeprefix("commons: ") for name in self.jobs}
+        self.by_words([q for q in [*filed[:3], *_phrases(best)[:3]] if q not in asked])  # we get 10 a minute
+        names = [n for p in best for n in p.all_names()[:2]]
+        if names and not self.about:
+            h, within = self.here, list(dict.fromkeys(a for p in best for a in p.within))
+            query = Query(
+                names=names, context=within[:2], lat=h.lat, lon=h.lon, radius_m=self.radius_m, limit=60
+            )
+            self.begin(
+                "internet archive: more landmarks",
+                lambda: internet_archive.search(self.http.hurried(30), query, media="photo", each=self.take),
+                self.take,
+            )
 
     def more_street(self, views: object) -> None:
         """The first ones are small, so that there is something to see in seconds; better ones follow."""
@@ -359,7 +391,10 @@ class _Search(Errands):
                     )
                 )
         folder = f"towards_{self.here.lat:.5f}_{self.here.lon:.5f}"
-        views, _ = take(client, self.ws, shots, folder)
+        with self.one_street:
+            views = []
+            for i in range(0, len(shots), 2):  # it opens all it is given at once, 300 MB each
+                views += take(client, self.ws, shots[i : i + 2], folder)[0]
         return self.at_hand(views)
 
     def dates(self) -> tuple[date | None, date | None]:
@@ -371,14 +406,15 @@ class _Search(Errands):
         from agentmap import street
 
         first, last = self.dates()
-        found = street.walk(
-            self.here,
-            length_m=length_m,
-            every_m=20,
-            since=first,
-            until=last,
-            ws=self.ws,
-        )
+        with self.one_street:
+            found = street.walk(
+                self.here,
+                length_m=length_m,
+                every_m=20,
+                since=first,
+                until=last,
+                ws=self.ws,
+            )
         return self.at_hand(found.views)
 
     def at_hand(self, views: list[View]) -> list[View]:
@@ -681,6 +717,9 @@ def find_pictures(
             if seconds:
                 _going[key] = search
     vectors, notes, blind = _look(search, looking_for, 0.17 * seconds if seconds else 0, progress)
+    commons_done = not any(n.startswith("commons") for n in [*search.pending, *search.failed])
+    if commons_done and "landmarks" not in search.pending and len(search.sort_out()[0]) < limit:
+        search.widen()
     with search.lock:
         pending, files = sorted(search.pending), dict(search.files)
         failed = dict(search.failed)
@@ -701,6 +740,8 @@ def find_pictures(
         worth = np.full(len(views), 0.5)
         if views:
             why = f"what the pictures show was not looked at: {blind or 'time was up'}"
+            if shots:
+                why += "; so `shots` chose nothing yet and all kinds are here"
             gaps.append(Gap(what="picture contents", why=why, where=here))
     if looking_for and views:
         if known is not None and "wanted" in notes:
@@ -724,7 +765,9 @@ def find_pictures(
             sure *= 0.7
         scores.append(float(w) * (0.4 + 0.6 * min(1, side / 2400)) * sure)
     keep = [
-        i for i, v in enumerate(views) if (v.extra.get("shot") in set(shots) if shots else worth[i] >= 0.3)
+        i
+        for i, v in enumerate(views)
+        if (v.extra.get("shot") in set(shots) if shots and known is not None else worth[i] >= 0.3)
     ]
     out["shows no part of the place (objects, people, signs, animals)"] += len(views) - len(keep)
     keep.sort(key=lambda i: -scores[i])
@@ -758,6 +801,10 @@ def find_pictures(
     ws.put("views", *own)  # those of the street services are stored by them
 
     again = "" if not seconds else "; the same call again goes on from here"
+    wait = search.next_in() if seconds and len(pictures) < limit else None
+    if not pictures and wait and wait > 30:
+        why = f"nothing yet, and a service still wants a pause: asking again before {wait} s will hardly bring more"
+        gaps.insert(0, Gap(what="pictures", why=why, where=here))
     for what, why in failed.items():
         gaps.append(
             Gap(what=what, why=f"not searched yet, so more may exist: {why}{again}", where=here, tried=[what])
@@ -798,7 +845,7 @@ def find_pictures(
         why = f"asked {', '.join(asked)}: nothing found"
         gaps.append(Gap(what="pictures", why=why, where=here, tried=asked))
     return PictureSearch(
-        again_in_s=search.next_in() if seconds and len(pictures) < limit else None,
+        again_in_s=wait,
         found=len(search.offered),
         kept=len(best),
         left_out={k: n for k, n in out.items() if n},

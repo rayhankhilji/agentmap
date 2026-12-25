@@ -127,15 +127,18 @@ class Angles(Views):
 class StreetSides(BaseModel):
     street: str
     length_m: int = Field(description="within the area")
-    left_shown: float = Field(description="share of the left side that a picture shows")
-    right_shown: float
+    left_shown: float | None = Field(description="share of the buildings on the left that a picture shows")
+    right_shown: float | None
 
 
 class Streets(Views):
     index: str | None = Field(
         default=None, description="CSV: street, side, metres, building, picture, label, or why none"
     )
-    shown: float | None = Field(default=None, description="share of all street sides that a picture shows")
+    shown: float | None = Field(
+        default=None, description="share of the street sides with buildings that a picture shows"
+    )
+    radius_m: float | None = None
     labels: dict[str, int] = Field(default_factory=dict, description="rows of the index by label")
     streets: list[StreetSides] = Field(default_factory=list)
 
@@ -163,6 +166,9 @@ class Front(BaseModel):
     oblique: str | None = Field(default=None, description="a view from the side, where none stands before it")
     oblique_part: tuple[float, float] | None = Field(
         default=None, description="between which fractions of that picture's width the front lies"
+    )
+    empty_parts: list[int] = Field(
+        default_factory=list, description="parts, from the left, without a picture"
     )
     roof_in_picture: bool | None = None
     captured: str | None = None

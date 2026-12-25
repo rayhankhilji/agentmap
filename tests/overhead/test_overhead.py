@@ -303,3 +303,52 @@ def test_medians_agree_with_the_textbook():
 
     z = np.random.default_rng(1).normal(size=(40, 50)).astype(np.float32)
     assert np.array_equal(median(z, 5), median_filter(z, 5, mode="nearest"))
+
+
+def test_new_zealand_sheets_by_place():
+    from agentmap.overhead import proj, stac
+
+    for lat, lon, sheet in (
+        (-36.8485, 174.7633, "BA32"),
+        (-41.2866, 174.7756, "BQ31"),
+        (-43.5321, 172.6362, "BX24"),
+    ):
+        x, y = proj.project(2193, np.array(lat), np.array(lon))
+        assert stac.name(float(x), float(y), 50000) == sheet
+    assert stac.name(988000 + 32 * 24000 + 1, 6234000 - 1, 1000) == "AS32_1000_0101"
+    assert stac.name(988000 + 33 * 24000 - 1, 6234000 - 36000 + 1, 500) == "AS32_500_100100"
+
+
+def test_webp_tiles_get_the_channels_the_file_promises():
+    from PIL import Image
+
+    from agentmap.overhead.cog import Cog, Level
+
+    data = io.BytesIO()
+    Image.new("RGB", (16, 16), (200, 10, 10)).save(data, "WEBP")
+    level = Level(16, 16, 16, 16, {259: (50001,), 277: (4,), 324: (0,)})
+    tile = Cog.__new__(Cog)._decode(level, data.getvalue(), 0)
+    assert tile.shape == (16, 16, 4) and (tile[..., 3] == 255).all()
+
+
+def test_a_forecast_of_walls():
+    from agentmap.overhead import forecast
+
+    def share(heights, height, pitch):
+        back = height / np.tan(np.radians(-pitch))
+        return forecast.walls(heights, 600, sight.Eye.make(0, -back, height, 0, pitch, 60, 1400), pitch, 60)
+
+    town = np.zeros((600, 600), np.float32)
+    assert share(town, 300, -35) == 0
+    blocks = np.arange(600) % 40 < 30
+    town[np.ix_(blocks, blocks)] = 80  # 60 m wide, 20 m apart
+    slanting, steep = share(town, 300, -35), share(town, 300, -80)
+    assert 0 < steep < slanting < 1
+    limit = (steep + slanting) / 2
+    height, pitch = forecast.better(town, 600, 300, 0, -35, 60, limit)
+    assert (pitch < -35 or height > 300) and share(town, height, pitch) <= limit
+
+
+def test_no_model_names_the_nearest():
+    with pytest.raises(cities.AgentMapError, match="the nearest: fr-cergy-pontoise-mesh-2019"):
+        cities.block(LatLon(lat=48.8584, lon=2.2945), 50)

@@ -219,3 +219,49 @@ def test_a_fort_that_is_not_mapped_as_a_building_replaces_what_image_recognition
     assert low.level == -1 and low.tags["tunnel"] == "yes"
     assert any(g.what == "underpasses" and "Low Road" in g.why for g in s.gaps)
     assert '"width":null' in (town / f"files/ground/{s.id}/scene.json").read_text()
+
+
+def test_a_floor_count_that_does_not_fit_the_height_is_doubted():
+    from types import SimpleNamespace as N
+
+    from agentmap.ground.tools import _floors
+
+    def said(floors, height):
+        return _floors(
+            N(
+                floors=N(value=floors, evidence="observed"),
+                height=N(value=height, vague=False) if height else None,
+            )
+        )
+
+    assert said(6, 20) == "6 (observed)" == said(6, None)
+    assert "hard to believe" in said(1, 18.6) and "hard to believe" in said(17, 20)
+
+
+def test_a_quick_survey_asks_only_for_outlines_and_coarse_ground(monkeypatch, tmp_path):
+    import shapely
+
+    from agentmap.ground import build
+    from agentmap.ground.sources import osm, overture
+
+    asked = []
+
+    def read(kind, where):
+        asked.append(kind)
+        square = shapely.box(5.0001, 52.0001, 5.0003, 52.0002)
+        return [{"id": "a", "geometry": square, "height": 12.0, "sources": []}] if kind == "building" else []
+
+    def never(*_):
+        raise AssertionError("a quick survey must not ask this")
+
+    class Laser:
+        id, rank, bounds, fetch = "laser", 1, build.Bounds(-90, -180, 90, 180), never
+
+    monkeypatch.setattr(overture, "read", read)
+    monkeypatch.setattr(osm, "read", never)
+    monkeypatch.setattr(build, "surface_sources", lambda: [Laser])
+    s = build.survey(LatLon(lat=52, lon=5), 100, workspace=Workspace(tmp_path), quick=True)
+    assert sorted(asked) == ["building", "building_part"] and s.id.endswith("_quick")
+    assert len(s.buildings) == 1 and s.buildings[0].height.value > 10 and not s.roads
+    assert any("left out of a quick survey" in g.why for g in s.gaps)
+    assert not any("no source" in g.why for g in s.gaps if g.what in ("roads", "trees", "street furniture"))

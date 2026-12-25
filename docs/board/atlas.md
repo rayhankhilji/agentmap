@@ -143,12 +143,18 @@ Where to look next: [twenty places](atlas/places.md).
 **Before a first bulk reading:** look for an export or a bulk page in the documentation; then use only documented queries of a small
 size. No trying out of filters on somebody's production server.
 
+**Wikimedia Commons: nothing downloaded, waits for a person.** The dumps would do: positions (`geo_tags`, 0.8 GB) and names with page
+numbers (`pages-articles-multistream-index`, 2.1 GB), monthly, no direction and no licence in them. But dumps.wikimedia.org enforces
+its User-Agent policy for downloads, which asks for a way to contact the operator, and we send none. The mirror in Umeå closes `*.gz`
+and `*.bz2` in its robots.txt to every robot and shuts out AI agents by name. No other mirror was tried. A contact that the founder
+agrees to would open the original server.
+
 ## The harvester: ready, not running
 A person has to approve running it unattended. Until then no source is asked again by itself, and the index stays as of 25 December 2026.
 
 `python -m agentmap.atlas.harvest <atlas folder>`: one round over every source that permits it, one line as result, such as
 "Since yesterday: +1,200 pictures, +120 km of street. In all: ...". `--forever` does a round a day, `--status` shows licence,
-last question and state of each source. It stores positions and links, never a picture; obeys robots.txt; a refusal stops a
+last question and state of each source. It stores positions and links, never a picture; obeys robots.txt (with wildcards, and also where AI agents are shut out by name); a refusal stops a
 source until a person lifts it with `--allow`; what a source deletes disappears here; an interrupted reading goes on.
 Once it runs, Panoramax would be asked daily, Norway weekly, Chania and OpenStreetView-5M monthly. Mapillary, KartaView and Kentucky wait.
 Runs on our own machine only.

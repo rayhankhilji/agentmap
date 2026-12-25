@@ -18,7 +18,7 @@ from . import licenses
 from .errands import Errands
 from .http import Http
 from .pictures import _CERTAINTY, _namesake, _phrases, shows
-from .places import FEW_REQUESTS, Place, fold, landmarks
+from .places import ALL, FEW_REQUESTS, Place, fold, landmarks
 from .sources import Query, commons, internet_archive
 
 
@@ -78,8 +78,11 @@ class _Films(Errands):
             self.search(self.places)
 
     def known(self) -> list[Place]:
-        found = landmarks(self.here.lat, self.here.lon, self.radius_m, self.http, sources=FEW_REQUESTS)[0]
-        return found[:12]
+        for sources in (FEW_REQUESTS, ALL):
+            found, silent = landmarks(self.here.lat, self.here.lon, self.radius_m, self.http, sources=sources)
+            if found or not silent:
+                return found[:12]
+        raise AgentMapError(f"no landmark to search by: {'; '.join(silent)}")
 
     def search(self, places: object) -> None:
         self.places = list(places)

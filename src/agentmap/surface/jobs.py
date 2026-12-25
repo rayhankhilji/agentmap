@@ -9,8 +9,11 @@ tools skip what they find in the workspace, so work goes on from where it stoppe
 from __future__ import annotations
 
 import contextvars
+import ctypes
+import gc
 import hashlib
 import json
+import math
 import os
 import re
 import sys
@@ -21,10 +24,12 @@ from pathlib import Path
 from typing import Any
 
 from agentmap.core import AgentMapError, Workspace
+from agentmap.core.deadline import Allotted, within
 
 from . import catalog
 from .present import Shown, dumps, show
 
+LONG_S = 120  # tools that may take longer than this are long ones
 WAIT_S = float(os.environ.get("AGENTMAP_WAIT_S", 25))  # the shortest documented client limit is 30 s
 
 _reporter: contextvars.ContextVar[Callable[[float, float | None, str], None] | None] = contextvars.ContextVar(
@@ -76,6 +81,49 @@ class _Lock:
         self.file.close()
 
 
+class _Turns:
+    """Agents send many calls at once. Each may hold several panoramas of 300 MB, and together they only slow each
+    other down, so one long call and two others run at a time. What this area does itself never waits."""
+
+    def __init__(self):
+        self.free = threading.Condition()
+        self.holding: dict[Job, bool] = {}  # job, whether it is a long one
+
+    def take(self, job: Job, long: bool) -> None:
+        with self.free:
+            while [*self.holding.values()].count(long) >= (1 if long else 2):
+                job.state |= {"state": "waiting", "note": "for " + ", ".join(j.id for j in self.holding)}
+                if job.visible:
+                    job.save()
+                self.free.wait(0.5)
+                if job.cancelled:
+                    raise Cancelled(f"{job.id} was cancelled before it began")
+            self.holding[job] = long
+        job.state |= {"state": "running", "note": ""}
+        job.began = time.time()
+
+    def give(self, job: Job) -> None:
+        with self.free:
+            self.holding.pop(job, None)
+            self.free.notify_all()
+            idle = not self.holding
+        if idle:
+            _hand_back_memory()
+
+
+def _hand_back_memory() -> None:
+    """The C library keeps freed memory for later, more than 1 GB after a large call; a server runs for days."""
+    if sys.platform == "linux":
+        gc.collect()
+        try:
+            ctypes.CDLL(None).malloc_trim(0)
+        except (OSError, AttributeError):  # another C library
+            pass
+
+
+_turns = _Turns()
+
+
 class Job:
     def __init__(self, tool: str, given: dict[str, Any], ws: Workspace):
         self.tool, self.given, self.ws = tool, given, ws
@@ -86,7 +134,8 @@ class Job:
         self.finished = threading.Event()
         self.cancelled = False
         self.visible = False  # written to disk only once the agent has been told about it
-        self.started = time.time()
+        self.started = self.began = time.time()
+        self.allotted: Allotted | None = None
         self.state: dict[str, Any] = {"state": "running"}
         self.shown: Shown | None = None
         self.error: AgentMapError | None = None
@@ -103,7 +152,13 @@ class Job:
     def _work(self, tool, args) -> None:
         reporting(self._report)
         try:
-            self.shown = show(self.tool, catalog.run(tool, args), self.ws)
+            if tool.area != "surface":
+                _turns.take(self, tool.within_s > LONG_S)
+            with within(math.inf) as self.allotted:
+                result = catalog.run(tool, args)
+            if self.cancelled:
+                self._report(0, None, "")
+            self.shown = show(self.tool, result, self.ws)
             self.state["state"] = "done"
         except Cancelled as e:
             self.error, self.state["state"] = e, "cancelled"
@@ -111,9 +166,11 @@ class Job:
             self.error, self.state["state"] = e, "failed"
         except Exception as e:  # presenting failed, not the tool
             self.error, self.state["state"] = AgentMapError(f"{type(e).__name__}: {e}"), "failed"
+        finally:
+            _turns.give(self)
         from . import journal
 
-        journal.record(tool, {k: args[k] for k in self.given}, self.started, self.shown, self.ws)
+        journal.record(tool, {k: args[k] for k in self.given}, self.began, self.shown, self.ws)
         with self._guard:
             self.finished.set()
             if self.visible:
@@ -186,7 +243,7 @@ def listing(ws: Workspace | None = None) -> list[dict[str, Any]]:
 
 
 def _status(ws: Workspace, record: dict[str, Any]) -> dict[str, Any]:
-    if record["state"] == "running" and (str(ws.root), record["id"]) not in _running:
+    if record["state"] in ("running", "waiting") and (str(ws.root), record["id"]) not in _running:
         if not _alive(ws, record["id"]):
             record["state"] = "interrupted"
     return {k: record[k] for k in ("job", "state", "done", "total", "note", "seconds", "restarts") if k in record}
@@ -228,5 +285,7 @@ def cancel(id: str, ws: Workspace | None = None) -> dict[str, Any]:
     if not job or job.finished.is_set():
         raise AgentMapError(f"{id!r} is not running in this process, so there is nothing to cancel")
     job.cancelled = True
+    if job.allotted:
+        job.allotted.stop()
     job.finished.wait(5)
     return {"job": id, "state": "cancelled" if job.finished.is_set() else "stopping at its next step"}

@@ -35,6 +35,7 @@ heights in a picture from any known size.
 ```python
 from agentmap.ground import survey, load, raster
 scene = survey(LatLon(lat=48.860, lon=2.341), size_m=500)       # Scene; 15 s with an empty cache, up to 2000 m
+first = survey(place, 1900, quick=True)     # outlines, recorded or assumed heights, coarse terrain; no laser, streets or trees: 5 to 8 s
 ```
 Needs `agentmap[ground]`. `model.py` defines the types; its docstrings define every field.
 - **Coordinates:** `scene.frame`, metres, x east, y north, z up, z = 0 at the terrain under the centre.
@@ -99,9 +100,17 @@ about one building in a hundred and takes over ten minutes, so it is no longer a
 73 % within 3 m, median -0.4 m; most others crossed only a low wing and read 5 to 22 m low. Houston: too few crossings.
 No data from it is in this repository.
 
+## Floors
+Counting rows of windows beats any guess from height. Blind test: 42 square-on facades in Paris, Lyon and Nice, counted by eye before the
+recorded floors were opened. 23 could be counted; the others were cut off, behind trees or scaffolding, or not the wall in question.
+
+Against the map's floors: 57 % exactly right and 83 % within one, floors in the roof included; from the laser height 13 % and 61 %.
+From laser height over many buildings: 28 % exact on 1,360 with floors in OpenStreetMap, 45 % on 3,138 in the French national data.
+The map itself errs: one building of five floors and an attic is recorded with one. `measure_place` says when a count does not fit the height.
+No tool of its own: an agent counts from the facades that street makes. One counter, few buildings, France only.
+
 ## Wanted from others
 - forge: a GLB of the block-out from `scene.json`; agents ask for one file they can open.
-- street / finds: floor counts per facade, as `(building id, floors, view id)`.
 
 ## Sources and licences
 Overture and OpenStreetMap (ODbL), Copernicus GLO-30 (free with attribution), ICESat-2 (CC0), 3D-GloBFP (CC BY 4.0 on

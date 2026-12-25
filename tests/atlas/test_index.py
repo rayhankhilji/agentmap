@@ -8,6 +8,7 @@ import shutil
 import threading
 import uuid
 
+import httpcore
 import httpx
 import numpy as np
 import pyarrow as pa
@@ -346,7 +347,7 @@ def test_a_broken_connection_is_tried_again(monkeypatch):
         def get(self, url, headers):
             if self.broken:
                 self.broken -= 1
-                raise AgentMapError("reset")
+                raise AgentMapError("reset") from httpcore.ReadError("reset")
             tag = {"etag": self.tag}
             return httpx.Response(206, headers=tag, content=b"345", request=httpx.Request("GET", url))
 

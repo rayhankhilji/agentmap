@@ -84,17 +84,23 @@ def surface_sources() -> list:
 
 
 def survey(
-    center: LatLon, size_m: float = 500, *, workspace: Workspace | None = None, laser: bool = True
+    center: LatLon,
+    size_m: float = 500,
+    *,
+    workspace: Workspace | None = None,
+    laser: bool = True,
+    quick: bool = False,
 ) -> Scene:
     """Everything known about a square of ground: buildings, streets, terrain, trees, each value with its error.
 
     Writes the scene and its height grids into the workspace. A source that fails or does not cover the place
     becomes a `Gap`; only a place without any building or road data raises. `laser=False` ignores laser surveys,
-    which shows what the answer is worth elsewhere.
+    which shows what the answer is worth elsewhere. `quick=True` is for a first look: outlines with recorded or
+    assumed heights and coarse terrain in a few seconds, without laser surveys, streets, trees and areas.
     """
     if not 20 <= size_m <= MAX_SIZE:
         raise AgentMapError(f"size_m must be between 20 and {MAX_SIZE:.0f} m, got {size_m:g}")
-    return _Builder(center, size_m, workspace or Workspace(), laser).run()
+    return _Builder(center, size_m, workspace or Workspace(), laser and not quick, quick).run()
 
 
 def load(id: str, workspace: Workspace | None = None) -> Scene:
@@ -155,17 +161,21 @@ def _error(e: Exception) -> str:
     return str(e) or type(e).__name__
 
 
+# What a quick survey reads: every source of outlines and recorded heights that answers in a few seconds.
+QUICK = ("building", "building_part", "bdtopo_batiment", "surveys")
+
+
 class _Builder:
-    def __init__(self, center: LatLon, size: float, ws: Workspace, use_laser: bool):
+    def __init__(self, center: LatLon, size: float, ws: Workspace, use_laser: bool, quick: bool = False):
         from shapely.geometry import box
 
-        self.center, self.size, self.ws, self.use_laser = center, size, ws, use_laser
+        self.center, self.size, self.ws, self.use_laser, self.quick = center, size, ws, use_laser, quick
         self.flat = Frame(origin=LatLon(lat=center.lat, lon=center.lon))  # horizontal work only
         h = size / 2
         self.box = box(-h, -h, h, h)
         self.where = self._bounds(h)
         self.wide = self._bounds(h + MARGIN)
-        tail = "" if use_laser else "_nolaser"
+        tail = "_quick" if quick else "" if use_laser else "_nolaser"
         self.id = f"g_{center.lat:.5f}_{center.lon:.5f}_{size:.0f}{tail}".replace("-", "m")
         self.gaps: list[Gap] = []
 
@@ -182,8 +192,8 @@ class _Builder:
         self._collect()
         self._level()
         buildings = self._buildings()
-        roads = self._roads(buildings)
-        trees = self._trees(buildings)
+        roads = [] if self.quick else self._roads(buildings)
+        trees = [] if self.quick else self._trees(buildings)
         scene = Scene(
             id=self.id,
             frame=self.frame,
@@ -193,9 +203,9 @@ class _Builder:
             buildings=buildings,
             roads=roads,
             trees=trees,
-            things=self._things(),
-            areas=self._areas(),
-            lines=self._lines(),
+            things=[] if self.quick else self._things(),
+            areas=[] if self.quick else self._areas(),
+            lines=[] if self.quick else self._lines(),
             terrain=self.terrain_raster,
             surface=self.surface_raster,
         )
@@ -217,6 +227,11 @@ class _Builder:
         if plateau.BOUNDS.contains(self.where):
             jobs["plateau"] = lambda: plateau.read(self.where)
         jobs["surveys"] = self._surveys
+        if self.quick:
+            jobs = {k: f for k, f in jobs.items() if k in QUICK}
+            self.gap(
+                "streets, trees, areas and laser heights", "left out of a quick survey; a full one has them"
+            )
         got: dict[str, Any] = {}
         failed: dict[str, str] = {}
         with ThreadPoolExecutor(8) as pool:
@@ -316,9 +331,10 @@ class _Builder:
                 ),
             )
         if not s.dsm_is_laser:
+            found = "no open laser survey found here" if self.use_laser else "laser surveys were not asked"
             self.gap(
                 "laser survey",
-                "no open laser survey found here; terrain is a 30 m radar model with streets and roofs mixed",
+                f"{found}; terrain is a 30 m radar model with streets and roofs mixed",
                 [x.id for x in surface_sources() if x.rank < 1000],
             )
 
