@@ -64,7 +64,7 @@ towers more. Each height says how it is known and how large its error may be; wh
 
 ## Good to know
 
-- Results stay in `.agentmap` in the folder you work in. The places you ask for go to the public archives that are searched.
+- Results stay in the folder you work in, in `agentmap`, or in the hidden `.agentmap` if it is a git repository. The places you ask for go to the public archives that are searched.
 - Every picture keeps its licence and author. Some require credit, or the same licence for what you make from them.
 - No licence has been chosen for the code yet.
 
