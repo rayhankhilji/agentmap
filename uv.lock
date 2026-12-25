@@ -144,7 +144,7 @@ requires-dist = [
     { name = "scipy", marker = "extra == 'recon'", specifier = ">=1.13" },
     { name = "shapely", marker = "extra == 'forge'", specifier = ">=2" },
     { name = "shapely", marker = "extra == 'ground'", specifier = ">=2.0" },
-    { name = "shapely", marker = "extra == 'overhead'", specifier = ">=2.0" },
+    { name = "shapely", marker = "extra == 'overhead'", specifier = ">=2.1" },
     { name = "tokenizers", marker = "extra == 'finds'", specifier = ">=0.20" },
 ]
 provides-extras = ["atlas", "overhead", "street", "finds", "ground", "recon", "forge", "atmosphere", "surface"]

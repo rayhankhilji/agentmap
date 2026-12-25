@@ -273,7 +273,13 @@ def _corners(volume: dict, m: np.ndarray) -> np.ndarray | None:
     return None
 
 
-def _tileset(url: str, place: _Place, m: np.ndarray, fetch: Callable[[str], bytes] = get) -> list[_Node]:
+def _tileset(
+    url: str,
+    place: _Place,
+    m: np.ndarray,
+    fetch: Callable[[str], bytes] = get,
+    twin: Callable[[str], str | None] = lambda url: None,
+) -> list[_Node]:
     """The tree under one tileset file; `m` leads from its coordinates to earth-centred ones."""
     query = urlparse(url).query
 
@@ -309,6 +315,19 @@ def _tileset(url: str, place: _Place, m: np.ndarray, fetch: Callable[[str], byte
         more = [u for u in urls if urlparse(u).path.lower().endswith(".json")]
         own = [u for u in urls if u not in more]
         kids = t.get("children", [])
+
+        beside = twin(more[0]) if len(more) == 1 and not own and not kids else None
+        if beside:  # the file only repeats this tile and lists the finer ones: opened when these are wanted
+            url = more[0]
+
+            def finer() -> list[_Node]:
+                return [n for node in open_file(url, m, adds) if node.kids for n in node.kids()]
+
+            return [
+                _Node(
+                    t.get("geometricError", 0) / PIXELS, lambda: triangles(beside, m, up), finer, adds, away
+                )
+            ]
 
         def deeper() -> list[_Node]:
             return [n for u in more for n in open_file(u, m, adds)] + [
@@ -391,32 +410,44 @@ class _Far(io.RawIOBase):
         return n
 
 
-def _reader(z: zipfile.ZipFile) -> Callable[[str], bytes]:
-    """Files of a zip by name. A zip on a server has one reading position, so its readers take turns."""
-    import threading
+def _reader(far: _Far) -> Callable[[str], bytes]:
+    """Files by name out of a zip on a server, each with a request of its own, so that many can come at once."""
+    import zlib
 
-    turn = threading.Lock()
+    names = {i.filename: i for i in zipfile.ZipFile(far).infolist()}
 
     def read(name: str) -> bytes:
-        with turn:
-            return z.read(name)
+        if name not in names:
+            raise AgentMapError("the publisher's zip lacks a tile that it lists")
+        i = names[name]
+        # The name and the extra field are repeated in front of the data, the latter with a length of its own.
+        size = min(30 + len(name.encode()) + 256 + i.compress_size, far.size - i.header_offset)
+        raw = ranged(far.url, far.start + i.header_offset, size)
+        begin = 30 + int.from_bytes(raw[26:28], "little") + int.from_bytes(raw[28:30], "little")
+        body = raw[begin : begin + i.compress_size]
+        if i.compress_type not in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED):
+            raise zipfile.BadZipFile("packed in a way this cannot read")
+        out = zlib.decompress(body, -15) if i.compress_type == zipfile.ZIP_DEFLATED else body
+        if len(out) != i.file_size:
+            raise zipfile.BadZipFile("cut short")
+        return out
 
+    read.names = names
     return read
 
 
 def _hamburg(city: City, place: _Place) -> list[_Node]:
     """Zips, stored as they are, inside one zip of 13 GB."""
     url, top = city.access["url"], "3Dtiles_reduziert-aufgeloest/"
-    outer = _hamburg_directory(url)
-    names = {i.filename: i for i in outer.infolist()}
-    read = _reader(outer)
+    read = _hamburg_directory(url)
+    names = read.names
 
     @functools.cache
     def inner(name: str):
         i = names[name]
         head = ranged(url, i.header_offset, 30)
         skip = 30 + int.from_bytes(head[26:28], "little") + int.from_bytes(head[28:30], "little")
-        return _reader(zipfile.ZipFile(_Far(url, i.header_offset + skip, i.file_size)))
+        return _reader(_Far(url, i.header_offset + skip, i.file_size))
 
     def fetch(u: str) -> bytes:
         path = urlparse(u).path.lstrip("/")
@@ -431,8 +462,8 @@ def _hamburg(city: City, place: _Place) -> list[_Node]:
 
 
 @functools.cache
-def _hamburg_directory(url: str) -> zipfile.ZipFile:
-    return zipfile.ZipFile(_Far(url))
+def _hamburg_directory(url: str) -> Callable[[str], bytes]:
+    return _reader(_Far(url))
 
 
 def _hong_kong(city: City, place: _Place) -> list[_Node]:
@@ -444,34 +475,36 @@ def _hong_kong(city: City, place: _Place) -> list[_Node]:
     there = Transformer.from_crs(4326, 2326, always_xy=True)
     e, n = there.transform(place.at.lon, place.at.lat)
     text = get(city.access["index"]).decode("utf-16")
-    out = []
+    urls = []
     for r in csv.DictReader(io.StringIO(text), delimiter="\t"):
         try:
             x0, y0, x1, y1 = (float(r[k]) for k in ("MIN_X", "MIN_Y", "MAX_X", "MAX_Y"))
         except (KeyError, TypeError, ValueError):
             continue
         h = place.half
-        if not (x0 < e + h and x1 > e - h and y0 < n + h and y1 > n - h):
-            continue
-        # The list spells a folder in a way that the server does not know.
-        url = r["FILE_URL"].replace("/Cesium/", "/CESIUM/").replace("_Cesium.zip", "_CESIUM.zip")
-        if r["GRID_NAME"].startswith("Tile_"):
-            z = zipfile.ZipFile(_Far(url))
-        else:  # hundreds of small files: quicker in one piece
-            z = zipfile.ZipFile(io.BytesIO(get(url)))
-        root = min((i for i in z.namelist() if i.endswith("tileset.json")), key=len)[: -len("tileset.json")]
-        read = _reader(z)
+        if x0 < e + h and x1 > e - h and y0 < n + h and y1 > n - h:
+            # The list spells a folder in a way that the server does not know.
+            urls.append(r["FILE_URL"].replace("/Cesium/", "/CESIUM/").replace("_Cesium.zip", "_CESIUM.zip"))
+
+    def square(url: str) -> list[_Node]:
+        read = _reader(_Far(url))
+        root = min((i for i in read.names if i.endswith("tileset.json")), key=len)[: -len("tileset.json")]
         m = np.eye(4)
         if "transform" not in json.loads(read(root + "tileset.json"))["root"]:
             # Kowloon: metres from a corner that is written down nowhere, found by comparing with the list.
-            lon, lat = there.transform(835786, 820849, direction="INVERSE")
+            lon, lat = Transformer.from_crs(2326, 4326, always_xy=True).transform(835786, 820849)
             m[:3, :3] = Frame(origin=LatLon(lat=lat, lon=lon))._rotation().T
             m[:3, 3] = ecef(lat, lon, 0.0)
-        fetch = functools.partial(
-            lambda u, read, root: read(root + urlparse(u).path.lstrip("/")), read=read, root=root
-        )
-        out += _tileset("http://zip/tileset.json", place, m, fetch)
-    return out
+        fetch = lambda u: read(root + urlparse(u).path.lstrip("/"))  # noqa: E731
+
+        def twin(u: str) -> str | None:
+            beside = u.removesuffix(".json") + ".b3dm"
+            return beside if root + urlparse(beside).path.lstrip("/") in read.names else None
+
+        return _tileset("http://zip/tileset.json", place, m, fetch, twin)
+
+    with ThreadPoolExecutor(9) as pool:
+        return [node for nodes in pool.map(square, urls) for node in nodes]
 
 
 # ---- i3s --------------------------------------------------------------------------------------------------------

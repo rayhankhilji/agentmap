@@ -305,10 +305,19 @@ def look(
     )
 
 
+MOSTLY_WALL = 0.6  # more than this of a slanting view in one plain colour shows nothing
+
+
 def _slanting(at, height_m, heading, pitch, hfov, source, since, until, pixels, ws) -> Above:
     problems: list[str] = []
     seen = _shoot(at, [(at, height_m, heading, pitch, hfov)], source, since, until, pixels, ws, "", problems)
     stage, (view,) = seen
+    walls = view.extra["painted_wall"]
+    if walls > MOSTLY_WALL:
+        down = look(at, height_m=height_m, heading=heading, hfov=hfov, source=source, since=since, until=until, pixels=pixels, ws=ws)  # fmt: skip
+        why = f"{walls:.0%} of it would be walls that no open picture shows; this is the place from straight above"
+        what = f"the view at a pitch of {pitch:.0f} degrees from {height_m:.0f} m"
+        return down.model_copy(update={"gaps": [Gap(what=what, why=why, where=at), *down.gaps]})
     main = stage.main
     captured = view.extra["captured"]
     hangs = view.camera.position
@@ -514,6 +523,7 @@ def _shoot(at, shots, source, since, until, pixels, ws, folder, problems, progre
         model=model,
     )
     stage.problems[:0] = problems + made
+    stage.lost = "; ".join(made)
     main = stage.main
     if stage.city:
         captured = main.captured
@@ -598,6 +608,9 @@ def _stage_gaps(stage, at: LatLon, views: list[View]) -> list[Gap]:
             gaps.append(
                 Gap(what=f"the place itself, looking {v.camera.heading:.0f} degrees", why=why, where=at)
             )
+    if stage.lost:
+        what = f"the 3D model that {cities.covering(at)[0].name} published"
+        gaps.insert(0, Gap(what=what, why=f"{stage.lost}; plain blocks stand in its place", where=at))
     if walls > 0.01:
         gaps.append(
             Gap(
