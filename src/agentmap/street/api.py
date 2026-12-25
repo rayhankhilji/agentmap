@@ -619,6 +619,9 @@ def fronts(
 
     # Where nothing stands squarely before a front, or nothing good, a view from the side is better than none.
     bare = [n for n, w in enumerate(stretches) if not any((n, k) in best for k in range(len(w.pieces)))]
+    # A hedge that hides a front hides it from the side too.
+    green = {n for (n, _), why in verdicts.items() if why == facades.GREEN}
+    bare = [n for n in bare if n not in green]
     asides = {n: s for n in bare if (s := facades.aside(vp, place, stretches[n].facade, f"{n:03d}-aside"))}
     full, gone = _detailed(client, list(asides.values()))
     solved = level.apply(client, [s.source for s in full], place)
