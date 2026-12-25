@@ -57,6 +57,7 @@ class Material:
     cutout: bool = False  # the texture's alpha cuts holes
     two_sided: bool = False
     fact: Fact | None = None
+    reflect: float = 0.04  # share of light mirrored head-on: 0.04 one pane or varnish, 0.15 double glazing
     pictures: tuple[str, ...] = ()  # keys of `Model.sources` whose pixels were copied into the textures
 
 

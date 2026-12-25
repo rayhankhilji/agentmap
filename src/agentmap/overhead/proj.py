@@ -95,7 +95,7 @@ def project(epsg: int, lat, lon) -> tuple[np.ndarray, np.ndarray]:
 
 def _forward(tm, lat, lon):
     lon0, k, fe, fn = tm
-    p, q = np.radians(lat), np.radians((lon - lon0 + 180) % 360 - 180)
+    p, q = np.radians(np.clip(lat, -89.999999, 89.999999)), np.radians((lon - lon0 + 180) % 360 - 180)
     t = np.sinh(np.arctanh(np.sin(p)) - _E * np.arctanh(_E * np.sin(p)))
     xi, eta = np.arctan2(t, np.cos(q)), np.arcsinh(np.sin(q) / np.hypot(t, np.cos(q)))
     x, y = eta.copy(), xi.copy()
@@ -128,6 +128,7 @@ def _inverse(tm, x, y):
         b -= c * np.cos(2 * j * xi) * np.sinh(2 * j * eta)
     chi = np.arcsin(np.sin(a) / np.cosh(b))
     # From the conformal back to the geodetic latitude: the iteration gains three digits a step.
+    chi = np.clip(chi, -np.pi / 2 + 1e-9, np.pi / 2 - 1e-9)
     q, p = np.arctanh(np.sin(chi)), chi
     for _ in range(6):
         p = np.arcsin(np.tanh(q + _E * np.arctanh(_E * np.sin(p))))

@@ -61,11 +61,11 @@ class Http:
         other._client = self._given or other._make()
         return other
 
-    def _ask(self, url: str, call) -> Any:
+    def _ask(self, url: str, call, mourn: bool = True) -> Any:
         host = urlsplit(url).hostname or ""
         if self._refusals[host] >= 3:
             raise AgentMapError(f"{host} refused three requests in a row, so it is not asked again")
-        if self._dead.get(host, 0) > time.monotonic():
+        if mourn and self._dead.get(host, 0) > time.monotonic():
             raise AgentMapError(f"{host} did not answer a moment ago, so it is not asked again yet")
         try:
             answer = call()
@@ -75,7 +75,7 @@ class Http:
                 self._refusals[host] = (
                     self._refusals[host] + 1 if re.search(r"answered 40[13]\b", said) else 0
                 )
-                if re.search(r"did not (accept|answer)|connection to .* failed", said):
+                if mourn and re.search(r"did not (accept|answer)|connection to .* failed", said):
                     self._dead[host] = time.monotonic() + _DEAD_FOR_S
             raise
         self._refusals[host] = 0
@@ -110,7 +110,8 @@ class Http:
     def download(self, url: str, sink: Path, limit: int = core.FILE_LIMIT) -> Path:
         """Stream a file to `sink` unless it is already there. `limit` is in bytes."""
         if not sink.exists():
-            self._ask(url, lambda: core.download(url, sink, limit, self._client))
+            # One slow file says nothing about the next, so this host is never taken for dead.
+            self._ask(url, lambda: core.download(url, sink, limit, self._client), mourn=False)
         return sink
 
     @staticmethod
