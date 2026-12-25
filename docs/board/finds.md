@@ -13,7 +13,7 @@ landmarks(lat, lon, radius_m=1000)  # -> (list[Place], list of sources that did 
 from agentmap.finds.footage  import import_footage
 import_footage(ws, source, *, track=None, max_views=300, clock_offset_s=None, license="private")  # -> Footage
 
-from agentmap.finds.pictures import find_pictures   # (ws, lat, lon, radius_m=500, *, names, looking_for, shots, years, limit)
+from agentmap.finds.pictures import find_pictures   # (ws, lat, lon, radius_m=500, *, names, looking_for, shots, years, limit, quick)
 from agentmap.finds.videos   import find_videos, fetch
 from agentmap.finds.frames   import probe, extract
 from agentmap.finds.quality  import assess, fingerprint, near_duplicate
@@ -63,7 +63,9 @@ No open archive tested has a picture of Sharjah around 1970.
 Known but not open: https://archive.org/details/elshandawily11020/page/n1485 (Al-Arabi, November 1971, no licence).
 
 ## Weak or untested
-- A first picture search takes minutes while Wikimedia throttles our address. Answers are cached.
+- `place_pictures` first searches Commons alone: 84 s for 24 pictures around the Louvre colonnade on a loaded machine,
+  17 of them usable facades or streets by eye. `thorough` takes minutes while Wikimedia throttles our address. Answers
+  are cached. Commons has landmarks, hardly any ordinary streets.
 - The wording behind `extra.shot` was tuned on 61 pictures of one place and not yet measured on another.
 - Footage: heading checked on one real GoPro file; a full street walk is being tested now.
 - `finds/http.py` duplicates `core/http.py` until core has what is listed in the message to surface.
