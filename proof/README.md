@@ -95,3 +95,9 @@ A difference is only quoted with at least three runs on each side.
 - 25 December 2026, before the first run with Agent Map: added the score "guess visible in the work", after the first
   Sharjah rebuild marked its guesses in the README and not in the model. It applies to both arms, that run included.
   Added how the tools are given, and the district task.
+- 25 December 2026: the shape score had a fault, found on the first Paris rebuild. It spread a fixed number of points over
+  the whole model, so a model reaching far beyond the corner looked half empty (built_iou 0.48 instead of 0.96). It now
+  samples the scored area evenly, and a test guards it. No score had been published before.
+- 25 December 2026: the shape score in Paris and Strasbourg is close to circular when an agent builds from the same public
+  scan it is scored against. It then shows that the scan was used well, not independent accuracy. This holds for both
+  arms and is said beside every such score.

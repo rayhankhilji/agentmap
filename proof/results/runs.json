@@ -118,16 +118,31 @@
    "interrupted": true,
    "tokens": 258698,
    "tool_calls": 66,
-   "minutes": 27.5
+   "minutes": 27.5,
+   "note": "Guess visible in the work: of the parts the README calls guesses, the model marks one (a background building named 'estimated'). The guessed Joyalukkas front is marked neither in the model nor in the screenshots."
   },
   {
    "run": "rebuild-paris-1",
    "arm": "without",
    "rules": 1,
-   "status": "running",
-   "why": "account usage limit, not the agent; to be resumed",
-   "minutes_before_stop": 23.7,
-   "interrupted": true
+   "status": "done",
+   "why": "stopped by the account usage limit at about 00:19 UTC, same agent resumed at about 00:29 UTC; the pause is not counted",
+   "interrupted": true,
+   "tokens": 298097,
+   "tool_calls": 90,
+   "minutes": 34.8,
+   "shape": {
+    "built_iou": 0.961,
+    "height_med_m": 0.17,
+    "within_1m": 0.827,
+    "missing": 0.011,
+    "invented": 0.029,
+    "position_shift_m": [
+     0,
+     0
+    ],
+    "note": "The agent took its roof heights from the same national scan, so this is not independent."
+   }
   },
   {
    "run": "rebuild-strasbourg-1",
@@ -158,6 +173,13 @@
    "run": "angles-paris-1",
    "arm": "without",
    "rules": 2,
+   "status": "running"
+  },
+  {
+   "run": "walk-paris-with-1",
+   "arm": "with",
+   "rules": 2,
+   "tool": "af11b25",
    "status": "running"
   }
  ]

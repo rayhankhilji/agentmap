@@ -1,7 +1,7 @@
 # proof
 
-**State (25 December, 00:32 UTC):** baseline without Agent Map: 12 runs finished, 1 void. Running: angles in Paris, Paris
-rebuild (resumed after the usage limit). Waiting: Strasbourg rebuild and Sharjah rain, both to be resumed. Two runs at a
+**State (25 December, 00:46 UTC):** baseline without Agent Map: 13 runs finished, 1 void. Running: angles in Paris without
+us, and the first Paris walk with us. Waiting: Strasbourg rebuild and Sharjah rain, both to be resumed. Two runs at a
 time at most. Ledger: `proof/results/runs.json`. Nothing is blind-judged yet.
 
 What agents already do well without us (few runs, no rates yet):
@@ -10,16 +10,18 @@ What agents already do well without us (few runs, no rates yet):
 - **Rainy evening:** Paris and Strasbourg, convincing single pictures from real photos, inventions listed.
 - **Around 1970:** Strasbourg 29 pictures, Sharjah 17 files, Paris 17, dated with care. Paris has none of the whole corner
   from 1968 to 1972 and says so; 10 of its 17 are watermarked agency previews that need a licence.
-
 - **Walking a street in Paris (1 run):** 12 pictures over 112 m, 8 to 12 m apart, in order, with positions and dates, in
   2.3 minutes. The open pictures there allow little better.
+- **Rebuilding the Paris corner (1 run):** strong. Real facade photos on real footprints, roofs from the national scan,
+  street recognisable. 0.96 overlap with the scan and 0.17 m median height difference, but built from that same scan,
+  so this is not independent. 35 minutes, 298,000 tokens.
 
 Where they are weak:
-- **Rebuilding the Sharjah corner (1 run):** a clean model, but the Joyalukkas front is a guess. The README says so, the
-  model and its screenshots do not.
+- **Rebuilding the Sharjah corner (1 run):** a clean model, but the Joyalukkas front is a guess. The README says so; in the
+  model only one background building is named as estimated, the front is not, nor in the screenshots.
 - None of the 4 facts runs in Paris and Strasbourg looked in an open street picture archive.
 
-Not known yet: rebuilding in Paris and Strasbourg, the other street tasks.
+Not known yet: rebuilding in Strasbourg, the other street tasks, anything with Agent Map.
 
 ## Third place: Strasbourg, Place Benjamin Zix (48.5813, 7.7424)
 Half-timbered Petite France. 825 open pictures in a box of about 90 x 90 m, nearly all 360 degrees, 2020 to 2026
