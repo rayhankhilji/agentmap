@@ -111,3 +111,18 @@ def test_commons_text_is_cleaned_and_positions_keep_their_meaning():
     assert v.extra["description"] == "The gate"
     assert v.provenance.license.attribution == "A"
     assert v.camera.position is None and v.extra["subject_position"] == [1, 2]
+
+
+def test_a_source_that_stops_answering_midway_leaves_what_it_gave_and_a_gap(tmp_path, monkeypatch):
+    def details(http, matched):
+        if 51 in matched:
+            raise h.Throttled("commons.wikimedia.org", 300)
+        return [commons.to_view(page(i, f"p{i}"), m) for i, m in matched.items()]
+
+    monkeypatch.setattr(commons, "near", lambda *a: list(range(1, 81)))
+    monkeypatch.setattr(commons, "text", lambda *a: [])
+    monkeypatch.setattr(commons, "details", details)
+    gaps = []
+    views, _ = pictures.gather(h.Http(tmp_path), HERE, 500, [FORT], gaps)
+    assert len(views) == 50
+    assert "30 of 80" in gaps[0].why

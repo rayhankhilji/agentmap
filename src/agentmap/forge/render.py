@@ -12,6 +12,8 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
+from agentmap.core import AgentMapError
+
 from .camera import Pose
 from .geo import finish
 from .glb import linear
@@ -114,6 +116,15 @@ class Scene:
             self.tex.append(None if t is None else to_linear[t[..., :3]])
         self.span = float(np.linalg.norm(self.v.max(0) - self.v.min(0)))
 
+    def centre(self, name: str) -> np.ndarray:
+        """The middle of the first part whose name is, or starts with, `name`."""
+        for test in (str.__eq__, str.startswith):
+            for i, n in enumerate(self.names):
+                if test(n, name) and (self.part == i).any():
+                    v = self.v[self.f[self.part == i]].reshape(-1, 3)
+                    return (v.min(0) + v.max(0)) / 2
+        raise AgentMapError(f"no part named {name!r}")
+
     def cast(self, origin: np.ndarray, direction: np.ndarray, far: float = 1e5) -> dict:
         d = direction.astype(np.float32)
         o = np.broadcast_to(origin, d.shape).astype(np.float32).copy()
@@ -156,7 +167,7 @@ class Scene:
         light: Light | None = None,
         *,
         samples: int = 1,
-        sky_rays: int = 6,
+        sky_rays: int = 12,
         background: np.ndarray | None = None,
         mirror: bool = True,
         seed: int = 0,
@@ -172,7 +183,7 @@ class Scene:
         for s in range(samples):
             jitter = np.zeros(2) if s == 0 else (np.array([(s * 0.7549) % 1, (s * 0.5698) % 1]) - 0.5)
             d = pose.rays(base + jitter)
-            col, hit, info = self._shade(np.asarray(pose.position), d, light, sky_rays, rng, mirror)
+            col, hit, info = self._shade(np.asarray(pose.position), d, light, sky_rays, rng, mirror, (h, w))
             if background is not None:
                 miss = hit["tri"] < 0
                 col[miss] = np.array(linear(np.arange(256) / 255))[background.reshape(-1, 3)[miss]]
@@ -202,7 +213,7 @@ class Scene:
         c = np.where(up > 0, horizon + (sky - horizon) * np.sqrt(np.clip(up, 0, 1)), ground)
         return c
 
-    def _shade(self, origin, d, light, sky_rays, rng, mirror):
+    def _shade(self, origin, d, light, sky_rays, rng, mirror, shape):
         hit = self.cast(origin, d)
         col = self._sky(d, light)
         normal = np.zeros_like(d)
@@ -215,7 +226,8 @@ class Scene:
         p = o + dd * hit["t"][sel][:, None] + g * 2e-3
         normal[sel] = n
         out = (
-            self._diffuse(p, n, base * (1 - self.metal[mat])[:, None], light, sky_rays, rng) + self.glow[mat]
+            self._diffuse(p, n, base * (1 - self.metal[mat])[:, None], light, sky_rays, rng, (shape, sel))
+            + self.glow[mat]
         )
         if mirror:
             cos = np.clip(-(n * dd).sum(1), 0, 1)
@@ -245,7 +257,7 @@ class Scene:
         )
         return {"tri": hit["primID"], "t": hit["tfar"], "u": hit["u"], "v": hit["v"]}
 
-    def _diffuse(self, p, n, base, light, sky_rays, rng):
+    def _diffuse(self, p, n, base, light, sky_rays, rng, grid=None):
         out = np.zeros_like(base)
         s = light.direction
         cos = n @ s
@@ -253,19 +265,58 @@ class Scene:
         if len(lit) and any(light.sun):
             free = ~self.blocked(p[lit], np.broadcast_to(s, (len(lit), 3)), 1e4)
             k = lit[free]
-            out[k] += np.array(light.sun) * cos[k][:, None] / math.pi * 1.0
-        # Sky light: cosine-weighted directions, the same few for every pixel, turned by a random angle.
+            out[k] += np.array(light.sun) * cos[k][:, None] / math.pi
+        return base * (out + self._ambient(p, n, light, sky_rays, rng, grid))
+
+    def _ambient(self, p, n, light, rays, rng, grid):
+        """Sky light with occlusion. For a picture it is worked out on every third pixel and spread to
+        neighbours on the same surface; pixels without such a neighbour get their own."""
+        if rays <= 0:
+            return np.full_like(p, np.mean(light.sky) * 0.7)
+        if grid is None:
+            return self._gather(p, n, light, rays, rng)
+        (h, w), sel = grid
+        row, col = sel // w, sel % w
+        where = np.full(h * w, -1)
+        where[sel] = np.arange(len(sel))
+        own = np.flatnonzero((row % 3 == 0) & (col % 3 == 0))
+        value = np.zeros_like(p)
+        value[own] = self._gather(p[own], n[own], light, rays, rng)
+        total, weight = np.zeros_like(p), np.zeros(len(p))
+        size = np.linalg.norm(p - p.mean(0), axis=1).max() / max(h, w)
+        for dy in (-3, 0, 3, 6):
+            for dx in (-3, 0, 3, 6):
+                r, c = row // 3 * 3 + dy, col // 3 * 3 + dx
+                ok = (r >= 0) & (r < h) & (c >= 0) & (c < w)
+                j = np.where(ok, where[np.clip(r, 0, h - 1) * w + np.clip(c, 0, w - 1)], -1)
+                k = np.flatnonzero(j >= 0)
+                j = j[k]
+                off = np.abs(((p[j] - p[k]) * n[k]).sum(1))
+                same = ((n[j] * n[k]).sum(1) > 0.96) & (off < 0.02 + 0.5 * size)
+                k, j = k[same], j[same]
+                g = np.exp(-((r[k] - row[k]) ** 2 + (c[k] - col[k]) ** 2) / 14.0)
+                total[k] += value[j] * g[:, None]
+                weight[k] += g
+        done = weight > 0.05
+        total[done] /= weight[done][:, None]
+        rest = np.flatnonzero(~done)
+        if len(rest):
+            total[rest] = self._gather(p[rest], n[rest], light, max(2, rays // 2), rng)
+        return total
+
+    def _gather(self, p, n, light, rays, rng):
+        # Cosine-weighted directions, the same few for every point, turned by a random angle.
         a = np.where(n[:, 2:3] < 0.9, [[0.0, 0, 1]], [[1.0, 0, 0]])
         t = np.cross(a, n)
         t /= np.maximum(np.linalg.norm(t, axis=1, keepdims=True), 1e-9)
         b = np.cross(n, t)
         spin = rng.random(len(p))
-        env = np.zeros_like(base)
-        for i in range(sky_rays):
-            r = math.sqrt((i + 0.5) / sky_rays)
+        env = np.zeros_like(p)
+        for i in range(rays):
+            r = math.sqrt((i + 0.5) / rays)
             phi = 2 * math.pi * (i * 0.618034 + spin)
             q = t * (r * np.cos(phi))[:, None] + b * (r * np.sin(phi))[:, None] + n * math.sqrt(1 - r * r)
             free = ~self.blocked(p, q, 60.0)
             env[free] += self._sky(q[free], light)
             env[~free] += np.array(light.ground) * 0.35
-        return base * (out + env / max(sky_rays, 1))
+        return env / rays
