@@ -37,11 +37,11 @@ def place_pictures(
     limit: Annotated[int, Field(ge=1, le=300)] = 24,
     thorough: bool = False,
 ) -> PlacePictures:
-    """Openly licensed photos of a place, historical ones included. Most show landmarks, few ordinary streets.
+    """Openly licensed photos of a place, also historical; more landmarks than ordinary streets.
 
-    Most useful first, varied, no duplicates. Views state the landmark they show and why: `stated` by the
-    archive, `named` in the text, or taken `nearby`. `extra.original_url` is full size. Searches Wikimedia Commons
-    briefly; `thorough` asks all archives and takes minutes.
+    Most useful first, varied, no duplicates. Views say which landmark they show and why: `stated` by the archive,
+    `named` in the text, `matched` by details, or `nearby`. `extra.original_url` is full size. Searches Wikimedia
+    Commons briefly; `thorough` asks all archives and takes minutes.
     """
     from agentmap.surface import jobs, pictures
 

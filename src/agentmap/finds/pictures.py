@@ -15,9 +15,9 @@ from pydantic import BaseModel, Field
 from agentmap.core import AgentMapError, Gap, LatLon, View, Workspace, distance
 from agentmap.core.http import cache_dir
 
-from . import licenses, look, quality
+from . import licenses, look, match, quality
 from .http import Http
-from .places import Place, fold, from_geonames, from_wikidata, landmarks
+from .places import FEW_REQUESTS, Place, fold, landmarks
 from .sources import Query, commons, internet_archive, ksamsok, loc, openverse
 
 # How much a kind of shot helps someone who wants to rebuild a place.
@@ -34,7 +34,7 @@ _WORTH = {
     "people": 0.05,
     "object": 0.05,
 }
-_CERTAINTY = {"stated": 1.0, "named": 0.9, "nearby": 0.6}
+_CERTAINTY = {"stated": 1.0, "named": 0.9, "matched": 0.8, "nearby": 0.6}
 
 
 class PictureSearch(BaseModel):
@@ -69,6 +69,7 @@ def shows(view: View, places: Iterable[Place], filed: dict[str, set[str]]) -> li
     """Which places a picture shows according to its archive, and on what grounds.
 
     "stated": filed under the place or tagged as depicting it. "named": the title or description uses its name.
+    "matched", added later: it shares details with pictures of the place, checked by geometry.
     "nearby": only the camera position suggests it, which says nothing about the direction it looked in.
     """
     extra = view.extra
@@ -209,16 +210,17 @@ def glance(
     """The nearest pictures and the best for the landmarks' names, in as few requests as possible."""
 
     def known() -> list[Place]:
-        return landmarks(
-            here.lat, here.lon, radius_m, http.hurried(8), sources=(from_wikidata, from_geonames)
-        )[0]
+        return landmarks(here.lat, here.lon, radius_m, http.hurried(8), sources=FEW_REQUESTS)[0]
 
-    near = "commons: nearest pictures"
-    answers = _ask(
-        {near: lambda: commons.glance(http, here.lat, here.lon, radius_m), "landmarks": known}, gaps, here
-    )
+    jobs: dict[str, Callable[[], object]] = {
+        f"commons: pictures by location, page {n + 1}": lambda n=n: commons.glance(
+            http, here.lat, here.lon, radius_m, page=n
+        )
+        for n in range(2)
+    }
+    answers = _ask(jobs | {"landmarks": known}, gaps, here)
     places: list[Place] = _wanted(answers.get("landmarks") or [], names, here)
-    views = {v.id: v for v in answers.get(near) or []}
+    views = {v.id: v for name in jobs for v in answers.get(name) or []}
     if words := _phrases(_asked(places)[:8]):
         named = "commons: names in text"
         job = {named: lambda: commons.glance(http, here.lat, here.lon, radius_m, words[0])}
@@ -279,13 +281,13 @@ def find_pictures(
     `names` limits the search to landmarks with one of these names, or searches for the names themselves when
     no landmark has them. `context` adds city or region names that tell this place from its namesakes.
     `looking_for` ranks by a description in words. `shots` keeps only these kinds of `look.SHOTS`.
-    `quick` asks Commons alone, for at most 100 pictures, and looks at twice `limit`.
+    `quick` asks Commons alone, for at most 150 pictures, and looks at twice `limit`.
     """
     http = http or Http(patience=120)
     here, gaps = LatLon(lat=lat, lon=lon), []
     progress(0, 1, "landmarks")
     if quick:
-        places, offered, filed = glance(http.hurried(30), here, radius_m, names, gaps)
+        places, offered, filed = glance(http.hurried(75), here, radius_m, names, gaps)
         cities = [*(context or []), *(a for p in _asked(places) for a in p.within)]
     else:
         places, silent = landmarks(lat, lon, radius_m, http)
@@ -378,6 +380,10 @@ def find_pictures(
     best = [ranked[rows[k]] for k in order]
 
     fetched = _fetch(ws, http, best[:limit], gaps, progress)
+    if not quick and match.available():
+        progress(0.95, 1, "matching pictures that show the same thing")
+        place = {v.id: vectors[i] for i, v in enumerate(views)} if vectors is not None else {}
+        _tie(ws, fetched, np.array([place[v.id] for v in fetched]) if place and fetched else None)
     ws.put("views", *fetched)
     covered = {s["place"] for v in best for s in v.extra["shows"] if s["certainty"] != "nearby"}
     for p in [] if quick else asked:
@@ -440,6 +446,23 @@ def _first_look(http: Http, views: list[View], gaps: list[Gap], progress) -> dic
         why += failures.most_common(1)[0][0]
         gaps.append(Gap(what="pictures found but not looked at", why=why))
     return {id: path for id, path in got if path}
+
+
+def _tie(ws: Workspace, views: list[View], vectors: np.ndarray | None) -> None:
+    """Note which pictures show the same thing, and pass a landmark's name on to pictures that had none."""
+    ties = match.links([ws.path(v.path) for v in views], vectors)
+    for i, j in ties:
+        for a, b in ((i, j), (j, i)):
+            views[a].extra.setdefault("same_subject", []).append(views[b].id)
+    known = {}
+    for i, v in enumerate(views):
+        if sure := next((s for s in v.extra["shows"] if s["certainty"] in ("stated", "named")), None):
+            known[i] = (sure["place"], sure["name"])
+    for i, ((place, name), votes) in match.spread_labels(len(views), ties, known).items():
+        why = f"the same details as in {votes} picture{'s' * (votes > 1)} of it"
+        views[i].extra["shows"].insert(
+            0, {"place": place, "name": name, "certainty": "matched", "because": why}
+        )
 
 
 def _name(view: View) -> str:
