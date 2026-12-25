@@ -1,11 +1,15 @@
 """Heights of buildings nobody measured, from laser samples of the buildings around them.
 
+`gather` asks the ICESat-2 satellite for the buildings its laser lines crossed within a few kilometres of any place
+on Earth and keeps them in the cache. The lines cross a city without regard to what stands there, so unlike map
+tags these buildings are not mostly towers. A line that crosses only the podium of a tower measures the podium.
+
 A model fitted to a whole city says 5 m for a 40 m tower, because most of a city is low. Close by is better: this
 takes the measured buildings nearby, prefers those of similar ground area and similar modelled height, and returns
 the spread of their heights. The spread is wide where towers and shops mix, and that is the honest answer there.
 
-Tested on 1,869 buildings of 40 m2 and more in 10 x 13 km of Sharjah, each predicted only from samples more than
-200 m away. `python -m agentmap.ground.neighbours` repeats the test.
+`python -m agentmap.ground.neighbours` tests every gathered place, predicting each building only from samples more
+than 200 m away.
 """
 
 from __future__ import annotations
@@ -13,20 +17,18 @@ from __future__ import annotations
 import csv
 import math
 from dataclasses import dataclass
-from functools import lru_cache
-from pathlib import Path
 
 import numpy as np
 
-from agentmap.core import Evidence, Provenance
+from agentmap.core import AgentMapError, Evidence, LatLon, Provenance
 
 from .grid import Bounds
 from .licenses import ODBL_OSM, merged
 from .model import Quantity
+from .net import cache_dir, put_atomic
 from .sources.icesat import LICENSE
 from .sources.openheights import GLOBFP_LICENSE
 
-DATA = Path(__file__).parent / "data"
 NEAR = 250.0  # metres; stretched until it reaches the 25th sample
 SAMPLES = 25
 FARTHEST = 1500.0  # beyond this the nearest samples speak about another district
@@ -54,20 +56,64 @@ class Samples:
         return Bounds(self.lat.min(), self.lon.min(), self.lat.max(), self.lon.max())
 
 
-@lru_cache(maxsize=1)
-def places() -> tuple[Samples, ...]:
+COLUMNS = ("lat", "lon", "footprint_m2", "laser_height_m", "globfp_height_m")
+
+
+def places() -> list[Samples]:
+    """Every place gathered so far on this machine."""
     out = []
-    for path in sorted(DATA.glob("icesat2_*.csv")):
+    for path in sorted((cache_dir() / "icesat2").glob("*.csv")):
         with path.open(encoding="utf-8") as f:
             rows = list(csv.DictReader(f))
-        columns = ("lat", "lon", "footprint_m2", "laser_height_m", "globfp_height_m")
-        values = [np.array([float(r[c] or "nan") for r in rows]) for c in columns]
-        out.append(Samples([r["overture_id"] for r in rows], *values))
-    return tuple(out)
+        if rows:
+            values = [np.array([float(r[c] or "nan") for r in rows]) for c in COLUMNS]
+            out.append(Samples([r["overture_id"] for r in rows], *values))
+    return out
 
 
 def samples_near(where: Bounds) -> Samples | None:
     return next((p for p in places() if p.bounds().intersects(where)), None)
+
+
+def gather(center: LatLon, reach_m: float = 5000, max_requests: int = 12) -> Samples:
+    """Laser heights of the buildings that ICESat-2 crossed around a place. Takes 20 to 60 s per request.
+
+    Answers are kept, so a second call with more requests goes on where the first one stopped.
+    """
+    import shapely
+
+    from .sources import icesat, overture
+
+    north, east = reach_m / 111_000, reach_m / (111_320 * math.cos(math.radians(center.lat)))
+    where = Bounds(center.lat - north, center.lon - east, center.lat + north, center.lon + east)
+    found = icesat.photons(where, max_requests)
+    rows = [r for r in overture.read("building", where) if "Polygon" in r["geometry"].geom_type]
+    outlines = [r["geometry"] for r in rows]
+    roofs = icesat.roofs(found, outlines)
+    if not roofs:
+        raise AgentMapError(
+            f"{found.asked} ICESat-2 passes crossed no building here that could be read ({len(found.failed)} requests failed)"
+        )
+    hit = sorted(roofs)
+    shapes = [outlines[i] for i in hit]
+    try:
+        model = modelled(where, shapes)
+    except AgentMapError:  # the samples are worth having without it
+        model = np.full(len(hit), np.nan)
+    k = 111_000 * 111_320 * math.cos(math.radians(center.lat))
+    lines = [("overture_id", *COLUMNS)]
+    for i, shape, m in zip(hit, shapes, model, strict=True):
+        c = shape.centroid
+        lines.append(
+            (rows[i]["id"], f"{c.y:.6f}", f"{c.x:.6f}", f"{shapely.area(shape) * k:.0f}")
+            + (f"{roofs[i].height:.1f}", f"{m:.1f}" if math.isfinite(m) else "")
+        )
+    path = cache_dir() / "icesat2" / f"{center.lat:.5f}_{center.lon:.5f}.csv"
+    put_atomic(path, "\n".join(",".join(v) for v in lines).encode())
+    s = samples_near(Bounds(center.lat, center.lon, center.lat, center.lon))
+    if s is None:
+        raise AgentMapError("the laser lines crossed buildings only to one side of this place")
+    return s
 
 
 def predict(distance, area, model, s_area, s_model, s_height, skip_within: float = 0.0) -> np.ndarray:
@@ -162,17 +208,16 @@ def _test() -> None:
         d = np.hypot(north[:, None] - north[None], east[:, None] - east[None])
         q = predict(d, s.area, s.model, s.area, s.model, s.laser, skip_within=200)
         ok = np.isfinite(q[:, 2]) & (s.area >= 40)
-        core = (abs(s.lat - 25.3575) < 0.0077) & (abs(s.lon - 55.388) < 0.0075)
-        for name, m in (("all", ok), ("within 0.8 km of 25.3575, 55.3880", ok & core)):
-            t, p = s.laser[m], q[m]
-            error = np.maximum(1.5, np.maximum((p[:, 3] - p[:, 1]) / 2, (p[:, 4] - p[:, 0]) / 4))
-            print(
-                f"{name}: n={m.sum()}  mean error {abs(p[:, 2] - t).mean():.1f} m "
-                f"(guessing their median {abs(np.median(t) - t).mean():.1f})  "
-                f"in 68 % range {np.mean((t >= p[:, 1]) & (t <= p[:, 3])):.0%}  "
-                f"in 95 % range {np.mean((t >= p[:, 0]) & (t <= p[:, 4])):.0%}  "
-                f"within the stated error {np.mean(abs(p[:, 2] - t) <= error):.0%}"
-            )
+        if not ok.any():
+            continue
+        t, p = s.laser[ok], q[ok]
+        error = np.maximum(1.5, np.maximum((p[:, 3] - p[:, 1]) / 2, (p[:, 4] - p[:, 0]) / 4))
+        print(
+            f"{s.lat.mean():.2f}, {s.lon.mean():.2f}: n={ok.sum()}  mean error {abs(p[:, 2] - t).mean():.1f} m "
+            f"(guessing their median {abs(np.median(t) - t).mean():.1f})  "
+            f"in 95 % range {np.mean((t >= p[:, 0]) & (t <= p[:, 4])):.0%}  "
+            f"within the stated error {np.mean(abs(p[:, 2] - t) <= error):.0%}"
+        )
 
 
 if __name__ == "__main__":
