@@ -195,6 +195,8 @@ def render(
         march.texture(
             ring.rgb, width_m / 2, width_m / ring.rgb.shape[0], x + shift * gx, y + shift * gy, rgb, todo
         )
+    if todo.any():  # land that no picture reaches: pale, and said to be painted
+        rgb[todo] = (188, 194, 198)
     if wall.any():
         # Soft light from the south-west, so that corners read as corners.
         nx, ny = -gx[wall] / steep[wall], -gy[wall] / steep[wall]
@@ -217,6 +219,7 @@ def render(
         )
         rgb[ahead], t = colour[ahead], np.where(ahead, found, t)
         land, wall = land | ahead, (wall & ~ahead) | (ahead & plain)
+    wall = wall | (todo & (rgb == (188, 194, 198)).all(1))
     sky = ~land
     if sky.any():
         up = np.clip(rays[sky, 2], 0, 1)[:, None] ** 0.5
