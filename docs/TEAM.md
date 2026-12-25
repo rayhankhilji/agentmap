@@ -1,6 +1,6 @@
 # How we work
 
-One lead and nine owners, each in a session and on a machine of their own. Read `BRIEF.md`, then this, then the
+One lead and twelve owners, each in a session and on a machine of their own. Read `BRIEF.md`, then this, then the
 `docs/board/<area>.md` files.
 
 ## Owning
@@ -17,6 +17,9 @@ One lead and nine owners, each in a session and on a machine of their own. Read 
 ## Areas
 | area | folders | owns |
 |---|---|---|
+| atlas | `src/agentmap/atlas/` | **the planet index**: every street-level picture on Earth that we may use, in one database |
+| supply | `docs/supply/` | where more pictures come from: every archive, licence, partner and capture route, with costs |
+| overhead | `src/agentmap/overhead/` | the view from above: aerial, satellite, open city 3D, worldwide |
 | street | `src/agentmap/street/` | street-level imagery sources, coverage, moving through a place, reprojecting panoramas |
 | finds | `src/agentmap/finds/` | landmarks, open photo and video archives, frames, the user's own footage, ranking and deduplication |
 | ground | `src/agentmap/ground/` | buildings, roads, terrain, trees, water, and measuring real dimensions |
@@ -67,6 +70,8 @@ you can look at, and you review it yourself.
 - No paid services and no spending. Do not use, print or pass on any key found in the environment. Need a key or an
   account? Tell the lead which, why, and what works without it.
 - Nothing is published, deployed, posted or sent outside this repository. The founder decides that.
+- Never use a token found in a website's code or traffic, not even by reading what a page loads in a browser we drive.
+  Our own key, or a documented open endpoint, or a `Gap`. Say this to every agent you hire.
 - Be a good guest: identify the client generically, respect rate limits, cache, never hammer a public service.
   Fetch through `agentmap.core.http`, scripts and shell commands included where possible. Requests never carry the
   project's name or address, an account name or an email, not even when a service asks for a contact.

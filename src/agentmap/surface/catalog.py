@@ -134,9 +134,9 @@ def run(tool: Tool, args: dict[str, Any]) -> Any:
         if not e.name or e.name.startswith("agentmap"):
             raise _unexpected(tool, e) from e
         raise AgentMapError(
-            f"{tool.name} needs the Python package {e.name!r}, which is not in the base install. "
-            f"The extra {tool.area!r} is meant to bring it: "
-            f'uv tool install --force "agentmap[{tool.area}] @ git+{REPOSITORY}"'
+            f"{tool.name} needs the Python package {e.name!r}, which the small install leaves out. "
+            f"A person can add it in a terminal: agentmap setup. "
+            f"For another program: agentmap[{tool.area}] @ git+{REPOSITORY}"
         ) from e
     except Exception as e:
         raise _unexpected(tool, e) from e

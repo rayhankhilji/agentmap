@@ -10,13 +10,15 @@ import unicodedata
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
 from difflib import SequenceMatcher
+from typing import TYPE_CHECKING
 from urllib.parse import unquote
 
 from pydantic import BaseModel, Field
 
 from agentmap.core import AgentMapError, LatLon, License, Provenance, distance
 
-from .http import Http
+if TYPE_CHECKING:  # tools import this module for its types; the network client can wait
+    from .http import Http
 
 WIKIDATA = "https://query.wikidata.org/sparql"
 WIKIDATA_API = "https://www.wikidata.org/w/api.php"
@@ -333,7 +335,10 @@ def landmarks(
     lat: float, lon: float, radius_m: float = 1000, http: Http | None = None
 ) -> tuple[list[Place], list[str]]:
     """Notable places, best known first, and one line for each source that could not be asked."""
-    http = http or Http()
+    if http is None:
+        from .http import Http
+
+        http = Http()
 
     def ask(source) -> tuple[list[Place], str | None]:
         try:

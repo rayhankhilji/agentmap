@@ -397,6 +397,31 @@ def photo_face(
     return geo, Material(name, texture=image, size=(w, h), **material)
 
 
+def drape(geo: Geo, shots, plane, material: str, *, u: float = 0.0, v: float = 0.0, w: float = 0.0,
+          ppm: float = 130, gain=1.0, **look) -> tuple[Geo, Material]:  # fmt: skip
+    """Put real photos on an element: its geometry keeps its relief and takes the pixels seen straight on.
+
+    The element stands at (u, v) on `plane`; the photos are read at depth `w`. With several shots each pixel is
+    their median, which removes people, cars and reflections that only one of them has. `gain` (one number or one per
+    channel, linear light) turns the photo's exposure into surface colour.
+    """
+    from .glb import linear
+    from .plane import rectify
+    from .render import srgb
+
+    lo, hi = geo.bounds[0], geo.bounds[1]
+    size = (float(hi[0] - lo[0]), float(hi[1] - lo[1]))
+    area = (u + float(lo[0]), u + float(hi[0])), (v + float(lo[1]), v + float(hi[1]))
+    stack = np.stack([rectify(s, plane, *area, ppm, w) for s in shots])
+    image = np.median(stack, 0)
+    table = np.array(linear(np.arange(256) / 255))
+    image = (srgb(table[np.round(image).astype(int)] * np.asarray(gain)) * 255 + 0.5).astype(np.uint8)
+    skin = geo.material(material)
+    part = skin.parts[material]
+    part.uv = part.v[:, :2] - lo[:2]
+    return skin, Material(material, texture=image, size=size, **look)
+
+
 def voussoirs(width: float, spring: float, band: float, depth: float, material: str = "stone", bead: float = 0.04,
               head: str = "round", rise: float | None = None) -> Geo:  # fmt: skip
     """The moulded ring (archivolt) around an arched opening of this width, springing at height `spring`."""
@@ -409,7 +434,7 @@ def voussoirs(width: float, spring: float, band: float, depth: float, material: 
 
 
 __all__ = [
-    "CORNICE", "awning", "console", "fit", "glazing", "guard", "ledge", "motif", "panel_door", "panes", "pediment", "photo_face",
+    "CORNICE", "awning", "console", "drape", "fit", "glazing", "guard", "ledge", "motif", "panel_door", "panes", "pediment", "photo_face",
     "railing",
     "shutter", "surround", "voussoirs", "window",
 ]  # fmt: skip
