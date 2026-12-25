@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
 import tomllib
@@ -328,7 +329,7 @@ def test_only_found_clients_are_changed(machine, capsys):
     cursor = json.loads((machine.home / ".cursor/mcp.json").read_text(encoding="utf-8"))
     assert cursor == {"mcpServers": {"agentmap": {"type": "stdio", **ENTRY}}}
     out = capsys.readouterr().out
-    assert "Cursor: added, ~/.cursor/mcp.json" in out and "restarting" in out
+    assert f"Cursor: added, ~{os.sep}{Path('.cursor/mcp.json')}" in out and "restarting" in out
 
     assert install.main([]) == 0
     assert "Cursor: already there" in capsys.readouterr().out
