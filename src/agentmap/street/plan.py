@@ -29,7 +29,8 @@ class Viewpoints:
         # A picture without position or heading cannot be aimed.
         views = [v for v in views if v.camera.position and v.camera.heading is not None]
         self.views = views
-        self.xy = np.array([place.xy(v.camera.position) for v in views]).reshape(-1, 2)
+        at = [(v.camera.position.lat, v.camera.position.lon) for v in views]
+        self.xy = place.many_xy(*np.array(at).T) if at else np.zeros((0, 2))
         self.heading = np.array([v.camera.heading for v in views], float)
         self.pano = np.array([v.camera.projection == Projection.EQUIRECTANGULAR for v in views], bool)
         self.density = np.array([v.extra.get("density") or 12 for v in views], float)

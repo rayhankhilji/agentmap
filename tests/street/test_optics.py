@@ -31,7 +31,9 @@ def panorama(camera: Camera, width: int = 2048) -> Image.Image:
     return Image.fromarray(np.uint8(np.round(127.5 + 127 * world)))
 
 
-@pytest.mark.parametrize("look", [(0, 0, 90), (100, 35, 60), (185, -40, 100), (359, 5, 30)])
+@pytest.mark.parametrize(
+    "look", [(0, 0, 90), (100, 35, 60), (185, -40, 100), (359, 5, 30), (57, 0, 90), (20, 88, 80)]
+)
 def test_a_view_shows_the_directions_it_claims(look):
     source = Camera(heading=237, pitch=6, roll=-4, projection=Projection.EQUIRECTANGULAR)
     heading, pitch, hfov = look
