@@ -345,27 +345,34 @@ class Place:
                 )
             )
         pieces = [line for n, line in self.streets if n == mapped]
-        chains: list[np.ndarray] = []
-        while pieces:
-            chain = pieces.pop(0)
-            joined = True
-            while joined:
-                joined = False
-                for i, other in enumerate(pieces):
-                    for c, o in (
-                        (chain, other),
-                        (chain, other[::-1]),
-                        (chain[::-1], other),
-                        (chain[::-1], other[::-1]),
-                    ):
-                        if np.linalg.norm(c[-1] - o[0]) < 1.0:
-                            chain, joined = np.vstack([c, o[1:]]), True
-                            pieces.pop(i)
-                            break
-                    if joined:
-                        break
-            chains.append(chain)
+        chains = joined(pieces)
         return min(chains, key=lambda c: _away(c, near) - 0.2 * _length(c))
+
+
+def joined(pieces: list[np.ndarray]) -> list[np.ndarray]:
+    """Lines put together where one ends within a metre of another."""
+    pieces = list(pieces)
+    chains: list[np.ndarray] = []
+    while pieces:
+        chain = pieces.pop(0)
+        joined = True
+        while joined:
+            joined = False
+            for i, other in enumerate(pieces):
+                for c, o in (
+                    (chain, other),
+                    (chain, other[::-1]),
+                    (chain[::-1], other),
+                    (chain[::-1], other[::-1]),
+                ):
+                    if np.linalg.norm(c[-1] - o[0]) < 1.0:
+                        chain, joined = np.vstack([c, o[1:]]), True
+                        pieces.pop(i)
+                        break
+                if joined:
+                    break
+        chains.append(chain)
+    return chains
 
 
 def _length(line: np.ndarray) -> float:

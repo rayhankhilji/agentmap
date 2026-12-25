@@ -124,6 +124,22 @@ class Angles(Views):
     rectified: list[View] = Field(default_factory=list)
 
 
+class StreetSides(BaseModel):
+    street: str
+    length_m: int = Field(description="within the area")
+    left_shown: float = Field(description="share of the left side that a picture shows")
+    right_shown: float
+
+
+class Streets(Views):
+    index: str | None = Field(
+        default=None, description="CSV: street, side, metres, building, picture, label, or why none"
+    )
+    shown: float | None = Field(default=None, description="share of all street sides that a picture shows")
+    labels: dict[str, int] = Field(default_factory=dict, description="rows of the index by label")
+    streets: list[StreetSides] = Field(default_factory=list)
+
+
 class Front(BaseModel):
     """One building front along a street."""
 

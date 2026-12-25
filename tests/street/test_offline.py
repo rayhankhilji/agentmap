@@ -10,7 +10,7 @@ import pytest
 from PIL import Image
 
 from agentmap import street
-from agentmap.core import AgentMapError, LatLon, Workspace, discover
+from agentmap.core import AgentMapError, LatLon, View, Workspace, discover
 from agentmap.street import api, mvt
 from agentmap.street.car import Outline
 from agentmap.street.net import Net
@@ -329,6 +329,20 @@ def test_a_coach_in_front_makes_it_stand_elsewhere_or_say_so(ws, monkeypatch):
     monkeypatch.setattr(api, "_vehicles", lambda *_: 0.7)
     r = street.look(place, ws=ws)
     assert r.preview and any("vehicles fill" in g.why for g in r.gaps)
+
+
+def test_two_pictures_seen_the_same_way_are_two_files(ws):
+    first = street.look("panoramax:pic3", heading=1, pitch=0, ws=ws)
+    second = street.look("panoramax:pic8", heading=1, pitch=0, ws=ws)
+    assert first.preview != second.preview
+    again = street.look("panoramax:pic3", heading=1, pitch=0, ws=ws)
+    assert (again.preview, again.id, again.lat) == (first.preview, first.id, first.lat)
+    # A record of the version in which they shared one file is not trusted.
+    view = next(v for v in ws.all("views", View) if v.id == first.id)
+    shared = "files/street/look/look_2025-05_h001_43d0.jpg"
+    ws.path(shared).write_bytes(ws.path(second.preview).read_bytes())
+    ws.put("views", view.model_copy(update={"path": shared}))
+    assert street.look("panoramax:pic3", heading=1, pitch=0, ws=ws).preview == first.preview
 
 
 def test_a_picture_from_above_is_a_place(ws):

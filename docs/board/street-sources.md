@@ -6,7 +6,7 @@ did not test it.
 | # | source | where | live location query | picture | licence |
 |---|---|---|---|---|---|
 | 1 | Vegbilder | Norway, state and county roads | yes, WFS bbox | 360 up to 8192x4096; planar ~4000 wide | NLOD |
-| 2 | OpenStreetView-5M | world, sparse; **15,049 in the UAE** | no: CSV index, then ranged reads | ~910x512 perspective | CC BY-SA 4.0 |
+| 2 | OpenStreetView-5M | world, sparse | no: CSV index, then ranged reads | ~910x512 perspective | CC BY-SA 4.0 |
 | 3 | Chania municipality | Chania, Crete | yes, WFS bbox | 360, 8000x4000 | CC BY 4.0 |
 | 4 | Kappazunder | Vienna: positions citywide; pictures by program for two test drives | positions yes, pictures no | cube faces 7130² (2020), 4016² (2023) + laser scan | CC BY 4.0 |
 | 5 | Boreas | one repeated route, Toronto | no: files on S3 | 2448x2048 perspective + lidar | CC BY 4.0 |
@@ -16,13 +16,13 @@ did not test it.
 
 | source | size and access | licence | measured 24/25 December 2026 |
 |---|---|---|---|
-| Panoramax | about 127 M pictures; `api.panoramax.xyz`, STAC search, z15 vector tiles, weekly GeoParquet export | per picture: etalab-2.0, CC BY-SA 4.0 | Paris 48.860,2.341: 7,222 within 300 m. Sharjah 25.3575,55.3880: none within 2 km |
-| KartaView | `api.kartaview.org/2.0/photo/`, no key, about 100 requests an hour | CC BY-SA 4.0 | within 340 m: Sharjah 33, Paris 488, Berlin 52.52,13.40 at least 2,077 of 298 drives |
+| Panoramax | about 127 M pictures; `api.panoramax.xyz`, STAC search, z15 vector tiles, weekly GeoParquet export | per picture: etalab-2.0, CC BY-SA 4.0 | Paris 48.860,2.341: 7,222 within 300 m |
+| KartaView | `api.kartaview.org/2.0/photo/`, no key, about 100 requests an hour | CC BY-SA 4.0 | within 340 m: Paris 488, Berlin 52.52,13.40 at least 2,077 of 298 drives |
 | Mapillary | free token needed; z14 vector tiles and `graph.mapillary.com` | CC BY-SA 4.0 | not run: no token |
 | Amsterdam | `api.data.amsterdam.nl/panorama`, no key, 20 s and more per area | see `sources/amsterdam.py` | read live |
 
 **Trap in KartaView:** its area query names one photo of each drive, not every photo. The drive itself
-(`?sequenceId=<id>&itemsPerPage=150&page=n`, in order of `sequenceIndex`) has the rest: 1 against 48 within 500 m in Sharjah.
+(`?sequenceId=<id>&itemsPerPage=150&page=n`, in order of `sequenceIndex`) has the rest: in one sparse place 1 against 48 within 500 m.
 
 ---
 
@@ -75,7 +75,7 @@ Road categories seen: E, R, F (state and county roads). Expect little on municip
 **Limits**: none stated. A few of my requests were reset; a retry worked. Go one at a time with backoff.
 **Looked at**: Bergen 360 (sharp, blurred people and vehicles, blown-out sky) and Bergen planar (very good facade detail).
 
-## 2. OpenStreetView-5M (Hugging Face): includes the Sharjah proof area
+## 2. OpenStreetView-5M (Hugging Face)
 
 A research selection of Mapillary pictures, republished as files. **It needs no Mapillary token.**
 
@@ -86,15 +86,6 @@ A research selection of Mapillary pictures, republished as files. **It needs no 
 with HTTP Range requests and read single pictures. The CSV does not say which
 zip holds an id, so read each zip directory once and cache an id-to-zip index.
 
-**Tested result around the proof point 25.3575, 55.3880 (train.csv):**
-
-| radius | 500 m | 1 km | 2 km | 5 km | 10 km |
-|---|---|---|---|---|---|
-| pictures | 15 | 61 | 146 | 413 | 1,302 |
-
-UAE total 14,954 in train + 95 in test. Train by city: Abu Dhabi 4,927, Dubai 3,245, **Sharjah 3,125**, Al Ain 1,818, Ajman 807.
-UAE years: 2013-2022, mostly 2017 (10,306). Also Kuwait 10,845, Oman 10,537, Bahrain 8,567, Qatar 5,059, Saudi Arabia 3,280.
-
 Columns include `id, latitude, longitude, country, city, captured_at` (milliseconds) and `sequence`.
 **Picture**: `images/train/04.zip` -> `<id>.jpg`, tested 910x512 (others 682x512). This is the largest size here. The id is
 the Mapillary id, so with a free token the same picture should be available larger (not tested).
@@ -104,8 +95,7 @@ the Mapillary id, so with a free token the same picture should be available larg
 **Licence**: CC BY-SA 4.0, stated on https://huggingface.co/datasets/osv5m/osv5m. Commercial use and derivatives allowed with
 attribution (use `creator_username`) and share-alike.
 **Limits**: Hugging Face answered 429 when I opened zips about twice a second. Go slower and cache.
-**Looked at**: six pictures within 2 km of the proof point. Real Sharjah blocks: facades, balconies, AC units,
-Arabic and English shop signs, cars and palms, all legible. Resolution is modest but useful for storeys, colours and materials.
+**Looked at**: six pictures of one city: modest resolution, but useful for storeys, colours and materials.
 
 ## 3. Chania municipality, Crete (Greece)
 
@@ -229,13 +219,13 @@ Licence CC BY 4.0, stated at https://registry.opendata.aws/boreas/ . A third-par
 ## Dead or unreachable today, retry later
 - **Piraeus**: panorama layer listed CC BY 4.0; server reset every connection. **Papagou-Cholargos**: timed out.
 - **Kalamata, Syros, Keratsini-Drapetsona**: listed CC BY 4.0, but the layer is unknown to their servers.
-- **Dubai, Ajman**: no open street-level dataset found by search. **Sharjah** data portal: not reachable from here (502). **Riyadh**: ArcGIS panorama points are public, but the picture paths are on a local `E:\` drive.
+- **Riyadh**: ArcGIS panorama points are public, but the picture paths are on a local `E:\` drive.
 - **Kansas DOT**: token required, videolog service gone. **Wikimedia Commons**: 429 on the first call from this shared address.
 - **Berlin**: open 360 release announced in 2025; not in the city catalogue search yet. Watch it.
 
 ## Already covered by Mapillary
 Detroit (city account `codgis`), Gävle (48,000 panoramas, 2015), Vermont DOT. **Global Streetscapes** (Hugging Face, CC BY-SA 4.0) is mostly
-tables about 10 million Mapillary/KartaView pictures in 688 cities (Dubai 21,801, Abu Dhabi 12,064, no Sharjah): useful as an index, not a picture source.
+tables about 10 million Mapillary/KartaView pictures in 688 cities: useful as an index, not a picture source.
 
 ## Searched, nothing usable found (search only, not proof of absence)
 Finnish road-survey photos, Sweden (Trafikverket: key), Estonia, Latvia, Lithuania, Swiss cities, Rotterdam/The Hague/Utrecht/Eindhoven, Poland, Québec, Canada, Australia,

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import io
 import math
+import unicodedata
 from collections.abc import Sequence
 
 from PIL import Image, ImageDraw, ImageFont
@@ -15,6 +16,17 @@ INK, PAPER, MUTED = (236, 236, 232), (18, 18, 19), (150, 150, 146)
 
 def _font(size: int) -> ImageFont.FreeTypeFont:
     return ImageFont.load_default(size)
+
+
+def _fit(draw: ImageDraw.ImageDraw, text: str, width: int) -> str:
+    """The text in one line of that width, shortened in the middle, since both its ends matter."""
+    text = unicodedata.normalize("NFC", text)
+    keep = len(text)
+    short = text
+    while draw.textlength(short, _font(12)) > width and keep > 6:
+        keep -= 1
+        short = text[: (keep + 1) // 2] + ".." + text[-(keep // 2) :]
+    return short
 
 
 def contact_sheet(
@@ -55,7 +67,7 @@ def contact_sheet(
             for col, i in enumerate(r):
                 x = gap + col * (cell + gap)
                 sheet.paste(thumbs[i], (x + (cell - thumbs[i].width) // 2, y))
-                draw.text((x + 1, y + h - line + 2), part[i][1], MUTED, _font(12))
+                draw.text((x + 1, y + h - line + 2), _fit(draw, part[i][1], cell), MUTED, _font(12))
             y += h + gap
         out = io.BytesIO()
         sheet.save(out, "JPEG", quality=88)
