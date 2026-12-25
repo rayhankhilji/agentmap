@@ -5,7 +5,7 @@
 Loaded on first use, so that listing the tools stays fast.
 """
 
-__all__ = ["angles", "coverage", "fetch", "fronts", "index", "look", "nearby", "around", "walk"]
+__all__ = ["angles", "coverage", "fetch", "fronts", "index", "look", "streets", "nearby", "around", "walk"]
 
 
 def __getattr__(name: str):

@@ -96,24 +96,27 @@ How it is counted: repeat drives count once (each 10 m of street is covered or n
 counts as an ordinary photo, never as a panorama; that concerns 46.9 M Panoramax pictures.
 Checks: 20 random squares computed a second time by separate code with other libraries: sums agree within 0.13 %. The
 looser rule "any picture within 15 m, whichever street" would say 0.35 % instead of 0.31 %.
-To come: 10, 20 and 25 m instead of 15, and the effect of each source.
+With 10, 20 or 25 m instead of 15 the walkable share changes by -0.9 %, +0.4 % and +0.8 % of itself (measured on 6 % of the
+blocks), so 0.31 % stays 0.31 %. OpenStreetView-5M has no panoramas and adds nothing to the walkable share.
+A city's share says nothing about one street: Bordeaux has 74 %, but Rue Sainte-Catherine is walkable only in its southern
+450 m; the northern 700 m have ordinary photos.
 
 ## Countries left out
 United Arab Emirates, mainland China, Russia, India, Saudi Arabia, Pakistan, Egypt, South Korea until a legal question is answered;
-Ukraine out of care for the people there. One list: `src/agentmap/atlas/left_out.py`. The harvester keeps nothing from there and takes a newly
+Ukraine out of care for the people there; North Korea and Iran because nobody has read their rules. One list, with sources: `src/agentmap/atlas/left_out.py`. The harvester keeps nothing from there and takes a newly
 listed country out of every layer; maps show it hatched, not empty. Hong Kong stays in. **A country not listed has not been
 read about; it is not cleared.** Along the borders up to about 1 km of the neighbour is lost too.
-Not covered by the list yet: `atlas.open()` on demand reads Panoramax's own export for the place a user asks about, on their machine.
+Not covered by the list, the founder decides: `atlas.open()` on demand reads Panoramax's own export for the place a user asks about, on their machine.
 
 ## Sources
 | source | pictures | licence | state |
 |---|---|---|---|
 | Panoramax | 126,727,789, of them 56,784,754 in 360 | per picture: Licence Ouverte 2.0 or CC BY-SA 4.0 | complete |
 | OpenStreetView-5M | 5,104,806, ordinary, no heading | CC BY-SA 4.0 | complete |
-| Norway, Vegbilder | 21,588,087 in 360, 2021 to 2025 | NLOD 2.0 | 2026 (6.8 M more) is being read. No sizes stated; an address is one call (`extra["look_up"]`), valid ten hours |
+| Norway, Vegbilder | 28,398,550 in 360, 2021 to 2026 | NLOD 2.0 | complete. No sizes stated; an address is one call (`extra["look_up"]`), valid ten hours |
 | Chania, Crete | 205,562 in 360 | CC BY 4.0 | complete; no sizes stated |
 | Mapillary | about 3 billion by its own account | CC BY-SA | reader of single tiles ready; no token, no planet run without a written yes |
-| KartaView | being established | CC BY-SA 4.0 | |
+| KartaView | about 450 million (300 to 600), of them about 2 % in 360; estimated from 65 random ids | CC BY-SA 4.0 | on demand only: no export, 100 questions an hour. Its terms forbid storing content in an "information retrieval system" without consent; whether an index is meant is open |
 
 - An index that holds the CC BY-SA half of Panoramax has to be published under Licence Ouverte 2.0, CC BY 4.0 or ODbL if
   it is ever published (https://api.panoramax.xyz/llms.txt). Every row keeps its licence. Nothing is published now.
@@ -127,6 +130,12 @@ last question and state of each source. It stores positions and links, never a p
 source until a person lifts it with `--allow`; what a source deletes disappears here; an interrupted reading goes on.
 Panoramax is asked daily, Norway weekly, Chania and OpenStreetView-5M monthly. Mapillary, KartaView and Kentucky wait.
 Runs on our own machine only.
+
+**Norway's "Request Rejected".** Asked: one lookup naming 60 picture ids in a single address. Refused by a firewall with status 400;
+not repeated. Worked: about 750 questions a full reading, "how many, and which, between these two times", each for at most 100,000 pictures.
+Published terms: the service states "Fees: NONE, AccessConstraints: NONE" and answers up to 1,000,000 rows by default
+(its GetCapabilities); the catalogue says access "public", licence NLOD. No rate limit is published. We read it as normal use: one
+request at a time, once a week a count, a full reading only when the counts changed. That answer now stops the source.
 
 Data used for the number: GHS-POP and GHS-UCDB (European Commission, CC BY 4.0 / reuse with credit), geoBoundaries (CC BY
 4.0), Natural Earth (public domain), Overture Maps (ODbL). Library: pyarrow (Apache 2.0).

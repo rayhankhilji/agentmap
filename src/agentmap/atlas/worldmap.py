@@ -13,20 +13,21 @@ import sys
 from pathlib import Path
 
 import numpy as np
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
+from scipy.ndimage import maximum_filter
 
-from .left_out import LEFT_OUT, OPEN, country_of
+from .left_out import LEFT_OUT, country_of
 from .report import World
 from .streets import GRID, OFFSET
 
 GROUND, LAND = (13, 14, 16), (24, 26, 29)
-PEOPLE, WALK, PHOTO = (150, 150, 146), (72, 160, 255), (240, 112, 42)
+PEOPLE, WALK, PHOTO = (150, 150, 146), (56, 189, 255), (196, 104, 44)
 INK, QUIET = (239, 239, 239), (156, 156, 156)
 HATCH = (74, 74, 76)
-LEFT_OUT_LINE = "left out, legal question open: " + ", ".join(
-    n for n, _, why in LEFT_OUT.values() if why == OPEN
+LEFT_OUT_LINE = "left out, " + "; ".join(
+    f"{why}: " + ", ".join(e[0] for e in LEFT_OUT.values() if e[2] == why)
+    for why in dict.fromkeys(e[2] for e in LEFT_OUT.values())
 )
-LEFT_OUT_LINE += "".join(f"; {why}: {n}" for n, _, why in LEFT_OUT.values() if why != OPEN)
 WIDTH = 3840
 SOUTH, NORTH = -56.0, 78.0
 CREDIT = {
@@ -124,7 +125,7 @@ def places(world: World) -> tuple[np.ndarray, np.ndarray]:
     return lon, 90 - (world.square // (360 * GRID) + 0.5 + OFFSET) / GRID
 
 
-def coverage(world: World, land: Path, report: dict, out: Path, title: str, note: str) -> None:
+def coverage(world: World, land: Path, report: dict, out: Path) -> None:
     canvas = Canvas(land, bool(report["left_out"]))
     image, height, head = canvas.image, canvas.height, canvas.head
     x, y = canvas.pixel(*places(world))
@@ -139,29 +140,37 @@ def coverage(world: World, land: Path, report: dict, out: Path, title: str, note
         np.divide(pile(world.people * world.share[n]), people, out=np.zeros_like(people), where=people > 0)
         for n in ("walk", "photo")
     )
-    # Light grows with the logarithm of the people in a pixel (about 100 square km): 100 are seen, a million is full.
-    light = np.clip((np.log10(np.maximum(people, 1)) - 2) / 4, 0, 1)[..., None]
-    # Colour is lit more than grey, or the little there is could not be found; its share of a pixel stays true.
-    light = light ** (1.3 - 0.8 * np.clip(walk + photo, 0, 1)[..., None])
-    colour = (
-        np.array(PEOPLE) * (1 - walk - photo)[..., None]
-        + np.array(WALK) * walk[..., None]
-        + np.array(PHOTO) * photo[..., None]
+    # People are a dim grey that grows with the logarithm of their number in a pixel (about 100 square km). Coverage
+    # is laid over it in colour and does not depend on how many live there: the root lifts small shares, for in
+    # true proportion nothing at all would be seen outside France.
+    light = np.clip((np.log10(np.maximum(people, 1)) - 2) / 4, 0, 1) * 0.6
+    photo = np.where(people > 100, photo, 0) ** 0.5 * 0.55
+    walk = np.where(people > 100, walk, 0) ** 0.33
+    glow = (
+        np.asarray(Image.fromarray((walk * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(4))) / 255
     )
-    base = np.asarray(image, float)
-    image = Image.fromarray(np.clip(base * (1 - light) + colour * light, 0, 255).astype(np.uint8))
-    write(image, report, title, note)
+    walk = np.maximum(maximum_filter(walk, 3), glow * 0.8)
+    pixels = np.asarray(image, float)
+    for colour, share in ((PEOPLE, light), (PHOTO, photo), (WALK, walk)):
+        share = np.clip(share, 0, 1)[..., None]
+        pixels = pixels * (1 - share) + np.array(colour) * share
+    image = Image.fromarray(np.clip(pixels, 0, 255).astype(np.uint8))
+    write(image, report)
     image.save(out, optimize=True)
 
 
-def write(image: Image.Image, report: dict, title: str, note: str) -> None:
+def write(image: Image.Image, report: dict) -> None:
     pen, text = writer(image)
-    end = text((80, 200), title, 150, INK, 700)
-    text((110 + end, 144), "of the streets around the average person's home", 48, INK, 500)
-    text((110 + end, 200), note, 38, QUIET)
+    shown, everywhere = (f"{100 * report[k]['walk']:.2f} %" for k in ("world", "everywhere"))
+    end = 110 + text((80, 200), everywhere, 150, INK, 700)
+    text(
+        (end, 144), "of the streets around the average person's home can be walked by an agent", 48, INK, 500
+    )
+    more = f"{shown} if only the countries shown are counted. " if report["left_out"] else ""
+    text((end, 200), more + "Grey is where people live, blue is where we can walk.", 38, QUIET)
     x, y = 80, image.height - 640
     for colour, words in (
-        (WALK, "walkable: 360° panoramas along the street"),
+        (WALK, "walkable: 360° panoramas along the street; the more, the brighter"),
         (PHOTO, "ordinary photos only"),
         (PEOPLE, "people live here, no picture we may use"),
     ):
@@ -234,13 +243,9 @@ def missing(world: World, land: Path, report: dict, out: Path) -> None:
 def main() -> None:
     atlas, people, report, out = map(Path, sys.argv[1:5])
     r = json.loads(report.read_text())
-    w = World(atlas, people, public=bool(r["left_out"]))
+    w = World(atlas, people, Path(sys.argv[5]) if len(sys.argv) > 5 else None, public=bool(r["left_out"]))
     land = people / "raw" / "ne.geojson"
-    note = (
-        f"can be walked by an agent, and a further {100 * r['world']['photo']:.1f} % seen in ordinary photos. "
-        f"{'Countries shown only. ' if r['left_out'] else ''}Brightness is where people live."
-    )
-    coverage(w, land, r, out / "coverage.png", f"{100 * r['world']['walk']:.2f} %", note)
+    coverage(w, land, r, out / "coverage.png")
     missing(w, land, r, out / "missing.png")
 
 

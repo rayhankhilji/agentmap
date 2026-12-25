@@ -53,9 +53,9 @@ def look(
 def collect(
     place: Place,
     what: Annotated[
-        Literal["sides", "all", "fronts", "facade", "building", "nearby"],
+        Literal["sides", "all", "fronts", "streets", "facade", "building", "nearby"],
         Field(
-            description="street: its sides; also ahead, back; every front straightened. One front. Whole building. Photos as taken"
+            description="street: sides; plus ahead and back; fronts straightened. All streets within reach_m, with index. One front; all sides of a building; photos as taken"
         ),
     ] = "sides",
     start: Annotated[str | None, Field(description="walk from here, such as a cross street")] = None,
@@ -82,6 +82,8 @@ def collect(
     if what == "fronts":
         return api.fronts(place, begin=start, to=to, length_m=length_m, **shared)
     where, _ = api.locate(place)
+    if what == "streets":
+        return api.streets(where, reach_m, **shared)
     if what == "facade":
         return api.angles(where, toward=heading, reach_m=reach_m, **shared)
     if what == "building":

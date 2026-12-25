@@ -13,6 +13,7 @@ from dataclasses import replace
 from datetime import date
 
 import numpy as np
+from PIL import Image
 
 from agentmap.core import (
     AgentMapError,
@@ -27,7 +28,7 @@ from agentmap.core import (
     distance,
 )
 
-from . import agreement, car, facades, motion, plan, seen
+from . import agreement, car, district, facades, motion, plan, seen
 from .models import (
     Angles,
     Coverage,
@@ -38,6 +39,8 @@ from .models import (
     OtherDate,
     Side,
     SourceCoverage,
+    Streets,
+    StreetSides,
     Views,
     Walk,
     Way,
@@ -134,6 +137,7 @@ def _around(
             for f in found:
                 if f.source == KartaView.name:
                     f.views = motion.aim(client, f.views, KartaView(client).hfov)
+                f.views = motion.check(client, f.views, 4)
         return found, place.result()
 
 
@@ -615,6 +619,159 @@ def fronts(
         route=[place.world(p) for p in plan.resample(line, 10)],
         fronts=out,
     )
+
+
+def streets(
+    center: LatLon,
+    radius_m: float = 250,
+    *,
+    limit: int = 200,
+    since: date | None = None,
+    until: date | None = None,
+    no_share_alike: bool = False,
+    ws: Workspace | None = None,
+    progress: Progress = lambda *_: None,
+) -> Streets:
+    """Both sides of every street within a radius, from as few pictures as show them well, with an index.
+
+    Every ten metres of every side get the best picture there is, chosen before anything is downloaded, or a row that
+    says there is none. `limit` is the number of source pictures; one panorama can serve several sides.
+    """
+    ws, client = ws or Workspace(), net()
+    client.no_share_alike = no_share_alike
+    progress(0, limit, "reading the map and the lists of pictures")
+    with ThreadPoolExecutor(1) as pool:
+        ground = pool.submit(district.surroundings, center, radius_m)
+        found = index(center, radius_m + district.REACH, since=since, until=until, quick=True, client=client)
+        place, ways, buildings = ground.result()
+    views = []
+    for f in found:
+        aimed = motion.aim(client, f.views, KartaView(client).hfov) if f.source == KartaView.name else f.views
+        views += motion.check(client, aimed)
+    vp = plan.Viewpoints(views, place)
+    tried = [f.source for f in found if not f.problem]
+    gaps = _source_gaps(found, center)
+    parts = district.pieces(place, ways, radius_m)
+    if not parts:
+        gaps.append(Gap(what="streets", why=f"none is mapped within {radius_m:.0f} m", where=center))
+        return Streets(count=0, gaps=gaps)
+    district.match(vp, place, parts)
+    chosen = district.choose(parts, limit)
+
+    planned = district.shots(vp, place, ways, parts, chosen)
+    members = {s.name + s.source.id: m for s, m in planned}
+    wanted = _without_car(client, [s for s, _ in planned], vp.views)
+    full, lost = _detailed(client, wanted)
+    name = f"streets_{_at(center)}_{radius_m:.0f}m"
+    made, problems = take(client, ws, full, name, progress)
+    of = {s.id: members[s.name + s.source.id] for s in full}
+    progress(len(full), len(full), "looking for vehicles and trees in front")
+    hidden = _hidden(ws, made)
+
+    asked = ", ".join(tried) or "nobody answered"
+    rows: list[dict] = []
+    row_of: dict[int, dict] = {}
+    for v, blocked in zip(made, hidden, strict=True):
+        for k in of[v.id]:
+            _, away, angle = chosen[k]
+            label = "no building" if parts[k].building is None else "front" if angle <= 50 else "partly"
+            row_of[k] = {
+                "label": "blocked" if blocked else label,
+                "file": v.path,
+                "picture": v.provenance.source_id,
+                "source": v.provenance.source,
+                "lat": round(v.camera.position.lat, 6),
+                "lon": round(v.camera.position.lon, 6),
+                "heading": round(v.camera.heading) if v.camera.heading is not None else "",
+                "distance_m": round(away),
+                "off_square_deg": round(angle),
+                "date": v.provenance.captured_at.date().isoformat() if v.provenance.captured_at else "",
+                "license": v.provenance.license.id,
+                "attribution": v.provenance.license.attribution or "",
+                "why": "a vehicle or tree fills the middle of the picture" if blocked else "",
+            }
+    empty = dict.fromkeys(next(iter(row_of.values()), {"label": "", "file": "", "why": ""}), "")
+    for k, p in enumerate(parts):
+        house = buildings[p.building] if p.building is not None else None
+        why = "limit reached" if p.options else f"no open picture shows it; asked: {asked}"
+        why = "the listed file could not be had" if k in chosen else why
+        spot = place.world(p.target)
+        row = {
+            "street": ways[p.street].name,
+            "side": p.side,
+            "from_m": round(p.from_m),
+            "to_m": round(p.to_m),
+            "building": house.id if house else "",
+            "building_name": (house.name or "") if house else "",
+            "at_lat": round(spot.lat, 6),
+            "at_lon": round(spot.lon, 6),
+        } | row_of.get(k, empty | {"label": "none", "why": why})
+        rows.append(row | {"_street": p.street})
+    order = sorted(range(len(rows)), key=lambda k: (rows[k]["_street"], rows[k]["side"], rows[k]["from_m"]))
+    rows = [rows[k] for k in order]
+
+    sides: list[StreetSides] = []
+    for n, w in enumerate(ways):
+        mine = [r for r in rows if r["_street"] == n]
+        if mine:
+            left, right = ([r["label"] != "none" for r in mine if r["side"] == s] for s in ("left", "right"))
+            sides.append(
+                StreetSides(
+                    street=w.name,
+                    length_m=round(sum(r["to_m"] - r["from_m"] for r in mine) / 2),
+                    left_shown=round(sum(left) / max(len(left), 1), 2),
+                    right_shown=round(sum(right) / max(len(right), 1), 2),
+                )
+            )
+    for r in rows:
+        del r["_street"]
+    labels = Counter(r["label"] for r in rows)
+    bare = [f"{s.street} ({s.length_m} m)" for s in sides if s.left_shown == s.right_shown == 0]
+    if labels["none"]:
+        what = f"{labels['none']} of {len(rows)} street sides of ten metres"
+        if bare:
+            more = f" and {len(bare) - 10} more" if len(bare) > 10 else ""
+            what += f"; nothing at all of {', '.join(bare[:10])}{more}"
+        over = sum(r["why"] == "limit reached" for r in rows)
+        why = "no open picture shows them" + (f"; {over} only because of the limit" if over else "")
+        gaps.append(Gap(what=what, why=why, where=center, tried=tried))
+    captions = [
+        (
+            v.path,
+            f"{ways[parts[of[v.id][0]].street].name} {parts[of[v.id][0]].side} "
+            f"{parts[of[v.id][0]].from_m:.0f} m  {row_of[of[v.id][0]]['label']}",
+        )
+        for v in made
+    ]
+    title = f"{len(made)} views of {len(sides)} streets within {radius_m:.0f} m"
+    return Streets(
+        count=len(made),
+        preview=contact_sheet(ws, captions, name, title, columns=8) if made else [],
+        folder=f"files/street/{name}",
+        licenses=_licenses(made),
+        gaps=gaps + _failed(lost + problems, center),
+        views=made,
+        index=ws.write("street", f"{name}/index.csv", district.table(rows)),
+        shown=round(1 - labels["none"] / len(rows), 3),
+        labels=dict(labels),
+        streets=sides,
+    )
+
+
+def _hidden(ws: Workspace, views: list[View]) -> list[bool]:
+    """Whether something parked or growing in front fills the middle of a picture."""
+    if not views or not seen.available():
+        return [False] * len(views)
+    middles = []
+    for v in views:
+        with Image.open(ws.path(v.path)) as im:
+            im.draft("RGB", (600, 600))
+            w, h = im.size
+            middles.append(im.convert("RGB").crop((w // 4, h // 5, w * 3 // 4, h * 4 // 5)))
+    try:
+        return [kind in ("vehicle", "tree") for kind in seen.kinds(middles, 0.02)]
+    except AgentMapError:
+        return [False] * len(views)
 
 
 def _under(v: View) -> str:

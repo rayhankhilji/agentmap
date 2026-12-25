@@ -1,9 +1,11 @@
+from types import SimpleNamespace
+
 import pytest
 
-from agentmap.core import AgentMapError, LatLon
-from agentmap.finds import gazetteer
+from agentmap.core import AgentMapError, LatLon, License, Provenance
+from agentmap.finds import gazetteer, places
 from agentmap.finds.names import agree, fold
-from agentmap.finds.places import Place, merge, resolve
+from agentmap.finds.places import Match, Place, merge, resolve
 
 
 def place(id, name, lat=25.3586, lon=55.3864, **kw):
@@ -33,6 +35,7 @@ def test_like_named_things_stay_apart_when_far_away_or_known_to_differ():
 @pytest.fixture(autouse=True)
 def no_gazetteer(monkeypatch):
     monkeypatch.setattr(gazetteer, "search", lambda asked: [])
+    monkeypatch.setattr(gazetteer, "cities", lambda asked: [])
 
 
 class Fake:
@@ -131,3 +134,31 @@ def test_an_address_must_agree_in_its_words():
 def test_silence_is_not_reported_as_absence():
     with pytest.raises(AgentMapError, match="not every source answered"):
         resolve("Louvre", Fake())
+
+
+def test_the_place_in_the_named_city_wins_over_a_better_name_elsewhere(monkeypatch):
+    def found(title, lat, lon):
+        about = Provenance(source="wikidata", license=License(id="CC0-1.0"))
+        return Match(name=title, position=LatLon(lat=lat, lon=lon), provenance=about)
+
+    city = SimpleNamespace(name="Sharjah", at=LatLon(lat=25.337, lon=55.412))
+    monkeypatch.setattr(places, "_cities_named", lambda asked, silent: [city])
+    elsewhere, here = found("Al Hisn Fort", 25.6189, 56.2733), found("Sharjah Fort", 25.3586, 55.3864)
+    monkeypatch.setattr(places, "_by_landmark", lambda http, asked: [(1.0, elsewhere), (0.8, here)])
+    got = resolve("Al Hisn Fort, Sharjah", Fake())
+    assert (got.name, got.doubt) == ("Sharjah Fort", None)
+
+    monkeypatch.setattr(places, "_by_landmark", lambda http, asked: [(1.0, elsewhere)])
+    with pytest.raises(AgentMapError, match="is 9. km from Sharjah.*not every source answered"):
+        resolve("Al Hisn Fort, Sharjah", Fake())
+    monkeypatch.setattr(places, "_by_article", lambda http, asked: [])
+    for quiet in ("_by_gazetteer", "_by_french_address", "_by_photos"):
+        monkeypatch.setattr(places, quiet, lambda http, asked: [])
+    assert "km from Sharjah" in resolve("Al Hisn Fort, Sharjah", Fake()).doubt
+
+
+def test_streets_of_one_name_in_a_city_are_told_apart():
+    long = [(28.97 + 0.002 * i, 41.03) for i in range(8)]
+    short = [(28.90, 41.04), (28.901, 41.04)]
+    first, second = places._apart(short + long, LatLon(lat=41.01, lon=28.95))
+    assert first.lon == pytest.approx(28.977, abs=0.002) and second.lon == pytest.approx(28.9, abs=0.002)

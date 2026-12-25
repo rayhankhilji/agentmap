@@ -6,8 +6,13 @@ around its city, so a query needs one: "Louvre, Paris", "Sharjah Fort". Without 
 
 from __future__ import annotations
 
+import gzip
+import lzma
+import math
 import re
+import shutil
 import time
+import uuid
 import zipfile
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -30,6 +35,7 @@ KINDS = {  # GeoNames feature codes that a name most often means; https://www.ge
     "SQR": "square", "ST": "street", "STDM": "stadium", "THTR": "theatre", "TMPL": "temple", "TOWR": "tower",
     "UNIV": "university", "ZOO": "zoo",
 }  # fmt: skip
+_REACH = 25000  # metres from the middle of a city in which its landmarks are looked for
 _HOTELS = {"HTL", "RESV", "GHSE"}
 _SETTLED = re.compile(r"PPL")
 
@@ -64,10 +70,51 @@ def _file(name: str) -> Path:
     return path if path.exists() else net.download(f"{_FILES}/{name}.zip", path)
 
 
-@lru_cache(maxsize=4)
+@lru_cache(maxsize=1)
 def _text(name: str) -> str:
     with zipfile.ZipFile(_file(name)) as z:
         return z.read(f"{name}.txt").decode()
+
+
+def _cells(country: str) -> Path:
+    """The folder with a country's lines, one file for each degree of latitude and longitude.
+
+    Reading all of a large country for every question takes many seconds; this is done once.
+    """
+    folder = net.cache_dir() / "geonames" / country
+    if folder.exists() and time.time() - folder.stat().st_mtime < _MONTH:
+        return folder
+    cells: dict[tuple[int, int], list[str]] = {}
+    with zipfile.ZipFile(_file(country)) as z:
+        for line in z.read(f"{country}.txt").decode().split("\n"):
+            c = line.split("\t", 8)
+            # Streams, wells, sea floors and forests are half of some countries and never asked for.
+            if len(c) == 9 and c[6] not in "UV" and not c[7].startswith(("STM", "WLL", "RSV", "MN")):
+                cells.setdefault((math.floor(float(c[4])), math.floor(float(c[5]))), []).append(line)
+    part = folder.with_name(f"{country}.{uuid.uuid4().hex}")
+    part.mkdir(parents=True)
+    for (lat, lon), lines in cells.items():
+        (part / f"{lat}_{lon}.gz").write_bytes(gzip.compress("\n".join(lines).encode(), 1))
+    shutil.rmtree(folder, ignore_errors=True)
+    try:
+        part.replace(folder)
+    except OSError:  # another process was quicker
+        shutil.rmtree(part, ignore_errors=True)
+    (net.cache_dir() / "geonames" / f"{country}.zip").unlink(missing_ok=True)
+    return folder
+
+
+def _around(country: str, at: LatLon, radius_m: float) -> str:
+    """The lines of everything within the radius and somewhat beyond."""
+    folder, up = _cells(country), radius_m / 111000
+    side = up / max(0.01, math.cos(math.radians(at.lat)))
+    text = []
+    for lat in range(math.floor(at.lat - up), math.floor(at.lat + up) + 1):
+        for lon in range(math.floor(at.lon - side), math.floor(at.lon + side) + 1):
+            file = folder / f"{lat}_{lon}.gz"
+            if file.exists():
+                text.append(gzip.decompress(file.read_bytes()).decode())
+    return "\n".join(text)
 
 
 def _entry(line: str) -> Entry:
@@ -90,19 +137,40 @@ def _cities() -> dict[str, list[Entry]]:
     return found
 
 
+@lru_cache(maxsize=1)
+def _famous() -> dict[str, list[Entry]]:
+    """5000 landmarks of the world by every folded name, those written in most languages first.
+
+    They come with the package, so the best known places need no service and no download. The file has the lines
+    of GeoNames (CC BY 4.0, 24 December 2026) for buildings and sights with eight or more spellings.
+    """
+    found: dict[str, list[Entry]] = {}
+    with lzma.open(Path(__file__).with_name("famous.xz"), "rt", encoding="utf-8") as f:
+        for line in f:
+            entry = _entry(line.rstrip("\n"))
+            for name in {fold(n) for n in entry.names}:
+                found.setdefault(name, []).append(entry)
+    return found
+
+
+def cities(asked: str) -> list[Entry]:
+    """The cities that "Louvre, Paris" may name after its commas."""
+    return [c for part in asked.split(",")[1:] for c in _cities().get(fold(part), [])[:3]]
+
+
 def _split(asked: str) -> list[tuple[str, Entry]]:
     """Ways to read a query as something in a city: (what is looked for, city), likeliest first."""
-    cities, readings = _cities(), []
+    known, readings = _cities(), []
     head, comma, tail = asked.partition(",")
     if comma:
         for part in tail.split(","):
-            readings += [(head, c) for c in cities.get(fold(part), [])[:2]]
+            readings += [(head, c) for c in known.get(fold(part), [])[:2]]
     tokens = fold(asked).split()
     for size in (3, 2, 1):
         for i in range(len(tokens) - size + 1):
             rest = " ".join(tokens[:i] + tokens[i + size :])
             if rest:
-                readings += [(rest, c) for c in cities.get(" ".join(tokens[i : i + size]), [])[:1]]
+                readings += [(rest, c) for c in known.get(" ".join(tokens[i : i + size]), [])[:1]]
     if comma:
         return readings
     # A small town that happens to be called like a word of the landmark is an unlikely reading.
@@ -114,6 +182,13 @@ def search(asked: str) -> list[tuple[float, Entry]]:
     found: dict[str, tuple[float, Entry]] = {}
     for city in _cities().get(fold(asked), [])[:3]:
         found[city.id] = (1.0, city)
+    known = _famous().get(fold(asked.split(",")[0]), [])
+    if "," in asked:
+        known = [e for e in known if any(distance(e.at, c.at) < _REACH for c in cities(asked))]
+    for i, entry in enumerate(known[:4]):
+        found[entry.id] = (0.99 - 0.02 * i, entry)
+    if known:
+        return sorted(found.values(), key=lambda hit: -hit[0])
     for rest, city in _split(asked):
         keys = sorted(words(rest), key=len)
         if not keys:
@@ -121,10 +196,12 @@ def search(asked: str) -> list[tuple[float, Entry]]:
         # Lines that hold the longest word in any of their names; parsing all lines of a country is slow.
         # Typed without accents it should still meet Kölner and Koelner, so a letter that takes them is loose.
         key = re.sub(r"[aceinosuyz]", r"\\w{1,2}", re.escape(keys[-1]))
-        for m in re.finditer(rf"^[^\n]*(?:{key})[^\n]*$", _text(city.country), re.I | re.M):
+        for m in re.finditer(
+            rf"^[^\n]*(?:{key})[^\n]*$", _around(city.country, city.at, _REACH), re.I | re.M
+        ):
             entry = _entry(m.group())
             away = distance(entry.at, city.at)
-            if away > 25000 or (_SETTLED.match(entry.kind) and entry.id == city.id):
+            if away > _REACH or (_SETTLED.match(entry.kind) and entry.id == city.id):
                 continue
             score = max(max(agree(rest, n), agree(asked, n), agree(rest, n, city.names)) for n in entry.names)
             if entry.kind in _HOTELS and "hotel" not in fold(asked):
@@ -157,7 +234,9 @@ def near(at: LatLon, radius_m: float) -> tuple[Entry | None, list[Entry]]:
         re.escape(f"{'-' if at.lat < 0 and not d else ''}{int(d / 100)}.{abs(d) % 100:02}") for d in degrees
     )
     seen = []
-    for m in re.finditer(rf"^(?:[^\t\n]*\t){{4}}(?:{starts})[^\n]*$", _text(city.country), re.M):
+    for m in re.finditer(
+        rf"^(?:[^\t\n]*\t){{4}}(?:{starts})[^\n]*$", _around(city.country, at, radius_m), re.M
+    ):
         entry = _entry(m.group())
         if "(historical" in entry.name:  # gone
             continue

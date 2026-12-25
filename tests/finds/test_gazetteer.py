@@ -12,9 +12,13 @@ def row(id, name, names, lat, lon, kind, country, people=0):
     return "\t".join(map(str, cells))
 
 
+FAMOUS = gazetteer._famous
+
+
 @pytest.fixture(autouse=True)
 def files(tmp_path, monkeypatch):
     monkeypatch.setenv("AGENTMAP_CACHE", str(tmp_path))
+    monkeypatch.setattr(gazetteer, "_famous", dict)
     content = {
         "cities15000": [
             row(1, "Köln", "Cologne,Kolonia", 50.93, 6.95, "PPLA2", "DE", 963395),
@@ -74,3 +78,18 @@ def test_what_stands_near_a_point_without_hotels_and_districts():
     assert city.name == "Köln" and [e.id for e in seen] == ["10"]
     assert [e.id for e in gazetteer.near(LatLon(lat=48.8600, lon=2.3380), 500)[1]] == ["21"]
     assert gazetteer.near(LatLon(lat=-40, lon=100), 300) == (None, [])
+
+
+def test_a_country_is_split_once_and_then_read_in_parts(tmp_path):
+    first = gazetteer.search("Kölner Dom, Köln")
+    folder = tmp_path / "geonames" / "DE"
+    assert {f.name for f in folder.iterdir()} == {"50_6.gz", "53_10.gz"}
+    assert not (tmp_path / "geonames" / "DE.zip").exists()
+    assert [e.id for _, e in gazetteer.search("Kölner Dom, Köln")] == [e.id for _, e in first]
+
+
+def test_the_best_known_landmarks_come_with_the_package(monkeypatch):
+    monkeypatch.setattr(gazetteer, "_famous", FAMOUS)
+    for name, lat in (("Brandenburg Gate", 52.516), ("Taj Mahal", 27.175), ("エッフェル塔", 48.858)):
+        (score, entry), *_ = gazetteer.search(name)
+        assert score > 0.95 and entry.at.lat == pytest.approx(lat, abs=0.01)

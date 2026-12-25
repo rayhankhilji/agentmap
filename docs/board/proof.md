@@ -1,7 +1,8 @@
 # proof
 
-**State (25 December, 01:42 UTC):** without Agent Map: 18 runs finished, 1 void. With it: 5. Running: Paris walks
-again, on the repaired version. Guilin and Saint Petersburg are not tested, legal question open. Next: Soacha; then Strasbourg rebuild and Sharjah rain, to be resumed.
+**State (25 December, 22:12 UTC):** without Agent Map: 18 runs finished, 1 void. With it: 6. Running: Soacha,
+both sides, rules 3. Runs cut off by the usage limit are void. Guilin and Saint Petersburg are not tested, legal question open. Next: the walk with Street's one call in Paris and in
+a street drawn by lot (Rue Bonbonnière, Mulhouse), three runs a side; then `compare_model` on two buildings drawn by lot.
 Two runs at a time at most. Ledger: `proof/results/runs.json`. Nothing is blind-judged yet.
 
 **First comparison, walking a Paris street, 3 runs each: we are no better.** Every run covered the whole street in order.
@@ -15,7 +16,9 @@ Slow: a survey (85 s) and three searches for pictures and videos (308 s, partly 
 
 **District task, second city (Québec, 1 run each): behind in total.** Fronts shown by length: 61 % without us, 41 % with us.
 The run without us found the city's heritage directory by web search, 153 photos of single buildings, without an open
-licence. From KartaView alone it has 35 %, we have 41 %. Time and tokens about equal (18.9 and 16.8 minutes, 250,000).
+licence. From KartaView alone it has 35 %, we have 41 %. The run
+without us reached the city's photos by requesting about 6,000 numbered pages, which our own rules forbid our tools.
+Time and tokens about equal (18.9 and 16.8 minutes, 250,000).
 In both cities the agent with us used our tools to look around and then wrote its own code for the rest.
 
 What agents already do well without us (few runs, no rates yet):
