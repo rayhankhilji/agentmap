@@ -46,6 +46,12 @@ street.fetch(views, width=None)                           # untouched source pic
   Names may differ in case, accents, hyphens, apostrophes, short forms or one letter; the answer has `street` as mapped
   and `route`. 12 views took 16 s from an empty cache, 44 views 34 s; the camera car is in none of them.
 
+- `collect(what="ahead")`: only the views along the way, pitch 0. Where the camera car reaches into a level view, the view is
+  narrowed to 75 degrees at most and `extra["camera_car"]` says how much of the picture it still fills. A camera that leaned
+  without recording it still gives a leaning picture. A walk now ends in the middle of the street named in `to`, and every
+  walk writes `index.md` (`index` in the answer): file, metres, side, position, heading, pitch, date, credit, original.
+  Tried on Rue de l'Arbre Sec, Rue Mouffetard, Rue de la Bourse (Lyon) and Rue Nationale (Lille): all reach the end street,
+  15 to 24 s.
 - `collect(what="fronts")` / `street.fronts(...)`: every front on both sides of a street, straightened, with side, metres
   along the way, width, height, what hides it (`hidden`), lean and roof line, plus one drawing per side at one scale.
   Fronts over 16 m are joined from several cameras; missing parts stay grey. The drawing has a ruler in metres and
