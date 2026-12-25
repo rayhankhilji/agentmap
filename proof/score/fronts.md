@@ -1,7 +1,7 @@
 # How "every building front of a street" is scored
 
 Written on 25 December 2026, before the street was drawn and before any run. Prompt: `proof/tasks/street/fronts.md`.
-The street comes from drand round 6761500, the places for the next district runs from round 6761600; neither existed yet.
+The street comes from drand round 6760420, the places for the next district runs from round 6760430; neither existed yet.
 
 **The street.** As in `draw_street.py`, with three changes: pictures from any camera count, not only 360 degrees, with one within
 15 m of every 10 m of street; at least five buildings on each side; Mulhouse is left out too. This favours places that

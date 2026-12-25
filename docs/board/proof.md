@@ -3,7 +3,7 @@
 **State (25 December, 22:58 UTC):** without Agent Map: 21 runs finished. With it: 9. Two of three done: the walk with Street's one call in Paris,
 then in a street drawn by lot (Rue Bonbonnière, Mulhouse), three runs a side, rules 3. Runs cut off by the usage limit are void. Guilin and
 Saint Petersburg are not tested, legal question open. Paused until about 23:55, because KartaView allows 100 requests an hour. Then: district with `streets`, and every front of a street, both on
-places drawn at about 23:42 UTC; the rule is already in `proof/score/fronts.md`.
+places drawn shortly after midnight UTC; the rule is already in `proof/score/fronts.md`.
 Two runs at a time at most. Ledger: `proof/results/runs.json`. Nothing is blind-judged yet.
 
 **Does `compare_model` say a wrong model is right? Yes, sometimes.** Two houses by lot, nine wrong models each: 15 of 63 answers passed,
