@@ -187,3 +187,21 @@ class Flight(BaseModel):
     licenses: list[str] = Field(default_factory=list, description="everything that must be credited")
     gaps: list[Gap] = Field(default_factory=list)
     views: list[View] = Field(default_factory=list)
+
+
+class CityBlock(BaseModel):
+    """A piece of a published 3D city as one file."""
+
+    path: str = Field(description=".glb in metres, y up, x east, -z north, zero at `lat`, `lon`, `alt_m`")
+    lat: float
+    lon: float
+    alt_m: float = Field(description="above the WGS84 ellipsoid")
+    half_m: float
+    triangles: int
+    textured: bool
+    captured: str | None = None
+    source: str
+    license: str
+    attribution: str | None = None
+    others: list[str] = Field(default_factory=list)
+    gaps: list[Gap] = Field(default_factory=list)

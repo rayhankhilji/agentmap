@@ -70,7 +70,8 @@
    "half_m_40": 57
   },
   "block_access": true,
-  "notes": "Area is the tileset's bounding box. The quote is the licence field the Métropole set on its own data.gouv.fr record; its catalogue record e4c21996-b14b-4bda-98d4-f43d05e443bd answered 404 today. A node matrix turns Z-up to Y-up; apply it, then the usual Y-up to Z-up."
+  "notes": "Area is the tileset's bounding box. The quote is the licence field the Métropole set on its own data.gouv.fr record; its catalogue record e4c21996-b14b-4bda-98d4-f43d05e443bd answered 404 today. A node matrix turns Z-up to Y-up; apply it, then the usual Y-up to Z-up.",
+  "heights": "ellipsoid"
  },
  {
   "id": "fr-strasbourg-mesh-2022",
@@ -144,7 +145,8 @@
    "half_m_40": 52
   },
   "block_access": true,
-  "notes": "Address taken from the city viewer odacit.3d.strasbourg.eu, not documented as an API. Earlier editions beside it: EMS_PM2018_Upgraded, PSMVUpgraded (old town 2017, 3 cm), PLAN_RELIEF_1725."
+  "notes": "Address taken from the city viewer odacit.3d.strasbourg.eu, not documented as an API. Earlier editions beside it: EMS_PM2018_Upgraded, PSMVUpgraded (old town 2017, 3 cm), PLAN_RELIEF_1725.",
+  "heights": "ellipsoid"
  },
  {
   "id": "de-brandenburg-mesh",
@@ -192,7 +194,8 @@
    "half_m_75": 3.3
   },
   "block_access": true,
-  "notes": "Whole state in 25 lots; Potsdam and Blankenfelde-Mahlow at 10 cm, the rest 20 cm. Lightest mesh of all. Capture date not stated. The licence is the field in the publisher's record as harvested by data.europa.eu; geobasis-bb.de carries the same '© GeoBasis-DE/LGB, dl-de/by-2-0' under its other 3D products. Height datum inferred: ground reads about 35 m in Potsdam and 70-75 m in Cottbus."
+  "notes": "Whole state in 25 lots; Potsdam and Blankenfelde-Mahlow at 10 cm, the rest 20 cm. Lightest mesh of all. Capture date not stated. The licence is the field in the publisher's record as harvested by data.europa.eu; geobasis-bb.de carries the same '© GeoBasis-DE/LGB, dl-de/by-2-0' under its other 3D products. Height datum inferred: ground reads about 35 m in Potsdam and 70-75 m in Cottbus.",
+  "heights": "sea"
  },
  {
   "id": "jp-plateau-lod2-textured",
@@ -243,7 +246,8 @@
   },
   "block_access": true,
   "notes": "PARTIAL: 246 of the municipalities in the index have textured LOD2 (304 have buildings at some level); elsewhere LOD1 blocks. Texture true does not mean every building has one: around Osaka station only 3 of the mesh parts did (nearly all buildings plain grey). Buildings only, no ground. Cut by _BATCHID, not by triangle, or walls are lost at the block edge.",
-  "partial": true
+  "partial": true,
+  "heights": "ellipsoid"
  },
  {
   "id": "hk-planning-photo-mesh",
@@ -318,7 +322,8 @@
    "whole_island_tile": 86
   },
   "block_access": true,
-  "notes": "Two layouts. Kowloon (Tile_+x_+y): root box, asset 1.0, gltfUpAxis Z, texture in material.values.diffuse (KHR_technique_webgl) and NO transform: metres east/north/up from EPSG:2326 (835786, 820849); checked to 1 m against the Lands Department buildings. Hong Kong Island (tile_x_y): own ECEF transform, sphere volumes, asset 0.0, about 1700 small files, so fetch the whole zip."
+  "notes": "Two layouts. Kowloon (Tile_+x_+y): root box, asset 1.0, gltfUpAxis Z, texture in material.values.diffuse (KHR_technique_webgl) and NO transform: metres east/north/up from EPSG:2326 (835786, 820849); checked to 1 m against the Lands Department buildings. Hong Kong Island (tile_x_y): own ECEF transform, sphere volumes, asset 0.0, about 1700 small files, so fetch the whole zip.",
+  "heights": "ellipsoid"
  },
  {
   "id": "de-hamburg-mesh-2022",
@@ -390,7 +395,8 @@
    "half_m_75": 3.0
   },
   "block_access": true,
-  "notes": "Reduced resolution, still good for facades. About 20 range requests a block. The record describes the 2018 oblique flight but dates the data from 2022-03. Licence is the field in the publisher record at GovData. Area is the bounding box. Height datum inferred from the ground at the town hall."
+  "notes": "Reduced resolution, still good for facades. About 20 range requests a block. The record describes the 2018 oblique flight but dates the data from 2022-03. Licence is the field in the publisher record at GovData. Area is the bounding box. Height datum inferred from the ground at the town hall.",
+  "heights": "sea"
  },
  {
   "id": "fr-nancy-mesh-2024",
@@ -446,7 +452,189 @@
   "access": {
    "url": "https://tiles.arcgis.com/tiles/z85j1UzU5veCc9E9/arcgis/rest/services/MESH3D_{commune}_2024/SceneServer",
    "index": "https://www.arcgis.com/sharing/rest/search?q=owner:grand_nancy%20MESH3D&f=json&num=100",
-   "how": "One service for each of 20 communes; pick by item extent (extents overlap: skip one that yields no nodes). layers/0?f=json, then nodepages/<n> when present, else nodes/<id>; geometry nodes/<id>/geometries/0, picture nodes/<id>/textures/0 (jpg). "
+   "how": "One service for each of 20 communes; pick by item extent (extents overlap: skip one that yields no nodes). layers/0?f=json, then nodepages/<n> when present, else nodes/<id>; geometry nodes/<id>/geometries/0, picture nodes/<id>/textures/0 (jpg). ",
+   "parts": [
+    {
+     "url": "https://tiles.arcgis.com/tiles/z85j1UzU5veCc9E9/arcgis/rest/services/MESH3D_Pulnoy_2024/SceneServer",
+     "box": [
+      6.24434,
+      48.69103,
+      6.29022,
+      48.71287
+     ]
+    },
+    {
+     "url": "https://tiles.arcgis.com/tiles/z85j1UzU5veCc9E9/arcgis/rest/services/MESH3D_Laxou_2024/SceneServer",
+     "box": [
+      6.06782,
+      48.65961,
+      6.17223,
+      48.70747
+     ]
+    },
+    {
+     "url": "https://tiles.arcgis.com/tiles/z85j1UzU5veCc9E9/arcgis/rest/services/MESH3D_Saint_Max_2024/SceneServer",
+     "box": [
+      6.19016,
+      48.69312,
+      6.21909,
+      48.71883
+     ]
+    },
+    {
+     "url": "https://tiles.arcgis.com/tiles/z85j1UzU5veCc9E9/arcgis/rest/services/MESH3D_Malzeville_2024/SceneServer",
+     "box": [
+      6.1613,
+      48.69608,
+      6.22613,
+      48.74895
+     ]
+    },
+    {
+     "url": "https://tiles.arcgis.com/tiles/z85j1UzU5veCc9E9/arcgis/rest/services/MESH3D_Laneuville_Devant__Nancy_2024/SceneServer",
+     "box": [
+      6.17365,
+      48.60194,
+      6.30826,
+      48.68917
+     ]
+    },
+    {
+     "url": "https://tiles.arcgis.com/tiles/z85j1UzU5veCc9E9/arcgis/rest/services/MESH3D_Maxeville_2024/SceneServer",
+     "box": [
+      6.09013,
+      48.68496,
+      6.19163,
+      48.73091
+     ]
+    },
+    {
+     "url": "https://tiles.arcgis.com/tiles/z85j1UzU5veCc9E9/arcgis/rest/services/MESH3D_Art_Sur_Meurthe_2024_/SceneServer",
+     "box": [
+      6.21469,
+      48.62526,
+      6.30524,
+      48.69039
+     ]
+    },
+    {
+     "url": "https://tiles.arcgis.com/tiles/z85j1UzU5veCc9E9/arcgis/rest/services/MESH3D_Saulxures_Les_Nancy_2024/SceneServer",
+     "box": [
+      6.22552,
+      48.66844,
+      6.28648,
+      48.70218
+     ]
+    },
+    {
+     "url": "https://tiles.arcgis.com/tiles/z85j1UzU5veCc9E9/arcgis/rest/services/MESH3D_Jarville_La_Malgrange_2024/SceneServer",
+     "box": [
+      6.18606,
+      48.65443,
+      6.22524,
+      48.68091
+     ]
+    },
+    {
+     "url": "https://tiles.arcgis.com/tiles/z85j1UzU5veCc9E9/arcgis/rest/services/MESH3D_Ludres_2024/SceneServer",
+     "box": [
+      6.11883,
+      48.58576,
+      6.22535,
+      48.65659
+     ]
+    },
+    {
+     "url": "https://tiles.arcgis.com/tiles/z85j1UzU5veCc9E9/arcgis/rest/services/MESH3D_Villers_2024/SceneServer",
+     "box": [
+      6.07684,
+      48.63113,
+      6.17863,
+      48.6874
+     ]
+    },
+    {
+     "url": "https://tiles.arcgis.com/tiles/z85j1UzU5veCc9E9/arcgis/rest/services/MESH3D_Fleville_Devant_Nancy_2024/SceneServer",
+     "box": [
+      6.17592,
+      48.60644,
+      6.22717,
+      48.65282
+     ]
+    },
+    {
+     "url": "https://tiles.arcgis.com/tiles/z85j1UzU5veCc9E9/arcgis/rest/services/MESH3D_Essey_Les_Nancy_2024/SceneServer",
+     "box": [
+      6.20414,
+      48.69026,
+      6.25969,
+      48.72501
+     ]
+    },
+    {
+     "url": "https://tiles.arcgis.com/tiles/z85j1UzU5veCc9E9/arcgis/rest/services/MESH3D_Seichamps_2024/SceneServer",
+     "box": [
+      6.24537,
+      48.70446,
+      6.29782,
+      48.72861
+     ]
+    },
+    {
+     "url": "https://tiles.arcgis.com/tiles/z85j1UzU5veCc9E9/arcgis/rest/services/MESH3D_Tomblaine_2024/SceneServer",
+     "box": [
+      6.19893,
+      48.66783,
+      6.24174,
+      48.70047
+     ]
+    },
+    {
+     "url": "https://tiles.arcgis.com/tiles/z85j1UzU5veCc9E9/arcgis/rest/services/MESH3D_Heillecourt_2024/SceneServer",
+     "box": [
+      6.16529,
+      48.62875,
+      6.23155,
+      48.67314
+     ]
+    },
+    {
+     "url": "https://tiles.arcgis.com/tiles/z85j1UzU5veCc9E9/arcgis/rest/services/MESH3D_Nancy_2024/SceneServer",
+     "box": [
+      6.12643,
+      48.66271,
+      6.21901,
+      48.71468
+     ]
+    },
+    {
+     "url": "https://tiles.arcgis.com/tiles/z85j1UzU5veCc9E9/arcgis/rest/services/MESH3D_Vandoeuvre_2024/SceneServer",
+     "box": [
+      6.1073,
+      48.62193,
+      6.22116,
+      48.68832
+     ]
+    },
+    {
+     "url": "https://tiles.arcgis.com/tiles/z85j1UzU5veCc9E9/arcgis/rest/services/MESH3D_Houdemont_2024/SceneServer",
+     "box": [
+      6.13991,
+      48.62587,
+      6.20109,
+      48.65987
+     ]
+    },
+    {
+     "url": "https://tiles.arcgis.com/tiles/z85j1UzU5veCc9E9/arcgis/rest/services/MESH3D_Dommartemont_2024/SceneServer",
+     "box": [
+      6.20444,
+      48.70837,
+      6.23002,
+      48.72769
+     ]
+    }
+   ]
   },
   "epsg": 4326,
   "vertical_datum": "EGM96 (EPSG:5773)",
@@ -460,7 +648,8 @@
    "half_m_75": 80
   },
   "block_access": true,
-  "notes": "Test service: MESH3D_Nancy_2024. i3s 1.8. One place tested."
+  "notes": "Test service: MESH3D_Nancy_2024. i3s 1.8. One place tested.",
+  "heights": "sea"
  },
  {
   "id": "fr-cergy-pontoise-mesh-2019",
@@ -514,7 +703,18 @@
   "format": "i3s",
   "access": {
    "url": "https://tiles-eu1.arcgis.com/ikDec5F8z8dICau9/arcgis/rest/services/CACP_2019_mesh3D_wgs84/SceneServer",
-   "how": "layers/0?f=json, then nodepages/<n> when present, else nodes/<id>; geometry nodes/<id>/geometries/0, picture nodes/<id>/textures/0 (jpg). "
+   "how": "layers/0?f=json, then nodepages/<n> when present, else nodes/<id>; geometry nodes/<id>/geometries/0, picture nodes/<id>/textures/0 (jpg). ",
+   "parts": [
+    {
+     "url": "https://tiles-eu1.arcgis.com/ikDec5F8z8dICau9/arcgis/rest/services/CACP_2019_mesh3D_wgs84/SceneServer",
+     "box": [
+      1.95285,
+      48.98898,
+      2.16536,
+      49.08746
+     ]
+    }
+   ]
   },
   "epsg": 3857,
   "vertical_datum": "not declared; reads as gravity-related",
@@ -528,7 +728,8 @@
    "half_m_75": 32
   },
   "block_access": true,
-  "notes": "i3s 1.9. EPSG:3857 stretches x and y by 1/cos(lat) but not z: reproject vertices. One place tested."
+  "notes": "i3s 1.9. EPSG:3857 stretches x and y by 1/cos(lat) but not z: reproject vertices. One place tested.",
+  "heights": "sea"
  },
  {
   "id": "au-melbourne-mesh-2020",
@@ -582,7 +783,81 @@
   "format": "i3s",
   "access": {
    "url": "https://tiles.arcgis.com/tiles/KGdHCCUjGBpOPPac/arcgis/rest/services/{zone}_WGS84/SceneServer",
-   "how": "Zones CBD, Bolte, Flemington, Hoddle, Melb_Uni, Royal_Park, Southbank, Westgate; pick by layer extent. layers/0?f=json, then nodepages/<n> when present, else nodes/<id>; geometry nodes/<id>/geometries/0, picture nodes/<id>/textures/0 (jpg). "
+   "how": "Zones CBD, Bolte, Flemington, Hoddle, Melb_Uni, Royal_Park, Southbank, Westgate; pick by layer extent. layers/0?f=json, then nodepages/<n> when present, else nodes/<id>; geometry nodes/<id>/geometries/0, picture nodes/<id>/textures/0 (jpg). ",
+   "parts": [
+    {
+     "url": "https://tiles.arcgis.com/tiles/KGdHCCUjGBpOPPac/arcgis/rest/services/CBD_WGS84/SceneServer",
+     "box": [
+      144.94375,
+      -37.81866,
+      144.98168,
+      -37.80672
+     ]
+    },
+    {
+     "url": "https://tiles.arcgis.com/tiles/KGdHCCUjGBpOPPac/arcgis/rest/services/Bolte_WGS84/SceneServer",
+     "box": [
+      144.90329,
+      -37.83247,
+      144.94584,
+      -37.80242
+     ]
+    },
+    {
+     "url": "https://tiles.arcgis.com/tiles/KGdHCCUjGBpOPPac/arcgis/rest/services/Flemington_WGS84/SceneServer",
+     "box": [
+      144.90076,
+      -37.8039,
+      144.94495,
+      -37.77778
+     ]
+    },
+    {
+     "url": "https://tiles.arcgis.com/tiles/KGdHCCUjGBpOPPac/arcgis/rest/services/Hoddle_WGS84/SceneServer",
+     "box": [
+      144.96979,
+      -37.85255,
+      144.9931,
+      -37.80735
+     ]
+    },
+    {
+     "url": "https://tiles.arcgis.com/tiles/KGdHCCUjGBpOPPac/arcgis/rest/services/Melb_Uni_WGS84/SceneServer",
+     "box": [
+      144.94374,
+      -37.81153,
+      144.97758,
+      -37.7911
+     ]
+    },
+    {
+     "url": "https://tiles.arcgis.com/tiles/KGdHCCUjGBpOPPac/arcgis/rest/services/Royal_Park_WGS84/SceneServer",
+     "box": [
+      144.93502,
+      -37.79397,
+      144.9713,
+      -37.77416
+     ]
+    },
+    {
+     "url": "https://tiles.arcgis.com/tiles/KGdHCCUjGBpOPPac/arcgis/rest/services/Southbank_WGS84/SceneServer",
+     "box": [
+      144.94352,
+      -37.83416,
+      144.98207,
+      -37.81542
+     ]
+    },
+    {
+     "url": "https://tiles.arcgis.com/tiles/KGdHCCUjGBpOPPac/arcgis/rest/services/Westgate_WGS84/SceneServer",
+     "box": [
+      144.89293,
+      -37.85291,
+      144.9233,
+      -37.82028
+     ]
+    }
+   ]
   },
   "epsg": 4326,
   "vertical_datum": "EGM96 (EPSG:5773)",
@@ -596,7 +871,8 @@
    "half_m_60": 58
   },
   "block_access": true,
-  "notes": "i3s 1.8. The 58 MB test stopped at 250 nodes, so a full-detail block is larger. The item names CC BY without a version; the open data record of the City links version 4.0. 2018 edition of the whole city: city_of_melbourne_may_2018_mga2020-55_4326. One place tested."
+  "notes": "i3s 1.8. The 58 MB test stopped at 250 nodes, so a full-detail block is larger. The item names CC BY without a version; the open data record of the City links version 4.0. 2018 edition of the whole city: city_of_melbourne_may_2018_mga2020-55_4326. One place tested.",
+  "heights": "sea"
  },
  {
   "id": "au-sunshine-coast-mesh-2019",
@@ -650,7 +926,117 @@
   "format": "i3s",
   "access": {
    "url": "https://tiles-ap1.arcgis.com/YQyt7djuXN7rQyg4/arcgis/rest/services/3D_Regional_Model_{part}/SceneServer",
-   "how": "Parts Maroochydore, Bokarina, Caloundra, Coolum_Beach (2 cm) and Block_A to Block_H (7 cm); pick by layer extent, the 2 cm parts first. layers/0?f=json, then nodepages/<n> when present, else nodes/<id>; geometry nodes/<id>/geometries/0, picture nodes/<id>/textures/0 (jpg). "
+   "how": "Parts Maroochydore, Bokarina, Caloundra, Coolum_Beach (2 cm) and Block_A to Block_H (7 cm); pick by layer extent, the 2 cm parts first. layers/0?f=json, then nodepages/<n> when present, else nodes/<id>; geometry nodes/<id>/geometries/0, picture nodes/<id>/textures/0 (jpg). ",
+   "parts": [
+    {
+     "url": "https://tiles-ap1.arcgis.com/YQyt7djuXN7rQyg4/arcgis/rest/services/3D_Regional_Model_Maroochydore/SceneServer",
+     "box": [
+      153.06029,
+      -26.70215,
+      153.13728,
+      -26.63514
+     ]
+    },
+    {
+     "url": "https://tiles-ap1.arcgis.com/YQyt7djuXN7rQyg4/arcgis/rest/services/3D_Regional_Model_Bokarina/SceneServer",
+     "box": [
+      153.10496,
+      -26.76316,
+      153.14152,
+      -26.68539
+     ]
+    },
+    {
+     "url": "https://tiles-ap1.arcgis.com/YQyt7djuXN7rQyg4/arcgis/rest/services/3D_Regional_Model_Caloundra/SceneServer",
+     "box": [
+      153.11436,
+      -26.81058,
+      153.15273,
+      -26.76565
+     ]
+    },
+    {
+     "url": "https://tiles-ap1.arcgis.com/YQyt7djuXN7rQyg4/arcgis/rest/services/3D_Regional_Model_Coolum_Beach/SceneServer",
+     "box": [
+      153.08278,
+      -26.541,
+      153.0978,
+      -26.51795
+     ]
+    },
+    {
+     "url": "https://tiles-ap1.arcgis.com/YQyt7djuXN7rQyg4/arcgis/rest/services/3D_Regional_Model_Block_A/SceneServer",
+     "box": [
+      152.99904,
+      -26.57217,
+      153.10234,
+      -26.4684
+     ]
+    },
+    {
+     "url": "https://tiles-ap1.arcgis.com/YQyt7djuXN7rQyg4/arcgis/rest/services/3D_Regional_Model_Block_B/SceneServer",
+     "box": [
+      152.91715,
+      -26.67103,
+      153.01509,
+      -26.57216
+     ]
+    },
+    {
+     "url": "https://tiles-ap1.arcgis.com/YQyt7djuXN7rQyg4/arcgis/rest/services/3D_Regional_Model_Block_C/SceneServer",
+     "box": [
+      153.01507,
+      -26.67103,
+      153.10582,
+      -26.5717
+     ]
+    },
+    {
+     "url": "https://tiles-ap1.arcgis.com/YQyt7djuXN7rQyg4/arcgis/rest/services/3D_Regional_Model_Block_D/SceneServer",
+     "box": [
+      152.91731,
+      -26.75679,
+      153.03015,
+      -26.67131
+     ]
+    },
+    {
+     "url": "https://tiles-ap1.arcgis.com/YQyt7djuXN7rQyg4/arcgis/rest/services/3D_Regional_Model_Block_E/SceneServer",
+     "box": [
+      153.03017,
+      -26.75681,
+      153.1398,
+      -26.67096
+     ]
+    },
+    {
+     "url": "https://tiles-ap1.arcgis.com/YQyt7djuXN7rQyg4/arcgis/rest/services/3D_Regional_Model_Block_F/SceneServer",
+     "box": [
+      152.91678,
+      -26.84306,
+      153.03066,
+      -26.75687
+     ]
+    },
+    {
+     "url": "https://tiles-ap1.arcgis.com/YQyt7djuXN7rQyg4/arcgis/rest/services/3D_Regional_Model_Block_G/SceneServer",
+     "box": [
+      153.02931,
+      -26.84355,
+      153.14821,
+      -26.75646
+     ]
+    },
+    {
+     "url": "https://tiles-ap1.arcgis.com/YQyt7djuXN7rQyg4/arcgis/rest/services/3D_Regional_Model_Block_H/SceneServer",
+     "box": [
+      152.91214,
+      -26.8894,
+      153.11174,
+      -26.84269
+     ]
+    }
+   ]
   },
   "epsg": 7856,
   "vertical_datum": "AHD (EPSG:5711)",
@@ -664,7 +1050,8 @@
    "half_m_60": 41
   },
   "block_access": true,
-  "notes": "Slow host. Only Maroochydore was tested. Area is the bounding box of all parts."
+  "notes": "Slow host. Only Maroochydore was tested. Area is the bounding box of all parts.",
+  "heights": "sea"
  },
  {
   "id": "nl-3dbag-lod22",
@@ -713,7 +1100,8 @@
    "half_m_100": 18
   },
   "block_access": true,
-  "notes": "Whole country, walls and roofs, no ground. Redirects to a versioned address."
+  "notes": "Whole country, walls and roofs, no ground. Redirects to a versioned address.",
+  "heights": "ellipsoid"
  },
  {
   "id": "nl-pdok-3d-gebouwen",
@@ -757,7 +1145,8 @@
    "half_m_150": 3.6
   },
   "block_access": true,
-  "notes": "Lighter than 3DBAG and comes with flat ground; my cut showed long ground slivers at the block edge, so clip triangles or cut by feature. One place tested."
+  "notes": "Lighter than 3DBAG and comes with flat ground; my cut showed long ground slivers at the block edge, so clip triangles or cut by feature. One place tested.",
+  "heights": "ellipsoid"
  },
  {
   "id": "ch-swissbuildings3d-3",
@@ -807,7 +1196,8 @@
    "half_m_100": 22
   },
   "block_access": true,
-  "notes": "Red roofs and beige walls as plain colours, no ground. Datum inferred: walls near the first test start at 525-545 m where the federal height service gives 540.3 m (LN02)."
+  "notes": "Red roofs and beige walls as plain colours, no ground. Datum inferred: walls near the first test start at 525-545 m where the federal height service gives 540.3 m (LN02).",
+  "heights": "sea"
  },
  {
   "id": "hk-lands-buildings-3dsd",
@@ -856,7 +1246,8 @@
    "half_m_75": 1.2
   },
   "block_access": true,
-  "notes": "Detailed shapes, no picture. /infrastructure/ beside it holds bridges and roads. The Lands Department photo mesh (/3dtiles/f2/) needs a key and is left out."
+  "notes": "Detailed shapes, no picture. /infrastructure/ beside it holds bridges and roads. The Lands Department photo mesh (/3dtiles/f2/) needs a key and is left out.",
+  "heights": "ellipsoid"
  },
  {
   "id": "ca-montreal-lod2-textured-2020",
@@ -919,7 +1310,8 @@
   "download_mb_per_block": {},
   "block_access": false,
   "notes": "NOT DECODED: only the zip directory was read (VM01-VM06). Ville-Marie, Outremont and Côte-des-Neiges-Notre-Dame-de-Grâce only; the area box is rough.",
-  "partial": true
+  "partial": true,
+  "heights": "ellipsoid"
  },
  {
   "id": "us-usgs-3dep-ept-nyc",
@@ -988,6 +1380,7 @@
    "half_m_150": 14.5
   },
   "block_access": true,
-  "notes": "Same recipe for the other US projects in the bucket. Has red/green/blue fields here; whether they are filled was not checked. Area is a rough box of the city."
+  "notes": "Same recipe for the other US projects in the bucket. Has red/green/blue fields here; whether they are filled was not checked. Area is a rough box of the city.",
+  "heights": "ellipsoid"
  }
 ]
