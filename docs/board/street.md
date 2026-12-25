@@ -10,7 +10,7 @@ our own in `MAPILLARY_TOKEN`. Without one the answers say it was not asked. Samp
 - `look(place, heading, pitch, hfov, toward, move_m, since, until)`: one picture, where it was taken, `ways` on,
   `other_dates` from the same spot, `gaps` where imagery ends. The picture faces the `heading` asked for, also after
   a move; `moved_heading` says where the street led. `target_visible` tells whether a building hides `toward`. The returned `id` is the whole position.
-- `collect(place, what="sides"|"all"|"facade"|"nearby", to, street, length_m, every_m, heading, reach_m, limit, since, until)`:
+- `collect(place, what="sides"|"all"|"facade"|"building"|"nearby", to, street, length_m, every_m, heading, reach_m, limit, since, until)`:
   hundreds of views as files with contact sheets.
 - `street_coverage(place, radius_m, since, until)`: what exists, before promising anything.
 
@@ -22,6 +22,7 @@ street.look("48.860,2.341", heading=90, hfov=60)          # Look
 street.walk(p, street="Rue de l'Arbre Sec", length_m=250, every_m=5, look=("left", "right"))   # Walk
 street.walk(p, to=LatLon(...))                            # shortest way over places where pictures exist
 street.angles(p, toward=None, reach_m=60, limit=40, rectified=3)     # Angles: one facade from everywhere
+street.around(p, reach_m=60, limit=80)                   # Views: every side of one building, gaps for the others
 street.coverage(p, radius_m=250)                          # Coverage
 street.index(p, radius_m)                                 # list[Found]: every listed picture, nothing downloaded
 street.fetch(views, width=None)                           # untouched source pictures (whole panoramas), for recon
@@ -42,8 +43,11 @@ street.fetch(views, width=None)                           # untouched source pic
   drive only, where 6 pairs agree on 9 degrees right of travel. They need opencv (`street` extra).
 - Position error is what the source says (2 to 4 m typical), so the scale of rectified views carries that error.
 - Facade views that disagree with the others are marked `clear: false` and come last (a tree or a bus, usually). It is
-  a comparison, not recognition: a view can be mostly vehicle and still pass.
-- Names and addresses as `place` wait for `agentmap.finds.places.resolve`.
+  a comparison, not recognition.
+- With the `finds` extra a small image model says how much of a facade view is wall, vehicle or tree
+  (`extra["shows"]`, in eighths of the picture) and the order follows it. Checked by eye on two sides of one church.
+- `building` takes the longest wall per direction from the mapped outline; recesses and annexes are left out.
+- Metres per pixel of a rectified view hold on the wall plane only: a gable set back behind it is larger than it reads.
 
 ## Sources
 | source | licence | state |
