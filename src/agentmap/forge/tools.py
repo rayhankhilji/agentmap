@@ -15,6 +15,7 @@ class PartShift(BaseModel):
     up_cm: float | None = None
     miss_cm: float
     matched: float = Field(description="share of its outline, where not hidden, with a photo edge nearby")
+    contradicted: float = Field(default=0, description="share that should show clearly and does not")
 
 
 class ViewComparison(BaseModel):
@@ -23,8 +24,9 @@ class ViewComparison(BaseModel):
     miss_cm: float | None = Field(default=None, description="median, over the matched outline only")
     matched: float | None = Field(default=None, description="share of the outline found in the photo")
     contradicted: float | None = Field(
-        default=None, description="share not found on a visible surface, or too faint"
+        default=None, description="share that should show clearly and does not"
     )
+    faint: float | None = Field(default=None, description="share too weak to tell, or beside glass")
     hidden: float | None = Field(default=None, description="share behind other things, judged by colour")
     photo_license: str | None = Field(default=None, description="of the photo, which the sheet contains")
     photo_attribution: str | None = None
@@ -45,7 +47,7 @@ class ModelComparison(BaseModel):
     gaps: list[Gap] = []
 
 
-@tool("compare_model", read_only=True)
+@tool("compare_model", read_only=True, within_s=300)
 def compare_model(
     model: Annotated[str, Field(description=".glb file, in metres")],
     views: Annotated[list[str], Field(min_length=1, max_length=24, description="ids from look or collect")],

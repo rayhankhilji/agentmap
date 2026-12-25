@@ -16,7 +16,7 @@ from agentmap.forge.load import load_glb  # noqa: E402
 from agentmap.forge.render import Light, Scene  # noqa: E402
 
 ORIGIN = LatLon(lat=48.86, lon=2.341)
-TRUE = Pose((4.5, -9, 1.9), 8, 9, 0.5, 1000, 750, hfov=85)
+TRUE = Pose((4.5, -9, 1.9), 8, 9, 0.5, 720, 540, hfov=85)
 
 
 @pytest.fixture(scope="module")
@@ -39,7 +39,7 @@ def place(tmp_path_factory):
         camera=Camera(position=LatLon(lat=where.lat, lon=where.lon), heading=9.3, pitch=7.6, roll=0, hfov=85,
                       position_error_m=2.0),
         provenance=Provenance(source="test", license=License(id="CC0-1.0")),
-        width=1000, height=750, path=ws.write("street", "1.png", buf.getvalue()),
+        width=720, height=540, path=ws.write("street", "1.png", buf.getvalue()),
     ))  # fmt: skip
     return ws, model, pixels
 
@@ -69,7 +69,7 @@ def test_a_model_is_compared_from_the_recorded_view(place):
 
 def test_a_photo_of_something_else_does_not_give_numbers(place):
     _, model, _ = place
-    noise = np.random.default_rng(3).integers(0, 255, (75, 100, 3), np.uint8).repeat(10, 0).repeat(10, 1)
+    noise = np.random.default_rng(3).integers(0, 255, (54, 72, 3), np.uint8).repeat(10, 0).repeat(10, 1)
     _, info = fit_camera(model, Shot(TRUE, _pixels=noise), search=True)
     assert not info["certain"]
 

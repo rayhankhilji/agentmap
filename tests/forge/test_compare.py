@@ -30,21 +30,21 @@ def house(up: float = 0.0, right: float = 0.0) -> Model:
 
 @pytest.fixture(scope="module")
 def photo() -> Shot:
-    pose = Pose((4.5, -9, 1.8), 8, 9, 0.5, 1200, 900, hfov=85)
+    pose = Pose((4.5, -9, 1.8), 8, 9, 0.5, 900, 675, hfov=85)
     return Shot(pose, _pixels=Scene(house()).render(pose, Light(150, 40), sky_rays=4).color)
 
 
 def test_a_correct_model_has_nothing_to_correct(photo):
-    c = compare(house(), photo, width=800)
+    c = compare(house(), photo, width=600)
     assert c.miss_px < 0.6 and c.matched > 0.8
     assert c.sheet().ndim == 3
     assert c.report()["median_miss_cm"] < 1.5
 
 
 def test_a_shifted_part_is_named_with_its_shift(photo):
-    c = compare(house(up=0.08, right=-0.05), photo, width=1000, wall=(PLANE, (0, 12), (0, 8)))
+    c = compare(house(up=0.08, right=-0.05), photo, width=720, wall=(PLANE, (0, 12), (0, 8)))
     window_ = next(g for g in c.groups if g.name == "window" and g.right_cm is not None)
-    assert c.camera.ppm == pytest.approx(1000 / 12)
+    assert c.camera.ppm == pytest.approx(720 / 12)
     # Half of the windows are where they belong, so ask only the lower row.
     low = c.lines.pixel[:, 1] > (8 - 3.9) * c.camera.ppm
     on = (
@@ -84,27 +84,97 @@ def test_a_camera_that_misses_the_model_says_so(photo):
 
 
 def test_what_stands_in_front_counts_as_hidden_and_what_is_missing_as_contradicted(photo):
-    clear = compare(house(), photo, width=800)
+    clear = compare(house(), photo, width=600)
     assert clear.hidden < 0.03
     pixels = photo.pixels.copy()
-    pixels[380:760, 420:760] = (25, 60, 20)  # a tree
-    behind = compare(house(), Shot(photo.pose, _pixels=pixels), width=800)
+    pixels[285:570, 315:570] = (25, 60, 20)  # a tree
+    behind = compare(house(), Shot(photo.pose, _pixels=pixels), width=600)
     assert behind.hidden > clear.hidden + 0.08
     assert behind.contradicted < clear.contradicted + 0.05
     bare = Model("bare", Facade.box(12, 8, "stone", "front").node(PLANE)).paint(house().materials["stone"])
     wall = Shot(photo.pose, _pixels=Scene(bare).render(photo.pose, Light(150, 40), sky_rays=4).color)
-    missing = compare(house(), wall, width=800)
-    assert missing.contradicted > 0.5 > missing.hidden
+    missing = compare(house(), wall, width=600)
+    assert missing.contradicted > 0.25 > missing.hidden and missing.contradicted > 5 * clear.contradicted
     for c in (clear, behind, missing):
-        assert c.matched + c.contradicted + c.hidden == pytest.approx(1)
+        assert c.matched + c.contradicted + c.faint + c.hidden == pytest.approx(1)
 
 
 def test_thin_bars_fade_with_distance_as_in_a_photo():
-    pose = Pose((6, -40, 2), 0, 3, 0, 400, 300, hfov=30)
+    pose = Pose((6, -40, 2), 0, 3, 0, 240, 180, hfov=18)
     scene = Scene(house())
     plain, smooth = scene.render(pose, sky_rays=4), scene.render(pose, sky_rays=4, smooth=8)
-    many = scene.render(pose, sky_rays=4, samples=32).color.astype(float)
+    many = scene.render(pose, sky_rays=4, samples=16).color.astype(float)
     assert np.array_equal(plain.part, smooth.part)
     edge = np.abs(many - plain.color).max(-1) > 12
     error = [np.abs(x.color - many)[edge].mean() for x in (plain, smooth)]
     assert error[1] < 0.5 * error[0]
+
+
+def test_lines_the_model_barely_shows_are_faint_and_not_contradicted(photo):
+    from agentmap.forge.ops import face
+
+    def patched(color):
+        f = Facade.box(12, 8, "stone", "front")
+        f.add(face([(2, 2), (8, 2), (8, 6), (2, 6)], "patch", z=0.001), "patch")
+        return Model("m", f.node(PLANE)).paint(house().materials["stone"], Material("patch", color, 0.9))
+
+    bare = Model("bare", Facade.box(12, 8, "stone", "front").node(PLANE)).paint(house().materials["stone"])
+    wall = Shot(photo.pose, _pixels=Scene(bare).render(photo.pose, Light(150, 40), sky_rays=4).color)
+    clear, pale = (
+        compare(patched((0.3, 0.2, 0.15)), wall, width=600),
+        compare(patched((0.77, 0.69, 0.59)), wall, width=600),
+    )
+    assert clear.contradicted > 0.2
+    assert pale.contradicted < 0.02
+
+
+def test_far_textures_are_read_from_smaller_copies():
+    from agentmap.forge.ops import face
+
+    rng = np.random.default_rng(0)
+    noise = rng.integers(0, 2, (256, 256, 1), np.uint8).repeat(3, 2) * 255
+    f = Facade.box(12, 8, "stone", "front")
+    f.add(face([(0, 0), (12, 0), (12, 8), (0, 8)], "noise", z=0.01), "noise")
+    m = Model("m", f.node(PLANE)).paint(
+        house().materials["stone"], Material("noise", texture=noise, size=(1, 1))
+    )
+    far = Scene(m).render(Pose((6, -60, 4), 0, 0, 0, 200, 150, hfov=10), sky_rays=2)
+    near = Scene(m).render(Pose((6, -1, 4), 0, 0, 0, 200, 150, hfov=20), sky_rays=2)
+    assert far.color[60:90, 80:120].std() < 12 < 60 < near.color.std()
+
+
+def test_the_underside_of_a_balcony_is_lit_from_all_around():
+    from agentmap.forge.ops import box
+    from agentmap.forge.render import OVERCAST
+    from agentmap.forge.scene import Node
+
+    floor = Node("rug", box((1, 1, 0.1), "red", (0, 0, 0)))
+    model = Model("m", Node("all", children=[floor])).paint(Material("red", (0.9, 0.05, 0.05)))
+    scene = Scene(model)
+    p, n = np.array([[0.0, 0, 2.0]]), np.array([[0.0, 0, -1.0]])
+    light = scene._gather(p, n, OVERCAST, 200, np.random.default_rng(0))[0]
+    assert light[1] == pytest.approx(
+        OVERCAST.ground[1], rel=0.15
+    )  # the rug below is a small part of the view
+
+
+def test_double_glazing_mirrors_more_and_keeps_that_in_the_file(tmp_path):
+    from agentmap.forge.glb import save_glb
+    from agentmap.forge.load import load_glb
+
+    model = house().paint(Material("glass", (0.1, 0.12, 0.15), 0.05, reflect=0.15))
+    back = load_glb(save_glb(model, tmp_path / "a.glb"))
+    assert back.materials["glass"].reflect == pytest.approx(0.15, abs=1e-3)
+    assert back.materials["stone"].reflect == pytest.approx(0.04, abs=1e-3)
+
+
+def test_curtains_cover_the_sides_and_keep_the_glass_area():
+    def area(geo, name):
+        p = geo.parts[name]
+        t = p.v[p.f]
+        return np.linalg.norm(np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]), axis=1).sum() / 2
+
+    plain, dressed = window(1.4, 2.4), window(1.4, 2.4, curtains=0.2, net=0.3)
+    both = area(dressed.geo, "glass") + area(dressed.geo, "curtain")
+    assert both == pytest.approx(area(plain.geo, "glass"), rel=1e-6)
+    assert 0.3 < area(dressed.geo, "curtain") / both < 0.7

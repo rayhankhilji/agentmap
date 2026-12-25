@@ -480,8 +480,19 @@ function draw(ms) {
   renderer.render(world, camera)
 }
 
+/** Without a survey there is nothing to look at from above: start in the newest photograph, and follow the agent. */
+const newest = () => [...data.views.values()].findLast((v) => v.path && v.camera?.position)
+function follow() {
+  const v = newest()
+  if (!spots.some((s) => s.views.includes(v))) { // it is in another town: the ground moves there
+    frame = makeFrame({ ...v.camera.position, alt: v.camera.position.alt ?? 0 })
+    placeViews()
+  }
+  stand(v)
+}
+
 async function watch() {
-  const before = data.index.records
+  const before = data.index.records, following = !survey && !place && (!eye || eye.view === newest())
   try { data.index = await json('index.json') } catch { return }
   const kinds = Object.keys(data.index.records).filter((k) => data.index.records[k] !== before[k])
   const old = new Set(data.views.keys()), fresh = kinds.length ? await take(kinds) : 0, built = await takeSurvey()
@@ -489,6 +500,7 @@ async function watch() {
   if (!frame && data.views.size) frameFromViews()
   if (frame) placeViews()
   if (built) { shine(); show(mode); home() }
+  else if (following && fresh && newest()) follow()
   if (fresh) {
     spots.forEach((s) => (s.fresh = s.views.some((v) => !old.has(v.id))))
     paintPins()
@@ -503,7 +515,8 @@ async function watch() {
 const frameFromViews = () => { const p = [...data.views.values()].find((v) => v.camera.position)?.camera.position; if (p) frame = makeFrame({ ...p, alt: p.alt ?? 0 }) }
 
 async function start() {
-  const pick = $('#place'), options = { ...DEMOS }
+  const pick = $('#place'), options = {}
+  for (const k in DEMOS) try { if ((await fetch(`${k}index.json`, { method: 'HEAD' })).ok) options[k] = DEMOS[k] } catch { /* the installed program comes without them */ }
   if (['localhost', '127.0.0.1'].includes(location.hostname)) try { const r = await fetch(`${LOCAL}index.json`); if (r.ok) options[LOCAL] = `This computer: ${(await r.json()).name}` } catch { /* the site is served without a workspace */ }
   if (!(at in options)) options[at] = at
   for (const [k, v] of Object.entries(options)) pick.append(el('option', { value: k, textContent: v, selected: k === at }))
@@ -524,6 +537,7 @@ async function start() {
   if (place) { home(); show('photo') } else show('survey')
   const empty = !data.views.size && !survey && !place
   $('#wait').textContent = empty ? 'This workspace is empty. It fills as your agent works, and this page follows.' : ''
+  if (!survey && !place && newest()) follow()
   if (at.startsWith(LOCAL)) setInterval(() => { if (!document.hidden && !watch.busy) { watch.busy = true; watch().finally(() => (watch.busy = false)) } }, 2000)
   if (place) await place.points
   dirty = true

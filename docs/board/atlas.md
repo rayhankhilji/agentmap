@@ -11,7 +11,7 @@ Measured on 200 places drawn by number of pictures (so mostly crowded ones), 4 c
 | near, 2 km | 10,901 / 552,172 | 8 ms, 399 ms (95th: 151 ms) | 3 ms |
 | seeing, 80 m | 62 / 2,299 | 1.4 ms, 3.3 ms | 0.3 ms |
 
-## Python (extra `atlas`: pyarrow)
+## Python (extra `atlas`: pyarrow; making the coverage number also needs `ground`)
 ```python
 from agentmap import atlas
 a = atlas.open()                       # AGENTMAP_ATLAS (folder or web address) if set, else on demand
@@ -36,17 +36,85 @@ One layer per source; plain Parquet, one row a picture, quadtree leaves of at mo
 Details in `src/agentmap/atlas/layout.py`. Build: `python -m agentmap.atlas.build panoramax <folder>`.
 Files are named after their content, so a weekly update changes only cells where something happened.
 
-## The coverage number
-Method, written before any result: `atlas/method.md`. The census of all mapped streets is being read; no number yet.
-Known so far: 67 % of Panoramax is in France (85.0 M pictures). 1.23 % of the world's people live in a 1 km square with at
-least one Panoramax panorama. That is an upper limit, not coverage: with one panorama nobody can walk a street.
+### At 5 billion pictures (projection from the measured columns, not a test)
+| | measured, 126.7 M | 5 billion, 16-byte ids | 5 billion, 8-byte ids |
+|---|---|---|---|
+| bytes a picture | 22.2 (the id is 16.0 of them) | 22.2 | 14.2 |
+| all files | 2.81 GB | 111 GB | 71 GB |
+| index of leaves, read on opening | 0.39 MB, 12,960 leaves | 15 MB, about 511,000 leaves | the same |
+| build on 4 cores | about 20 minutes | about 13 hours if it grows in step | |
+| storage a month (Cloudflare R2, $0.0185 a GB) | $0.05, inside its free 10 GB | **$2.05** | **$1.31** |
+
+- Without a server: opening takes 3 requests and 0.7 MB. A first question about a place took 1 to 4 requests and about
+  0.6 MB at 100 m, up to 12 requests and 18 MB at 2 km in a city centre (10 cities, Panoramax files behind a plain web server).
+- Traffic from R2 is free and requests cost $0.36 a million after the first 10 million a month: 100 million questions a
+  month at 4 requests would be about $140. Nothing has been booked; the founder decides.
+- Weak point: 15 MB on opening is too much for a single question. Beyond about a billion rows the index of leaves has to
+  be cut per file, so that one opens only the part needed. Crowding also grows: 40 times the pictures are not 40 times
+  the area, so questions in city centres get slower. That is not measured.
+- A real weekly update has not run yet: the next export has to appear first.
+
+## The coverage number (first version: Panoramax and OpenStreetView-5M; Norway and Chania follow)
+**An agent can walk 0.31 % of the streets around the average person's home.** In a further 0.48 % there are only ordinary
+photos. Method, written before the result: `atlas/method.md`. Maps: `atlas/coverage.png`, `atlas/missing.png`.
+
+| | whole world | without the nine countries left out |
+|---|---|---|
+| people | 8.19 billion | 4.66 billion |
+| streets on the map | 52.6 M km | 40.4 M km |
+| around the average home: walkable / walkable and sharp | **0.31 %** / 0.04 % | **0.55 %** / 0.06 % |
+| around the average home: ordinary photos only | 0.48 % | 0.76 % |
+| walkable, taken in the last five years | 0.30 % | 0.52 % |
+| street with any picture | 522,000 km, 0.99 % of all | 509,000 km, 1.26 % |
+| of it walkable (360) | 225,000 km, 0.43 % | 225,000 km, 0.56 % |
+| people without a single picture in their square kilometre | 6.9 billion, 84 % | 3.5 billion, 76 % |
+
+What each number does not mean:
+- *Walkable* does not mean the agent sees the whole street: panoramas stand on the roadway, some are old, some blurred.
+- *0.31 %* is an average over people, most of whom have nothing. In Lyon it is 81 %, in Lagos and Mexico City 0.00 %.
+- *Any picture* does not mean one can see the street: often it is one photo in one direction every few hundred metres.
+- *A person with a picture in their square* cannot yet walk their street. One picture there is enough to be counted.
+- *0.55 %* is not better coverage than 0.31 %. The same streets are divided by fewer people.
+- *What leaving nine countries out costs us today* is small: 18 km of walkable street, 13,000 km with any picture. What it
+  costs us later is large: 43 % of all people live there.
+
+Countries over 1 M people, walkable: France 21.8 %, Belgium 13.6 %, Cyprus 9.6 %, Taiwan 9.5 %, Serbia 6.9 %, Czechia 3.3 %,
+Netherlands 3.1 %, Ireland 2.4 %, Croatia 1.9 %, Germany 1.5 %, United States 0.22 %. Cities over 0.5 M: Lyon 81 %, Bordeaux 74 %,
+Toulouse 66 %, Lille 60 %, Amsterdam 35 %, Brussels 30 %, Paris 28 %, Marseille 21 %, Taipei 19 %.
+
+The twenty largest cities with less than 1 % walkable, among countries shown: Jakarta, Dhaka, Tokyo, Manila, São Paulo, Bangkok,
+Mexico City, Ho Chi Minh City, New York, Buenos Aires, Los Angeles, Kinshasa, Lagos, Osaka, Luanda, Lima, Bogota, Rio de
+Janeiro, Tehran, Dar es Salaam.
+
+**Where the next kilometre helps most** (people gained per kilometre filmed, cities over 5 M): Kinshasa 1,730, Chattogram 1,600,
+Singapore 1,600, Dhaka 1,490, Yaoundé 1,400, Kabul 1,360, Bogota 1,330, Taipei 1,250, Nairobi 1,100. For comparison: Paris 540,
+Los Angeles 300. For small towns the ranking cannot be trusted: at its top stand three towns near Shiraz where the
+population model puts about a million people each on some 120 km of street, which looks like an error of the model.
+Most people without any picture: Jakarta 25.0 M, Dhaka 21.3 M, Manila 12.6 M, Mexico City 12.0 M, Ho Chi Minh City 11.0 M.
+
+How it is counted: repeat drives count once (each 10 m of street is covered or not). A picture without a known field of view
+counts as an ordinary photo, never as a panorama; that concerns 46.9 M Panoramax pictures.
+Checks: 20 random squares computed a second time by separate code with other libraries: sums agree within 0.13 %. The
+looser rule "any picture within 15 m, whichever street" would say 0.35 % instead of 0.31 %.
+With 10, 20 or 25 m instead of 15 the walkable share changes by -0.9 %, +0.4 % and +0.8 % of itself (measured on 6 % of the
+blocks), so 0.31 % stays 0.31 %. OpenStreetView-5M has no panoramas and adds nothing to the walkable share.
+A city's share says nothing about one street: Bordeaux has 74 %, but Rue Sainte-Catherine is walkable only in its southern
+450 m; the northern 700 m have ordinary photos.
+
+## Countries left out
+United Arab Emirates, mainland China, Russia, India, Saudi Arabia, Pakistan, Egypt, South Korea until a legal question is answered;
+Ukraine out of care for the people there; North Korea and Iran because nobody has read their rules. One list, with sources: `src/agentmap/atlas/left_out.py`. The harvester keeps nothing from there and takes a newly
+listed country out of every layer; maps show it hatched, not empty. Hong Kong stays in. **A country not listed has not been
+read about; it is not cleared.** Along the borders up to about 1 km of the neighbour is lost too.
+Not covered by the list, the founder decides: `atlas.open()` on demand reads Panoramax's own export for the place a user asks about, on their machine.
 
 ## Sources
 | source | pictures | licence | state |
 |---|---|---|---|
 | Panoramax | 126,727,789, of them 56,784,754 in 360 | per picture: Licence Ouverte 2.0 or CC BY-SA 4.0 | complete |
 | OpenStreetView-5M | 5,104,806, ordinary, no heading | CC BY-SA 4.0 | complete |
-| Norway Vegbilder, Chania | about 21.8 M in 360 | NLOD, CC BY 4.0 | being built |
+| Norway, Vegbilder | 28,398,550 in 360, 2021 to 2026 | NLOD 2.0 | complete. No sizes stated; an address is one call (`extra["look_up"]`), valid ten hours |
+| Chania, Crete | 205,562 in 360 | CC BY 4.0 | complete; no sizes stated |
 | Mapillary | about 3 billion by its own account | CC BY-SA | reader of single tiles ready; no token, no planet run without a written yes |
 | KartaView | being established | CC BY-SA 4.0 | |
 
@@ -54,6 +122,20 @@ least one Panoramax panorama. That is an upper limit, not coverage: with one pan
   it is ever published (https://api.panoramax.xyz/llms.txt). Every row keeps its licence. Nothing is published now.
 - 2,963,171 Panoramax rows are marked as a second upload of the same exposure (`copies=True` shows them).
 - Some pictures of one small instance (hillview) have addresses that no pattern gives; for them `extra["look_up"]` names the call.
+
+## The harvester
+`python -m agentmap.atlas.harvest <atlas folder>`: one round over every source that permits it, one line as result, such as
+"Since yesterday: +1,200 pictures, +120 km of street. In all: ...". `--forever` does a round a day, `--status` shows licence,
+last question and state of each source. It stores positions and links, never a picture; obeys robots.txt; a refusal stops a
+source until a person lifts it with `--allow`; what a source deletes disappears here; an interrupted reading goes on.
+Panoramax is asked daily, Norway weekly, Chania and OpenStreetView-5M monthly. Mapillary, KartaView and Kentucky wait.
+Runs on our own machine only.
+
+**Norway's "Request Rejected".** Asked: one lookup naming 60 picture ids in a single address. Refused by a firewall with status 400;
+not repeated. Worked: about 750 questions a full reading, "how many, and which, between these two times", each for at most 100,000 pictures.
+Published terms: the service states "Fees: NONE, AccessConstraints: NONE" and answers up to 1,000,000 rows by default
+(its GetCapabilities); the catalogue says access "public", licence NLOD. No rate limit is published. We read it as normal use: one
+request at a time, once a week a count, a full reading only when the counts changed. That answer now stops the source.
 
 Data used for the number: GHS-POP and GHS-UCDB (European Commission, CC BY 4.0 / reuse with credit), geoBoundaries (CC BY
 4.0), Natural Earth (public domain), Overture Maps (ODbL). Library: pyarrow (Apache 2.0).

@@ -10,7 +10,7 @@ import pytest
 from PIL import Image
 
 from agentmap import street
-from agentmap.core import AgentMapError, LatLon, Workspace, discover
+from agentmap.core import AgentMapError, LatLon, View, Workspace, discover
 from agentmap.street import api, mvt
 from agentmap.street.car import Outline
 from agentmap.street.net import Net
@@ -228,7 +228,9 @@ def test_look_goes_on_from_a_view_until_pictures_end(ws):
 
 def test_look_faces_a_place(ws):
     house = LatLon(lat=HERE.lat, lon=HERE.lon + 14 / 73_250)
-    assert street.look(house, ws=ws).heading == pytest.approx(90, abs=15)
+    r = street.look(house, ws=ws)  # from where all of it fits, so not from the nearest spot
+    toward = np.degrees(np.arctan2((house.lon - r.lon) * 73_250, (house.lat - r.lat) * 111_320))
+    assert r.target_visible and r.heading == pytest.approx(toward, abs=r.hfov / 2)
     assert street.look("48.86,2.341", toward=house, ws=ws).heading == pytest.approx(90, abs=15)
 
 
@@ -307,6 +309,40 @@ def test_which_sources_are_share_alike():
 def test_a_street_by_name_says_which_one_was_meant(ws):
     r = street.walk(HERE, street="test-st.", length_m=30, every_m=10, ws=ws)
     assert r.street == "Test Street" and r.count and len(r.route) > 1
+
+
+def test_every_front_of_a_street_in_one_call(ws):
+    r = street.fronts(HERE, street="Test Street", length_m=40, ws=ws)
+    assert r.fronts and r.count == sum(f.preview is not None for f in r.fronts) > 0
+    f = next(f for f in r.fronts if f.preview)
+    with Image.open(ws.path(f.preview)) as im:  # every metre has the same size
+        assert im.width * f.metres_per_pixel == pytest.approx(f.width_m * (1 + 0.08 / f.pieces), rel=0.03)
+    assert f.license and f.captured and ws.path(r.preview[0]).exists()
+    assert len(r.fronts) - r.count <= len(r.gaps)  # nothing is missing without a word
+
+
+def test_a_coach_in_front_makes_it_stand_elsewhere_or_say_so(ws, monkeypatch):
+    place = "48.86,2.3412"
+    assert api._around(Net(), HERE, 340, None, None)[1].building_at(np.array([14.6, 0.0])) is not None
+    free = street.look(place, ws=ws)
+    assert free.target_visible and not any("clear view" in g.what for g in free.gaps)
+    monkeypatch.setattr(api, "_vehicles", lambda *_: 0.7)
+    r = street.look(place, ws=ws)
+    assert r.preview and any("vehicles fill" in g.why for g in r.gaps)
+
+
+def test_two_pictures_seen_the_same_way_are_two_files(ws):
+    first = street.look("panoramax:pic3", heading=1, pitch=0, ws=ws)
+    second = street.look("panoramax:pic8", heading=1, pitch=0, ws=ws)
+    assert first.preview != second.preview
+    again = street.look("panoramax:pic3", heading=1, pitch=0, ws=ws)
+    assert (again.preview, again.id, again.lat) == (first.preview, first.id, first.lat)
+    # A record of the version in which they shared one file is not trusted.
+    view = next(v for v in ws.all("views", View) if v.id == first.id)
+    shared = "files/street/look/look_2025-05_h001_43d0.jpg"
+    ws.path(shared).write_bytes(ws.path(second.preview).read_bytes())
+    ws.put("views", view.model_copy(update={"path": shared}))
+    assert street.look("panoramax:pic3", heading=1, pitch=0, ws=ws).preview == first.preview
 
 
 def test_a_picture_from_above_is_a_place(ws):

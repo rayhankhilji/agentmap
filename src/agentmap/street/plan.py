@@ -137,6 +137,103 @@ def smooth(line: np.ndarray, reach: float = 12.0) -> np.ndarray:
     return np.stack([np.convolve(padded[:, k], kernel, "valid") for k in (0, 1)], axis=1)
 
 
+@dataclass(frozen=True)
+class Framing:
+    """How a building stands in front of a camera."""
+
+    heading: float
+    pitch: float
+    hfov: float
+    needed: float  # what hfov would have to be; beyond 100 degrees the building does not fit
+    visible: float  # share of its walls on this side with a clear line, by the width they take up
+
+
+def framing(place: Place, building: int, eye: np.ndarray) -> Framing | None:
+    """The direction, tilt and width of a 4:3 view that holds a whole building, seen from a point outside it."""
+    mine = place.owner == building
+    a, b = place.a[mine], place.b[mine]
+    s = b - a
+    middle = (a + b) / 2
+    facing = ((eye - middle) * np.column_stack([s[:, 1], -s[:, 0]])).sum(1) > 0
+    if not facing.any():
+        return None
+    a, b, middle = a[facing], b[facing], middle[facing]
+    centre = float(heading_of(np.average(middle, axis=0, weights=np.linalg.norm(b - a, axis=1)) - eye))
+    known = place.top[mine]
+    known = known[np.isfinite(known)]
+    height = float(known.max()) if len(known) else 12.0
+
+    def off(p: np.ndarray) -> np.ndarray:
+        return (heading_of(p - eye) - centre + 180) % 360 - 180
+
+    left, right = off(a), off(b)
+    width = np.abs((left - right + 180) % 360 - 180)
+    clear = place.clear(eye, np.column_stack([middle, np.full(len(middle), min(6.0, height / 2))]), EYE, 2.0)
+    visible = float((width * clear).sum() / max(width.sum(), 1e-6))
+    # What cannot be seen need not be in the picture.
+    shown = clear if clear.any() else np.ones(len(a), bool)
+    ends = np.concatenate([left[shown], right[shown]])
+    lo, hi = float(ends.min()), float(ends.max())
+    nearest = float(np.linalg.norm(middle[shown] - eye, axis=1).min())
+    top = math.degrees(math.atan2(height * 1.15 - EYE, nearest))
+    bottom = -min(12.0, math.degrees(math.atan2(EYE, nearest)) + 2)
+    across = (hi - lo) * 1.1 + 4
+    upright = min(top + 3 - bottom, 120)
+    needed = math.degrees(2 * math.atan(math.tan(math.radians(upright / 2)) * 4 / 3))
+    hfov = max(across, needed, 30.0)
+    return Framing(
+        heading=(centre + (lo + hi) / 2) % 360,
+        pitch=(top + 3 + bottom) / 2,
+        hfov=min(hfov, 100.0),
+        needed=hfov,
+        visible=visible,
+    )
+
+
+def vantage(vp: Viewpoints, place: Place, building: int, reach: float = 90.0) -> tuple[int, Framing] | None:
+    """Where to stand to see a building as a whole: far enough back, with little in between, rather squarely."""
+    mine = place.owner == building
+    walls = np.vstack([place.a[mine], (place.a[mine] + place.b[mine]) / 2])
+    away = np.full(len(vp), np.inf)
+    for p in walls:
+        away = np.minimum(away, np.linalg.norm(vp.xy - p, axis=1))
+    use = np.flatnonzero((away < reach) & (away > 4) & vp.outside & vp.pano)
+    if not len(use):
+        return None
+    use = use[varied(vp.xy[use], [vp.views[i] for i in use], 40)]
+    best, cost = None, vp.cost()
+    for i in use:
+        f = framing(place, building, vp.xy[i])
+        if f is None or f.visible < 0.35 or vp.below[i]:
+            continue
+        # Best is a building that fills the picture and fits into it.
+        value = f.visible * min(1.0, 85 / f.needed) * min(1.0, f.hfov / 55) - cost[i] / 60
+        if best is None or value > best[0]:
+            best = value, int(i), f
+    return best and best[1:]
+
+
+def varied(xy: np.ndarray, views: Sequence[View], limit: int) -> list[int]:
+    """Up to `limit` pictures that differ most in place, direction and date, starting with the first one.
+
+    Ten metres count as much as a quarter turn or two years.
+    """
+    turned = np.radians([v.camera.heading or 0 for v in views])
+    flat = np.array([v.camera.projection != Projection.EQUIRECTANGULAR for v in views], float)
+    times = [v.provenance.captured_at for v in views]
+    years = np.array([t.year + t.month / 12 if t else 2000 for t in times])
+    space = np.column_stack([xy / 10, 0.7 * np.sin(turned) * flat, 0.7 * np.cos(turned) * flat, years / 2])
+    chosen = [0]
+    away = np.linalg.norm(space - space[0], axis=1)
+    while len(chosen) < min(limit, len(views)):
+        k = int(np.argmax(away))
+        if away[k] <= 0:  # only copies are left
+            break
+        chosen.append(k)
+        away = np.minimum(away, np.linalg.norm(space - space[k], axis=1))
+    return sorted(chosen)
+
+
 def between(line: np.ndarray, a: np.ndarray, b: np.ndarray) -> np.ndarray:
     """The part of a line between the points on it nearest to `a` and `b`, in that direction."""
     fine = resample(line, 1.0)
@@ -321,8 +418,10 @@ class Sight:
     use: float
 
 
-def sights(vp: Viewpoints, place: Place, facade: Facade, reach: float) -> list[Sight]:
-    """Every picture that sees at least part of a facade, by geometry, most useful first."""
+def sights(
+    vp: Viewpoints, place: Place, facade: Facade, reach: float, only: np.ndarray | None = None
+) -> list[Sight]:
+    """Every picture (or `only` these) that sees at least part of a facade, by geometry, most useful first."""
     height = facade.height or 15.0
     ends = np.linspace(0.06, 0.94, 7)[:, None]
     base = facade.left + ends * (facade.right - facade.left)
@@ -331,7 +430,8 @@ def sights(vp: Viewpoints, place: Place, facade: Facade, reach: float) -> list[S
     front = offset @ facade.outward
     distance = np.linalg.norm(offset, axis=1)
     out = []
-    for i in np.flatnonzero((front > 1.0) & (distance <= reach) & vp.outside):
+    use = (front > 1.0) & (distance <= reach) & vp.outside
+    for i in np.flatnonzero(use) if only is None else only[use[only]]:
         toward = grid[:, :2] - vp.xy[i]
         if vp.pano[i]:
             framed = np.ones(len(grid), bool)

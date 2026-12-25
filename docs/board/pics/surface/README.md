@@ -6,3 +6,4 @@ Sec, Paris, house by house. Source pictures: Immergis pour la Ville de Paris, Ma
   E108 shows its neighbour E092 again: a fault of the tool.
 - `arbre-sec-east-44-66.jpg`: the same pictures of nos. 44 to 66, set side by side at one scale by hand, no. 66 on
   the left, as seen from the street. This is what one call for a whole street should return.
+- `explore-first-photo.jpg`: what `agentmap explore` shows after `agentmap look "Louvre, Paris"`. Same source and licence.

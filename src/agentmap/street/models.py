@@ -122,3 +122,48 @@ class Angles(Views):
     facade: list[LatLon] = Field(default_factory=list, description="left and right end, seen from outside")
     facade_width_m: float | None = None
     rectified: list[View] = Field(default_factory=list)
+
+
+class StreetSides(BaseModel):
+    street: str
+    length_m: int = Field(description="within the area")
+    left_shown: float = Field(description="share of the left side that a picture shows")
+    right_shown: float
+
+
+class Streets(Views):
+    index: str | None = Field(
+        default=None, description="CSV: street, side, metres, building, picture, label, or why none"
+    )
+    shown: float | None = Field(default=None, description="share of all street sides that a picture shows")
+    labels: dict[str, int] = Field(default_factory=dict, description="rows of the index by label")
+    streets: list[StreetSides] = Field(default_factory=list)
+
+
+class Front(BaseModel):
+    """One building front along a street."""
+
+    number: int
+    side: str = Field(description="left or right of the way")
+    from_m: float = Field(description="along the way")
+    to_m: float
+    at: LatLon = Field(description="its middle, at the wall")
+    facing: float = Field(description="heading of someone who looks at it squarely")
+    width_m: float
+    height_m: float | None = Field(default=None, description="as mapped, often to the eaves")
+    preview: str | None = Field(default=None, description="straightened: every metre has the same size")
+    metres_per_pixel: float | None = None
+    pieces: int = Field(default=1, description="cameras side by side that a long front was made from")
+    hidden: float | None = Field(
+        default=None, description="share of the ground floor behind lorries and trees"
+    )
+    slant_deg: float | None = Field(
+        default=None, description="how far its ledges lean clockwise in the picture"
+    )
+    roof_in_picture: bool | None = None
+    captured: str | None = None
+    license: str | None = None
+
+
+class Fronts(Walk):
+    fronts: list[Front] = Field(default_factory=list)

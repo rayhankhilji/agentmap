@@ -15,6 +15,7 @@ import multiprocessing as mp
 import re
 import shutil
 import time
+from collections import Counter
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -23,7 +24,8 @@ import pyarrow as pa
 import pyarrow.compute as pc
 import pyarrow.parquet as pq
 
-from .layout import COLUMNS, FILE_ROWS, KIND, cut, key_of, mark_copies, write_part
+from .layout import COLUMNS, FILE_ROWS, KIND, SCALE, cut, key_of, layers_in, mark_copies, write_part
+from .left_out import LEFT_OUT, country_of
 from .sources import panoramax
 
 COARSE = 32  # bits of the key used to plan files: cells of 0.0066 degrees, 700 m
@@ -40,8 +42,19 @@ def _open_ipc(path: Path) -> pa.Table:
     return pa.ipc.open_file(pa.memory_map(str(path))).read_all()
 
 
+def drop(rows: pa.Table) -> tuple[pa.Table, dict[str, int]]:
+    """The rows outside the countries of `left_out`, and how many were inside, by country."""
+    country = country_of(rows["lon"].to_numpy() / SCALE, rows["lat"].to_numpy() / SCALE)
+    names = list(LEFT_OUT)
+    gone = {names[i]: int(n) for i, n in enumerate(np.bincount(country + 1, minlength=1)[1:]) if n}
+    return (rows.filter(pa.array(country < 0)) if gone else rows), gone
+
+
 def spool(rows: pa.Table, kinds: pa.Table, folder: Path, name: str) -> None:
-    """One piece, sorted by place. The kinds are written last: they say that the piece is complete."""
+    """One piece, sorted by place. The kinds are written last: they say that the piece is complete.
+    What lies in a country of `left_out` is not written; only its number is."""
+    rows, gone = drop(rows)
+    (folder / f"{name}.left_out").write_text(json.dumps(gone))
     key = key_of(rows["lon"].to_numpy(), rows["lat"].to_numpy())
     order = np.argsort(key, kind="stable")
     rows = rows.append_column("key", pa.array(key)).take(pa.array(order))
@@ -88,7 +101,7 @@ def fetch_panoramax(folder: Path, workers: int, groups: list[int] | None = None)
     return version
 
 
-def _plan(paths: list[Path]) -> np.ndarray:
+def _plan(paths: list[Path], file_rows: int) -> np.ndarray:
     """Key bounds of the files to write."""
     cells, counts = [], []
     for p in paths:
@@ -98,7 +111,7 @@ def _plan(paths: list[Path]) -> np.ndarray:
     cell, inverse = np.unique(np.concatenate(cells), return_inverse=True)
     count = np.bincount(inverse, np.concatenate(counts)).astype(np.int64)
     keys = cell << np.uint64(64 - COARSE)
-    cuts = cut(keys, FILE_ROWS, count, depth=COARSE // 2)
+    cuts = cut(keys, file_rows, count, depth=COARSE // 2)
     return keys[np.array(cuts[:-1])]
 
 
@@ -120,9 +133,12 @@ def _join(job: tuple) -> tuple[dict, dict]:
     return entry | {"copies": int(copy.sum())}, leaves
 
 
-def join(spooled: Path, layer: Path, about: dict, workers: int) -> dict:
+def join(spooled: Path, layer: Path, about: dict, workers: int, file_rows: int = FILE_ROWS) -> dict:
     """Pass 2: from sorted pieces to a finished layer."""
-    paths = sorted(spooled.glob("*.rows"))
+    gone = Counter()
+    for p in spooled.glob("*.left_out"):
+        gone.update(json.loads(p.read_text()))
+    paths = [p for p in sorted(spooled.glob("*.rows")) if len(_open_ipc(p))]
     tables = [_open_ipc(p.with_suffix(".kinds")) for p in paths]
     every = pa.concat_tables(tables).combine_chunks()
     kinds = every.group_by(KIND.names).aggregate([]).sort_by([(n, "ascending") for n in KIND.names])
@@ -142,7 +158,7 @@ def join(spooled: Path, layer: Path, about: dict, workers: int) -> dict:
     width, height = (kinds[n].combine_chunks().fill_null(0).to_numpy() for n in ("width", "height"))
     pixels = width.astype(np.int64) * height
 
-    lows = _plan(paths)
+    lows = _plan(paths, file_rows)
     # Which pieces have anything in which file.
     spans = [(k[0].as_py(), k[-1].as_py()) for k in (_open_ipc(p)["key"] for p in paths)]
     jobs = []
@@ -156,6 +172,12 @@ def join(spooled: Path, layer: Path, about: dict, workers: int) -> dict:
     else:
         done = [_join(j) for j in jobs]
 
+    about = about | {"left_out": {c: gone[c] for c in LEFT_OUT}}
+    return _finish(layer, about, kinds, done)
+
+
+def _finish(layer: Path, about: dict, kinds: pa.Table, done: list[tuple[dict, dict]]) -> dict:
+    """Leaves, kinds and manifest of the files in `done`; files that are no longer named are deleted."""
     files = [d[0] for d in done]
     leaves = {n: np.concatenate([d[1][n] for d in done]) for n in done[0][1]}
     each = [len(d[1]["rows"]) for d in done]
@@ -176,11 +198,41 @@ def join(spooled: Path, layer: Path, about: dict, workers: int) -> dict:
     (layer / "kinds.tmp").replace(layer / "kinds.parquet")
     (layer / "manifest.tmp").write_text(json.dumps(manifest, indent=1))
     (layer / "manifest.tmp").replace(layer / "manifest.json")
+    # A web address cannot be listed, so the layers are named in a file.
+    names = [p.name for p in layers_in(layer.parent)]
+    (layer.parent / "layers.json").write_text(json.dumps(names))
     keep = {f["name"] for f in files}
     for old in (layer / "data").iterdir():
         if old.name not in keep and re.fullmatch(r"([0-9a-f]{20}\.parquet|\.\d+\.tmp)", old.name):
             old.unlink()
     return manifest
+
+
+def apply_left_out(layer: Path) -> dict[str, int] | None:
+    """Take what lies in newly listed countries out of a finished layer. Rows gone by country, None if up to date."""
+    manifest = json.loads((layer / "manifest.json").read_text())
+    before = manifest.get("left_out", {})
+    if all(c in before for c in LEFT_OUT):
+        return None
+    leaves = pq.read_table(layer / "leaves.parquet")
+    leaves = {n: leaves[n].to_numpy() for n in leaves.column_names}
+    kinds = pq.read_table(layer / "kinds.parquet").combine_chunks()
+    total, done = Counter(before), []
+    for i, entry in enumerate(manifest["files"]):
+        t = pq.read_table(layer / "data" / entry["name"])
+        rest, gone = drop(t)
+        total.update(gone)
+        mine = leaves["file"] == i
+        bounds = {n: v[mine] for n, v in leaves.items() if n not in ("file", "group")}
+        if gone and len(rest):
+            made, bounds = write_part(rest, layer / "data")
+            entry = made | {"copies": int(rest["copy"].to_numpy().sum())}
+        if len(rest):
+            done.append((entry, bounds))
+    about = {k: v for k, v in manifest.items() if k not in ("files", "columns")}
+    about["left_out"] = {c: total[c] for c in LEFT_OUT}
+    _finish(layer, about, kinds, done)
+    return about["left_out"]
 
 
 def build_panoramax(atlas: Path, workers: int = 4, groups: list[int] | None = None, name="panoramax") -> dict:

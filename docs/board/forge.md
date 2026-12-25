@@ -6,14 +6,15 @@ From facts and pictures to production-ready 3D. The agent designs, the kit makes
 - Working: exact cameras (pinhole, fisheye, equirectangular), rectified true-scale elevations from a photo, geometry
   kit, evidence per part, GLB with instances (0 issues in the Khronos validator), ray-cast render from any camera.
 - First building: the block on the Louvre colonnade side, rue de l'Amiral de Coligny. **As a file, one line:**
-  `uv run --extra forge python -m agentmap.forge.examples.louvre_block block.glb` (2.4 MB, 1 s, offline; with
+  `uv run --extra forge python -m agentmap.forge.examples.louvre_block block.glb` (3.5 MB, 3 s, offline; with
   `--photos FOLDER` it downloads four panoramas, about 25 MB, and puts real shop windows in).
   Photo beside model: `pics/forge/louvre-photo-and-model.jpg`.
-  In four street views: median miss 8 cm; 43 to 61 % of the outline matched, 35 to 45 % contradicted, 3 to 13 %
-  hidden. Contradicted counts soft stone edges and thin bars too faint to find as well as real errors.
-  Stone: texture from four panoramas, tint from four street views against the road's grey (red over green 1.18 to
-  1.31, so uncertain by 5 %), brightness assumed. Weak: mansard (15 to 25 cm), chimneys (up to 40 cm), glass too dark,
-  joints between stones missing, courtyard and roof top assumed.
+  In four street views: median miss 8 cm; 43 to 61 % of the outline matched, 5 to 11 % contradicted (the model shows a
+  clear line, the photo has none), 28 to 35 % too faint to tell or beside glass, 3 to 13 % hidden.
+  Stone: texture from four panoramas, tint from four street views against the road's grey (uncertain by 5 %), courses
+  0.76 m as read from the photos but evenly spaced, mouldings darker as measured (part of that may be light),
+  brightness assumed. Which windows have curtains is made up. Weak: mansard (15 to 25 cm), chimneys (up to 40 cm),
+  shop interiors on the cafe side, courtyard and roof top assumed.
 - **Agent tool `compare_model(model.glb, views)`**: any GLB (ours, Blender's, another agent's) against `look` or
   `collect` ids from the same workspace. It finds the true camera from the recorded one, returns each part's error in
   cm and a sheet: photo, model, matched lines, strips. About 5 s per view.
@@ -25,6 +26,7 @@ From facts and pictures to production-ready 3D. The agent designs, the kit makes
   shared by the whole model is absorbed by the camera.
 - New, tested by file checks but not yet used on a real building: roofs, materials, exports. Exports have not been
   opened by this area in Unreal, Unity or Godot as part of the tests. USD needs `usd-core`, which the extra leaves out.
+- The comparison's light is an assumed overcast sky with a part-blue one mirrored in glass, not that day's weather.
 - `hidden` is judged by colour: a wide area of the photo unlike the model's own material. A model whose surface is
   wrong over a wide area is therefore also called hidden. Exposure follows the main material, so the comparison does
   not test how bright or warm that one is.
@@ -44,8 +46,8 @@ Local frame everywhere: `core.Frame`, metres, x east, y north, z up. On a wall: 
 | `facade` | `Facade.box(w, h, ...)`, `.place(element, u, v)` cuts the wall and sets the element; repeats are instances |
 | `elements` | windows, doors, surrounds, pediments, guards, awnings, `drape` (photo on real relief) |
 | `align` | `level` (tilt from vertical edges), `resect` (pose from known points) |
-| `compare` | `compare(model, shot, look_at=, wall=)` -> shift per part in cm, matched/contradicted/hidden, `sheet()`; `fit_camera(model, shot)` |
-| `load` | `load_glb(path)` -> `Model`, from any program (no Draco or meshopt compression) |
+| `compare` | `compare(model, shot, look_at=, wall=)` -> shift per part in cm, matched/contradicted/faint/hidden, `sheet()`; `fit_camera(model, shot)` |
+| `load` | `load_glb(path)` -> `Model`, from any program (no Draco or meshopt); `from_meshes(name, meshes, frame, source)` for published triangles with pictures |
 | `scene` | `Model`, `Node`, `Material`, `Fact` (evidence, sources, error) |
 | `glb` | `save_glb(model, path)` |
 | `roof` | `roof(footprint, kind, holes=, eaves=, ridge=)`: 12 kinds, closed bodies; dormers, chimneys, wind towers |

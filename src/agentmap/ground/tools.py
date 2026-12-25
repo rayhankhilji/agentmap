@@ -19,6 +19,8 @@ class SurveySummary(BaseModel):
     terrain_grid: str | None
     surface_grid: str | None
     size_m: float
+    center: list[float] = Field(description="[lat, lon] that `place` was taken to mean")
+    here: list[str] = Field(description="The buildings at the place asked for, nearest first")
     counts: dict[str, int]
     building_heights: dict[str, int] = Field(description="Number of buildings by kind of evidence")
     median_height_error_m: float | None
@@ -64,15 +66,19 @@ def survey_place(place: str, size_m: float = 500) -> SurveySummary:
     `place` is an address or name, 'lat,lon', or the id of a street view.
 
     Every height and width carries a one-sigma error, a source and a kind of evidence: measured (laser survey),
-    observed (recorded in a map), derived (such as floors x storey height) or assumed (what buildings nearby are like, given as a range).
+    observed (recorded in a map), derived (such as floors x storey height) or assumed (nobody knows; a 95 % range from
+    ground area and satellite maps of the surroundings, often tens of metres wide).
     Returns a summary and writes to the workspace: scene.json with all geometry in metres (x east, y north, z up,
     origin at the centre), buildings.geojson, a north-up plan and an oblique view as PNG, and terrain and surface height grids (.npy).
 
-    size_m is 20 to 2000. Takes 15 to 40 seconds for new ground, up to 2 minutes in the United States.
+    size_m is 20 to 2000. Takes 15 seconds to 2 minutes for new ground.
     For streets and outlines alone, map_around answers in a few seconds. Laser surveys exist for some countries only;
     elsewhere many heights are derived or assumed, and `gaps` says how many. Interiors and facades are not covered.
     """
+    import shapely
+
     from .build import geojson, survey
+    from .local import shape_of
     from .render import oblique, plan
 
     ws = Workspace()
@@ -85,6 +91,8 @@ def survey_place(place: str, size_m: float = 500) -> SurveySummary:
         if r.name and r.width and (r.name not in streets or r.width.error < streets[r.name][0]):
             across = f", facades {_say(r.street_width)}" if r.street_width else ""
             streets[r.name] = (r.width.error, f"{r.name}: carriageway {_say(r.width)}{across}")
+    centre = shapely.Point(0, 0)
+    near = sorted(((shape_of(b.polygons).distance(centre), b) for b in s.buildings), key=lambda x: x[0])
     return SurveySummary(
         scene_id=s.id,
         scene_file=f"files/ground/{s.id}/scene.json",
@@ -94,6 +102,8 @@ def survey_place(place: str, size_m: float = 500) -> SurveySummary:
         terrain_grid=s.terrain.path if s.terrain else None,
         surface_grid=s.surface.path if s.surface else None,
         size_m=size_m,
+        center=[round(s.center.lat, 6), round(s.center.lon, 6)],
+        here=[f"{d:.0f} m: {b.name or b.use or 'building'} [{b.id}]: {_say(b.height)}" for d, b in near[:3]],
         counts={k: len(getattr(s, k)) for k in ("buildings", "roads", "trees", "things", "areas", "lines")},
         building_heights=dict(
             Counter(str(b.height.evidence) if b.height else "unknown" for b in s.buildings)
@@ -194,32 +204,6 @@ def map_around(place: str, radius_m: float = 200, limit: int = 12) -> Around:
         streets=sorted(streets, key=lambda s: s.distance_m + (0 if s.name else 15))[:limit],
         buildings=sorted(buildings, key=lambda b: b.distance_m)[:limit],
         geojson=Workspace().write("ground", path, json.dumps(file, ensure_ascii=False).encode()),
-    )
-
-
-class HeightSamples(BaseModel):
-    buildings_measured: int
-    median_height_m: float
-    tallest_m: float
-    next_step: str
-
-
-@tool("sample_heights", read_only=True, within_s=900)
-def sample_heights(place: str, reach_m: float = 5000) -> HeightSamples:
-    """Measure buildings around a place with a satellite laser, for places without an open laser survey.
-
-    ICESat-2 crosses every city on Earth on narrow lines and measures the buildings under them, some in a hundred.
-    Afterwards survey_place gives those their measured height and every unknown building nearby a 95 % range instead
-    of nothing. Slow: 5 to 10 minutes, once per area of about 10 km. No use where survey_place reports a laser survey.
-    """
-    from .neighbours import gather
-
-    s = gather(_find(place), reach_m)
-    return HeightSamples(
-        buildings_measured=len(s.ids),
-        median_height_m=round(float(sorted(s.laser)[len(s.ids) // 2]), 1),
-        tallest_m=round(float(s.laser.max()), 1),
-        next_step="run survey_place again; it now uses these samples",
     )
 
 

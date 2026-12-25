@@ -265,6 +265,16 @@ class Place:
         odd = [int(o) for o in np.unique(hits) if (hits == o).sum() % 2]
         return odd[0] if odd else None
 
+    def building_near(self, p: np.ndarray, reach: float) -> int | None:
+        """The building a point is in, or else the nearest one within reach."""
+        inside = self.building_at(p)
+        if inside is not None or not len(self.a):
+            return inside
+        s = self.b - self.a
+        t = np.clip(((p - self.a) * s).sum(1) / np.maximum((s**2).sum(1), 1e-9), 0, 1)
+        away = np.linalg.norm(self.a + t[:, None] * s - p, axis=1)
+        return int(self.owner[np.argmin(away)]) if away.min() < reach else None
+
     def _stretch(self, i: int) -> tuple[np.ndarray, np.ndarray]:
         """Grow a wall along its outline for as long as everything stays close to one straight line."""
         first, count = self.ring[i]
@@ -335,27 +345,34 @@ class Place:
                 )
             )
         pieces = [line for n, line in self.streets if n == mapped]
-        chains: list[np.ndarray] = []
-        while pieces:
-            chain = pieces.pop(0)
-            joined = True
-            while joined:
-                joined = False
-                for i, other in enumerate(pieces):
-                    for c, o in (
-                        (chain, other),
-                        (chain, other[::-1]),
-                        (chain[::-1], other),
-                        (chain[::-1], other[::-1]),
-                    ):
-                        if np.linalg.norm(c[-1] - o[0]) < 1.0:
-                            chain, joined = np.vstack([c, o[1:]]), True
-                            pieces.pop(i)
-                            break
-                    if joined:
-                        break
-            chains.append(chain)
+        chains = joined(pieces)
         return min(chains, key=lambda c: _away(c, near) - 0.2 * _length(c))
+
+
+def joined(pieces: list[np.ndarray]) -> list[np.ndarray]:
+    """Lines put together where one ends within a metre of another."""
+    pieces = list(pieces)
+    chains: list[np.ndarray] = []
+    while pieces:
+        chain = pieces.pop(0)
+        joined = True
+        while joined:
+            joined = False
+            for i, other in enumerate(pieces):
+                for c, o in (
+                    (chain, other),
+                    (chain, other[::-1]),
+                    (chain[::-1], other),
+                    (chain[::-1], other[::-1]),
+                ):
+                    if np.linalg.norm(c[-1] - o[0]) < 1.0:
+                        chain, joined = np.vstack([c, o[1:]]), True
+                        pieces.pop(i)
+                        break
+                if joined:
+                    break
+        chains.append(chain)
+    return chains
 
 
 def _length(line: np.ndarray) -> float:

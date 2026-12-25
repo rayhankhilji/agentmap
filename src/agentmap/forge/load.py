@@ -9,11 +9,11 @@ from pathlib import Path
 
 import numpy as np
 
-from agentmap.core import AgentMapError, Frame, LatLon, Provenance
+from agentmap.core import AgentMapError, Evidence, Frame, LatLon, Provenance
 
 from .geo import Geo, Part
 from .glb import Y_UP
-from .scene import Material, Model, Node
+from .scene import Fact, Material, Model, Node
 
 _TYPE = {5120: "i1", 5121: "u1", 5122: "<i2", 5123: "<u2", 5125: "<u4", 5126: "<f4"}
 _WIDTH = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4, "MAT4": 16}
@@ -183,10 +183,11 @@ def _model(r: _Reader, d: dict, name: str, turn: float) -> Model:
             if texture is not None and min(base[:3]) < 0.999:
                 texture = texture.copy()
                 texture[..., :3] = np.round(texture[..., :3] * np.array(_srgb(base)))
+        ior = (m.get("extensions") or {}).get("KHR_materials_ior", {}).get("ior", 1.5)
         mats[label] = Material(
             label, _srgb(base), pbr.get("roughnessFactor", 1.0), pbr.get("metallicFactor", 1.0),
             base[3] if m.get("alphaMode") == "BLEND" else 1.0, _srgb(m.get("emissiveFactor", (0, 0, 0))),
-            texture, pictures=_keys(m), cutout=m.get("alphaMode") == "MASK", two_sided=bool(m.get("doubleSided")),
+            texture, reflect=((ior - 1) / (ior + 1)) ** 2, pictures=_keys(m), cutout=m.get("alphaMode") == "MASK", two_sided=bool(m.get("doubleSided")),
         )  # fmt: skip
         return label
 
@@ -241,4 +242,34 @@ def _model(r: _Reader, d: dict, name: str, turn: float) -> Model:
         model.frame = Frame(origin=LatLon(**where))
     if not any(n.geo and n.geo.parts for n, _, _ in root.walk()):
         raise AgentMapError(f"{name}.glb has no triangles")
+    return model
+
+
+def from_meshes(name: str, meshes, frame: Frame | None = None, source: Provenance | None = None) -> Model:
+    """A model from finished triangles, each mesh with its own picture or colour, such as a published 3D city.
+
+    Every mesh has `xyz` (n x 3, metres, x east, y north, z up), `faces` (m x 3) and optionally `uv` (n x 2, 0 to 1,
+    v down from the top of the picture), `image` (h x w x 3 bytes) and `color` (three bytes). `source` is named in
+    the file, for every picture as well.
+    """
+    root = Node(name)
+    if source:
+        root.fact = Fact(Evidence.MEASURED, ("source",), "as published")
+    model = Model(name, root, sources={"source": source} if source else {}, frame=frame)
+    plain: dict[tuple, str] = {}
+    for i, m in enumerate(meshes):
+        if not len(m.faces):
+            continue
+        xyz, faces = np.asarray(m.xyz, float), np.asarray(m.faces)
+        uv, image = getattr(m, "uv", None), getattr(m, "image", None)
+        if image is not None and uv is not None:
+            label, size = f"picture_{i:03d}", (image.shape[1] / 100, image.shape[0] / 100)
+            pictures = ("source",) if source else ()
+            model.paint(Material(label, texture=image, size=size, roughness=1.0, pictures=pictures))
+            flat = np.asarray(uv, float) * (1, -1) * size
+        else:
+            color = tuple(int(c) for c in getattr(m, "color", None) or (200, 200, 200))[:3]
+            label, flat = plain.setdefault(color, f"plain_{len(plain):02d}"), np.zeros((len(xyz), 2))
+            model.paint(Material(label, tuple(c / 255 for c in color), 1.0))
+        root.add(Node(f"part_{i:03d}", Geo({label: Part(xyz, faces, flat)})))
     return model

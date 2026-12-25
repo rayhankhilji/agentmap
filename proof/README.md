@@ -124,6 +124,22 @@ A difference is only quoted with at least three runs on each side.
 - 25 December 2026: of Guilin only scores are published until a lawyer has answered; China restricts publishing map data.
 - 25 December 2026: `proof/score/district.py` measures the shown share of street sides. It was written after both Abidjan
   answers were in, by the rule fixed before; its distances were set once and the result checked in 18 settings.
-- 25 December 2026: until the rules on publishing map data in Ivory Coast, Russia, Canada and Colombia have been looked up,
-  only scores of the five cities are published. The reference for Abidjan is kept, SHA-256 of its pictures
+- 25 December 2026: only scores of the five cities are published. A first search found no clear rule for Ivory Coast,
+  Colombia and Canada, neither a ban nor a permission. Russia has a law on spatial data (431-FZ) whose article 24 sets
+  restrictions we have not read. A lawyer should answer. The reference for Abidjan is kept, SHA-256 of its pictures
   `de0f7a4d021bc95723f58dd5c328c7f968306e34ef2fcfd21568d3c8d79491d9` and streets `d0971c14fb7ab543abe4e50a6b18ad4645066da12172d5f253f0cf8a1824a94c`.
+- 25 December 2026, 01:15 UTC: Guilin and Saint Petersburg stay in the draw but are not tested: legal question open. The
+  lead decided this, not proof, before any run there had given a result. I already knew from my own count that open archives
+  have no street pictures near the centre of Guilin and some in Saint Petersburg. Two runs in Guilin were stopped unread.
+  No city replaces them, so the test is smaller than planned: Abidjan, Québec and Soacha, one run on each side. When Agent
+  Map can answer the question in one step, the three are repeated together with places from a new draw.
+- 25 December 2026: Québec is scored over street sides with a building within 15 m, since many there have none. Photos that
+  a city gives per building count for that building's side on the named street. What exists on KartaView is taken from the
+  lists both agents fetched, because the service limits requests. SHA-256 of that list: `4ef60c893d11da4cb15a2c911ea2c04abc2df3a7e4863a07a6fb6d9044be3122`.
+- 25 December 2026, before the Soacha pair: one more sentence for both sides, "No bulk requests to a public service, and
+  keep to the limits it states". Runs with it are "rules 3". Reason: in Québec the run without us read about 6,000 numbered
+  pages of the city's site to find 153 photos. Its score stays, with this said beside it.
+- 25 December 2026: runs cut off by the usage limit are void and run again from the start.
+- 25 December 2026: the second street, drawn with drand round 6757737, is Rue Bonbonnière in Mulhouse, 110 m
+  (47.747549, 7.335062), found in the 127th city of the lot. The first map server refused the connection, so the script
+  now asks others with the same data.

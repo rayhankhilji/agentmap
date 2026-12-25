@@ -106,12 +106,15 @@ def _day(value: Any) -> str | None:
     if value in (None, ""):
         return None
     text = str(value).strip()
-    if re.fullmatch(r"-?\d{10,14}(\.0)?", text):
+    if re.fullmatch(r"-?\d{11,14}(\.0)?", text):
         return datetime.fromtimestamp(float(text) / 1000, UTC).date().isoformat()
     if m := re.match(r"(\d{4})[-/.](\d\d?)[-/.](\d\d?)", text):
         return f"{m[1]}-{int(m[2]):02d}-{int(m[3]):02d}"
     if m := re.match(r"(\d\d?)[-/.](\d\d?)[-/.](\d{4})", text):
-        return f"{m[3]}-{int(m[2]):02d}-{int(m[1]):02d}"
+        day, month = int(m[1]), int(m[2])
+        if month > 12:  # the American order
+            day, month = month, day
+        return f"{m[3]}-{month:02d}-{day:02d}"
     if m := re.match(r"((?:19|20)\d\d)([01]\d)([0-3]\d)(?!\d)", text):
         return f"{m[1]}-{m[2]}-{m[3]}"
     if m := re.match(r"((?:18|19|20)\d\d)(?:[-/.]?([01]\d))?(?!\d)", text):

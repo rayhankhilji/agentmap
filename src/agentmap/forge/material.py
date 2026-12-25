@@ -1348,6 +1348,8 @@ def ashlar(
             of = skin.fact or _fact("assumed", note=f"taken from {skin.name!r}")
             color = Swatch(skin.color, tuple(map(float, _linear(np.array(skin.color)))), 0.15, 1.0, of)
     out = _drawn(name, "limestone", c, color, height, tone, what, joint=(open_, mortar))
+    if skin is not None:
+        out.pictures = skin.pictures
     if skin is not None and skin.fact:
         out.fact = _fact(
             out.fact.evidence, dict.fromkeys((*out.fact.sources, *skin.fact.sources)), out.fact.note

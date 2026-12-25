@@ -16,7 +16,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-from agentmap.core import AgentMapError, View
+from agentmap.core import AgentMapError, Projection, View
 
 from .net import Net
 
@@ -74,9 +74,12 @@ def _travel(run: dict[int, View], i: int) -> float | None:
 
 
 def mounting(
-    run: dict[int, View], hfov: float, read: Callable[[View], np.ndarray | None]
+    run: dict[int, View], hfov: float, read: Callable[[View], np.ndarray | None], rough: bool = False
 ) -> tuple[float, float, int] | None:
-    """(angle right of travel, spread, pairs) of the camera in one drive, or None if the pairs disagree."""
+    """(angle right of travel, spread, pairs) of the camera in one drive, or None if the pairs disagree.
+
+    `rough` tries more pairs and is content with fewer that agree, for blurred drives and coarse questions.
+    """
     ready = [i for i in sorted(run) if i + 1 in run and 5 < _bearing(run[i], run[i + 1])[1] < 40]
     # Not where it turns: there the way from photo to photo is not the way the car points.
     ready = [
@@ -88,20 +91,71 @@ def mounting(
     ]
     if len(ready) < 4:
         return None
-    chosen = [ready[i] for i in np.unique(np.linspace(0, len(ready) - 1, PAIRS).astype(int))]
+    count = PAIRS * (3 if rough else 1)
+    chosen = [ready[i] for i in np.unique(np.linspace(0, len(ready) - 1, count).astype(int))]
 
     def angle(i: int) -> float | None:
         a, b = read(run[i]), read(run[i + 1])
         return None if a is None or b is None or a.shape != b.shape else sideways(a, b, hfov)
 
+    found: list[float] = []
     with ThreadPoolExecutor(4) as pool:
-        angles = np.array([x for x in pool.map(angle, chosen) if x is not None])
+        for part in (chosen[0::3], chosen[1::3], chosen[2::3]) if rough else (chosen,):
+            found += [x for x in pool.map(angle, part) if x is not None]
+            if rough and len(found) >= 5 and _agreed(np.array(found)):
+                break
+    angles = np.array(found)
     if len(angles) < 4:
-        return None
+        return _agreed(angles) if rough else None
     middle = float(np.degrees(np.angle(np.median(np.exp(1j * np.radians(angles))))))
     off = np.abs((angles - middle + 180) % 360 - 180)
     spread = float(np.median(off)) * 1.48
-    return (middle, spread, len(angles)) if spread < 6 else None
+    if spread < 6:
+        return middle, spread, len(angles)
+    return _agreed(angles) if rough else None
+
+
+def _agreed(angles: np.ndarray) -> tuple[float, float, int] | None:
+    """What at least three pairs and three in four of all say within 25 degrees: enough to tell ahead from back."""
+    best = None
+    for a in angles:
+        near = np.abs((angles - a + 180) % 360 - 180) < 25
+        if best is None or near.sum() > best.sum():
+            best = near
+    if best is None or best.sum() < 3 or best.mean() < 0.75:
+        return None
+    return float(np.degrees(np.angle(np.exp(1j * np.radians(angles[best])).mean()))), 15.0, int(best.sum())
+
+
+def _reader(net: Net) -> Callable[[View], np.ndarray | None]:
+    def read(view: View) -> np.ndarray | None:
+        r = min(view.extra["renditions"], key=lambda r: abs((r["width"] or 1e9) - WIDTH))
+        try:
+            with Image.open(net.file(r["url"], suffix=".jpg")) as im:
+                return np.asarray(im.convert("L").resize((WIDTH, round(WIDTH * im.height / im.width))))
+        except (AgentMapError, OSError):  # lost files are common; other pairs remain
+            return None
+
+    return read
+
+
+def _measured(
+    net: Net, key: str, run: dict[int, View], hfov: float, rough: bool = False
+) -> tuple[float, float, int] | None:
+    source = next(iter(run.values())).provenance.source
+    kept = Path(net.root) / "mountings" / f"{source}-{key}{'-rough' * rough}.json"
+    if kept.exists():
+        return json.loads(kept.read_text())
+    found = mounting(run, hfov, _reader(net), rough)
+    kept.parent.mkdir(parents=True, exist_ok=True)
+    kept.write_text(json.dumps(found))
+    return found
+
+
+def _turned(v: View, heading: float, hfov: float | None, how: str, error: float) -> View:
+    update = {"heading": round(heading % 360, 1), "hfov": v.camera.hfov or hfov}
+    extra = {**v.extra, "heading_from": how, "heading_error_deg": round(error)}
+    return v.model_copy(update={"camera": v.camera.model_copy(update=update), "extra": extra})
 
 
 def aim(net: Net, views: Sequence[View], hfov_of: Callable[[str], float | None]) -> list[View]:
@@ -120,41 +174,90 @@ def aim(net: Net, views: Sequence[View], hfov_of: Callable[[str], float | None])
     silent = {
         k: r for k, r in drives.items() if len(r) >= 5 and all(v.camera.heading is None for v in r.values())
     }
-
-    def read(view: View) -> np.ndarray | None:
-        r = min(view.extra["renditions"], key=lambda r: abs((r["width"] or 1e9) - WIDTH))
-        try:
-            with Image.open(net.file(r["url"], suffix=".jpg")) as im:
-                return np.asarray(im.convert("L").resize((WIDTH, round(WIDTH * im.height / im.width))))
-        except (AgentMapError, OSError):  # lost files are common; other pairs remain
-            return None
-
     aimed: dict[str, View] = {}
     longest = sorted(silent, key=lambda k: -len(silent[k]))[:4]  # each takes some seconds the first time
     for key in longest:
-        run = silent[key]
-        source = next(iter(run.values())).provenance.source
-        hfov = hfov_of(key)
-        kept = Path(net.root) / "mountings" / f"{source}-{key}.json"
-        if kept.exists():
-            found = json.loads(kept.read_text())
-        else:
-            found = mounting(run, hfov or USUAL_HFOV, read)
-            if found:
-                kept.parent.mkdir(parents=True, exist_ok=True)
-                kept.write_text(json.dumps(found))
-        if not found:
+        run, hfov = silent[key], hfov_of(key)
+        if not (found := _measured(net, key, run, hfov or USUAL_HFOV)):
             continue
         right, spread, pairs = found
         for i, v in run.items():
-            travel = _travel(run, i)
-            if travel is None:
-                continue
-            camera = v.camera.model_copy(
-                update={"heading": round((travel + right) % 360, 1), "hfov": v.camera.hfov or hfov}
-            )
-            how = f"measured: direction of travel {right:+.0f} degrees, from {pairs} pairs of photos"
-            # Half of it from the positions: a few metres off over the 30 m or so between neighbours.
-            extra = {**v.extra, "heading_from": how, "heading_error_deg": round(math.hypot(spread, 6))}
-            aimed[v.id] = v.model_copy(update={"camera": camera, "extra": extra})
+            if (travel := _travel(run, i)) is not None:
+                how = f"measured: direction of travel {right:+.0f} degrees, from {pairs} pairs of photos"
+                # Half of it from the positions: a few metres off over the 30 m or so between neighbours.
+                aimed[v.id] = _turned(v, travel + right, hfov, how, math.hypot(spread, 6))
     return [aimed.get(v.id, v) for v in views]
+
+
+def _along(run: dict[int, View], i: int) -> float | None:
+    """The direction of travel at a photo, from the nearest neighbours that are far enough away to tell."""
+    for step in (1, 2, 3, 5, 8):
+        heading, metres = _bearing(run.get(i - step, run[i]), run.get(i + step, run[i]))
+        if 8 < metres < 120:
+            return heading
+    return None
+
+
+def check(net: Net, views: Sequence[View], most: int = 12) -> list[View]:
+    """The same views; those of cars whose recorded headings do not fit the way they drove get better ones.
+
+    A phone behind a windscreen can record a compass that is off by half a turn, all along the drive. It can also
+    look out of a side window. Pairs of its photos tell which. Walkers turn as they like and are left alone.
+    """
+    drives: dict[str, list[View]] = {}
+    for v in views:
+        flat = v.camera.projection == Projection.PERSPECTIVE and v.camera.heading is not None
+        if flat and v.extra.get("sequence") and v.provenance.captured_at and v.extra.get("renditions"):
+            drives.setdefault(v.extra["sequence"], []).append(v)
+    doubtful: dict[str, tuple[dict[int, View], dict[int, float], bool]] = {}
+    for key, drive in drives.items():
+        if len(drive) < 6:
+            continue
+        drive.sort(key=lambda v: v.provenance.captured_at)
+        run = dict(enumerate(drive))
+        times = np.array([v.provenance.captured_at.timestamp() for v in drive])
+        steps = np.array([_bearing(run[i], run[i + 1])[1] for i in range(len(run) - 1)])
+        if np.median(steps / np.maximum(np.diff(times), 0.3)) < 3:  # metres per second
+            continue
+        ways = {i: way for i in run if (way := _along(run, i)) is not None}
+        if len(ways) < 5:
+            continue
+        off = np.exp(1j * np.radians([run[i].camera.heading - way for i, way in ways.items()])).mean()
+        steady = abs(off) > 0.8
+        if not steady or abs(np.degrees(np.angle(off))) > 30:
+            doubtful[key] = run, ways, steady
+    try:
+        import cv2  # noqa: F401
+
+        measure = _measured
+    except ImportError:
+
+        def measure(*_):
+            return None
+
+    better: dict[str, View] = {}
+    chosen = sorted(doubtful, key=lambda k: -len(doubtful[k][0]))
+    hfovs = {k: next((v.camera.hfov for v in drives[k] if v.camera.hfov), USUAL_HFOV) for k in chosen}
+    with ThreadPoolExecutor(4) as pool:
+        found = dict(
+            zip(
+                chosen,
+                pool.map(lambda k: measure(net, k, doubtful[k][0], hfovs[k], True), chosen[:most]),
+                strict=False,
+            )
+        )
+    for key in chosen:
+        run, ways, steady = doubtful[key]
+        if found.get(key):
+            right, spread, pairs = found[key]
+            how = f"measured: direction of travel {right:+.0f} degrees, from {pairs} pairs of photos; recorded {{}}"
+            error = math.hypot(spread, 6)
+        elif not steady:
+            right, error = 0.0, 90.0
+            how = "assumed: direction of travel, since the recorded headings jump about; recorded {}"
+        else:
+            continue
+        for i, way in ways.items():
+            v = run[i]
+            better[v.id] = _turned(v, way + right, None, how.format(round(v.camera.heading)), error)
+    return [better.get(v.id, v) for v in views]
