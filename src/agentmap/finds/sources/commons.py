@@ -13,10 +13,8 @@ from agentmap.finds.http import Http
 from . import Query
 
 API = "https://commons.wikimedia.org/w/api.php"
-_PROPS = {
-    "action": "query",
-    "format": "json",
-    "formatversion": 2,
+_QUERY = {"action": "query", "format": "json", "formatversion": 2}
+_PROPS = _QUERY | {
     "prop": "imageinfo|coordinates|categories",
     "iiprop": "url|size|mime|extmetadata|sha1|mediatype",
     "iiurlwidth": 1920,
@@ -98,49 +96,53 @@ def to_view(page: dict, matched: str) -> View | None:
     )
 
 
-def _run(http: Http, generator: dict, matched: str, limit: int) -> list[View]:
-    """Page through a generator, 50 pictures a request, following the API's own continuation."""
-    pages: dict[int, dict] = {}
-    params = _PROPS | generator
-    for _ in range(-(-limit // 50) * 3):
-        answer = http.json(API, params)
-        for page in answer.get("query", {}).get("pages", []):
-            known = pages.setdefault(page.get("pageid", 0), page)
-            for key in ("imageinfo", "coordinates", "categories"):
-                if page.get(key):
-                    known[key] = page[key]
-        if "continue" not in answer or ("batchcomplete" in answer and len(pages) >= limit):
+def _list(http: Http, what: str, limit: int, params: dict) -> list[int]:
+    """Page ids from one list query, following its continuation."""
+    ids: list[int] = []
+    more: dict = {}
+    while len(ids) < limit:
+        answer = http.json(API, _QUERY | {"list": what} | params | more)
+        ids += [hit["pageid"] for hit in answer["query"][what] if hit.get("pageid")]
+        more = answer.get("continue")
+        if not more:
             break
-        params = _PROPS | generator | answer["continue"]
-    views = [to_view(p, matched) for p in pages.values()]
-    return [v for v in views if v][:limit]
+    return ids[:limit]
+
+
+def details(http: Http, ids: list[int], matched: str) -> list[View]:
+    """Everything about the given pages, 50 a request, which is the most the API gives strangers."""
+    views = []
+    for i in range(0, len(ids), 50):
+        pages: dict[int, dict] = {}
+        more: dict = {}
+        while more is not None:
+            answer = http.json(API, _PROPS | {"pageids": "|".join(map(str, ids[i : i + 50]))} | more)
+            for page in answer["query"]["pages"]:
+                known = pages.setdefault(page["pageid"], page)
+                if known is not page:
+                    for key in ("imageinfo", "coordinates", "categories"):
+                        known[key] = known.get(key, []) + page.get(key, [])
+            more = answer.get("continue")
+        views += [to_view(pages[id], matched) for id in ids[i : i + 50] if id in pages]
+    return [v for v in views if v]
 
 
 def near(http: Http, lat: float, lon: float, radius_m: float, limit: int = 200) -> list[View]:
-    return _run(
-        http,
-        {
-            "generator": "geosearch",
-            "ggscoord": f"{lat}|{lon}",
-            "ggsradius": int(min(max(radius_m, 10), 10000)),
-            "ggsnamespace": 6,
-            "ggslimit": 50,
-            "ggsprimary": "all",
-        }
-        | ({"ggslimit": min(limit, 500)} if limit > 50 else {}),
-        "near",
-        limit,
-    )
+    """Pictures with coordinates in the radius, nearest first."""
+    where = {"gscoord": f"{lat}|{lon}", "gsradius": int(min(max(radius_m, 10), 10000)), "gsnamespace": 6}
+    # A list of coordinates has no continuation, so one request asks for all of it.
+    ids = _list(http, "geosearch", limit, where | {"gsprimary": "all", "gslimit": min(limit, 500)})
+    return details(http, list(dict.fromkeys(ids)), "near")
 
 
 def category(http: Http, name: str, limit: int = 200) -> list[View]:
-    generator = {"generator": "categorymembers", "gcmtitle": f"Category:{name}", "gcmtype": "file"}
-    return _run(http, generator | {"gcmlimit": 50}, "category", limit)
+    params = {"cmtitle": f"Category:{name}", "cmtype": "file", "cmprop": "ids", "cmlimit": 500}
+    return details(http, _list(http, "categorymembers", limit, params), "category")
 
 
 def text(http: Http, words: str, limit: int = 50, matched: str = "text") -> list[View]:
-    generator = {"generator": "search", "gsrsearch": words, "gsrnamespace": 6, "gsrlimit": 50}
-    return _run(http, generator, matched, limit)
+    params = {"srsearch": words, "srnamespace": 6, "srlimit": 50, "srprop": "", "srinfo": ""}
+    return details(http, _list(http, "search", limit, params), matched)
 
 
 def search(http: Http, query: Query) -> list[View]:
