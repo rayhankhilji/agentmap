@@ -29,7 +29,7 @@ One lead and twelve owners, each in a session and on a machine of their own. Rea
 | surface | `src/agentmap/surface/`, `src/agentmap/__init__.py`, `src/agentmap/core/http.py` | MCP, command line, HTTP, Python: how it feels to an agent; installation; feedback |
 | proof | `proof/` | whether it works: agents with and without us, ground-truth error, the three places |
 | site | `web/` | the public site and the explorer |
-| lead | `src/agentmap/core/`, `docs/*.md`, `pyproject.toml` base, `check`, `README.md` | contracts, direction, review |
+| lead | `src/agentmap/core/`, `docs/*.md`, `pyproject.toml` base, `check` | contracts, direction, review |
 
 Tests live in `tests/<area>/`. In `pyproject.toml` you may edit only the extra named after your area.
 
@@ -48,6 +48,9 @@ Tests live in `tests/<area>/`. In `pyproject.toml` you may edit only the extra n
 - Before each push: `git fetch origin claude/compassionate-gates-wdyzza && git merge --no-edit FETCH_HEAD`, then
   `./check`. Whoever breaks it repairs it first.
   Push only if its exit code is 0 (`./check && git push ...`); never pipe its output, that hides the failure.
+- Others pushed while your check ran? If it was green, and what came in touches neither your area, an area you import
+  from, `src/agentmap/core/`, `pyproject.toml`, `uv.lock`, `check` nor `.github/`: merge, run ruff and your area's
+  tests, push, then run the full `./check` on what you pushed. If that is red, repairing it is your next action.
 - Tests run offline. Tests against real services are marked `live`.
 - The repository is public. Nothing private, no keys, no names of people, no model names. Third-party pictures only
   as small fixtures with source and licence noted beside them.
