@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 import re
 import shutil
 import threading
@@ -9,6 +10,8 @@ import time
 from collections import Counter
 from collections.abc import Callable, Iterable
 from concurrent.futures import ThreadPoolExecutor
+from datetime import date
+from functools import lru_cache
 from itertools import zip_longest
 from pathlib import Path
 
@@ -16,7 +19,7 @@ import numpy as np
 from PIL import Image
 from pydantic import BaseModel, Field
 
-from agentmap.core import AgentMapError, Gap, LatLon, View, Workspace, distance
+from agentmap.core import AgentMapError, Gap, LatLon, Projection, View, Workspace, distance
 from agentmap.core.http import cache_dir
 
 from . import licenses, look, match, quality
@@ -47,6 +50,9 @@ class PictureSearch(BaseModel):
     found: int = Field(description="Distinct pictures the archives offered")
     kept: int = Field(description="Of those, how many passed licence, date and content")
     left_out: dict[str, int] = Field(default_factory=dict, description="Why the others were not kept")
+    again_in_s: int | None = Field(
+        default=None, description="Seconds after which the same call will probably have more"
+    )
     places: list[Place] = Field(default_factory=list)
     pictures: list[View] = Field(default_factory=list)
     gaps: list[Gap] = Field(default_factory=list)
@@ -105,7 +111,7 @@ def year(view: View) -> int | None:
 
 def _duplicates(views: list[View], small: dict[str, Path], vectors: np.ndarray | None) -> dict[str, str]:
     """Maps a repeated picture to the one it repeats. `views` come best first, so the best one stays."""
-    prints = [quality.fingerprint(small[v.id]) for v in views]
+    prints = [_measured(small[v.id])[1] for v in views]
     luma: dict[int, np.ndarray] = {}
 
     def gray(i: int) -> np.ndarray:
@@ -183,6 +189,7 @@ class _Search:
     def __init__(self, http: Http, here: LatLon, radius_m: float, seconds: float | None, **wanted) -> None:
         self.http, self.here, self.radius_m, self.seconds = http, here, radius_m, seconds
         self.files_http = Http(patience=30)
+        self.ws: Workspace = wanted["ws"]
         self.about: Place | None = wanted["about"]
         self.context: list[str] = wanted["context"]
         self.years: tuple[int, int] | None = wanted["years"]
@@ -193,6 +200,7 @@ class _Search:
         self.jobs: dict[str, tuple[Callable, Callable]] = {}
         self.pending: set[str] = set()
         self.failed: dict[str, str] = {}
+        self.paused: dict[str, float] = {}  # until when a source asked us to wait
         self.silent: list[str] = []
         self.offered: dict[str, View] = {}
         self.filed: dict[str, set[str]] = {}
@@ -215,10 +223,12 @@ class _Search:
                 try:
                     return job()
                 except AgentMapError as e:
-                    asked = re.search(r"(\d+) s (left|\()", str(e))
+                    busy = "20 s (" if "too-busy" in str(e) else str(e)
+                    asked = re.search(r"(\d+) s (left|\()", busy)
                     if not asked or int(asked[1]) > 90:
                         raise
                     self.failed[name] = str(e)  # what to say if time runs out meanwhile
+                    self.paused[name] = time.monotonic() + int(asked[1]) + 1
                     time.sleep(int(asked[1]) + 1)
             return job()
 
@@ -230,6 +240,8 @@ class _Search:
                     done(answer)
             except AgentMapError as e:
                 self.failed[name] = str(e)
+            except Exception as e:  # nobody else sees what happens in this thread
+                self.failed[name] = f"an error in agentmap: {type(e).__name__}: {e}"[:200]
             finally:
                 self.pending.discard(name)
 
@@ -261,6 +273,8 @@ class _Search:
             self.by_words(named, then=self.next_page)
         else:
             self.next_page()
+        if not self.years or self.years[1] >= 2010:
+            self.begin("street pictures", lambda: self.towards(["panoramax"]), self.more_street)
         sources = FEW_REQUESTS if self.seconds else ALL
         self.begin("landmarks", lambda: landmarks(h.lat, h.lon, r, self.http, sources=sources), self.know)
 
@@ -324,16 +338,135 @@ class _Search:
             names=names, context=self.context[:2], lat=h.lat, lon=h.lon, radius_m=self.radius_m, limit=60
         )
         http = self.http.hurried(30)
-        self.begin("internet archive", lambda: internet_archive.search(http, query, media="photo"), self.take)
-        self.begin("library of congress", lambda: loc.search(http, query), self.take)
+        self.begin(
+            "internet archive",
+            lambda: internet_archive.search(http, query, media="photo", each=self.take),
+            self.take,
+        )
+        slow = Http(60, self.http._given)  # one search of theirs takes 16 to 20 s
+        self.begin("library of congress", lambda: loc.search(slow, query), self.take)
         if not self.seconds:  # a stranger gets 200 answers a day
             self.begin("openverse", lambda: openverse.search(http, query), self.take)
         if 55 < h.lat < 69.5 and 10.5 < h.lon < 24.5:
             self.begin("k-samsok (Sweden)", lambda: ksamsok.search(http, query), self.take)
 
-    def take(self, views: object) -> None:
+    def more_street(self, views: object) -> None:
+        """The first ones are small, so that there is something to see in seconds; better ones follow."""
+        if views:
+            self.begin(
+                "the same street pictures in full size", lambda: self.towards(["panoramax"], True), list
+            )
+        else:
+            self.begin("more street pictures", lambda: self.towards(["kartaview"], True), list)
+        self.begin("street pictures of both sides", lambda: self.from_street(60), list)
+
+    def towards(self, sources: list[str], fine: bool = False) -> list[View]:
+        """The place from up to eight sides, out of what the street-level services have within 200 m."""
+        from agentmap.street import api
+        from agentmap.street.shots import Shot, take
+
+        first, last = self.dates()
+        client = api.net()
+        found = api.index(self.here, 200, since=first, until=last, sources=sources, client=client)[0]
+        if found.problem and not found.views:
+            raise AgentMapError(found.problem)
+        sides: dict[int, tuple[View, float]] = {}
+        loose: list[tuple[View, float]] = []
+        for v in sorted(found.views, key=lambda v: abs(distance(v.camera.position, self.here) - 60)):
+            at, camera = v.camera.position, v.camera
+            east = (self.here.lon - at.lon) * math.cos(math.radians(at.lat))
+            heading = math.degrees(math.atan2(east, self.here.lat - at.lat)) % 360
+            if camera.projection == Projection.PERSPECTIVE and camera.heading is not None:
+                if abs((camera.heading - heading + 180) % 360 - 180) > 45:
+                    continue  # it looks elsewhere
+            if camera.heading is not None:
+                sides.setdefault(int(heading // 45), (v, heading))
+            elif camera.projection == Projection.PERSPECTIVE:
+                loose.append((v, heading))
+        for i, pick in enumerate(loose[: 8 - len(sides)]):  # pictures that do not say where they look
+            sides[100 + i] = pick
+        chosen = {v.id: heading for v, heading in sides.values()}
+        shots = []
+        for source in api.all_sources(client):
+            mine = [v for v, _ in sides.values() if v.provenance.source == source.name]
+            for v in source.detail(mine) if mine else []:
+                around = v.camera.projection == Projection.EQUIRECTANGULAR
+                # A view 424 pixels wide needs only the small file of a panorama.
+                size = {"width": 1600, "height": 1200} if fine else {"width": 424, "height": 318}
+                aim = {"heading": round(chosen[v.id], 1), "pitch": 8.0, "hfov": 75.0} if around else {}
+                name = f"{'' if fine else 'small_'}{len(shots)}"
+                shots.append(
+                    Shot(
+                        v,
+                        name,
+                        **aim,
+                        **size,
+                        facts={
+                            "spot": v.id,
+                            "side": "towards the place"
+                            if v.camera.heading is not None
+                            else "direction unknown",
+                        },
+                    )
+                )
+        folder = f"towards_{self.here.lat:.5f}_{self.here.lon:.5f}"
+        views, _ = take(client, self.ws, shots, folder)
+        return self.at_hand(views)
+
+    def dates(self) -> tuple[date | None, date | None]:
+        first, last = self.years or (None, None)
+        return first and date(first, 1, 1), last and date(min(last, 9998), 12, 31)
+
+    def from_street(self, length_m: float) -> list[View]:
+        """A few facades to both sides from the street-level services, which do not depend on Wikimedia."""
+        from agentmap import street
+
+        first, last = self.dates()
+        found = street.walk(
+            self.here,
+            length_m=length_m,
+            every_m=20,
+            since=first,
+            until=last,
+            ws=self.ws,
+        )
+        return self.at_hand(found.views)
+
+    def at_hand(self, views: list[View]) -> list[View]:
+        """Offer pictures that are already in the workspace; a finer one takes the place of its small version."""
+        views = [v.model_copy(deep=True) for v in views]
         for v in views:
-            self.offered.setdefault(v.id, v)
+            taken = v.provenance.captured_at
+            v.extra |= {"title": f"street view, {v.extra.get('side', 'ahead')}", "matched": "street"}
+            v.extra["captured"] = taken.date().isoformat() if taken else ""
+        for v in views:
+            _measured(self.ws.path(v.path))
+        with self.lock:
+            for v in views:
+                spot = v.extra.get("spot")
+                for old in [o for o in self.offered.values() if spot and o.extra.get("spot") == spot]:
+                    if (old.width or 0) < (v.width or 0):
+                        del self.offered[old.id]
+                        self.files.pop(old.id, None)
+                        self.fresh = [f for f in self.fresh if f != old.id]
+                self.offered[v.id] = v
+                self.files[v.id] = self.ws.path(v.path)
+                self.taken.add(v.id)
+                self.fresh.append(v.id)
+        return views
+
+    def take(self, views: object) -> None:
+        with self.lock:
+            for v in views:
+                self.offered.setdefault(v.id, v)
+
+    def next_in(self) -> int | None:
+        """Seconds after which the same call will probably have more; None if nothing more is on its way."""
+        now = time.monotonic()
+        ends = [end - now for name, end in self.paused.items() if name in self.pending and end > now]
+        if len(ends) < len(self.pending) or any(v.id not in self.taken for v in self.sort_out()[0]):
+            return 5
+        return round(min(ends)) + 5 if ends else None
 
     # candidates
 
@@ -382,6 +515,7 @@ class _Search:
             sink = folder / v.provenance.source / re.sub(r"\W+", "_", v.id)
             try:
                 self.files_http.download(v.remote_url, sink, limit=40_000_000)
+                _measured(sink)
                 with Image.open(sink) as im:
                     turned = im.getexif().get(274, 1) >= 5
                     v.width, v.height = im.size[::-1] if turned else im.size
@@ -391,6 +525,12 @@ class _Search:
             with self.lock:
                 self.files[v.id] = sink
                 self.fresh.append(v.id)
+
+
+@lru_cache(maxsize=4096)
+def _measured(path: Path) -> tuple[float, str]:
+    """Sharpness and fingerprint. Called as each picture arrives, so that the answer need not wait for them."""
+    return quality.assess(path).sharpness, quality.fingerprint(path)
 
 
 def _unfit(
@@ -447,14 +587,21 @@ def _look(search: _Search, looking_for: str | None, until: float, progress) -> t
     for w in workers:
         w.start()
     said = 0.0
-    while search.left() > until:
+
+    def time_is_up() -> bool:
+        # An empty answer helps nobody: with something still on its way, it may take a few seconds more.
+        empty = search.pending and not search.files
+        return search.left() <= until - (MORE_IF_EMPTY_S if empty else 0)
+
+    while not time_is_up():
         busy = any(w.is_alive() for w in workers)
         batch = []
         if ready.is_set():
             with search.lock:
-                batch, search.fresh = search.fresh[:8], search.fresh[8:]
+                batch, search.fresh = search.fresh[:3], search.fresh[3:]
         for id in batch:
-            note = search.files[id].with_suffix(".npy")
+            note = cache_dir() / "pictures" / "seen" / f"{re.sub(r'[^A-Za-z0-9]+', '_', id)[-150:]}.npy"
+            note.parent.mkdir(parents=True, exist_ok=True)
             if not note.exists():
                 np.save(note, look.embed([search.files[id]])[0])
             vectors[id] = np.load(note)
@@ -474,6 +621,8 @@ def _look(search: _Search, looking_for: str | None, until: float, progress) -> t
         notes.get("failure") or (None if ready.is_set() else "the model is still being fetched"),
     )
 
+
+MORE_IF_EMPTY_S = 7
 
 _going: dict[tuple, _Search] = {}
 _going_lock = threading.Lock()
@@ -507,7 +656,7 @@ def find_pictures(
     here, gaps = LatLon(lat=lat, lon=lon), []
     about = name and Place(id=f"name:{name}", name=name, names={"": [name]}, position=here, distance_m=0)
     http = http or Http(patience=5 if seconds else 120)
-    key = (round(lat, 5), round(lon, 5), radius_m, name, years)
+    key = (str(ws.root), round(lat, 5), round(lon, 5), radius_m, name, years)
     with _going_lock:
         for k in [k for k, old in _going.items() if old.left() < -600]:
             del _going[k]
@@ -520,6 +669,7 @@ def find_pictures(
                 here,
                 radius_m,
                 seconds,
+                ws=ws,
                 about=about or None,
                 context=context or [],
                 years=years,
@@ -563,10 +713,12 @@ def find_pictures(
 
     scores = []
     for v, w in zip(views, worth, strict=True):
-        v.extra["sharpness"] = quality.assess(files[v.id]).sharpness
+        v.extra["sharpness"] = _measured(files[v.id])[0]
         side = max(v.extra.get("original_size") or [v.width or 0, v.height or 0])
         sure = max((_CERTAINTY[s["certainty"]] for s in v.extra["shows"]), default=0.4)
-        if about and not any(s["place"] == about.id for s in v.extra["shows"]):
+        if v.extra.get("matched") == "street":
+            sure = 0.9  # its place and direction are known
+        elif about and not any(s["place"] == about.id for s in v.extra["shows"]):
             sure *= 0.7
         scores.append(float(w) * (0.4 + 0.6 * min(1, side / 2400)) * sure)
     keep = [
@@ -588,7 +740,8 @@ def find_pictures(
     best = [ranked[rows[k]] for k in order]
 
     pictures = best[:limit]
-    for v in pictures:
+    own = [v for v in pictures if v.extra.get("matched") != "street"]
+    for v in own:
         v.path = f"files/finds/pictures/{_name(v)}{_suffix(files[v.id])}"
         target = ws.path(v.path)
         if not target.exists():
@@ -600,7 +753,7 @@ def find_pictures(
         _tie(
             ws, pictures, np.array(list(place.values())) if pictures and len(place) == len(pictures) else None
         )
-    ws.put("views", *pictures)
+    ws.put("views", *own)  # those of the street services are stored by them
 
     again = "" if not seconds else "; the same call again goes on from here"
     for what, why in failed.items():
@@ -625,6 +778,7 @@ def find_pictures(
     if not search.offered and not failed and not pending:
         gaps.append(Gap(what="pictures", why="the archives asked have none of this place", where=here))
     return PictureSearch(
+        again_in_s=search.next_in() if seconds else None,
         found=len(search.offered),
         kept=len(best),
         left_out={k: n for k, n in out.items() if n},

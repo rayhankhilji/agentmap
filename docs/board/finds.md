@@ -63,9 +63,15 @@ No open archive tested has a picture of Sharjah around 1970.
 Known but not open: https://archive.org/details/elshandawily11020/page/n1485 (Al-Arabi, November 1971, no licence).
 
 ## Weak or untested
-- `place_pictures` answers in about 15 s with what it has and names in `gaps` what is missing; the search goes on
-  behind it and the same call joins in. Wikimedia often refuses even our first request, as many share this address:
-  then the first answer is empty and says for how long. `seconds=None` in Python asks everything and takes minutes.
+- `place_pictures` answers in about 15 s with what it has. Views from street panoramas come first (4 to 6 s, small,
+  replaced by full size on the next call), then archive items one by one. `gaps` name what is missing, `again_in_s`
+  says when the same call has more. `seconds=None` in Python asks everything and takes minutes.
+- Wikimedia often refuses even our first request, as many share this address; we wait as long as it asks. Where
+  only Commons has pictures (Nairobi Railway Station) the first answers are then empty and say so.
+- `resolve`: 5200 best known landmarks come with the package (`famous.xz`, GeoNames, CC BY 4.0). "Street, city" is
+  read from the OpenStreetMap tiles within 6 km of the middle of the city, in any country, without house numbers.
+  A place outside the named city, or a name that fits only in part, carries `doubt`; with a source silent it is an
+  error instead of a guess.
 - Around the Louvre colonnade 7 of 24 pictures showed ordinary streets or squares, 14 landmarks, 3 neither.
   Elsewhere Commons has far fewer streets than landmarks.
 - Frames from footage: evenly spaced in time. Choosing them by camera movement reconstructed fewer frames than even

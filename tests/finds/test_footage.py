@@ -180,7 +180,7 @@ def test_nothing_to_use_says_why(folder, ws):
 
 
 SIDEWAYS = "crop=640:360:x='300*t':y=20"
-AHEAD = "scale=w='2*trunc(400*exp(0.3*t))':h=-2:eval=frame,crop=640:360"
+AHEAD = "zoompan=z='1.25*exp(0.3*on/30)':x='(iw-iw/zoom)/2':y='(ih-ih/zoom)/2':d=1:s=640x360:fps=30"
 
 
 @pytest.fixture
@@ -205,7 +205,8 @@ def test_a_filmed_walk_with_a_track_can_be_walked(film, ws):
     views = [ws.get("views", View, i) for i in result.view_ids]
     assert len(views) > 3 and result.segments[0].continuous
     for i, v in enumerate(views):
-        assert v.camera.position.lat == pytest.approx(48 + (10 + v.extra["t"]) * STEP, abs=1e-7)
+        # The file keeps its start in whole seconds, so half a second is added.
+        assert v.camera.position.lat == pytest.approx(48 + (10.5 + v.extra["t"]) * STEP, abs=1e-7)
         assert v.camera.heading == pytest.approx(0, abs=0.1) or v.camera.heading == pytest.approx(
             360, abs=0.1
         )
