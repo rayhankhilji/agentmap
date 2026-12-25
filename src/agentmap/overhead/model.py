@@ -211,6 +211,10 @@ class CityBlock(BaseModel):
     commercial: bool | None = Field(
         default=None, description="may everything in it be used commercially; None: a licence does not say"
     )
+    share_alike: bool | None = Field(
+        default=None, description="must what is made from it carry the same licence"
+    )
     attribution: str | None = None
+    conditions: str | None = Field(default=None, description="what the publisher asks for besides the credit")
     others: list[str] = Field(default_factory=list)
     gaps: list[Gap] = Field(default_factory=list)
