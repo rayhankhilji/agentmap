@@ -135,6 +135,9 @@ small cities. Two awards are a check, not a proof.
 | [Criciúma](https://pncp.gov.br/pncp-api/v1/orgaos/82916818000113/compras/2025/68/arquivos/3), about 1,300 km, BRL 294,669, August 2025 | BRL 227, about $40 | 360° pictures of all streets, a photo of each building and a grading of its condition (about 120,000 property units), viewing software, taxes and mobilisation. No laser scan asked. The next bid was BRL 294,900, the third 416,000, the ceiling 575,000 |
 | [Bento Gonçalves](https://pncp.gov.br/pncp-api/v1/orgaos/87849923000109/compras/2026/335/arquivos/22), 463 km, BRL 416,700, December 2026 | BRL 900, about $159 | 8000x4000 pictures at most 5 m apart, 1 m accuracy with a wheel sensor and base station, plus automatic detection of potholes, signs and poles. Software, laser scan from the air and property updates are priced apart |
 
+A ceiling price, not an award: [Santo Amaro da Imperatriz](https://www.santoamaro.sc.gov.br/midias/imagens/1659713727.pdf), 2022, 360 km at BRL 583.34, about
+$103 per km, for street pictures as a separate item.
+
 Neither set of papers we read asks for faces or plates to be blurred. Both are awards; delivery is not confirmed.
 
 ## 3. How many km
