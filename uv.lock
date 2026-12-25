@@ -98,7 +98,7 @@ requires-dist = [
     { name = "shapely", marker = "extra == 'ground'", specifier = ">=2.0" },
     { name = "tokenizers", marker = "extra == 'finds'", specifier = ">=0.20" },
 ]
-provides-extras = ["street", "finds", "ground", "recon", "forge", "atmosphere", "surface"]
+provides-extras = ["atlas", "overhead", "street", "finds", "ground", "recon", "forge", "atmosphere", "surface"]
 
 [package.metadata.requires-dev]
 dev = [
