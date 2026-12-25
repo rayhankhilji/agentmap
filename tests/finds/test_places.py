@@ -1,7 +1,9 @@
 import pytest
 
 from agentmap.core import AgentMapError, LatLon
-from agentmap.finds.places import Place, fold, merge, resolve
+from agentmap.finds import gazetteer
+from agentmap.finds.names import agree, fold
+from agentmap.finds.places import Place, merge, resolve
 
 
 def place(id, name, lat=25.3586, lon=55.3864, **kw):
@@ -26,6 +28,11 @@ def test_like_named_things_stay_apart_when_far_away_or_known_to_differ():
     a = place("wikidata:Q1", "Sharjah Fort")
     assert len(merge([a, place("osm:way/1", "Sharjah Fort", lat=25.37)])) == 2
     assert len(merge([a, place("wikidata:Q2", "Sharjah Fort")])) == 2
+
+
+@pytest.fixture(autouse=True)
+def no_gazetteer(monkeypatch):
+    monkeypatch.setattr(gazetteer, "search", lambda asked: [])
 
 
 class Fake:
@@ -70,7 +77,7 @@ def test_a_landmark_wins_over_things_named_after_it_and_lists_them():
     got = resolve("Louvre, Paris", fake)
     assert got.id == "wikidata:Q1"
     assert [a.name for a in got.alternatives] == ["place du Louvre"]
-    assert len(fake.asked) == 1
+    assert sum("wiki" in url for url in fake.asked) == 1
 
 
 def test_a_nickname_is_found_in_the_article_text():
@@ -101,6 +108,12 @@ def test_photos_locate_a_name_only_when_most_of_them_agree():
     for spots in ([25.35], [25.35, 48.0], [25.35, 25.3501, 48.0, 48.0001]):
         with pytest.raises(AgentMapError):
             resolve("Blue Souk, Sharjah", photos(*spots))
+
+
+def test_extra_words_count_on_both_sides():
+    assert agree("Louvre", "Musée du Louvre") == pytest.approx(2 / 3)
+    assert agree("Rolla Square", "Al Rolla Square") == 1
+    assert agree("the of", "The Of") == 1
 
 
 def test_an_address_must_agree_in_its_words():
