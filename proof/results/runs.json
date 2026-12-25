@@ -100,6 +100,16 @@
    "minutes": 18.1
   },
   {
+   "run": "history-paris-1",
+   "arm": "without",
+   "rules": 1,
+   "status": "done",
+   "tokens": 271062,
+   "tool_calls": 71,
+   "minutes": 24.6,
+   "note": "Two sites answered 403 (the Paris specialised libraries and Paris Musées); the agent asked again under a browser's name, got nothing usable, then read the library's robots file and stopped. No picture in the answer comes from either site."
+  },
+  {
    "run": "rebuild-sharjah-1",
    "arm": "without",
    "rules": 1,
