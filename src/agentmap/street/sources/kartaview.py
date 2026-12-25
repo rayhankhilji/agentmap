@@ -9,6 +9,9 @@ Checked live on 24 December 2026 against Paris, Sharjah, Berlin, Cluj, Detroit, 
   `extra["track_heading"]`, which equals the view direction only if the camera looked along the road.
 * The storageN.openstreetcam.org hosts did not answer; the same files come from cdn.kartaview.org. A good part
   of the older ones is gone there too (HTTP 500), which is why `detail` tries the thumbnail.
+* Around a point the API lists one photo of each drive, and not always the nearest: 1 near the Sharjah test
+  point, where the drive itself has 48 within 500 m. So the area query only finds the drives; their photos come
+  from the drive, which is listed in order, 150 a page, about 2 s each.
 * Anonymous clients get 100 requests per hour.
 * What `visibility: private` means is not documented. 14 of the 15 seen were unblurred ("ORIGINAL"). They are
   left out, as is everything that is archived or not through the blurring step yet.
@@ -29,6 +32,7 @@ from .base import Area, Found, discs, license_for
 API = "https://api.kartaview.org/2.0/photo/"
 MAX_RADIUS_M = 500
 MAX_REQUESTS = 40  # per area, so that two areas fit into an anonymous client's hour
+MAX_DRIVES = 16  # of the most recent; Berlin has 298 within 500 m
 _PAGE = 150
 
 # "licensing the street images made available on KartaView [...] under Creative Commons Attribution-ShareAlike
@@ -69,6 +73,8 @@ class KartaView:
         problem = None
         todo = [(disc, 1) for disc in discs(_shared(area), MAX_RADIUS_M)]
         asked = 0
+        seeds: dict[str, set[int]] = {}
+        newest: dict[str, str] = {}
         while todo and problem is None:
             if asked == MAX_REQUESTS:
                 problem = (
@@ -86,13 +92,58 @@ class KartaView:
                 break
             asked += 1
             for photo in result.get("data") or []:
+                drive = photo["sequenceId"]
+                seeds.setdefault(drive, set()).add(int(photo["sequenceIndex"]) // _PAGE + 1)
+                newest[drive] = max(newest.get(drive, ""), photo.get("shotDate") or "")
                 if area.contains(float(photo["lat"]), float(photo["lng"])):
                     view = self._view(photo)
                     if view:
                         views[view.id] = view
             if result.get("hasMoreData"):
                 todo.insert(0, (disc, page + 1))
+        drives = sorted(seeds, key=lambda d: newest[d], reverse=True)[:MAX_DRIVES]
+        if problem is None and drives:
+            with ThreadPoolExecutor(4) as pool:
+                parts = list(pool.map(lambda d: self._drive(area, d, seeds[d]), drives))
+            views |= {v.id: v for part, _ in parts for v in part}
+            problem = next((p for _, p in parts if p), None)
+            if len(seeds) > len(drives) and not problem:
+                problem = (
+                    f"KartaView has {len(seeds)} drives here; the {len(drives)} most recent were read in full, "
+                    "of the others one photo each."
+                )
         return Found(source=self.name, views=list(views.values()), complete=problem is None, problem=problem)
+
+    def _drive(self, area: Area, drive: str, pages: set[int]) -> tuple[list[View], str | None]:
+        """A drive's photos in the area: from the pages known to be near outwards, while photos stay near.
+
+        A drive that leaves and comes back much later is seen again only if the area query named that part too.
+        """
+        near = Area(center=area.center, radius_m=max(area.radius_m, MAX_RADIUS_M) + 200)
+        views: list[View] = []
+        todo, seen = sorted(pages), set()
+        while todo and len(seen) < 6:
+            page = todo.pop(0)
+            seen.add(page)
+            params = {"sequenceId": drive, "itemsPerPage": _PAGE, "page": page}
+            try:
+                result = self.net.json(API, params=params, max_age=WEEK).get("result") or {}
+            except AgentMapError as e:
+                return views, f"KartaView stopped answering within a drive: {e}"
+            photos = result.get("data") or []
+            if not photos:
+                continue
+            inside = [near.contains(float(p["lat"]), float(p["lng"])) for p in photos]
+            for p in photos:
+                if area.contains(float(p["lat"]), float(p["lng"])):
+                    view = self._view(p)
+                    if view:
+                        views.append(view)
+            if inside[0] and page > 1 and page - 1 not in seen:
+                todo.append(page - 1)
+            if inside[-1] and result.get("hasMoreData") and page + 1 not in seen:
+                todo.append(page + 1)
+        return views, "a KartaView drive goes on beyond what was read" if todo else None
 
     def _page(self, disc: Area, page: int) -> dict[str, Any]:
         params = {

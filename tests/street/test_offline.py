@@ -194,15 +194,31 @@ def test_look_stands_on_the_street_and_knows_the_ways_on(ws):
 def test_look_goes_on_from_a_view_until_pictures_end(ws):
     first = street.look("48.86,2.341", heading=0, ws=ws)
     then = street.look(first.id, move_m=8, ws=ws)
-    assert 6 <= then.moved_m <= 12 and then.lat > first.lat and not then.gaps
+    assert 6 <= then.moved_m <= 12 and then.lat > first.lat
     end = street.look(first.id, move_m=200, ws=ws)
-    assert end.moved_m < 25 and "no picture further on" in end.gaps[0].why
+    assert end.moved_m < 25 and any("no picture further on" in g.why for g in end.gaps)
 
 
 def test_look_faces_a_place(ws):
     house = LatLon(lat=HERE.lat, lon=HERE.lon + 14 / 73_250)
     assert street.look(house, ws=ws).heading == pytest.approx(90, abs=15)
     assert street.look("48.86,2.341", toward=house, ws=ws).heading == pytest.approx(90, abs=15)
+
+
+def test_a_picture_faces_the_way_that_was_asked_even_after_a_move(ws):
+    r = street.look("48.86,2.341", heading=30, move_m=12, ws=ws)
+    assert r.heading == 30 and r.moved_heading in (0, 360)
+    assert any("straight on at heading 30" in g.what for g in r.gaps)
+    onward = street.look("48.86,2.341", move_m=12, ws=ws)
+    assert onward.heading == pytest.approx(onward.moved_heading, abs=1)
+
+
+def test_look_says_when_the_place_to_face_is_behind_a_building(ws):
+    front = LatLon(lat=HERE.lat, lon=HERE.lon + 8 / 73_250)
+    behind = LatLon(lat=HERE.lat, lon=HERE.lon + 40 / 73_250)
+    assert street.look("48.86,2.341", toward=front, ws=ws).target_visible
+    r = street.look("48.86,2.341", toward=behind, ws=ws)
+    assert r.target_visible is False and any("stands between" in g.why for g in r.gaps)
 
 
 def test_look_where_nobody_took_a_picture(ws):

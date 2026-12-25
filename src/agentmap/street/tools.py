@@ -23,7 +23,9 @@ def look(
     pitch: Annotated[float, Field(ge=-90, le=90)] = 0,
     hfov: Annotated[float, Field(ge=5, le=120, description="smaller zooms in")] = 90,
     toward: Annotated[str | None, Field(description="a place to face, instead of heading")] = None,
-    move_m: Annotated[float, Field(ge=0, le=300, description="first go this far along the heading")] = 0,
+    move_m: Annotated[
+        float, Field(ge=0, le=300, description="first go this far along the street nearest the heading")
+    ] = 0,
     since: Since = None,
     until: Until = None,
 ) -> Look:

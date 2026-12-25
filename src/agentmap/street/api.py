@@ -36,7 +36,10 @@ from .sources import all_sources
 from .sources.base import Area, Found
 from .sources.mapillary import NO_TOKEN
 
-SLOW = ("amsterdam",)  # half a minute for a neighbourhood, and the city's newer drives are on Panoramax too
+# Half a minute for a neighbourhood each: Amsterdam's register answers slowly, and KartaView's drives have to be
+# read one by one.
+SLOW = ("amsterdam", "kartaview")
+PLENTY = 200  # pictures; with as many around a place, what a slow or closed source would add matters little
 Progress = Callable[[int, int, str], None]
 
 
@@ -56,14 +59,14 @@ def index(
 ) -> list[Found]:
     """Every picture each source lists around a point, unfetched. A source that fails says so in `problem`.
 
-    `quick` asks sources that need many requests only if the others have nothing.
+    `quick` asks sources that need many requests only if the others have little.
     """
     client = client or net()
     if quick and not sources:
         known = all_sources(client)
         fast = [s.name for s in known if s.name not in SLOW]
         found = index(center, radius_m, since=since, until=until, sources=fast, client=client)
-        if any(f.views for f in found):
+        if sum(len(f.views) for f in found) >= PLENTY:
             return found
         return found + index(center, radius_m, since=since, until=until, sources=list(SLOW), client=client)
     area = Area(center=center, radius_m=radius_m)
@@ -88,12 +91,12 @@ def index(
 
 
 def _source_gaps(found: list[Found], where: LatLon) -> list[Gap]:
-    """Sources that failed or were cut short. One that was never asked matters only if nothing else answered."""
-    anything = any(f.views for f in found)
+    """Sources that failed or were cut short. One that needs a token is mentioned where the others have little."""
+    plenty = sum(len(f.views) for f in found) >= PLENTY
     return [
         Gap(what=f"pictures from {f.source}", why=f.problem, where=where)
         for f in found
-        if f.problem and not (anything and f.problem == NO_TOKEN)
+        if f.problem and not (plenty and f.problem == NO_TOKEN)
     ]
 
 
@@ -590,7 +593,7 @@ def look(
     """Stand at a place, or `move_m` further along the street in the heading direction, and look."""
     ws, client = ws or Workspace(), net()
     where, picture = (place, None) if isinstance(place, LatLon) else locate(place)
-    aim = None
+    asked, aim = heading, None
     if toward is not None:
         aim = toward if isinstance(toward, LatLon) else locate(toward)[0]
     if heading is None and picture and str(place).startswith("street:"):
@@ -627,7 +630,7 @@ def look(
         else:
             ways = plan.directions(vp, ground, i)
             heading = ways[0][0] if ways else float(vp.heading[i])
-    moved = None
+    moved = went = None
     if move_m:
         path = plan.follow(vp, ground, i, heading, move_m)
         steps = np.linalg.norm(np.diff(vp.xy[path], axis=0), axis=1)
@@ -638,9 +641,28 @@ def look(
             gaps.append(Gap(what=f"the way beyond {moved:.0f} m", why=why, where=end, tried=tried))
         if len(path) > 1:
             i = path[-1]
-            heading = float(plan.heading_of(vp.xy[i] - vp.xy[path[max(0, len(path) - 3)]]))
+            went = float(plan.heading_of(vp.xy[i] - vp.xy[path[0]])) % 360
+            if asked is None:
+                heading = float(plan.heading_of(vp.xy[i] - vp.xy[path[max(0, len(path) - 3)]]))
+            elif plan.turn(went, asked) > 25:
+                why = f"the pictures follow the street, which led to heading {went:.0f} from the start"
+                gaps.append(
+                    Gap(
+                        what=f"a way straight on at heading {asked:.0f}",
+                        why=why,
+                        where=ground.world(vp.xy[i]),
+                    )
+                )
+    visible = None
     if target is not None:
         heading = float(plan.heading_of(target - vp.xy[i]))
+        visible = bool(ground.clear(vp.xy[i], np.array([[*target, 6.0]]), slack=3.0)[0])
+        if not visible:
+            wall = ground.wall_ahead(vp.xy[i], heading)
+            why = (
+                f"a mapped building {wall[0]:.0f} m ahead stands between" if wall else "a building is between"
+            )
+            gaps.append(Gap(what="a clear view of the place to face", why=why, where=aim, tried=tried))
     heading %= 360
 
     view = vp.views[i]
@@ -696,6 +718,8 @@ def look(
         captured_at=v.provenance.captured_at,
         asked_distance_m=None if moved is not None else round(float(np.linalg.norm(at - here)), 1),
         moved_m=moved,
+        moved_heading=None if went is None else round(went),
+        target_visible=visible,
         wall_m=round(wall[0], 1) if wall else None,
         finest_hfov=round(2 * math.degrees(math.atan(700 / (native * 57.3)))) if native else None,
         ways=ways,

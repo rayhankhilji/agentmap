@@ -42,6 +42,11 @@ class Look(BaseModel):
     captured_at: datetime | None = None
     asked_distance_m: float | None = Field(default=None, description="from the place asked for to the camera")
     moved_m: float | None = None
+    moved_heading: float | None = Field(default=None, description="from start to end of the move")
+    target_visible: bool | None = Field(
+        default=None,
+        description="no mapped building between here and `toward`; trees and traffic are unknown",
+    )
     wall_m: float | None = Field(default=None, description="to the mapped building straight ahead")
     finest_hfov: float | None = Field(
         default=None, description="a narrower view than this magnifies without showing more"

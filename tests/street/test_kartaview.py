@@ -12,6 +12,7 @@ from agentmap.street.sources.base import Area
 from agentmap.street.sources.kartaview import MAX_REQUESTS, KartaView, discs
 
 PHOTOS = json.loads((Path(__file__).parent / "fixtures/kartaview.json").read_text())["photos"]
+PHOTO = next(p for p in PHOTOS if p["id"] == "3928582")
 PARIS = Area(center=LatLon(lat=48.860, lon=2.341), radius_m=100)
 SHARJAH = Area(center=LatLon(lat=25.3575, lon=55.3880), radius_m=500)
 
@@ -72,8 +73,48 @@ def test_panorama_offers_only_the_file_that_is_one(views):
 
 def test_pages_are_followed(tmp_path):
     pages = {"1": answer(PHOTOS[:2], more=True), "2": answer(PHOTOS[2:4])}
-    found = source(tmp_path, lambda r: pages[r.url.params["page"]]).index(PARIS)
+
+    def handler(request):
+        return answer([]) if "sequenceId" in request.url.params else pages[request.url.params["page"]]
+
+    found = source(tmp_path, handler).index(PARIS)
     assert len(found.views) == 3 and found.complete
+
+
+def drive(tmp_path, near, seed, pages=9):
+    """A drive of `pages` full pages of which those in `near` lie in Paris; the area query names photo `seed`."""
+    asked = []
+
+    def photo(i):
+        lat = "48.860" if i // 150 + 1 in near else "48.960"
+        return {
+            **PHOTO,
+            "id": f"p{i}",
+            "sequenceId": "d",
+            "sequenceIndex": str(i),
+            "lat": lat,
+            "lng": "2.341",
+        }
+
+    def handler(request):
+        if "sequenceId" not in request.url.params:
+            return answer([photo(seed)])
+        page = int(request.url.params["page"])
+        asked.append(page)
+        return answer([photo(i) for i in range((page - 1) * 150, page * 150)], more=page < pages)
+
+    return source(tmp_path, handler).index(PARIS), asked
+
+
+def test_the_area_query_names_one_photo_and_the_drive_gives_the_rest(tmp_path):
+    found, asked = drive(tmp_path, near={4, 5}, seed=500)
+    assert len(found.views) == 300 and found.complete
+    assert sorted(asked) == [3, 4, 5, 6]  # outwards until the photos are elsewhere, not all nine
+
+
+def test_a_drive_too_long_to_read_says_so(tmp_path):
+    found, asked = drive(tmp_path, near=set(range(1, 10)), seed=0)
+    assert len(asked) == 6 and not found.complete and "goes on" in found.problem
 
 
 def test_discs_cover_a_large_area():
