@@ -17,7 +17,7 @@ from PIL import Image
 
 from agentmap.core import AgentMapError, Camera, Gap, LatLon, Provenance, View, Workspace
 
-from . import cities, dates, dynamic, proj, sight
+from . import cities, dates, dynamic, forecast, proj, sight
 from .model import Above, CityBlock, Flight, Offer, Source
 from .readers import Window, clouded, read
 from .sources import covering
@@ -306,19 +306,37 @@ def look(
     )
 
 
-MOSTLY_WALL = 0.6  # more than this of a slanting view in one plain colour shows nothing
+MOSTLY_WALL = 0.65  # more than this of a slanting view in one plain colour shows nothing
+
+
+class Blind(AgentMapError):
+    """A slanting view that would show little but blank walls, known before anything is rendered."""
 
 
 def _slanting(at, height_m, heading, pitch, hfov, source, since, until, pixels, ws) -> Above:
     problems: list[str] = []
-    seen = _shoot(at, [(at, height_m, heading, pitch, hfov)], source, since, until, pixels, ws, "", problems)
-    stage, (view,) = seen
-    walls = view.extra["painted_wall"]
-    if walls > MOSTLY_WALL:
+    shots = [(at, height_m, heading, pitch, hfov)]
+    try:
+        stage, (view,) = _shoot(at, shots, source, since, until, pixels, ws, "", problems)
+        walls = view.extra["painted_wall"]
+        why = (
+            f"{walls:.0%} of it would be walls that no open picture shows"
+            if walls > MOSTLY_WALL + 0.05
+            else ""
+        )
+    except Blind as e:
+        why = str(e)
+    if why:
         down = look(at, height_m=height_m, heading=heading, hfov=hfov, source=source, since=since, until=until, pixels=pixels, ws=ws)  # fmt: skip
-        why = f"{walls:.0%} of it would be walls that no open picture shows; this is the place from straight above"
         what = f"the view at a pitch of {pitch:.0f} degrees from {height_m:.0f} m"
-        return down.model_copy(update={"gaps": [Gap(what=what, why=why, where=at), *down.gaps]})
+        return down.model_copy(
+            update={
+                "gaps": [
+                    Gap(what=what, why=f"{why}; this is the place from straight above", where=at),
+                    *down.gaps,
+                ]
+            }
+        )
     main = stage.main
     captured = view.extra["captured"]
     hangs = view.camera.position
@@ -507,6 +525,10 @@ def _shoot(at, shots, source, since, until, pixels, ws, folder, problems, progre
     known = [c for c in cities.covering(at) if source in (None, "", c.id)] if own else []
     half = min(known[0].reach_m, max(math.hypot(e.x, e.y) + e.far for e in eyes)) if known else 0
 
+    quick = None if known else forecast.raised(at, near)
+    if quick:
+        _worth_it(quick, at, shots, eyes, near)
+
     def model():
         try:
             return cities.block(
@@ -533,6 +555,7 @@ def _shoot(at, shots, source, since, until, pixels, ws, folder, problems, progre
         model=model if known else None,
         covers_m=half,
         has_ground=bool(known) and known[0].kind == "mesh",
+        outlines_only=quick if quick and quick.towers else None,
     )
     stage.problems[:0] = problems + made
     stage.lost = "; ".join(made)
@@ -598,6 +621,19 @@ def _shoot(at, shots, source, since, until, pixels, ws, folder, problems, progre
     return stage, views
 
 
+def _worth_it(quick, at: LatLon, shots, eyes, half: float) -> None:
+    """Raise Blind if the views would mostly show walls, with the nearest view that would not."""
+    heights = quick.map()
+    walls = [forecast.walls(heights, half, e, s[3], s[4]) for e, s in zip(eyes, shots, strict=True)]
+    share = sum(walls) / len(walls)
+    if share <= MOSTLY_WALL:
+        return
+    _, height, heading, pitch, hfov = shots[0]
+    way = forecast.better(heights, half, height, heading, pitch, hfov, 0.5)
+    more = f" (height_m={way[0]}, pitch={way[1]} would show more)" if way else ""
+    raise Blind(f"about {share:.0%} of it would be walls that no open picture shows{more}")
+
+
 def _ground(level, x: float, y: float) -> float:
     if max(abs(x), abs(y)) < level.half - 1:
         z, half, step = level.ground, level.half, level.step
@@ -638,7 +674,8 @@ def _stage_gaps(stage, at: LatLon, views: list[View]) -> list[Gap]:
                 Gap(what="trees", why="the city's model holds buildings only; trees lie flat", where=at)
             )
     elif not level.measured:
-        why = "no open laser survey here: buildings are outlines raised to one height each, trees are flat"
+        why = "buildings are outlines raised to one height each, trees are flat"
+        why = why if level.recorded else f"no open laser survey here: {why}"
         gaps.append(Gap(what="roof shapes and trees" + beyond, why=why, where=at))
     if level.unknown:
         what = f"the height of {level.unknown} of {level.count} buildings{beyond}"

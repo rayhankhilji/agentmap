@@ -38,6 +38,7 @@ class Solids:
     assumed: int = 0  # of these with an assumed one
     prisms: list[Prism] = field(default_factory=list)  # tall flat buildings; without a laser every building
     street: np.ndarray | None = None  # true on ground that no building is near
+    recorded: bool = False  # outlines were taken although a laser may exist: heights were on record
 
 
 def axis(half: float, step: float) -> np.ndarray:
@@ -237,6 +238,30 @@ def modelled(
     )  # fmt: skip
 
 
+def towers(
+    raised, far, at: LatLon, half: float, far_half: float, far_step: float, problems: list[str]
+) -> Solids:
+    """A city of tall buildings whose heights are on record: all of them prisms on 30 m terrain."""
+    ground = (
+        np.nan_to_num(sample(far.dtm, at, half, CELL)) if far else np.zeros((round(2 * half / CELL),) * 2)
+    )
+    ground = ground.astype(np.float32)
+    zero, made = _zero(ground), []
+    for shape, low, high in raised.solids:
+        x, y = shape.representative_point().coords[0]
+        i, j = (min(max(int((v + half) / CELL), 0), len(ground) - 1) for v in (y, x))
+        foot = float(ground[i, j]) - zero
+        for q in prisms.polygons(shape.buffer(0)):
+            made.append(Prism(q, foot + (low if low >= 1 else -3), foot + high))
+    inside = stamp([s for s, _, _ in raised.solids], half, CELL) > 0
+    return Solids(
+        half, CELL, np.full(ground.shape, 1e3, np.float32), ground - zero, ground - zero, far_half, far_step,
+        _far(far, at, far_half, far_step, half, float(np.median(ground))) - zero, False,
+        [*raised.used, *([far.provenance] if far else [])], problems, np.zeros_like(ground), raised.count, 0,
+        raised.guessed, made, signed_distance(inside, CELL) > 1.5, recorded=True,
+    )  # fmt: skip
+
+
 def _zero(bare: np.ndarray) -> float:
     c = bare.shape[0] // 2
     return float(np.median(bare[c - 10 : c + 10, c - 10 : c + 10]))
@@ -253,10 +278,17 @@ def _far(far, at: LatLon, half: float, step: float, near_half: float, level: flo
 
 
 def build(
-    at: LatLon, half: float, far_half: float, ws=None, only_ground: bool = False, seen: tuple | None = None
+    at: LatLon,
+    half: float,
+    far_half: float,
+    ws=None,
+    only_ground: bool = False,
+    seen: tuple | None = None,
+    outlines_only=None,
 ) -> Solids:
     """`only_ground`: bare ground and where the streets are, for a published model that brings the rest.
-    `seen`: west, south, east, north in metres of what a laser survey is needed for."""
+    `seen`: west, south, east, north in metres of what a laser survey is needed for.
+    `outlines_only`: a forecast.Raised to use in place of any laser."""
     from agentmap.ground.build import surface_sources
 
     problems: list[str] = []
@@ -266,7 +298,7 @@ def build(
     far_step = max(25.0, far_half / 800)
     where = bounds(at, half * 1.02, None if only_ground else seen)
     for s in sources:
-        if s.rank < 1000 and s.bounds.contains(where):
+        if outlines_only is None and s.rank < 1000 and s.bounds.contains(where):
             try:
                 near = s.fetch(where)
             except AgentMapError as e:
@@ -294,6 +326,8 @@ def build(
             half, CELL, np.full(z.shape, 1e3, np.float32), z - zero, z - zero, far_half, far_step, coarse,
             fine is not None, used, problems, street=street,
         )  # fmt: skip
+    if outlines_only is not None:
+        return towers(outlines_only, far, at, half, far_half, far_step, problems)
     if near is not None and near.dsm is not None:
         return measured(near, far, at, half, far_half, far_step, problems)
     return modelled(far, at, half, far_half, far_step, problems, ws)

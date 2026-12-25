@@ -13,17 +13,19 @@ Cyprus, Japan, Hong Kong, east Australia, New Zealand, Africa. Missing: Americas
 ## Times, first call with an empty cache, one run each (25 December 2026)
 | view | time | what takes it |
 |---|---|---|
-| straight down | 1 to 5 s for most of the fifty places, 15 s at worst | the picture service |
-| slanting, Sharjah / Strasbourg | 18 / 19 s | building survey / 13 s of model tiles |
-| slanting, Paris / Tokyo Tower | 23 / 28 s | laser and its sums / map tiles |
-| slanting, Hong Kong Central | 47 s (a second view near it is quicker) | 400 small reads from a slow server |
-| slanting, Midtown New York | 121 s | 500 laser files; asked ground for a coarser reading |
+| straight down | 1 to 10 s | the picture service |
+| slanting, Midtown New York / Chicago | 13 / 13 s | outlines with recorded heights, no laser |
+| the same refused (Times Square, 220 m, -35) | 5 s | forecast from outlines, then the picture from above |
+| slanting, Sharjah / Strasbourg | 18 / 19 s | building survey / model tiles |
+| slanting, Paris / Tokyo Tower | 27 / 28 s | laser and its sums / map tiles |
+| slanting, Hong Kong Central | 47 s | 400 small reads from a slow server |
+| slanting, Miami (Brickell) | 80 s | 400 laser files; a third of the heights is on no record |
 
-Target 15 s. Four requests at a time to one host is the project's own rule and sets most of these.
+Target 15 s. Four requests at a time to one host is the project's rule.
 
 ## Agent tools
-`look_from_above(place, height_m, heading, pitch, hfov, source, since, until)`, `fly(place, to, height_m, pitch, count)`,
-`city_block(place, half_m, detail_m, source)`.
+`look_from_above(place, height_m, heading, pitch, hfov, views, to, source, since, until)`: one picture, or with `views` or
+`to` a flight around the place or along a line. `city_block(place, half_m, detail_m, source)`. 467 tokens together.
 
 ## Python
 ```python
@@ -49,8 +51,10 @@ overhead.picture(overhead.Window(LatLon(...), width=400, height=400, step=0.2)) 
   from the sea are lifted by EGM2008. `detail_m` picks the level of the tile tree; 100 m of Strasbourg at 0.1: 10 s.
 - Flat-roofed buildings are prisms (`prisms.py`): laser roofs cut into levels, or outlines with one height. Steep roofs
   keep the laser surface. Inside a city's own model no outline is drawn, so a building never stands there twice.
-- A slanting view of which over 60% would be blank wall (Times Square from 220 m at -35) is answered from straight above,
-  and `gaps` says so. From 500 m at -55 it works. Roof pictures of towers are shifted where the orthophoto leans.
+- `forecast.py` counts the walls of a slanting view from Overture's outlines before anything else is fetched (New York 68%
+  forecast, 70% rendered; Sharjah 15%, 14%). Over 65% the answer is the picture from straight above, and `gaps` names an
+  angle that works. A flight raises instead. Roof pictures of towers are shifted where the orthophoto leans.
+- Where buildings average over 25 m and 75% of the built ground has a recorded height, outlines replace the laser.
 - `sight.Eye` says what a camera sees and how fine it needs it; model tiles, pictures and lasers are fetched by it.
 - A view whose middle is blocked by something taller says so in `gaps`.
 - `commercial` on every answer: false as soon as one source in the picture is NC. `city_block` adds `share_alike` and

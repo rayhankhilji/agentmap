@@ -25,7 +25,6 @@ import json
 import shutil
 import time
 import traceback
-import urllib.robotparser
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
@@ -41,6 +40,7 @@ from .build import apply_left_out
 from .layout import bytes_of, layers_in
 from .left_out import LEFT_OUT
 from .remote import REFUSALS, Refused, RemoteFile
+from .robots import permits
 
 FREE_GB = 20  # room that a round needs: the largest layer twice, and its pieces
 
@@ -161,9 +161,7 @@ def ask_robots(url: str) -> None:
         raise AgentMapError(f"{parts.host} cannot show its robots.txt now ({response.status_code})")
     if response.status_code != 200:
         return
-    rules = urllib.robotparser.RobotFileParser()
-    rules.parse(response.text.splitlines())
-    if not rules.can_fetch(web.user_agent(), url):
+    if not permits(response.text, url):
         raise Refused(f"robots.txt of {parts.host} does not allow {parts.path}")
 
 
