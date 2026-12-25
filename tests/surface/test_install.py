@@ -11,8 +11,8 @@ import pytest
 from agentmap.surface import install
 from agentmap.surface.install import Json, Machine, SetupError, Toml, edit
 
-ENTRY = {"command": "/opt/a b/agentmap", "args": ["mcp"]}
 PROGRAM = Path("/opt/a b/agentmap")
+ENTRY = {"command": str(PROGRAM), "args": ["mcp"]}
 
 
 @pytest.fixture
@@ -26,7 +26,8 @@ def machine(tmp_path, monkeypatch) -> Machine:
     monkeypatch.setattr(Machine, "here", classmethod(lambda cls: m))
     monkeypatch.setattr(Machine, "program", lambda self, name: None)
     monkeypatch.setattr(Machine, "app", lambda self, name: False)
-    monkeypatch.setattr(install, "server_command", lambda m, install, small=False: (PROGRAM, None))
+    monkeypatch.setattr(install, "server_command", lambda m, install: (PROGRAM, None))
+    monkeypatch.setattr(install, "add_rest", lambda m: "added")
     monkeypatch.setattr(install, "check", lambda command: 0.1)
     return m
 
@@ -102,12 +103,12 @@ def test_comments_and_trailing_commas_survive(tmp_path):
 """
     path = write(tmp_path / "settings.json", before)
     assert edit(path, "context_servers", ENTRY)[0] == "added"
-    after = path.read_text()
+    after = path.read_text(encoding="utf-8")
     assert set(before.splitlines()) <= set(after.splitlines())
     assert Json.load(after)["context_servers"] == {"other": {"command": "x"}, "agentmap": ENTRY}
     assert '        "agentmap": {\n            "command"' in after
     assert edit(path, "context_servers", None)[0] == "removed"
-    assert path.read_text() == before
+    assert path.read_text(encoding="utf-8") == before
 
 
 @pytest.mark.parametrize(
@@ -141,7 +142,7 @@ def test_add_and_remove_change_nothing_else(tmp_path, before):
     assert edit(path, "mcpServers", ENTRY) == ("already there", None)
     assert path.read_bytes().decode() == text
     edit(path, "mcpServers", None)
-    left = Json.load(path.read_text())
+    left = Json.load(path.read_text(encoding="utf-8"))
     assert left == {**data, "mcpServers": data.get("mcpServers", {})}
     assert edit(path, "mcpServers", None) == ("not there", None)
 
@@ -149,22 +150,22 @@ def test_add_and_remove_change_nothing_else(tmp_path, before):
 def test_plain_json_stays_plain_json(tmp_path):
     path = write(tmp_path / "c.json", '{\n  "mcpServers": {\n    "x": {}\n  }\n}\n')
     edit(path, "mcpServers", ENTRY)
-    json.loads(path.read_text())
+    json.loads(path.read_text(encoding="utf-8"))
     edit(path, "mcpServers", None)
-    assert path.read_text() == '{\n  "mcpServers": {\n    "x": {}\n  }\n}\n'
+    assert path.read_text(encoding="utf-8") == '{\n  "mcpServers": {\n    "x": {}\n  }\n}\n'
 
 
 def test_update_keeps_what_the_person_added(tmp_path):
     entry = '{"command": "old", "args": ["mcp"], /* mine */ "env": {"K": "v"}, "disabled": true}'
     path = write(tmp_path / "c.json", '{"mcpServers": {"agentmap": ' + entry + "}}")
     assert edit(path, "mcpServers", {"type": "stdio", **ENTRY})[0] == "updated"
-    assert Json.load(path.read_text())["mcpServers"]["agentmap"] == {
+    assert Json.load(path.read_text(encoding="utf-8"))["mcpServers"]["agentmap"] == {
         **ENTRY,
         "type": "stdio",
         "env": {"K": "v"},
         "disabled": True,
     }
-    assert "/* mine */" in path.read_text()
+    assert "/* mine */" in path.read_text(encoding="utf-8")
 
 
 @pytest.mark.parametrize(
@@ -187,7 +188,7 @@ def test_broken_json_is_left_alone(tmp_path, broken):
     path = write(tmp_path / "c.json", broken)
     with pytest.raises(SetupError):
         edit(path, "mcpServers", ENTRY)
-    assert path.read_text() == broken
+    assert path.read_text(encoding="utf-8") == broken
     assert list(tmp_path.iterdir()) == [path]
 
 
@@ -221,22 +222,22 @@ A = "b"
 def test_toml_add_and_remove(tmp_path):
     path = write(tmp_path / "config.toml", CODEX)
     assert edit(path, "mcp_servers", ENTRY)[0] == "added"
-    text = path.read_text()
+    text = path.read_text(encoding="utf-8")
     assert text.startswith(CODEX)
     assert tomllib.loads(text)["mcp_servers"]["agentmap"] == ENTRY
     assert edit(path, "mcp_servers", ENTRY) == ("already there", None)
     assert edit(path, "mcp_servers", None)[0] == "removed"
-    assert path.read_text() == CODEX
+    assert path.read_text(encoding="utf-8") == CODEX
 
 
 def test_toml_update_and_remove_in_the_middle(tmp_path):
     ours = '[mcp_servers."agentmap"]\ncommand = "old" # c\nenabled = false\n\n[mcp_servers.agentmap.env]\nK = "v"\n'
     path = write(tmp_path / "config.toml", "a = 1\n\n" + ours + "\n# about b\n[b]\nc = 1\n")
     assert edit(path, "mcp_servers", ENTRY)[0] == "updated"
-    data = tomllib.loads(path.read_text())
+    data = tomllib.loads(path.read_text(encoding="utf-8"))
     assert data["mcp_servers"]["agentmap"] == {**ENTRY, "enabled": False, "env": {"K": "v"}}
     edit(path, "mcp_servers", None)
-    assert path.read_text() == "a = 1\n\n# about b\n[b]\nc = 1\n"
+    assert path.read_text(encoding="utf-8") == "a = 1\n\n# about b\n[b]\nc = 1\n"
 
 
 @pytest.mark.parametrize(
@@ -253,7 +254,7 @@ def test_toml_that_cannot_be_edited_is_left_alone(tmp_path, text):
     path = write(tmp_path / "config.toml", text)
     with pytest.raises(SetupError):
         edit(path, "mcp_servers", ENTRY)
-    assert path.read_text() == text
+    assert path.read_text(encoding="utf-8") == text
     assert list(tmp_path.iterdir()) == [path]
 
 
@@ -261,7 +262,7 @@ def test_toml_text_that_looks_like_our_table(tmp_path):
     text = 's = """\n[mcp_servers.agentmap]\ncommand = "x"\n"""\n'
     path = write(tmp_path / "config.toml", text)
     edit(path, "mcp_servers", ENTRY)
-    data = tomllib.loads(path.read_text())
+    data = tomllib.loads(path.read_text(encoding="utf-8"))
     assert data["s"] == tomllib.loads(text)["s"]
     assert data["mcp_servers"]["agentmap"] == ENTRY
 
@@ -284,7 +285,11 @@ def test_links_modes_and_backups(tmp_path):
     _, saved = edit(link, "mcpServers", ENTRY)
     assert link.is_symlink()
     assert real.stat().st_mode & 0o777 == 0o600
-    assert saved is not None and saved.read_text() == "{}" and saved.stat().st_mode & 0o777 == 0o600
+    assert (
+        saved is not None
+        and saved.read_text(encoding="utf-8") == "{}"
+        and saved.stat().st_mode & 0o777 == 0o600
+    )
     edit(link, "mcpServers", None)
     assert len(backups(real)) == 2
 
@@ -307,7 +312,7 @@ def test_a_change_by_another_program_wins(tmp_path, monkeypatch):
     monkeypatch.setattr(install, "_backup", meanwhile)
     with pytest.raises(SetupError, match="another program"):
         edit(path, "mcpServers", ENTRY)
-    assert path.read_text() == '{"b": 1}'
+    assert path.read_text(encoding="utf-8") == '{"b": 1}'
     assert not list(tmp_path.glob(".mcp.json.*"))
 
 
@@ -318,9 +323,9 @@ def test_only_found_clients_are_changed(machine, capsys):
     (machine.home / ".cursor").mkdir()
     write(machine.home / ".codex/config.toml", CODEX)
     assert install.main([]) == 0
-    files = {str(p.relative_to(machine.home)) for p in machine.home.rglob("*") if p.is_file()}
+    files = {p.relative_to(machine.home).as_posix() for p in machine.home.rglob("*") if p.is_file()}
     assert {f for f in files if "backup" not in f} == {".cursor/mcp.json", ".codex/config.toml"}
-    cursor = json.loads((machine.home / ".cursor/mcp.json").read_text())
+    cursor = json.loads((machine.home / ".cursor/mcp.json").read_text(encoding="utf-8"))
     assert cursor == {"mcpServers": {"agentmap": {"type": "stdio", **ENTRY}}}
     out = capsys.readouterr().out
     assert "Cursor: added, ~/.cursor/mcp.json" in out and "restarting" in out
@@ -328,7 +333,7 @@ def test_only_found_clients_are_changed(machine, capsys):
     assert install.main([]) == 0
     assert "Cursor: already there" in capsys.readouterr().out
     assert install.main(["--remove"]) == 0
-    assert (machine.home / ".codex/config.toml").read_text() == CODEX
+    assert (machine.home / ".codex/config.toml").read_text(encoding="utf-8") == CODEX
 
 
 def test_every_client_by_name(machine):
@@ -337,7 +342,10 @@ def test_every_client_by_name(machine):
     for client in install.CLIENTS:
         path = client.path(machine)
         form = Toml if path.suffix == ".toml" else Json
-        assert form.load(path.read_text())[client.table]["agentmap"] == {**client.extra, **ENTRY}
+        assert form.load(path.read_text(encoding="utf-8"))[client.table]["agentmap"] == {
+            **client.extra,
+            **ENTRY,
+        }
 
 
 def test_nothing_found(machine, capsys):
@@ -353,9 +361,7 @@ def test_unknown_name(machine):
 
 def test_print_changes_nothing(machine, capsys, monkeypatch):
     seen = []
-    monkeypatch.setattr(
-        install, "server_command", lambda m, install, small=False: seen.append(install) or (PROGRAM, None)
-    )
+    monkeypatch.setattr(install, "server_command", lambda m, install: seen.append(install) or (PROGRAM, None))
     assert install.main(["--print", "zed", "codex"]) == 0
     out = capsys.readouterr().out
     assert '"context_servers"' in out and "[mcp_servers.agentmap]" in out
@@ -365,7 +371,7 @@ def test_print_changes_nothing(machine, capsys, monkeypatch):
 
 def test_project_files_hold_no_personal_path(machine, capsys):
     assert install.main(["--project", "claude", "copilot", "codex"]) == 0
-    entry = json.loads((machine.cwd / ".mcp.json").read_text())["mcpServers"]["agentmap"]
+    entry = json.loads((machine.cwd / ".mcp.json").read_text(encoding="utf-8"))["mcpServers"]["agentmap"]
     assert entry["command"] == "uvx" and entry["args"][-2:] == ["agentmap", "mcp"]
     assert (machine.cwd / ".codex/config.toml").exists()
     assert "the same file" in capsys.readouterr().out
@@ -380,7 +386,7 @@ def test_broken_file_gives_the_snippet_and_the_others_go_on(machine, capsys):
     assert install.main([]) == 1
     out = capsys.readouterr().out
     assert "Cursor: NOT changed" in out and '"mcpServers"' in out and "Gemini CLI: added" in out
-    assert (machine.home / ".cursor/mcp.json").read_text() == "{oops"
+    assert (machine.home / ".cursor/mcp.json").read_text(encoding="utf-8") == "{oops"
 
 
 def test_claude_code_uses_its_own_command(machine, monkeypatch):
@@ -418,18 +424,21 @@ def test_network_settings_go_into_the_entry(machine, capsys):
     )
     assert install.main(["cursor", "codex", "windsurf"]) == 0
     expected = {"HTTPS_PROXY": "http://p:1", "SSL_CERT_FILE": "/ca.pem"}
-    servers = Json.load(path.read_text())["mcpServers"]
+    servers = Json.load(path.read_text(encoding="utf-8"))["mcpServers"]
     assert servers["agentmap"]["env"] == {"A": "b", **expected}
-    assert "/* mine */" in path.read_text()
+    assert "/* mine */" in path.read_text(encoding="utf-8")
     codex = machine.home / ".codex/config.toml"
-    assert tomllib.loads(codex.read_text())["mcp_servers"]["agentmap"]["env"] == expected
+    assert tomllib.loads(codex.read_text(encoding="utf-8"))["mcp_servers"]["agentmap"]["env"] == expected
     out = capsys.readouterr().out
     assert "password: http_proxy" in out and "secret" not in out
     machine.env["HTTPS_PROXY"] = "http://q:2"
     assert install.main(["codex"]) == 0
-    assert tomllib.loads(codex.read_text())["mcp_servers"]["agentmap"]["env"]["HTTPS_PROXY"] == "http://q:2"
+    assert (
+        tomllib.loads(codex.read_text(encoding="utf-8"))["mcp_servers"]["agentmap"]["env"]["HTTPS_PROXY"]
+        == "http://q:2"
+    )
     assert install.main(["--project", "cursor"]) == 0
-    assert "HTTPS_PROXY" not in (machine.cwd / ".cursor/mcp.json").read_text()
+    assert "HTTPS_PROXY" not in (machine.cwd / ".cursor/mcp.json").read_text(encoding="utf-8")
 
 
 # --- which program is registered ---
@@ -447,14 +456,13 @@ def test_temporary_copy_installs_a_permanent_one(tmp_path, monkeypatch):
 
     monkeypatch.setattr(install, "_run", run)
     monkeypatch.setattr(install, "_source", lambda: install.SOURCE)
-    monkeypatch.setattr(install, "complete", lambda source: source)
     monkeypatch.setattr(sys, "prefix", str(tmp_path / "uv" / "archive-v0" / "abc"))
     m = Machine("linux", tmp_path, {"UV": "/x/uv", "PATH": ""}, tmp_path)
     program, command = install.server_command(m, install=False)
     assert program == folder / "agentmap" and not program.exists()
-    assert command == ["/x/uv", "tool", "install", "--quiet", "--upgrade", install.SOURCE]
+    assert command == ["/x/uv", *install.UV_INSTALL, install.SOURCE]
     assert install.server_command(m, install=True)[0].exists()
-    assert ["tool", "install", "--quiet", "--upgrade", install.SOURCE] in calls
+    assert [*install.UV_INSTALL, install.SOURCE] in calls
 
 
 def test_installed_copy_is_registered_by_the_path_that_stays(tmp_path, monkeypatch):
@@ -502,7 +510,26 @@ def test_source(monkeypatch, origin, source):
     assert install._source() == source
 
 
-def test_the_complete_install_names_every_area_but_reconstruction():
+def test_the_complete_install_names_areas_with_tools():
     spec = install.complete("git+https://example.org/x")
-    assert spec.startswith("agentmap[") and spec.endswith("] @ git+https://example.org/x")
-    assert "ground" in spec and "recon" not in spec
+    assert (
+        spec.startswith("agentmap[") and spec.endswith("] @ git+https://example.org/x") and "ground" in spec
+    )
+
+
+ADD_REST = install.add_rest  # the fixture above replaces it, so that no test installs anything
+
+
+@pytest.mark.parametrize("code,said", [(0, "Added in"), (1, "the rest works without them:\nno network")])
+def test_the_rest_is_added_to_an_installed_copy(tmp_path, monkeypatch, code, said):
+    calls = []
+
+    def run(args, **_):
+        calls.append(args)
+        return subprocess.CompletedProcess(args, code, "", "no network")
+
+    monkeypatch.setattr(install, "_run", run)
+    write(tmp_path / "tools/agentmap/uv-receipt.toml", "")
+    monkeypatch.setattr(sys, "prefix", str(tmp_path / "tools/agentmap"))
+    assert said in ADD_REST(Machine("linux", tmp_path, {"UV": "/x/uv", "PATH": ""}, tmp_path))
+    assert calls[0][:3] == ["/x/uv", "tool", "install"] and calls[0][-1].startswith("agentmap[")

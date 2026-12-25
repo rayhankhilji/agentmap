@@ -1,0 +1,160 @@
+"""Which way a camera looked, for drives that recorded only positions.
+
+Between two consecutive photos the camera moved along the road. How the picture changed tells the direction of that
+movement as seen by the camera (epipolar geometry), and the positions tell it on the map. The difference is the
+camera's heading. The mounting does not change within a drive, so one angle from many pairs serves all its photos.
+"""
+
+from __future__ import annotations
+
+import json
+import math
+from collections.abc import Callable, Sequence
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+import numpy as np
+from PIL import Image
+
+from agentmap.core import AgentMapError, View
+
+from .net import Net
+
+USUAL_HFOV = 65  # of a phone, where the source does not say; the angle found depends on it only weakly
+PAIRS = 10
+WIDTH = 1280
+
+
+def sideways(first: np.ndarray, second: np.ndarray, hfov: float) -> float | None:
+    """Degrees by which the camera looks right of the way it moves, from two grey pictures; None if unclear."""
+    import cv2
+
+    h, w = first.shape
+    f = w / 2 / math.tan(math.radians(hfov) / 2)
+    k = np.array([[f, 0, w / 2], [0, f, h / 2], [0, 0, 1.0]])
+    mask = np.zeros_like(first)
+    mask[: int(h * 0.85)] = 255  # below is mostly the car's own bonnet, which does not move
+    sift = cv2.SIFT_create(3000)
+    (ka, da), (kb, db) = (sift.detectAndCompute(im, mask) for im in (first, second))
+    if da is None or db is None or min(len(ka), len(kb)) < 50:
+        return None
+    pairs = [m for m in cv2.BFMatcher().knnMatch(da, db, k=2) if len(m) == 2]
+    good = [m for m, other in pairs if m.distance < 0.75 * other.distance]
+    a = np.array([ka[m.queryIdx].pt for m in good]).reshape(-1, 2)
+    b = np.array([kb[m.trainIdx].pt for m in good]).reshape(-1, 2)
+    moved = np.linalg.norm(a - b, axis=1) > 2  # dirt on the windscreen, and pictures taken while standing
+    a, b = a[moved], b[moved]
+    if len(a) < 60:
+        return None
+    try:
+        e, mask = cv2.findEssentialMat(a, b, k, cv2.RANSAC, 0.999, 1.5)
+        if e is None or e.shape != (3, 3) or mask.mean() < 0.4:
+            return None
+        agreeing, r, t, _ = cv2.recoverPose(e, a, b, k, mask=mask)
+    except cv2.error:  # raised for some degenerate samples
+        return None
+    if agreeing < 50:
+        return None
+    x, y, z = -(r.T @ t).ravel()
+    return None if abs(y) > 0.35 else -math.degrees(math.atan2(x, z))
+
+
+def _bearing(a: View, b: View) -> tuple[float, float]:
+    p, q = a.camera.position, b.camera.position
+    north = (q.lat - p.lat) * 111_320
+    east = (q.lon - p.lon) * 111_320 * math.cos(math.radians(p.lat))
+    return math.degrees(math.atan2(east, north)) % 360, math.hypot(east, north)
+
+
+def _travel(run: dict[int, View], i: int) -> float | None:
+    """The direction of movement at a photo, from its neighbours in the drive."""
+    before, after = run.get(i - 1, run[i]), run.get(i + 1, run[i])
+    heading, metres = _bearing(before, after)
+    return heading if 4 < metres < 120 else None
+
+
+def mounting(
+    run: dict[int, View], hfov: float, read: Callable[[View], np.ndarray | None]
+) -> tuple[float, float, int] | None:
+    """(angle right of travel, spread, pairs) of the camera in one drive, or None if the pairs disagree."""
+    ready = [i for i in sorted(run) if i + 1 in run and 5 < _bearing(run[i], run[i + 1])[1] < 40]
+    # Not where it turns: there the way from photo to photo is not the way the car points.
+    ready = [
+        i
+        for i in ready
+        if (a := _travel(run, i)) is not None
+        and (b := _travel(run, i + 1)) is not None
+        and abs((a - b + 180) % 360 - 180) < 12
+    ]
+    if len(ready) < 4:
+        return None
+    chosen = [ready[i] for i in np.unique(np.linspace(0, len(ready) - 1, PAIRS).astype(int))]
+
+    def angle(i: int) -> float | None:
+        a, b = read(run[i]), read(run[i + 1])
+        return None if a is None or b is None or a.shape != b.shape else sideways(a, b, hfov)
+
+    with ThreadPoolExecutor(4) as pool:
+        angles = np.array([x for x in pool.map(angle, chosen) if x is not None])
+    if len(angles) < 4:
+        return None
+    middle = float(np.degrees(np.angle(np.median(np.exp(1j * np.radians(angles))))))
+    off = np.abs((angles - middle + 180) % 360 - 180)
+    spread = float(np.median(off)) * 1.48
+    return (middle, spread, len(angles)) if spread < 6 else None
+
+
+def aim(net: Net, views: Sequence[View], hfov_of: Callable[[str], float | None]) -> list[View]:
+    """The same views; those of drives without any recorded direction get a measured one where that works.
+
+    `extra["heading_from"]` says how it was found and `extra["heading_error_deg"]` how sure it is.
+    """
+    try:
+        import cv2  # noqa: F401
+    except ImportError:
+        return list(views)
+    drives: dict[str, dict[int, View]] = {}
+    for v in views:
+        if v.extra.get("sequence") and v.extra.get("index") is not None:
+            drives.setdefault(v.extra["sequence"], {})[v.extra["index"]] = v
+    silent = {
+        k: r for k, r in drives.items() if len(r) >= 5 and all(v.camera.heading is None for v in r.values())
+    }
+
+    def read(view: View) -> np.ndarray | None:
+        r = min(view.extra["renditions"], key=lambda r: abs((r["width"] or 1e9) - WIDTH))
+        try:
+            with Image.open(net.file(r["url"], suffix=".jpg")) as im:
+                return np.asarray(im.convert("L").resize((WIDTH, round(WIDTH * im.height / im.width))))
+        except (AgentMapError, OSError):  # lost files are common; other pairs remain
+            return None
+
+    aimed: dict[str, View] = {}
+    longest = sorted(silent, key=lambda k: -len(silent[k]))[:4]  # each takes some seconds the first time
+    for key in longest:
+        run = silent[key]
+        source = next(iter(run.values())).provenance.source
+        hfov = hfov_of(key)
+        kept = Path(net.root) / "mountings" / f"{source}-{key}.json"
+        if kept.exists():
+            found = json.loads(kept.read_text())
+        else:
+            found = mounting(run, hfov or USUAL_HFOV, read)
+            if found:
+                kept.parent.mkdir(parents=True, exist_ok=True)
+                kept.write_text(json.dumps(found))
+        if not found:
+            continue
+        right, spread, pairs = found
+        for i, v in run.items():
+            travel = _travel(run, i)
+            if travel is None:
+                continue
+            camera = v.camera.model_copy(
+                update={"heading": round((travel + right) % 360, 1), "hfov": v.camera.hfov or hfov}
+            )
+            how = f"measured: direction of travel {right:+.0f} degrees, from {pairs} pairs of photos"
+            # Half of it from the positions: a few metres off over the 30 m or so between neighbours.
+            extra = {**v.extra, "heading_from": how, "heading_error_deg": round(math.hypot(spread, 6))}
+            aimed[v.id] = v.model_copy(update={"camera": camera, "extra": extra})
+    return [aimed.get(v.id, v) for v in views]

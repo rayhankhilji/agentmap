@@ -81,7 +81,7 @@ def test_pages_are_followed(tmp_path):
     assert len(found.views) == 3 and found.complete
 
 
-def drive(tmp_path, near, seed, pages=9):
+def drive(tmp_path, near, seed, pages=9, lost=False):
     """A drive of `pages` full pages of which those in `near` lie in Paris; the area query names photo `seed`."""
     asked = []
 
@@ -97,6 +97,8 @@ def drive(tmp_path, near, seed, pages=9):
         }
 
     def handler(request):
+        if request.url.host != "api.kartaview.org":
+            return httpx.Response(500 if lost else 200, content=b"jpeg")
         if "sequenceId" not in request.url.params:
             return answer([photo(seed)])
         page = int(request.url.params["page"])
@@ -110,6 +112,11 @@ def test_the_area_query_names_one_photo_and_the_drive_gives_the_rest(tmp_path):
     found, asked = drive(tmp_path, near={4, 5}, seed=500)
     assert len(found.views) == 300 and found.complete
     assert sorted(asked) == [3, 4, 5, 6]  # outwards until the photos are elsewhere, not all nine
+
+
+def test_a_drive_whose_files_are_lost_is_not_listed(tmp_path):
+    found, _ = drive(tmp_path, near={4}, seed=500, lost=True)
+    assert found.views == []
 
 
 def test_a_drive_too_long_to_read_says_so(tmp_path):
