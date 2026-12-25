@@ -1,8 +1,9 @@
 # proof
 
-**State (25 December, 22:32 UTC):** without Agent Map: 18 runs finished, 1 void. With it: 6. Running: Soacha,
-both sides, rules 3. Runs cut off by the usage limit are void. Guilin and Saint Petersburg are not tested, legal question open. Next: the walk with Street's one call in Paris and in
-a street drawn by lot (Rue Bonbonnière, Mulhouse), three runs a side.
+**State (25 December, 22:58 UTC):** without Agent Map: 21 runs finished. With it: 9. Two of three done: the walk with Street's one call in Paris,
+then in a street drawn by lot (Rue Bonbonnière, Mulhouse), three runs a side, rules 3. Runs cut off by the usage limit are void. Guilin and
+Saint Petersburg are not tested, legal question open. Paused until about 23:55, because KartaView allows 100 requests an hour. Then: district with `streets`, and every front of a street, both on
+places drawn at about 23:42 UTC; the rule is already in `proof/score/fronts.md`.
 Two runs at a time at most. Ledger: `proof/results/runs.json`. Nothing is blind-judged yet.
 
 **Does `compare_model` say a wrong model is right? Yes, sometimes.** Two houses by lot, nine wrong models each: 15 of 63 answers passed,
@@ -11,6 +12,10 @@ Two runs at a time at most. Ledger: `proof/results/runs.json`. Nothing is blind-
 **First comparison, walking a Paris street, 3 runs each: we are no better.** Every run covered the whole street in order.
 Without us 2.3 to 2.4 minutes and 92,000 to 106,000 tokens; with us 2.5 to 3.3 minutes and 87,000 to 105,000. Lost time:
 `collect` and place names refuse "Arbre-Sec" for "Arbre Sec", and a 90 s survey only to learn where the street runs.
+
+**The same walk with Street's one call (9c03e01), 2 of 3 pairs: still not faster.** Without us 2.0 and 2.0 minutes, 89,000 and 100,000 tokens;
+with us 2.6 and 2.5 minutes, 102,000 and 104,000. The call takes 28 s, but its views ahead look 19 degrees up and stop 15 m early, so both
+agents made them again. Street knows.
 
 **District task, first of three cities (Abidjan, 1 run each): we are worse.** Without us 7.8 minutes and 94 % of the street
 sides that open pictures show; with us 11.6 minutes and at most 80 %. The order is the same in 18 settings of the scorer.
@@ -22,7 +27,11 @@ The run without us found the city's heritage directory by web search, 153 photos
 licence. From KartaView alone it has 35 %, we have 41 %. The run
 without us reached the city's photos by requesting about 6,000 numbered pages, which our own rules forbid our tools.
 Time and tokens about equal (18.9 and 16.8 minutes, 250,000).
-In both cities the agent with us used our tools to look around and then wrote its own code for the rest.
+In Abidjan and Québec the agent with us used our tools to look around and then wrote its own code for the rest.
+
+**District task, third city (Soacha, 1 run each): a tie.** No open street picture exists there; both runs said so and invented nothing.
+30.1 minutes with us, 36.9 without (10 of them a wait Wikimedia asked for); 122,000 and 125,000 tokens. Both kept
+asking Wikimedia after it had told them to wait, against rules 3.
 
 What agents already do well without us (few runs, no rates yet):
 - **Facts:** all 4 runs in Paris and Strasbourg found the national or city laser scan unaided. 3 match the main heights,
