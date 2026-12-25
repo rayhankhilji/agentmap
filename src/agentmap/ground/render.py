@@ -17,6 +17,7 @@ GROUND, ROAD, PATH, KERB = (240, 239, 235), (255, 255, 255), (229, 226, 218), (1
 WATER, GREEN, TREE = (200, 222, 238), (221, 232, 212), (104, 150, 92)
 # One hue, light to dark: taller is darker.
 RAMP = [(205, 226, 251), (134, 182, 239), (57, 135, 229), (28, 92, 171), (13, 54, 107)]
+ASSUMED = (198, 196, 189)
 SOLID = {Evidence.MEASURED, Evidence.OBSERVED}
 GREENS = {"park", "garden", "grass", "forest", "wood", "scrub", "grassland", "recreation_ground", "meadow"}
 OVER = 2  # drawn larger, then reduced, for smooth edges
@@ -28,20 +29,26 @@ def _colour(t: float) -> tuple[int, int, int]:
     return tuple(round(a + (b - a) * (t - i)) for a, b in zip(RAMP[i], RAMP[i + 1], strict=True))
 
 
+def _paint(q, top: float) -> tuple[int, int, int]:
+    """Grey for an assumed height: its shade would claim more than is known."""
+    return ASSUMED if q.evidence == Evidence.ASSUMED else _colour(q.value / top)
+
+
 def _font(size: float) -> ImageFont.FreeTypeFont:
     return ImageFont.load_default(size=size)
 
 
 def _scale(scene: Scene) -> float:
     """The height at the dark end of the ramp: the 98th percentile, rounded up to 10 m."""
-    h = [b.height.value for b in scene.buildings if b.height]
+    h = [b.height.value for b in scene.buildings if b.height and b.height.evidence != Evidence.ASSUMED]
+    h = h or [b.height.value for b in scene.buildings if b.height]
     return max(10.0, math.ceil(np.percentile(h, 98) / 10) * 10) if h else 10.0
 
 
 def plan(scene: Scene, workspace: Workspace | None = None, pixels: int = 1600) -> str:
-    """A north-up map as PNG: footprints shaded by height, hatched where the height is only derived or assumed.
+    """A north-up map as PNG: footprints shaded by height, hatched where the height is derived, grey where assumed.
 
-    Labels are heights in metres. Returns the path relative to the workspace.
+    Labels are heights in metres, for assumed ones the 95 % range. Returns the path relative to the workspace.
     """
     ws = workspace or Workspace()
     size = scene.size_m[0]
@@ -105,7 +112,7 @@ def plan(scene: Scene, workspace: Workspace | None = None, pixels: int = 1600) -
         if b.height is None:
             fill(b.polygons, PAPER, SOFT, OVER)
             continue
-        colour = _colour(b.height.value / top)
+        colour = _paint(b.height, top)
         if b.height.evidence in SOLID:
             fill(b.polygons, colour, PAPER, OVER)
         else:
@@ -130,6 +137,8 @@ def plan(scene: Scene, workspace: Workspace | None = None, pixels: int = 1600) -
         x, y = _inner(b)
         x, y = (x + size / 2) * k, (size / 2 - y) * k
         text = f"{b.height.value:.0f}"
+        if b.height.range95:
+            text = "{:.0f}-{:.0f}".format(*b.height.range95)
         w = draw.textlength(text, font=font)
         spot = (x - w / 2 - 3, y - 9, x + w / 2 + 3, y + 9)
         if min(spot) < 2 or max(spot) > pixels - 2:
@@ -155,7 +164,7 @@ def plan(scene: Scene, workspace: Workspace | None = None, pixels: int = 1600) -
 def _frame(scene: Scene, image: Image.Image, top: float, k: float) -> Image.Image:
     """Title, scale, legend and credits around a picture."""
     pixels, height = image.size
-    out = Image.new("RGB", (pixels + 48, height + 176), PAPER)
+    out = Image.new("RGB", (pixels + 48, height + 190), PAPER)
     out.paste(image, (24, 64))
     d = ImageDraw.Draw(out)
     c = scene.center
@@ -171,9 +180,16 @@ def _frame(scene: Scene, image: Image.Image, top: float, k: float) -> Image.Imag
     for i in range(5):
         d.text((24 + i * 60, y + 40), f"{top * i / 4:.0f}", font=_font(13), fill=SOFT, anchor="ma")
     x = 320
-    for label, style in (("recorded or measured", 0), ("derived or assumed", 1), ("unknown", 2)):
-        d.rectangle([x, y + 21, x + 26, y + 37], fill=PAPER if style == 2 else _colour(0.5), outline=SOFT)
-        if style == 1:
+    for label, style in (
+        ("recorded or measured", 0),
+        ("derived from floors or records", 1),
+        ("assumed, 95 % range", 3),
+        ("unknown", 2),
+    ):
+        d.rectangle(
+            [x, y + 21, x + 26, y + 37], fill={2: PAPER, 3: ASSUMED}.get(style, _colour(0.5)), outline=SOFT
+        )
+        if style in (1, 3):
             for j in range(0, 26, 6):
                 d.line([(x + j, y + 36), (x + min(j + 14, 25), y + 22)], fill=PAPER, width=2)
         d.text((x + 34, y + 21), label, font=_font(14), fill=INK)
@@ -184,7 +200,13 @@ def _frame(scene: Scene, image: Image.Image, top: float, k: float) -> Image.Imag
     credit = "Data: " + "; ".join(
         dict.fromkeys(x.attribution.split(" provided")[0] for x in scene.licenses if x.attribution)
     )
-    d.text((24, height + 150), credit[:220], font=_font(12), fill=SOFT)
+    lines, small = [""], _font(12)
+    for word in credit.split():
+        if d.textlength(f"{lines[-1]} {word}", font=small) > pixels:
+            lines.append("")
+        lines[-1] = f"{lines[-1]} {word}".strip()
+    for i, text in enumerate(lines[:3]):
+        d.text((24, height + 138 + 15 * i), text, font=small, fill=SOFT)
     return out
 
 
@@ -219,7 +241,7 @@ def oblique(scene: Scene, workspace: Workspace | None = None, pixels: int = 1600
         shape = shape_of(b.polygons)
         shapely.prepare(shape)
         inside = shapely.contains(shape, points[r, c])
-        tint[r, c][inside] = _colour(b.height.value / top)
+        tint[r, c][inside] = _paint(b.height, top)
         if not laser:
             z[r, c][inside] = np.maximum(z[r, c][inside], (b.ground_z or 0) + b.height.value)
     if laser:
