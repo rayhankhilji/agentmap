@@ -13,11 +13,16 @@ Paris, May 2025, via Panoramax, Licence Ouverte 2.0; cropped and arranged.*
     uvx --from git+https://github.com/rayhankhilji/agentmap agentmap setup
 
 This adds Agent Map to the agents it finds on your computer: Claude Code, Claude Desktop, Cursor, Codex, VS Code,
-Copilot CLI, Gemini CLI, Windsurf, Devin, Zed and Cline. No account, no key. It needs [uv](https://docs.astral.sh/uv/) and git.
+Copilot CLI, Gemini CLI, Windsurf, Devin, Zed and Cline. No account, no key.
+
+If `uvx` is not found, install [uv](https://docs.astral.sh/uv/) first and open a new terminal:
+
+    curl -LsSf https://astral.sh/uv/install.sh | sh                                         # macOS, Linux
+    powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"      # Windows
 
 The program is 110 MB and usable at once; the packages for surveying and 3D follow, several hundred MB. `--small` leaves
 them out, `--print` only shows what would change, `--remove` takes the entries out again.
-[More about installing](docs/install.md)
+[Without git, with pipx, for one project only](docs/install.md)
 
 ## First thing to try
 
@@ -27,10 +32,10 @@ Restart your agent and ask:
 
 Or without an agent, from a terminal:
 
-    agentmap look --place "48.8591,2.3418"
+    agentmap look "Louvre, Paris"
     agentmap explore
 
-The first saves a photo and says where one can go from there. The second opens everything collected so far in the browser.
+The first saves a photo and says where one can go from there. The second shows what has been collected in the browser.
 
 ## What it can do
 

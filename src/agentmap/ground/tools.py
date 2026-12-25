@@ -57,7 +57,7 @@ def _say(q, digits: int = 1) -> str:
     return f"{q.value:.{digits}f} ± {q.error:.{digits}f} {q.unit} ({q.evidence})"
 
 
-@tool("survey_place", read_only=True)
+@tool("survey_place", read_only=True, within_s=300)
 def survey_place(place: str, size_m: float = 500) -> SurveySummary:
     """Measure a square of the real world around a place: buildings, streets, terrain, trees, street furniture.
 
@@ -204,7 +204,7 @@ class HeightSamples(BaseModel):
     next_step: str
 
 
-@tool("sample_heights", read_only=True)
+@tool("sample_heights", read_only=True, within_s=900)
 def sample_heights(place: str, reach_m: float = 5000) -> HeightSamples:
     """Measure buildings around a place with a satellite laser, for places without an open laser survey.
 
@@ -220,6 +220,69 @@ def sample_heights(place: str, reach_m: float = 5000) -> HeightSamples:
         median_height_m=round(float(sorted(s.laser)[len(s.ids) // 2]), 1),
         tallest_m=round(float(s.laser.max()), 1),
         next_step="run survey_place again; it now uses these samples",
+    )
+
+
+class HeightInView(BaseModel):
+    building_id: str
+    name: str | None = None
+    height_m: float
+    error_m: float = Field(description="one standard deviation")
+    range95_m: list[float]
+    distance_m: float = Field(description="from the camera to the wall")
+    map_says: str = Field(description="height by tags, floors or national data, without this picture")
+    all_views: str | None = Field(default=None, description="all pictures of this building taken together")
+    source: str
+    license: str
+
+
+@tool("height_from_view")
+def height_from_view(view: str, top: list[float], foot: list[float]) -> HeightInView:
+    """Height of a building from one street picture, given two pixels on the same wall.
+
+    `view` is the id of a picture made by look or another street tool. `top` is [x, y] of the roof edge against the
+    sky, `foot` where that wall meets the ground straight below, both in pixels of the full-size picture from its top
+    left corner. The distance comes from the building map, the camera's tilt from vertical edges in the picture.
+    Median miss 2 m on 15 roofs against airborne laser, 100 % inside the 95 % range. Fails where the picture has
+    too few vertical edges or no mapped wall fits. The result is kept, and survey_place uses it. A few seconds.
+    """
+    import math
+
+    from PIL import Image
+
+    from agentmap.core import View
+
+    from .heights import weigh
+    from .locate import around
+    from .model import Quantity
+    from .sighting import KIND, height_in_view
+
+    ws = Workspace()
+    v = next((x for x in reversed(ws.all("views", View)) if x.id == view), None)
+    if v is None or not v.path:
+        raise AgentMapError(f"no picture {view!r} in this workspace; look makes one")
+    if len(top) != 2 or len(foot) != 2:
+        raise AgentMapError("top and foot are two numbers each: [x, y]")
+    if v.camera.position is None:
+        raise AgentMapError(f"{view} does not say where it was taken")
+    here = around(v.camera.position, 300)
+    with Image.open(ws.path(v.path)) as image:
+        q = height_in_view(v, tuple(top), tuple(foot), image.convert("RGB"), here)
+    ws.put(KIND, q)
+    b = here.building(q.id.split("/height/")[0])
+    seen = [x for x in ws.all(KIND, Quantity) if x.id.startswith(f"{b.id}/height/")]
+    a, z = (here.frame.to_local(p) for p in q.line)
+    return HeightInView(
+        building_id=b.id,
+        name=b.name,
+        height_m=q.value,
+        error_m=q.error,
+        range95_m=list(q.range95),
+        distance_m=round(math.dist(a[:2], z[:2]), 1),
+        map_says=_say(b.height),
+        all_views=_say(weigh(b.id, seen)[0]) + f" from {len(seen)} pictures" if len(seen) > 1 else None,
+        source=q.provenance.url or q.provenance.source,
+        license=q.provenance.license.id,
     )
 
 

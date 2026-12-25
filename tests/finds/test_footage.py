@@ -179,14 +179,19 @@ def test_nothing_to_use_says_why(folder, ws):
         import_footage(ws, folder / "missing")
 
 
+SIDEWAYS = "crop=640:360:x='300*t':y=20"
+AHEAD = "scale=w='2*trunc(400*exp(0.3*t))':h=-2:eval=frame,crop=640:360"
+
+
 @pytest.fixture
-def film(folder):
-    """Four seconds along a scene, begun ten seconds into the walk."""
-    scene(4, (2400, 400)).save(folder / "scene.png")
+def film(folder, request):
+    """Four seconds of moving past a scene, or towards it, begun ten seconds into the walk."""
+    motion = getattr(request, "param", SIDEWAYS)
+    scene(4, (2400, 400) if motion == SIDEWAYS else (1600, 900)).save(folder / "scene.png")
     began = (START + timedelta(seconds=10)).strftime("%Y-%m-%dT%H:%M:%SZ")
     path = folder / "film.mp4"
     source = ["-loop", "1", "-r", "24", "-t", "4", "-i", folder / "scene.png"]
-    encode = ["-vf", "crop=640:360:x='300*t':y=20,format=yuv420p", "-c:v", "libx264", "-preset", "ultrafast"]
+    encode = ["-vf", f"{motion},format=yuv420p", "-c:v", "libx264", "-preset", "ultrafast"]
     tags = ["-metadata", f"creation_time={began}", "-metadata", "location=+48.0000+002.0000/"]
     subprocess.run(["ffmpeg", "-v", "error", *map(str, [*source, *encode, *tags, path])], check=True)
     (folder / "scene.png").unlink()
@@ -194,10 +199,11 @@ def film(folder):
 
 
 @video
+@pytest.mark.parametrize("film", [AHEAD], indirect=True)
 def test_a_filmed_walk_with_a_track_can_be_walked(film, ws):
     result = import_footage(ws, film, track=gpx(film.with_name("walk.gpx"), range(0, 60)))
     views = [ws.get("views", View, i) for i in result.view_ids]
-    assert len(views) > 4 and result.segments[0].continuous
+    assert len(views) > 3 and result.segments[0].continuous
     for i, v in enumerate(views):
         assert v.camera.position.lat == pytest.approx(48 + (10 + v.extra["t"]) * STEP, abs=1e-7)
         assert v.camera.heading == pytest.approx(0, abs=0.1) or v.camera.heading == pytest.approx(
@@ -207,6 +213,15 @@ def test_a_filmed_walk_with_a_track_can_be_walked(film, ws):
         assert (v.extra["sequence"], v.extra["index"]) == (v.extra["video_id"], i)
         assert (v.provenance.captured_at - START).total_seconds() == pytest.approx(10 + v.extra["t"])
     assert any("direction of travel" in g.why for g in result.gaps)
+
+
+@video
+def test_walking_past_is_not_looking_ahead(film, ws):
+    result = import_footage(ws, film, track=gpx(film.with_name("walk.gpx"), range(0, 60)))
+    view = ws.get("views", View, result.view_ids[2])
+    assert view.camera.position and view.camera.heading is None and "heading_source" not in view.extra
+    assert min(view.extra["travel_direction"], 360 - view.extra["travel_direction"]) < 0.1
+    assert any("elsewhere than ahead" in g.why for g in result.gaps)
 
 
 @video

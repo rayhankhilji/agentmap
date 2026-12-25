@@ -619,6 +619,7 @@ def _claude_cli(m: Machine, path: Path, entry: dict[str, Any] | None) -> tuple[s
 
 
 # Several packages come ready-made only for Python versions that have been out for a while, so not simply the newest.
+FIRST = "Go to the church of Saint-Germain-l'Auxerrois in Paris, walk around it and show me its best side."
 UV_INSTALL = ["tool", "install", "--quiet", "--upgrade", "--python", "3.13"]
 
 
@@ -861,6 +862,15 @@ def main(argv: list[str]) -> int:
             print(add_rest(m))
         except KeyboardInterrupt:
             print("Stopped. `agentmap setup` adds them later.")
+    if not args.remove and not failed:
+        name = NAME if m.program(NAME) else command[0]  # the folder may not be in the PATH
+        name = f'"{name}"' if " " in name else name
+        print(f"\nNow ask your agent, after the restart if one is named above:\n  {FIRST}")
+        print(
+            'Or look for yourself:\n  agentmap look "Louvre, Paris"\n  agentmap explore'.replace(
+                "  agentmap", f"  {name}"
+            )
+        )
     if args.remove:
         print(f"\nThe program itself stays until `uv tool uninstall {NAME}`.")
     return int(failed)

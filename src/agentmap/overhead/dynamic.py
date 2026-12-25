@@ -141,10 +141,14 @@ _HIDDEN = (0, 1, 3, 8, 9, 10)
 def sentinel2(
     at: LatLon, reach_m: float = 1500, since: date | None = None, until: date | None = None, most: int = 1
 ) -> list[Source]:
-    """The newest Sentinel-2 pictures without a cloud over the place, 10 m per pixel: the floor for all land."""
+    """Recent Sentinel-2 pictures with light on the ground and no cloud, 10 m per pixel: the floor for all land.
+
+    The very newest is often a snowed-in or nearly black winter scene, so half a year of age weighs as much as
+    ten degrees of missing sun, and snow is taken only when a year has nothing else.
+    """
     end = min(until or date.today(), date.today())
     found: list[Source] = []
-    for years, cloud in ((1, 10), (3, 60), (12, 95)):
+    for years, cloud, snow in ((1, 15, False), (1, 40, True), (3, 60, True), (12, 95, True)):
         start = max(since or date(2015, 6, 1), end - timedelta(days=365 * years))
         body = {
             "collections": ["sentinel-2-l2a"],
@@ -152,18 +156,24 @@ def sentinel2(
             "datetime": f"{start}T00:00:00Z/{end}T23:59:59Z",
             "query": {"eo:cloud_cover": {"lt": cloud}},
             "sortby": [{"field": "properties.datetime", "direction": "desc"}],
-            "limit": 25,
+            "limit": 80,
         }
+
+        def order(f: dict) -> float:
+            p = f["properties"]
+            age = (end - date.fromisoformat(p["datetime"][:10])).days / 182
+            return age + max(0.0, 35 - (p.get("view:sun_elevation") or 35)) / 10
+
         tried = 0
-        for f in _search(SENTINEL, body, 1):
+        for f in sorted(_search(SENTINEL, body, 1), key=order):
             if tried >= 8 or len(found) >= most:
                 break
             tried += 1
             p, assets = f["properties"], f["assets"]
             if (
-                "visual" not in assets
+                "red" not in assets
                 or "scl" not in assets
-                or not _clear(_https(assets["scl"]["href"]), at, reach_m)
+                or not _clear(_https(assets["scl"]["href"]), at, reach_m, snow)
             ):
                 continue
             # The day the picture was taken is a fact of the picture, so it is part of the id.
@@ -205,7 +215,7 @@ def sentinel2(
     return found
 
 
-def _clear(url: str, at: LatLon, reach_m: float) -> bool:
+def _clear(url: str, at: LatLon, reach_m: float, snow: bool = True) -> bool:
     try:
         f = Cog(url)
         x, y = proj.project(f.epsg, at.lat, at.lon)
@@ -215,7 +225,10 @@ def _clear(url: str, at: LatLon, reach_m: float) -> bool:
     # A place at the edge of a tile is whole in the neighbouring one.
     if got is None or got[0].shape[0] * got[0].shape[1] < 0.95 * (reach_m / 10) ** 2:
         return False
-    return float(np.isin(got[0][..., 0], _HIDDEN).mean()) < 0.02
+    classes = got[0][..., 0]
+    if not snow and float((classes == 11).mean()) > 0.1:
+        return False
+    return float(np.isin(classes, _HIDDEN).mean()) < 0.02
 
 
 def reflectance(a: Access, w):
@@ -383,6 +396,16 @@ def earthview_tiles(a: Access, w):
             valid[i : i + h, j : j + v] |= new
     if not valid.any():
         raise AgentMapError("no tile of that day here")
+    seen = np.clip(rgb - haze(rgb[valid]), 0, None) / 255
     return Raster(
-        (np.clip(rgb / 255 * 1.6, 0, 1) ** 0.8 * 255).astype(np.uint8), valid, epsg, left, top, step, step
+        (np.clip(seen * 1.7, 0, 1) ** 0.75 * 255).astype(np.uint8), valid, epsg, left, top, step, step
+    )
+
+
+def haze(pixels: np.ndarray) -> np.ndarray:
+    """Light that the air adds to each colour. Shadows are close to black; what they show of blue is air."""
+    r, g, b = np.percentile(pixels, 0.5, axis=0)
+    grey = 0.4 * min(r, g, b)
+    return np.array(
+        [grey, grey + 0.7 * np.clip(g - r, 0, 30), grey + 0.7 * np.clip(b - r, 0, 80)], np.float32
     )
