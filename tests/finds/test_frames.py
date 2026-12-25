@@ -178,6 +178,17 @@ def test_a_quick_turn_adds_frames():
     assert sum(3 <= p.t < 4 for p in picks) >= 5
 
 
+def test_looking_ahead_is_told_from_looking_aside():
+    def told(slide: float, segment=None) -> set[bool | None]:
+        seen = surveyed(np.arange(60) * slide, segment=segment)
+        seen.zoom += np.arange(60)[:, None] * 0.01
+        return {p.ahead for p in frames.choose([seen])[0]}
+
+    assert told(0.001) == {True}
+    assert told(0.01) == {False}  # growing, but sliding as much: half to the side
+    assert told(0.0, segment=np.arange(60) // 15) == {None}  # 1.5 seconds are too short to tell
+
+
 def test_a_limit_spreads_frames_over_all_videos():
     walk = np.arange(300) * 0.02
     a, b = frames.choose([surveyed(walk), surveyed(walk[:100])], 20)

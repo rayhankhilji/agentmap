@@ -58,6 +58,11 @@ def test_the_hour_that_comes_twice_has_no_time():
     assert rows["t"].to_pylist()[0] == layout.NO_TIME
 
 
+def test_midnight_beside_another_hour_in_the_id_is_no_time():
+    rows, _ = read(REAL.replace("2025-06-03T10:41:04", "2025-06-03T00:00:00"))
+    assert rows["t"].to_pylist()[0] == layout.NO_TIME and rows["t"].to_pylist()[1] != layout.NO_TIME
+
+
 def test_a_picture_without_a_position_is_left_out():
     rows, _ = read(REAL.replace("POINT (13.1 66.0)", "POINT (0 0)"))
     assert len(rows) == 2

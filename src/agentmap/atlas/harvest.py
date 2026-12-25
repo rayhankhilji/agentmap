@@ -30,11 +30,14 @@ from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
+import numpy as np
+import pyarrow.parquet as pq
+
 from agentmap.core import AgentMapError
 from agentmap.core import http as web
 
 from .build import apply_left_out
-from .layout import layers_in
+from .layout import bytes_of, layers_in
 from .left_out import LEFT_OUT
 from .remote import REFUSALS, Refused, RemoteFile
 
@@ -142,7 +145,7 @@ SOURCES = (
 # Known, and left alone until somebody outside this program has said yes.
 WAITING = {
     "mapillary": "no planet run without a written yes",
-    "kartaview": "size and access are being established",
+    "kartaview": "no list to download; at 100 questions an hour it would take years; an export or consent is needed",
     "kentucky": "asked for a bulk export; nothing is read in bulk before the answer",
 }
 
@@ -194,8 +197,6 @@ def pictures_in(atlas: Path) -> dict[str, int]:
 
 def street_km(atlas: Path) -> dict[str, float]:
     """Kilometres of distinct street with a picture, and of these the walkable ones."""
-    import pyarrow.parquet as pq
-
     from .coverage import measure
 
     table = measure(atlas)
@@ -210,6 +211,32 @@ def lifted(layer: Path) -> bool:
     """Was a country let back in since this layer was read?"""
     path = layer / "manifest.json"
     return path.exists() and bool(set(json.loads(path.read_text()).get("left_out", ())) - set(LEFT_OUT))
+
+
+def ids_in(layer: Path) -> np.ndarray:
+    """A sorted number of 64 bits for every picture of a layer, to compare two states of it."""
+    if not (layer / "manifest.json").exists():
+        return np.empty(0, np.uint64)
+    out = []
+    for f in json.loads((layer / "manifest.json").read_text())["files"]:
+        raw = bytes_of(pq.read_table(layer / "data" / f["name"], columns=["id"]).combine_chunks()["id"])
+        rows = raw.view(np.uint8).reshape(f["rows"], -1)
+        rows = np.pad(rows, ((0, 0), (0, -rows.shape[1] % 8)))
+        number = np.zeros(len(rows), np.uint64)
+        for word in rows.view("<u8").T:
+            number = (number ^ word) * np.uint64(0x9E3779B97F4A7C15)
+            number ^= number >> np.uint64(29)
+        out.append(number)
+    return np.sort(np.concatenate(out))
+
+
+def compare(old: np.ndarray, new: np.ndarray) -> dict[str, int]:
+    """How many pictures are only in the new state, and only in the old one."""
+    if not len(old) or not len(new):
+        return {"added": len(new), "removed": len(old)}
+    at = np.minimum(np.searchsorted(old, new), len(old) - 1)
+    stayed = int((old[at] == new).sum())
+    return {"added": len(new) - stayed, "removed": len(old) - stayed}
 
 
 def visit(source: Source, atlas: Path, state: State, now: datetime) -> bool:
@@ -232,8 +259,10 @@ def visit(source: Source, atlas: Path, state: State, now: datetime) -> bool:
         if changed:
             if shutil.disk_usage(atlas).free < FREE_GB * 1e9:
                 raise AgentMapError(f"less than {FREE_GB} GB free, not read")
+            old = ids_in(atlas / source.name)
             source.build(atlas)
             s["updated"] = now.isoformat(timespec="seconds")
+            s["last_change"] = compare(old, ids_in(atlas / source.name))
         # The version from before the reading: what came in meanwhile is found next time.
         s |= {"version": version, "checked": now.isoformat(timespec="seconds")}
         s.pop("failed", None)
@@ -304,6 +333,8 @@ def status(atlas: Path) -> str:
             else f"asked {s.get('checked', 'never')[:10]}, every {source.every} days"
         )
         failed = f"; last failure: {s['failed']['why']}" if "failed" in s else ""
+        if change := s.get("last_change"):
+            say += f"; last change {s['updated'][:10]}: +{change['added']:,} -{change['removed']:,}"
         out.append(f"{source.name:10} {have.get(source.name, 0):>13,}  {source.licence}; {say}{failed}")
     return "\n".join(out + [f"{name:10} {'-':>13}  waiting: {why}" for name, why in WAITING.items()])
 

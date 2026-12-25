@@ -485,6 +485,8 @@ def _frame_views(
     began = _started(video, clock)
     if began is None and video.info.created_local and clock_known:
         began = video.info.created_local.replace(tzinfo=UTC) + clock
+    # Files keep the start in whole seconds, rounded down: half a second later is the best guess on a track.
+    slack = 0.0 if began is None or began.microsecond or video.track and video.track.starts_at else 0.5
     made = []
     for frame in written:
         when = began + timedelta(seconds=frame.t) if began else None
@@ -501,7 +503,7 @@ def _frame_views(
         extra |= _place(
             camera,
             inside.at(frame.t) if inside else None,
-            outside.at(when.timestamp()) if outside and when else None,
+            outside.at(when.timestamp() + slack, slack) if outside and when else None,
             (inside and inside.altitude_is, outside and outside.altitude_is),
         )
         if inside and (heading := inside.heading(frame.t)) is not None:
@@ -509,12 +511,10 @@ def _frame_views(
         else:
             course = inside.course(frame.t) if inside else None
             if course is None and outside and when:
-                course = outside.course(when.timestamp())
+                course = outside.course(when.timestamp() + slack)
             if course is not None:
                 extra["travel_direction"] = round(course, 1)
-                # Whoever films a facade in passing looks elsewhere. Only a growing picture shows looking ahead:
-                # by 0.03 to 0.3 a second on real walks, and by about 0 when looking sideways.
-                if frame.approach > 0.02:
+                if frame.ahead:  # whoever films a facade in passing looks elsewhere
                     camera.heading, extra["heading_source"] = round(course, 1), "travel_direction"
         view = View(
             id=id(frame.t),
@@ -595,7 +595,7 @@ def _gaps(
             if guided:
                 why += f"; {guided} carry the direction of travel, because the picture grows as when looking ahead"
             if aside:
-                why += f"; {aside} were taken moving, but looking elsewhere than ahead"
+                why += f"; {aside} were taken moving, but turning or looking elsewhere than ahead"
             gaps.append(Gap(what=f"camera direction of {n} of {len(mine)} frames of {name}", why=why))
         if any(v.extra.get("position_source") in ("gpx", "interpolated") for v in mine) and not video.track:
             if info.make != "Apple":

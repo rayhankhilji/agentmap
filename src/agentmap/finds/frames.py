@@ -1,8 +1,8 @@
 """Turn a video into the still pictures worth having: sharp, overlapping, none twice.
 
 The video is decoded once into small grey pictures, ten a second, and the camera's movement is measured from
-each to the next. Frames are then taken at even times, leaving out the time the camera stood still, each time
-the sharpest one near by. More are added where the picture changes too fast for neighbours to overlap. Where
+each to the next. Frames are then taken at even times, leaving out the time the camera stood still, with a
+sharper one near by where the frame due is blurred. More are added where the picture changes too fast for neighbours to overlap. Where
 nothing can be followed, a cut or a blackout, a new segment begins. Only the chosen frames are decoded at full
 size.
 
@@ -36,6 +36,7 @@ _RATE = 10  # frames a second that are looked at
 _FEW = 20  # fewer patches than this are not enough to follow
 _HOLD = 0.7  # correlation at which a patch counts as found again
 _STILL = 0.02  # picture widths that the scene moves in two seconds when the camera only sways
+_GROWS = 0.02  # a second, of the picture: 0.03 to 0.3 on real walks looking ahead, about 0 looking sideways
 _WORKERS = 4
 # Untrusted files: only real containers, never playlists, and nothing but local files behind them.
 _SAFE = [
@@ -70,9 +71,10 @@ class Frame(BaseModel):
     sharpness: float
     segment: int = Field(description="Frames of one segment follow each other without a break")
     overlap: float | None = Field(description="Share of the previous frame still in view; None after a break")
-    approach: float = Field(
-        default=0.0,
-        description="Growth of the picture per second: positive when moving where the camera looks",
+    ahead: bool | None = Field(
+        default=None,
+        description="Whether the camera moved about where it looked, by how the picture grew over four seconds; "
+        "None when it was followed for less than two",
     )
     width: int
     height: int
@@ -87,7 +89,7 @@ class Pick:
     sharpness: float
     segment: int
     overlap: float | None
-    approach: float = 0.0
+    ahead: bool | None = None
 
 
 @dataclass
@@ -420,17 +422,25 @@ class _Run:
         self.survey = survey
         self.at = np.flatnonzero(survey.segment == segment)
         t, zoom, shift = survey.t[self.at], survey.zoom[self.at], survey.shift[self.at]
-        n = np.arange(len(t))
 
-        def change(reach: int) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-            a, b = np.maximum(n - reach, 0), np.minimum(n + reach, len(n) - 1)
-            return zoom[b] - zoom[a], shift[b] - shift[a], np.maximum(t[b] - t[a], 1 / _RATE)
+        def change(reach_s: float) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+            """What changed from `reach_s` before each look to as long after it, and the seconds between."""
+            a = np.searchsorted(t, t - reach_s - 0.01)
+            b = np.searchsorted(t, t + reach_s + 0.01) - 1
+            return zoom[b] - zoom[a], shift[b] - shift[a], t[b] - t[a]
 
-        grown, moved, _ = change(_RATE)
+        grown, moved, _ = change(1)
         moving = (np.abs(moved) + np.abs(grown) * survey.size / 2).max(1) > _STILL
         self.clock = np.cumsum(np.diff(t, prepend=t[0]) * moving)
-        grown, _, seconds = change(3 * _RATE // 2)
-        self.approach = (grown.mean(1) / seconds).round(3)
+        # Moving at an angle to where the camera looks, the picture slides by about 0.7 tan(angle) of its growth.
+        # Growing twice as fast as it slides means less than some 35 degrees. While turning this says no as well.
+        grown, moved, seconds = change(2)
+        growth, slid = (
+            grown.mean(1) / np.maximum(seconds, 0.1),
+            np.abs(moved[:, 0]) / np.maximum(seconds, 0.1),
+        )
+        ahead = (growth > _GROWS) & (growth > 2 * slid)
+        self.ahead = [bool(x) if s > 1.95 else None for x, s in zip(ahead, seconds, strict=True)]
 
     def picks(self, every: float) -> list[Pick]:
         sharpness = self.survey.sharpness[self.at]
@@ -440,7 +450,8 @@ class _Run:
         for middle in (np.arange(slots) + 0.5) * width:
             off = np.abs(self.clock - middle)
             near = np.flatnonzero(off <= max(width / 3, off.min()))
-            near = near[sharpness[near] >= 0.95 * sharpness[near].max()]
+            # Uneven gaps cost more than a little sharpness gains, so only visible blur is a reason to move.
+            near = near[sharpness[near] >= 0.85 * sharpness[near].max()]
             chosen.append(int(near[off[near].argmin()]))
         chosen = sorted(set(chosen))
         # Where frames must be few, the overlap asked for falls as well, or quick turns would take them all.
@@ -467,7 +478,7 @@ class _Run:
                     sharpness=float(s.sharpness[at]),
                     segment=int(s.segment[at]),
                     overlap=overlap,
-                    approach=float(self.approach[n]),
+                    ahead=self.ahead[n],
                 )
             )
         return picks
@@ -579,7 +590,7 @@ def write(path: str | Path, info: VideoInfo, picks: list[Pick], name) -> list[Fr
                         sharpness=pick.sharpness,
                         segment=pick.segment,
                         overlap=pick.overlap,
-                        approach=pick.approach,
+                        ahead=pick.ahead,
                         width=info.width,
                         height=info.height,
                     )

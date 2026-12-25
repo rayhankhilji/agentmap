@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+import time
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field
@@ -18,6 +19,7 @@ class PlacePictures(BaseModel):
     count: int
     found: int
     left_out: dict[str, int]
+    again_in_s: int | None = Field(default=None, description="Wait this long, then the same call has more")
     preview: list[str] = Field(default_factory=list, description="Numbered sheets, in the order of `views`")
     gaps: list[Gap] = Field(default_factory=list)
     landmarks: list[Place] = Field(default_factory=list)
@@ -35,8 +37,8 @@ def place_pictures(
 ) -> PlacePictures:
     """Openly licensed photos of a place, also historical; more landmarks than ordinary streets.
 
-    Answers in about 15 s with the best so far; `gaps` name what is missing, and the same call again goes on from
-    there. Varied, no duplicates; `looking_for` ranks by a description. Views say which landmark they show and why:
+    Answers in about 15 s with the best so far; `gaps` name what is missing, and after `again_in_s` the
+    same call has more. Varied, no duplicates; `looking_for` ranks by a description. Views say which landmark they show and why:
     `stated` by the archive, `named` in the text, or `nearby`. `extra.original_url` is full size.
     """
     from agentmap.surface import jobs, pictures
@@ -47,7 +49,8 @@ def place_pictures(
     span = [int(y) for y in re.findall(r"\d{4}", years or "")]
     if years and len(span) not in (1, 2):
         raise AgentMapError(f"years is a year or two joined by a hyphen, not {years!r}")
-    at, name, context = _where(place)
+    started = time.monotonic()
+    at, name, context, doubt = _where(place)
     got = find_pictures(
         ws,
         at.lat,
@@ -59,6 +62,7 @@ def place_pictures(
         shots=shots,
         years=(span[0], span[-1]) if span else None,
         limit=limit,
+        seconds=max(8, 15 - (time.monotonic() - started)),
         progress=jobs.progress,
     )
     sheets = []
@@ -70,9 +74,10 @@ def place_pictures(
     return PlacePictures(
         count=len(got.pictures),
         found=got.found,
+        again_in_s=got.again_in_s,
         left_out=got.left_out,
         preview=sheets,
-        gaps=got.gaps,
+        gaps=([Gap(what="the right place", why=doubt, where=at)] if doubt else []) + got.gaps,
         landmarks=got.places,
         views=got.pictures,
     )
@@ -168,16 +173,19 @@ def footage_views(
     )
 
 
-def _where(place: str) -> tuple[LatLon, str | None, list[str]]:
-    """A place as coordinates, the name to look for, and the names of what it lies in."""
+def _where(place: str) -> tuple[LatLon, str | None, list[str], str | None]:
+    """A place as coordinates, the name to look for, and the names of what it lies in, and why it may be the wrong place."""
     from agentmap.street.api import locate
 
     at, _ = locate(place)
     head, *rest = (part.strip() for part in place.split(","))
     name = re.sub(r"^\d+\s*(bis|ter|[a-z])?\b\s*", "", head, flags=re.I)  # "32 rue de ..." is filed by street
     if not re.search(r"[^\W\d_]{3}", name) or ":" in name:
-        return at, None, []
-    return at, name, [p for p in rest if re.search(r"[^\W\d_]{3}", p)]
+        return at, None, [], None
+    from .places import resolve
+
+    doubt = resolve(place).doubt  # known from a moment ago
+    return at, name, [p for p in rest if re.search(r"[^\W\d_]{3}", p)], doubt
 
 
 def _label(view: View) -> str:
