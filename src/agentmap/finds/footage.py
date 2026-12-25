@@ -12,7 +12,7 @@ import re
 from collections import Counter
 from collections.abc import Iterable
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -46,7 +46,7 @@ _ELSEWHERE = {
 }
 # Bits two fingerprints may differ in for the pictures to be compared closely. A tenth cropped off costs up to 20.
 _ALIKE = 24
-_REVISION = 1  # raise when the same files would now give other views
+_REVISION = 3  # raise when the same files would now give other views
 
 
 class Source(BaseModel):
@@ -321,7 +321,7 @@ def _read_videos(
             track = frames.video_track(path, info)
         except Exception:  # damaged telemetry must not cost the pictures
             track = None
-        dropped["frame that adds nothing"] += found.seen - len(found.picks) - found.blank
+        dropped["frame that adds nothing"] += len(found.t) - len(frames.choose([found])[0]) - found.blank
         dropped["frame without detail"] += found.blank
         videos.append(_Video(id, path, info, track, found))
     return videos
@@ -331,15 +331,14 @@ def _within_budget(
     photos: list[_Photo], videos: list[_Video], most: int, dropped: Counter[str]
 ) -> dict[str, list[frames.Pick]]:
     """Cut photos and frames down to `most`; whoever filmed and photographed keeps at least half of each."""
-    chain = [replace(pick, video=v.id) for v in videos for pick in v.survey.picks]
-    total, room = len(chain), max(most - len(photos), most // 2)
-    chain = frames.thin(chain, room)
-    spare = most - len(chain)
-    if len(photos) > spare:
+    surveys = [v.survey for v in videos]
+    picks = frames.choose(surveys, max(most - len(photos), most // 2))
+    taken = sum(map(len, picks))
+    if len(photos) > (spare := most - taken):
         dropped["over max_views"] += len(photos) - spare
         photos[:] = [photos[round(i)] for i in np.linspace(0, len(photos) - 1, spare)]
-    dropped["over max_views"] += total - len(chain)
-    return {v.id: [p for p in chain if p.video == v.id] for v in videos}
+    dropped["over max_views"] += sum(map(len, frames.choose(surveys))) - taken
+    return {v.id: found for v, found in zip(videos, picks, strict=True)}
 
 
 # Making the records -------------------------------------------------------------------------------------------
@@ -508,12 +507,15 @@ def _frame_views(
         if inside and (heading := inside.heading(frame.t)) is not None:
             camera.heading, extra["heading_source"] = heading, "device"
         else:
-            # Where the carrier went. Whoever films a facade in passing looks elsewhere, so it is labelled.
             course = inside.course(frame.t) if inside else None
             if course is None and outside and when:
                 course = outside.course(when.timestamp())
             if course is not None:
-                camera.heading, extra["heading_source"] = round(course, 1), "travel_direction"
+                extra["travel_direction"] = round(course, 1)
+                # Whoever films a facade in passing looks elsewhere. Only a growing picture shows looking ahead:
+                # by 0.03 to 0.3 a second on real walks, and by about 0 when looking sideways.
+                if frame.approach > 0.02:
+                    camera.heading, extra["heading_source"] = round(course, 1), "travel_direction"
         view = View(
             id=id(frame.t),
             camera=camera,
@@ -588,11 +590,12 @@ def _gaps(
             )
         if n := sum(v.extra.get("heading_source") != "device" for v in mine):
             guided = sum(v.extra.get("heading_source") == "travel_direction" for v in mine)
+            aside = sum("travel_direction" in v.extra for v in mine) - guided
             why = "the file records no camera direction"
             if guided:
-                why += (
-                    f"; {guided} carry the direction of travel, which is not proof of where the camera looked"
-                )
+                why += f"; {guided} carry the direction of travel, because the picture grows as when looking ahead"
+            if aside:
+                why += f"; {aside} were taken moving, but looking elsewhere than ahead"
             gaps.append(Gap(what=f"camera direction of {n} of {len(mine)} frames of {name}", why=why))
         if any(v.extra.get("position_source") in ("gpx", "interpolated") for v in mine) and not video.track:
             if info.make != "Apple":

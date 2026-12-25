@@ -1,14 +1,14 @@
 # proof
 
-**State (25 December, 01:15 UTC):** without Agent Map: 17 runs finished, 1 void. With it: 4. Running: Guilin,
-with and without. Next: Saint Petersburg, Québec, Soacha; then Strasbourg rebuild and Sharjah rain, to be resumed.
+**State (25 December, 01:15 UTC):** without Agent Map: 17 runs finished, 1 void. With it: 4. Running: Québec,
+with and without. Guilin and Saint Petersburg are not tested, legal question open. Next: Soacha, repeated Paris walks; then Strasbourg rebuild and Sharjah rain, to be resumed.
 Two runs at a time at most. Ledger: `proof/results/runs.json`. Nothing is blind-judged yet.
 
 **First comparison, walking a Paris street, 3 runs each: we are no better.** Every run covered the whole street in order.
 Without us 2.3 to 2.4 minutes and 92,000 to 106,000 tokens; with us 2.5 to 3.3 minutes and 87,000 to 105,000. Lost time:
 `collect` and place names refuse "Arbre-Sec" for "Arbre Sec", and a 90 s survey only to learn where the street runs.
 
-**District task, first of five cities (Abidjan, 1 run each): we are worse.** Without us 7.8 minutes and 94 % of the street
+**District task, first of three cities (Abidjan, 1 run each): we are worse.** Without us 7.8 minutes and 94 % of the street
 sides that open pictures show; with us 11.6 minutes and at most 80 %. The order is the same in 18 settings of the scorer.
 Tokens about equal (191,000 and 179,000). In our favour: every view was labelled front, partly, wall or none.
 Slow: a survey (85 s) and three searches for pictures and videos (308 s, partly in the background) that found nothing.
