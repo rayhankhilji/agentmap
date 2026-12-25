@@ -79,7 +79,7 @@ def _expand(ws: Workspace, given: str) -> list[str]:
     asked = Path(given)
     relative = (asked.relative_to(root) if asked.is_relative_to(root) else asked).as_posix()
     if any(c in relative for c in "*?["):
-        if asked.is_absolute() and relative == asked.as_posix() or ".." in relative.split("/"):
+        if Path(relative).anchor or ".." in relative.split("/"):
             raise AgentMapError(f"path is outside the workspace {root}: {given}")
         hits = [p for p in root.glob(relative) if p.resolve().is_relative_to(root)]
     else:
