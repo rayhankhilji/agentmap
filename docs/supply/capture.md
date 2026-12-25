@@ -4,20 +4,23 @@
 > anyone collects street pictures for publication, private people included. In the United Arab Emirates, Federal Decree-Law
 > 5 of 2019, article 14, punishes collecting geographic information by photography in order to publish it without prior
 > approval, with prison, a fine or both ([Arabic text](https://fgic.gov.ae/media/About/FederalDecree_LawNo_5_Ar.pdf)).
-> Pakistan, Saudi Arabia, Egypt and India also restrict it. This is not legal advice: ask a local lawyer or authority first.
+> **India permits street-view surveys only to Indian entities**, as reported by a
+> [legal news site](https://www.scconline.com/blog/post/2021/03/04/india-geospatial-data-guidelines-2021/), so it is not costed here.
+> China, Pakistan, Saudi Arabia and Egypt also restrict it. This is not legal advice: ask a local lawyer or authority first.
 
 25 December 2026. US dollars. Marks: TESTED (we made the call or the computation), STATED (owner's page read), REPORTED
 (third party; "search" = seen only in a search summary, page not opened), GUESS (our estimate).
-Exchange rates: https://open.er-api.com/v6/latest/USD, 25 Dec 2026 (INR 92.95, KES 129.96, BRL 5.648, EUR 0.934).
+Exchange rates: https://open.er-api.com/v6/latest/USD, 25 Dec 2026 (KES 129.96, BRL 5.648, EUR 0.934).
 
 ## Short answer
 
-- **Do not plan with $3-7 per street km.** That is only the running cost, in India, Kenya or Brazil, of a camera at $415-600 on a
+- **Real awards are far higher, and this estimate is under review.** Two Brazilian cities awarded surveys at about **$40 and $159
+  per km** in 2025 and 2026 ([what those prices hold](#whole-price-and-two-real-awards)).
+- **Do not plan with $3-7 per street km.** That is only the running cost, in Kenya or Brazil, of a camera at $415-600 on a
   motorbike or car, once a team is at work ($8-16 in France; walking $4-13, and $21-37 in France). It leaves out setting up in a
   city, tax and a contractor's margin, and its field hours are probably too low.
-- **A whole price, still untested:** for a city of 3,000 km about **$17-37 per km with an own team and $26-60 from a contractor**; for
-  1,300 km $31-77 and $47-123. Two Brazilian cities awarded surveys at about **$40 and $159 per km** in 2025 and 2026
-  ([what those prices hold](#whole-price-and-two-real-awards)).
+- **A whole price, still untested:** in Brazil, for a city of 3,000 km about **$17-37 per km with an own team and $26-60 from a contractor**; for
+  1,300 km $31-77 and $47-123.
 - These are modelled figures, not quotes. Half of the inputs are guesses and are named below. Software staff are not included.
 
 ## 1. Cameras
@@ -69,7 +72,6 @@ P10 / P50 / P90 of 40,000 random draws. "Street km" is one km of street finished
 
 | | walking | motorbike | car | ride-along |
 |---|---|---|---|---|
-| India | 4.4 / 5.7 / 7.3 | 2.7 / 3.6 / 4.8 | 3.3 / 4.3 / 5.6 | 3.8 / 5.3 / 7.6 |
 | Kenya | 4.5 / 5.9 / 7.7 | 2.8 / 3.7 / 4.9 | 3.5 / 4.5 / 5.9 | 3.9 / 5.4 / 7.6 |
 | Brazil | 7.5 / 9.7 / 12.8 | 3.7 / 4.8 / 6.2 | 4.4 / 5.6 / 7.2 | 4.1 / 5.6 / 7.9 |
 | France | 21 / 28 / 37 | 8.0 / 10.3 / 13.4 | 9.4 / 12.1 / 15.8 | 5.5 / 7.2 / 9.6 |
@@ -83,12 +85,11 @@ unique km** (REPORTED [13]). Spreading a camera over so few km is the main cost.
 
 | input | low / likely / high | source |
 |---|---|---|
-| India pay per day | INR 710 / 862, 8 h; high INR 140.63 per hour | Delhi minimum wage, REPORTED [14]; high from Jooble (search) |
 | Kenya motorbike-taxi income per day | KES 1,100 / 1,100 / 2,250, over 8-10 h | REPORTED [15]; high from The Standard (search). Hours GUESS |
 | Brazil per hour | BRL 14.40 / 16.20 / 27 | national statistics, REPORTED [16]; low and high from search, high is weak |
 | France per hour | EUR 12.51 / 14 / 18 | legal minimum 12.51, STATED [17]; rest GUESS |
 | employer costs on top | x1.0 to x1.8 by country | GUESS |
-| petrol per litre | India 1.17, Kenya 1.71, Brazil 1.14, France 2.00 | REPORTED [18], 21 Dec 2026 |
+| petrol per litre | Kenya 1.71, Brazil 1.14, France 2.00 | REPORTED [18], 21 Dec 2026 |
 | speed while filming, km/h | walk 3.5/4.3/5; motorbike 14/20/26; car 13/20/28 | GUESS |
 | paid hours per filming hour | 1.4 / 2.0 / 3.2 | GUESS, set against the checks below |
 | **driven km per street km** | walk 1.15/1.35/1.8; motorbike 1.3/1.6/2.3; car 1.4/1.8/2.6 | GUESS |
@@ -216,7 +217,7 @@ Panoramax costs at IGN; pay per km at Grab, Mapillary and Bee Maps; Kaart's rate
 6 https://us.ricoh-imaging.com/product/theta-x/ · 7 https://beemaps.com/bee · 8 https://engineering.grab.com/kartacam-powers-grabmaps ·
 9 https://www.mosaic51.com/product/mosaic-viking/ · 10 https://geospatial.trimble.com/en/products/hardware/trimble-mx60 ·
 11 https://www.navvis.com/vlx-3 · 12 https://wiki.wikimedia.it/wiki/OpenStreetMap/Panoramax/Requisiti_e_aspetti_finanziari ·
-13 https://coinpaprika.com/education/hivemapper-bee-maps · 14 https://calcguru.in/minimum-wages-delhi/ ·
+13 https://coinpaprika.com/education/hivemapper-bee-maps · 14 no longer used ·
 15 https://citizen.digital/article/boda-boda-riders-with-asset-financed-bikes-earn-more-than-those-using-rented-motorcycles-survey-n361268 ·
 16 https://www.moneytimes.com.br/ibge-trabalhadores-motoristas-aplicativo-rsgp/ · 17 https://www.service-public.gouv.fr/particuliers/vosdroits/F2300 ·
 18 https://www.globalpetrolprices.com/gasoline_prices/ · 19 https://www.hetzner.com/storage/object-storage/ ·
