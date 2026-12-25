@@ -167,13 +167,16 @@ class Scene:
         light: Light | None = None,
         *,
         samples: int = 1,
+        smooth: int = 0,
         sky_rays: int = 12,
         background: np.ndarray | None = None,
         mirror: bool = True,
         seed: int = 0,
     ) -> Picture:
         """Render from a camera. `background` is a picture of the same size shown where no part is hit, and is
-        what glass reflects when absent from the model."""
+        what glass reflects when absent from the model. `samples` shoots every pixel several times. `smooth`
+        does so only where parts, materials or directions meet: thin railings then fade with distance as they do
+        in a photo, at a fraction of the cost."""
         light = light or Light()
         h, w = pose.height, pose.width
         rng = np.random.default_rng(seed)
@@ -183,19 +186,36 @@ class Scene:
         for s in range(samples):
             jitter = np.zeros(2) if s == 0 else (np.array([(s * 0.7549) % 1, (s * 0.5698) % 1]) - 0.5)
             d = pose.rays(base + jitter)
-            col, hit, info = self._shade(np.asarray(pose.position), d, light, sky_rays, rng, mirror, (h, w))
+            col, hit, info, amb = self._shade(
+                np.asarray(pose.position), d, light, sky_rays, rng, mirror, (h, w)
+            )
             if background is not None:
                 miss = hit["tri"] < 0
                 col[miss] = np.array(linear(np.arange(256) / 255))[background.reshape(-1, 3)[miss]]
             total += np.clip(col, 0, 1.5)
             if first is None:
-                first = (hit, info)
-        hit, info = first
+                first = (hit, info, amb)
+        hit, info, amb = first
         ok = hit["tri"] >= 0
         part, mat = np.full(h * w, -1), np.full(h * w, -1)
         part[ok], mat[ok] = self.part[hit["tri"][ok]], self.mat[hit["tri"][ok]]
         depth = np.where(ok, hit["t"], np.inf)
-        img = (srgb(total / samples) * 255 + 0.5).astype(np.uint8).reshape(h, w, 3)
+        total /= samples
+        if smooth:
+            where = np.flatnonzero(self._edges(part, mat, depth, info, h, w))
+            more = np.zeros((len(where), 3))
+            for s in range(1, smooth + 1):
+                jitter = np.array([(s * 0.7549) % 1, (s * 0.5698) % 1]) - 0.5
+                d = pose.rays(base[where] + jitter)
+                col, hit, *_ = self._shade(
+                    np.asarray(pose.position), d, light, sky_rays, rng, mirror, None, amb[where]
+                )
+                if background is not None:
+                    miss = hit["tri"] < 0
+                    col[miss] = np.array(linear(np.arange(256) / 255))[background.reshape(-1, 3)[where[miss]]]
+                more += np.clip(col, 0, 1.5)
+            total[where] = (total[where] + more) / (smooth + 1)
+        img = (srgb(total) * 255 + 0.5).astype(np.uint8).reshape(h, w, 3)
         return Picture(
             img,
             depth.reshape(h, w),
@@ -206,6 +226,18 @@ class Scene:
             self.material_names,
         )
 
+    @staticmethod
+    def _edges(part, mat, depth, normal, h, w) -> np.ndarray:
+        """Pixels beside a change of part, material, depth or direction."""
+        part, mat, depth = (x.reshape(h, w) for x in (part, mat, np.minimum(depth, 1e6)))
+        normal, out = normal.reshape(h, w, 3), np.zeros((h, w), bool)
+        for a, b in ((np.s_[:, 1:], np.s_[:, :-1]), (np.s_[1:], np.s_[:-1])):
+            step = (part[a] != part[b]) | (mat[a] != mat[b]) | ((normal[a] * normal[b]).sum(-1) < 0.9)
+            step |= np.abs(depth[a] - depth[b]) > 0.02 * np.minimum(depth[a], depth[b])
+            out[a] |= step
+            out[b] |= step
+        return out.ravel()
+
     def _sky(self, d: np.ndarray, light: Light) -> np.ndarray:
         up = np.clip(d[:, 2:], -1, 1)
         sky, ground = np.array(light.sky), np.array(light.ground)
@@ -213,22 +245,23 @@ class Scene:
         c = np.where(up > 0, horizon + (sky - horizon) * np.sqrt(np.clip(up, 0, 1)), ground)
         return c
 
-    def _shade(self, origin, d, light, sky_rays, rng, mirror, shape):
+    def _shade(self, origin, d, light, sky_rays, rng, mirror, shape, ambient=None):
         hit = self.cast(origin, d)
         col = self._sky(d, light)
         normal = np.zeros_like(d)
         sel = np.flatnonzero(hit["tri"] >= 0)
         if not len(sel):
-            return col, hit, normal
+            return col, hit, normal, np.zeros_like(d)
         dd = d[sel]
         n, g, mat, base, _ = self._surface(hit, sel, dd)
         o = np.broadcast_to(origin, d.shape)[sel]
         p = o + dd * hit["t"][sel][:, None] + g * 2e-3
         normal[sel] = n
-        out = (
-            self._diffuse(p, n, base * (1 - self.metal[mat])[:, None], light, sky_rays, rng, (shape, sel))
-            + self.glow[mat]
-        )
+        amb = self._ambient(p, n, light, sky_rays, rng, (shape, sel)) if ambient is None else ambient[sel]
+        if ambient is not None:  # rays that passed the edge of the model on the first try
+            none = ~amb.any(1)
+            amb[none] = np.mean(light.sky) * 0.7
+        out = self._diffuse(p, n, base * (1 - self.metal[mat])[:, None], light, amb) + self.glow[mat]
         if mirror:
             cos = np.clip(-(n * dd).sum(1), 0, 1)
             f0 = 0.04 + (base - 0.04) * self.metal[mat][:, None]
@@ -243,10 +276,12 @@ class Scene:
                 if len(s2):
                     n2, g2, mat2, b2, _ = self._surface(rh, s2, r[s2])
                     p2 = p[m][s2] + r[s2] * rh["t"][s2][:, None] + g2 * 2e-3
-                    c2[s2] = self._diffuse(p2, n2, b2, light, 1, rng)
+                    c2[s2] = self._diffuse(p2, n2, b2, light, self._gather(p2, n2, light, 1, rng))
                 out[m] += fres[m] * gloss[m][:, None] * c2
         col[sel] = out
-        return col, hit, normal
+        full = np.zeros_like(col)
+        full[sel] = amb
+        return col, hit, normal, full
 
     def cast_from(self, origins, d):
         hit = self._scene.run(
@@ -257,7 +292,7 @@ class Scene:
         )
         return {"tri": hit["primID"], "t": hit["tfar"], "u": hit["u"], "v": hit["v"]}
 
-    def _diffuse(self, p, n, base, light, sky_rays, rng, grid=None):
+    def _diffuse(self, p, n, base, light, ambient):
         out = np.zeros_like(base)
         s = light.direction
         cos = n @ s
@@ -266,15 +301,13 @@ class Scene:
             free = ~self.blocked(p[lit], np.broadcast_to(s, (len(lit), 3)), 1e4)
             k = lit[free]
             out[k] += np.array(light.sun) * cos[k][:, None] / math.pi
-        return base * (out + self._ambient(p, n, light, sky_rays, rng, grid))
+        return base * (out + ambient)
 
     def _ambient(self, p, n, light, rays, rng, grid):
         """Sky light with occlusion. For a picture it is worked out on every third pixel and spread to
         neighbours on the same surface; pixels without such a neighbour get their own."""
         if rays <= 0:
             return np.full_like(p, np.mean(light.sky) * 0.7)
-        if grid is None:
-            return self._gather(p, n, light, rays, rng)
         (h, w), sel = grid
         row, col = sel // w, sel % w
         where = np.full(h * w, -1)

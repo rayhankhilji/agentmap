@@ -9,7 +9,7 @@ from pathlib import Path
 
 import numpy as np
 
-from agentmap.core import AgentMapError, Frame, LatLon
+from agentmap.core import AgentMapError, Frame, LatLon, Provenance
 
 from .geo import Geo, Part
 from .glb import Y_UP
@@ -109,6 +109,11 @@ class _Reader:
         return np.asarray(im.convert("RGBA" if im.mode in ("RGBA", "LA", "P") else "RGB"))
 
 
+def _keys(m: dict) -> tuple[str, ...]:
+    info = (m.get("extras") or {}).get("agentmap") or {}
+    return tuple(str(k) for k in info.get("pixels_copied_from", ()))
+
+
 def _primitive(r: _Reader, p: dict) -> tuple[Part, dict | None] | None:
     mode = p.get("mode", 4)
     if mode not in (4, 5, 6) or "POSITION" not in p["attributes"]:
@@ -181,7 +186,7 @@ def _model(r: _Reader, d: dict, name: str, turn: float) -> Model:
         mats[label] = Material(
             label, _srgb(base), pbr.get("roughnessFactor", 1.0), pbr.get("metallicFactor", 1.0),
             base[3] if m.get("alphaMode") == "BLEND" else 1.0, _srgb(m.get("emissiveFactor", (0, 0, 0))),
-            texture, cutout=m.get("alphaMode") == "MASK", two_sided=bool(m.get("doubleSided")),
+            texture, pictures=_keys(m), cutout=m.get("alphaMode") == "MASK", two_sided=bool(m.get("doubleSided")),
         )  # fmt: skip
         return label
 
@@ -229,7 +234,9 @@ def _model(r: _Reader, d: dict, name: str, turn: float) -> Model:
     spin[:2, :2] = [[np.cos(a), np.sin(a)], [-np.sin(a), np.cos(a)]]
     root = Node(name, None, spin @ np.linalg.inv(Y_UP), [node(i) for i in scene["nodes"]])
     model = Model(name, root, mats)
-    where = ((d.get("asset", {}).get("extras") or {}).get("agentmap") or {}).get("origin_wgs84")
+    info = (d.get("asset", {}).get("extras") or {}).get("agentmap") or {}
+    where = info.get("origin_wgs84")
+    model.sources = {str(k): Provenance.model_validate(p) for k, p in info.get("sources", {}).items()}
     if where:
         model.frame = Frame(origin=LatLon(**where))
     if not any(n.geo and n.geo.parts for n, _, _ in root.walk()):
