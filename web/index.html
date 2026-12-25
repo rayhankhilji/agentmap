@@ -8,14 +8,12 @@
 <link rel="icon" href="img/mark.svg">
 <link rel="preload" href="fonts/overpass.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="css/site.css">
-<link rel="alternate" type="text/markdown" href="docs/index.md" title="Documentation as plain text">
 </head>
 <body>
 <a class="skip" href="#angles">Skip the street</a>
 <header class="bar">
   <a class="name" href="./">Agent Map</a>
   <nav aria-label="Site"><a href="explore/">Explorer</a></nav>
-  <a href="docs/">Docs</a>
 </header>
 
 <main>
@@ -52,7 +50,7 @@
 
 <section class="wide angles" id="angles">
   <h2>One tower, 48 places to stand</h2>
-  <p>A person would walk around it. An agent asks once: every photograph with a clear view of this tower, turned to face it, at one scale.</p>
+  <p>A person would walk around it. A script stands in 48 of the places where a photograph was taken, turns to face it, and keeps one scale.</p>
   <figure>
     <div class="sheet" id="sheet" role="img" aria-label="The same bell tower in Paris photographed from 48 positions around it"></div>
     <figcaption>All 48 are cut by script from open street panoramas. Photographs: Immergis for the City of Paris, Licence Ouverte 2.0, via Panoramax.</figcaption>
@@ -95,7 +93,9 @@
     }
   }
 }</code></pre>
-  <p>What it finds lands in a plain folder on your disk. <a href="docs/#watch">Open that folder in the explorer</a> to watch your agent work.</p>
+  <h3>Watch it work</h3>
+  <p>What it finds lands in a plain folder on your disk. From a copy of the repository, this opens that folder in the explorer:</p>
+  <pre tabindex="0"><code>python web/serve.py .agentmap</code></pre>
 </section>
 </main>
 

@@ -189,6 +189,20 @@ export async function loadPlace(base, { small = false } = {}) {
     return m
   })()
 
+  // For "which photograph did this come from": the source maps, read back on the computer's side.
+  const maps = Object.fromEntries([['walls', wallWho], ['ground', groundWho]].map(([k, t]) => {
+    const c = document.createElement('canvas')
+    c.width = t.image.width
+    c.height = t.image.height
+    const g = c.getContext('2d', { willReadFrequently: true })
+    return [k, () => { if (!g.done) { g.drawImage(t.image, 0, 0); g.done = true } return g }]
+  }))
+  /** Index of the photograph behind a raycast hit on a wall or the ground, or null where nobody looked. */
+  function sourceAt({ object, uv }) {
+    if (!maps[object.name] || uv.x < 0) return null
+    const g = maps[object.name](), w = g.getImageData(uv.x * g.canvas.width, uv.y * g.canvas.height, 1, 1).data[0]
+    return w < 254 ? w : null
+  }
   const root = new T.Scene()
   root.add(group)
   let cube
@@ -217,7 +231,7 @@ export async function loadPlace(base, { small = false } = {}) {
     t.needsUpdate = true
     uniforms.uPano.value = t
   }
-  return { root, group, meta, uniforms, points, focus }
+  return { root, group, meta, uniforms, points, focus, sourceAt }
 }
 
 export { T }
