@@ -84,6 +84,15 @@ datasets and AI models) must be published back under LO 2.0, CC-BY 4.0 or ODbL 1
 - "Urban visual perception varies by weather conditions" (Zenodo 17655373, ten cities) is labelled CC BY 4.0; its own
   description says the pictures are Google Street View.
 
+## Western and Northern Europe outside Panoramax
+One pass found no new archive that is both large and clearly licensed. Three with open questions:
+- **Catalonia**, [3DCarrers](https://www.icgc.cat/en/Geoinformation-and-Maps/Data-and-products/Digital-twins/Urban-Digital-Twin-Catalonia):
+  360° pictures of urban streets that "any user can freely consult". The product page says CC BY 4.0; the viewer was
+  read as saying CC BY-NC-ND 4.0. No download is offered.
+- **Vigo**: 70,099 pictures in 360°, 2019 and 2020; no licence stated for them.
+- **Sweden**, [PMSv4](https://pmsv4.trafikverket.se/): road photos since 2010. Its CC0 sentence covers "data", excludes map images and
+  does not mention photos.
+
 ## Road agencies in the United States
 Of 52 agencies (50 states, Washington DC, Puerto Rico), 29 have a roadway picture archive by a first pass; for many
 smaller states this rests on search extracts. None offers a bulk file that we found, and only Kentucky states an open licence
@@ -103,7 +112,7 @@ are reported to exist in Flanders, Brazil, Finland, India, France, England, Brit
 and Sweden; we found no licence for them. Usually one search per country, and no picture was opened.
 
 ## Not searched, or barely
-Western Europe is in progress. Asia had one pass: Hong Kong is the only large
+In Europe, many national portals refused or did not answer, and most city portals were not read one by one. Asia had one pass: Hong Kong is the only large
 archive found; small Korean sets exist (Jeju, 4,748 panoramas at 107 visitor sites). Africa and the Gulf had one pass, which
 found no new open archive for the Gulf. Light or failed searches: Canada,
 Australia, New Zealand, Brazil, Poland, Czechia, Hungary, most of the Balkans, the Caucasus, Central Asia. No entry here
