@@ -156,6 +156,17 @@ def test_walk_makes_files_with_licence_and_exact_pose(ws):
     assert all(ws.path(p).exists() for p in r.preview)
 
 
+def test_where_pictures_only_look_along_the_street_those_are_given(ws, monkeypatch):
+    real = api.plan.walk_shots
+    none_aside = lambda vp, place, line, every, look: (  # noqa: E731
+        ([], [("left and right", 0.0, 30.0)]) if "left" in look else real(vp, place, line, every, look)
+    )
+    monkeypatch.setattr(api.plan, "walk_shots", none_aside)
+    r = street.walk(HERE, street="Test Street", length_m=30, every_m=10, ws=ws)
+    assert r.count == 8 and {v.extra["side"] for v in r.views} == {"ahead", "back"}
+    assert any("looks along the street" in g.why for g in r.gaps)
+
+
 def test_the_same_walk_again_makes_nothing_new(ws, monkeypatch):
     street.walk(HERE, street="Test Street", length_m=30, every_m=10, ws=ws)
     monkeypatch.setattr("agentmap.street.shots._take", lambda *_: pytest.fail("made again"))
