@@ -84,12 +84,22 @@ def test_a_server_that_is_down_and_says_until_when_is_left_alone(network, ask):
 
 
 @pytest.mark.parametrize("ask", [ask_service, ask_file])
-@pytest.mark.parametrize("say", [said(502), said(503), said(504), httpcore.ConnectError("reset")])
-def test_a_broken_connection_and_a_server_that_is_down_are_asked_again(network, ask, say):
+@pytest.mark.parametrize(
+    ("say", "times"),
+    [
+        pytest.param(502, 2, id="502"),
+        pytest.param(503, 2, id="503"),
+        pytest.param(504, 2, id="504"),
+        pytest.param(httpcore.ConnectError("reset"), TIMES, id="broken"),
+    ],
+)
+def test_a_server_that_is_down_is_asked_once_more_and_a_broken_connection_more_often(
+    network, ask, say, times
+):
     network.say = say
     with pytest.raises(AgentMapError):
         ask(network)
-    assert network.calls == TIMES
+    assert network.calls == times
 
 
 def test_a_429_ends_the_round_of_this_source_with_the_reason(network, tmp_path):
