@@ -1,6 +1,6 @@
 """Stated heading of open 360 degree pictures against their direction of travel, per contributor.
 
-    python proof/truth/headings.py <lat> <lon> [half size m]
+    uv run python proof/truth/headings.py <lat> <lon> [half size m]
 
 A steady offset is a camera mounted turned; scatter is error. It says nothing about position error, and a source that
 derives its heading from travel scores perfectly here even when the picture itself points elsewhere.
@@ -10,17 +10,17 @@ import json
 import math
 import statistics
 import sys
-import urllib.request
 from collections import defaultdict
+
+from agentmap.core import http
 
 lat, lon = float(sys.argv[1]), float(sys.argv[2])
 half = float(sys.argv[3]) if len(sys.argv) > 3 else 150
 kx, ky = 111320 * math.cos(math.radians(lat)), 111200
 box = f"{lon - half / kx},{lat - half / ky},{lon + half / kx},{lat + half / ky}"
-q = urllib.request.Request(f"https://api.panoramax.xyz/api/search?limit=1000&bbox={box}",
-                           headers={"User-Agent": "agentmap-proof/0.1"})
+found = http.get_json(f"https://api.panoramax.xyz/api/search?limit=1000&bbox={box}")
 runs = defaultdict(list)
-for f in json.load(urllib.request.urlopen(q, timeout=60))["features"]:
+for f in found["features"]:
     p = f["properties"]
     if p.get("pers:interior_orientation", {}).get("field_of_view") == 360 and p.get("view:azimuth") is not None:
         x, y = f["geometry"]["coordinates"][:2]
