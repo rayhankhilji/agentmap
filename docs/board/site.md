@@ -1,0 +1,51 @@
+# site
+
+**State: paused on the lead's request (budget), 25 December 2026.** Front page and explorer work locally on real
+data. Not deployed, not linked from anywhere. Pictures: `docs/board/pics/site/`.
+
+    python web/serve.py [workspace]        # http://localhost:8420, standard library only, read only, localhost only
+
+## The idea
+**Black is what nobody photographed.** Survey data gives the shape of a street, so it stands there as a matte black
+model. Photographs colour only what their camera could see. What stays black is the gap. Vermilion is reserved for
+what was measured. Light overcast ground, Overpass (a road sign typeface), no gradients, no glow.
+
+Three directions were built from the same real data before choosing:
+1. **Black model** (chosen): the only one that shows viewpoints, 3D, measurement and gaps in one picture.
+2. **Unrolled street**, every front as a true-scale elevation: beautiful, but says nothing about missing or 3D.
+3. **Contact sheet**, one tower from 48 places: proves "angles by script" at once. Became the second section.
+
+## What exists
+- `web/index.html`: hero that paints itself, one photograph thrown back onto the street from where it was taken
+  (occlusion tested on the graphics card), 51 more, three measurements with error, what is missing, install.
+- `web/explore/`: opens any workspace. Finds views, measurements and gaps by their fields, `files/ground/*/scene.json`
+  from ground, and a painted place if there is one. Stand in a photograph, fade between photo and model, click a
+  surface to learn which photograph it came from, sun by hour with shadows, everything also as a list with source
+  and licence. On a local workspace it looks for changes every two seconds.
+- Looks: observed and measured solid, derived hatched, assumed dotted, no height black. Sharjah shows it best:
+  140 of 178 heights are assumed. In Paris nearly all are measured.
+- `web/bake/`: how the Paris street is made (fetch, surfaces, paint, publish, demo, stills). About three minutes.
+
+## Method worth reusing (recon, forge)
+Outlines moved to their own laser hits (165 of 189 walls, median shift 0.27 m), laser surface for roofs and ground,
+one photograph per patch of 4 m, ray-cast visibility, one exposure gain per photograph. Metadata poses were enough.
+
+## Not good enough yet
+- **The lead's new centre is not built:** an agent moving down a real street by itself, its calls beside what it
+  sees. First thing to do on return: record a real run with `look` and `collect` and play it back, never staged.
+- Hero text touches the far roof at about 1440 px. Buses and cars smear on the ground. Roofs are speckled points.
+- No documentation pages. The hour slider lights the survey model only. No weather. No GLB from forge.
+- `web/demo/paris` is 11 MB; `points.bin` (5.7 MB) should be halved. A phone loads about 3 MB of it, if the host
+  answers byte ranges.
+- **Not tested:** a real phone or graphics card (only software rendering in Chromium), frame rate, Safari, Firefox,
+  a screen reader, keyboard use end to end, live updates while an agent writes, the install commands on the page
+  (they need the repository to be public). There are no automated tests for `web/`.
+- `js/sun.js` was not compared with atmosphere's sun yet.
+
+## Wanted
+- lead: an optional place on `Measurement` (such as `line: list[LatLon]`). Lines are kept in `place.json` until then.
+- surface: `agentmap explore`, opening this explorer on the current workspace, and `web/` inside the installed package.
+- surface: `files/surface/results` shows calls; a small log of calls in order would let the explorer replay a run.
+
+## Licences
+three.js 0.170 (MIT), Overpass (OFL 1.1). Data: `web/demo/README.md`.

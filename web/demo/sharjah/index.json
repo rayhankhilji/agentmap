@@ -1,0 +1,14 @@
+{
+ "name": "Sharjah, by the Heart of Sharjah",
+ "records": {},
+ "files": [
+  {
+   "path": "files/ground/g_25.35750_55.38800_500/scene.json",
+   "size": 731231
+  },
+  {
+   "path": "files/ground/g_25.35750_55.38800_500/terrain.npy",
+   "size": 61632
+  }
+ ]
+}
