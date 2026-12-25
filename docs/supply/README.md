@@ -84,13 +84,26 @@ datasets and AI models) must be published back under LO 2.0, CC-BY 4.0 or ODbL 1
 - "Urban visual perception varies by weather conditions" (Zenodo 17655373, ten cities) is labelled CC BY 4.0; its own
   description says the pictures are Google Street View.
 
+## Road agencies in the United States
+Of 52 agencies (50 states, Washington DC, Puerto Rico), 29 have a roadway picture archive by a first pass; for many
+smaller states this rests on search extracts. None offers a bulk file that we found, and only Kentucky states an open licence
+on its own site. "Can be viewed" does not mean "may be reused".
+
+| state | what exists | terms found for the pictures |
+|---|---|---|
+| Kentucky | 97.2 M frames | CC0 "for this data"; pictures not confirmed |
+| New York | since 1975, every 26.4 or 52.8 feet, about every two years since 2003; [on request](https://dot.ny.gov/divisions/engineering/technical-services/data/photolog) | none stated |
+| Oregon | every 26 feet, both directions; [no new pictures from 2026](https://www.oregon.gov/odot/Data/Pages/Road-Assets-Mileage.aspx); the viewer's robots.txt excludes all robots | none found |
+| Washington | two-year cycle, [viewer](https://wsdot.wa.gov/about/transportation-data/roadway-data/state-route-imagery-collection) with some 360° pictures | "Unauthorized attempts to alter or modify these views are prohibited" |
+| Vermont | 5 M pictures, [on Mapillary](https://blog.mapillary.com/update/2018/03/28/vermont-opens-up-5-years-of-road-imagery.html) (stated by Mapillary) | CC BY-SA for those copies |
+
 ## Road agencies outside the United States
 A first pass found none that offers its road survey pictures in bulk under an open licence, apart from Norway. Pictures
 are reported to exist in Flanders, Brazil, Finland, India, France, England, British Columbia, New South Wales, Poland
 and Sweden; we found no licence for them. Usually one search per country, and no picture was opened.
 
 ## Not searched, or barely
-Western Europe and road agencies in the United States are in progress. Asia had one pass: Hong Kong is the only large
+Western Europe is in progress. Asia had one pass: Hong Kong is the only large
 archive found; small Korean sets exist (Jeju, 4,748 panoramas at 107 visitor sites). Africa and the Gulf had one pass, which
 found no new open archive for the Gulf. Light or failed searches: Canada,
 Australia, New Zealand, Brazil, Poland, Czechia, Hungary, most of the Balkans, the Caucasus, Central Asia. No entry here
