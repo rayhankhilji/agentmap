@@ -13,11 +13,11 @@ What agents already do well without us (few runs, no rates yet):
 - **Walking a street in Paris (1 run):** 12 pictures over 112 m, 8 to 12 m apart, in order, with positions and dates, in
   2.3 minutes. The open pictures there allow little better.
 - **Rebuilding the Paris corner (1 run):** strong. Real facade photos on real footprints, roofs from the national scan,
-  street recognisable. 0.96 overlap with the scan and 0.17 m median height difference, but built from that same scan,
-  so this is not independent. 35 minutes, 298,000 tokens.
+  street recognisable. Agreement with its own source, not accuracy: 0.96 overlap and 0.17 m
+  median height difference to the scan it was built from. 35 minutes, 298,000 tokens.
 
 Where they are weak:
-- **Rebuilding the Sharjah corner (1 run):** a clean model, but the Joyalukkas front is a guess. The README says so; in the
+- **Rebuilding the Sharjah corner (1 run):** a clean model, but the main shop front is a guess. The README says so; in the
   model only one background building is named as estimated, the front is not, nor in the screenshots.
 - None of the 4 facts runs in Paris and Strasbourg looked in an open street picture archive.
 

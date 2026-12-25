@@ -11,12 +11,5 @@
     "street": "Rue du Bain-aux-Plantes in Strasbourg", "start": "Place Benjamin Zix", "end": "Rue des Moulins",
     "building": "the Maison des Tanneurs, 42 Rue du Bain-aux-Plantes, Strasbourg"
   },
-  "sharjah": {
-    "stand": "the corner with the Joyalukkas jewellery shop near Rolla Square in Sharjah (around 25.3569, 55.3885)",
-    "direction": "towards Rolla Square",
-    "thing": "the Joyalukkas shop sign near Rolla Square in Sharjah (around 25.3569, 55.3885)",
-    "street": "the street past the Joyalukkas shop near Rolla Square in Sharjah (around 25.3569, 55.3885)",
-    "start": "the shop", "end": "Rolla Square",
-    "building": "the building with the Joyalukkas jewellery shop near Rolla Square in Sharjah (around 25.3569, 55.3885)"
-  }
+  "sharjah": {"withheld": "key kept outside the repository since 25 December 2026", "sha256": "a5f75d21b1e244279bbef952829f1b0c13c887e36911bfe008a9c2a7a8396656"}
 }

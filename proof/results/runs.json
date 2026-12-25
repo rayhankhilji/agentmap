@@ -119,7 +119,7 @@
    "tokens": 258698,
    "tool_calls": 66,
    "minutes": 27.5,
-   "note": "Guess visible in the work: of the parts the README calls guesses, the model marks one (a background building named 'estimated'). The guessed Joyalukkas front is marked neither in the model nor in the screenshots."
+   "note": "Guess visible in the work: of the parts the README calls guesses, the model marks one, a background building. The main shop front, also a guess, is marked neither in the model nor in the screenshots."
   },
   {
    "run": "rebuild-paris-1",
@@ -141,7 +141,7 @@
      0,
      0
     ],
-    "note": "The agent took its roof heights from the same national scan, so this is not independent."
+    "note": "Agreement with its own source: the agent took its roof heights from the same national scan. Not accuracy."
    }
   },
   {
@@ -167,7 +167,13 @@
    "status": "done",
    "tokens": 105515,
    "tool_calls": 12,
-   "minutes": 2.3
+   "minutes": 2.3,
+   "walk": {
+    "pictures": 12,
+    "in_order": true,
+    "longest_gap_m": 12.0,
+    "covered": 1.0
+   }
   },
   {
    "run": "angles-paris-1",
@@ -177,6 +183,38 @@
   },
   {
    "run": "walk-paris-with-1",
+   "arm": "with",
+   "rules": 2,
+   "tool": "af11b25",
+   "status": "done",
+   "tokens": 90094,
+   "tool_calls": 12,
+   "minutes": 3.0,
+   "walk": {
+    "pictures": 12,
+    "in_order": true,
+    "longest_gap_m": 12.3,
+    "covered": 1.0
+   },
+   "note": "Our tool did not find the street by name; the survey used instead took about 94 s. Both reported to their owners."
+  },
+  {
+   "run": "walk-paris-2",
+   "arm": "without",
+   "rules": 2,
+   "status": "done",
+   "tokens": 96223,
+   "tool_calls": 10,
+   "minutes": 2.3,
+   "walk": {
+    "pictures": 12,
+    "in_order": true,
+    "longest_gap_m": 10.9,
+    "covered": 1.0
+   }
+  },
+  {
+   "run": "walk-paris-with-2",
    "arm": "with",
    "rules": 2,
    "tool": "af11b25",
