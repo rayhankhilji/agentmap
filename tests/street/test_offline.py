@@ -221,6 +221,22 @@ def test_look_says_when_the_place_to_face_is_behind_a_building(ws):
     assert r.target_visible is False and any("stands between" in g.why for g in r.gaps)
 
 
+def test_look_takes_the_next_picture_when_a_file_is_gone(ws, monkeypatch):
+    best = street.look("48.86,2.341", heading=0, ws=ws)
+    gone = best.id.split(":")[2]
+    detail = Panoramax.detail
+
+    def some(self, views):
+        return detail(self, [v for v in views if v.provenance.source_id != gone])
+
+    monkeypatch.setattr(Panoramax, "detail", some)
+    r = street.look("48.86,2.341", heading=0, ws=ws)
+    assert r.preview and r.id != best.id and r.asked_distance_m < 5
+    monkeypatch.setattr(Panoramax, "detail", lambda self, views: [])
+    r = street.look("48.86,2.341", heading=0, ws=ws)
+    assert r.id is None and "no longer has the files" in r.gaps[0].why
+
+
 def test_look_where_nobody_took_a_picture(ws):
     r = street.look("10,10", ws=ws)
     assert r.id is None and "1 km" in r.gaps[0].why
