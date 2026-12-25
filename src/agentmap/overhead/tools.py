@@ -9,7 +9,7 @@ from pydantic import Field
 
 from agentmap.core import tool
 
-from .model import Above, Flight
+from .model import Above, CityBlock, Flight
 
 Place = Annotated[str, Field(description="'lat,lon', address, landmark or view id")]
 Height = Annotated[float, Field(ge=20, le=20000, description="above the ground")]
@@ -21,18 +21,17 @@ Source = Annotated[str | None, Field(description="one from `others`, historic ye
 def look_from_above(
     place: Place,
     height_m: Height = 150,
-    heading: Annotated[float, Field(description="degrees from north; the top of the picture")] = 0,
+    heading: Annotated[float, Field(description="top of the picture")] = 0,
     pitch: Annotated[float, Field(ge=-90, le=-8, description="-90 is straight down")] = -90,
     hfov: Hfov = 60,
     source: Source = None,
-    since: Annotated[date | None, Field(description="earliest capture year")] = None,
-    until: Annotated[date | None, Field(description="latest capture year")] = None,
+    since: Annotated[date | None, Field(description="captured from")] = None,
+    until: Annotated[date | None, Field(description="captured to")] = None,
 ) -> Above:
-    """A place on land seen from the air, in the middle of the picture, with resolution, date and licence.
+    """A place from the air, with resolution, date and licence.
 
-    Uses the sharpest open aerial or satellite picture that exists there, 2 cm to 10 m per pixel depending on
-    the country; `others` lists the rest. Straight down takes 1 to 5 s. Slanting views lay that picture over
-    terrain and buildings in 15 to 60 s; walls are not in it and are painted plain."""
+    Straight down: the sharpest open picture, 2 cm to 10 m per pixel, in 1 to 5 s. Slanting: laid over
+    terrain and buildings in 15 to 60 s, walls plain unless a city published them."""
     from . import api
 
     return api.look(
@@ -69,3 +68,19 @@ def fly(
     return api.flight(
         place, to=to, height_m=height_m, pitch=pitch, count=count, hfov=hfov, source=source, progress=progress
     )
+
+
+@tool("city_block", read_only=True)
+def city_block(
+    place: Place,
+    half_m: Annotated[float, Field(ge=20, le=300, description="from the place to each side")] = 75,
+    detail_m: Annotated[float, Field(ge=0.02, le=2, description="per pixel")] = 0.1,
+    source: Annotated[str | None, Field(description="one from `others`")] = None,
+) -> CityBlock:
+    """The 3D model a city published of itself, as a .glb file in metres.
+
+    With real walls in Hong Kong, Hamburg, Brandenburg, Lyon, Strasbourg, Nancy, Cergy, Melbourne, Sunshine
+    Coast and 246 Japanese towns; plain in the Netherlands, Switzerland and the rest of Hong Kong."""
+    from . import api
+
+    return api.city_block(place, half_m, detail_m=detail_m, source=source)
