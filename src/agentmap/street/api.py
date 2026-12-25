@@ -427,6 +427,17 @@ def walk(
     to = ends[1]
 
     shots, holes = plan.walk_shots(vp, place, line, every_m, look)
+    if set(look) == {"left", "right"}:
+        # Where nearly all pictures look along the street, those say more than an empty answer.
+        steps = _length(line) / every_m + 1
+        if len(shots) < 0.2 * 2 * steps:
+            along_it = plan.walk_shots(vp, place, line, every_m, ("ahead", "back"))[0]
+            if len(along_it) > 2 * len(shots):
+                why = "nearly every picture here looks along the street, so those are given: ahead and back"
+                what = f"views to the sides, except {len(shots)}"
+                gaps.append(Gap(what=what, why=why, where=start, tried=tried))
+                shots, holes, look = [*shots, *along_it], [], ("left", "right", "ahead", "back")
+                shots.sort(key=lambda s: s.facts["step"])
     if len(shots) > limit:
         why = f"the limit is {limit}; the way has {len(shots)}"
         gaps.append(Gap(what=f"{len(shots) - limit} views at the end of the way", why=why, where=start))
