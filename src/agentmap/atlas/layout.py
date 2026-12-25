@@ -218,3 +218,8 @@ def write_part(t: pa.Table, folder: Path) -> tuple[dict, dict[str, np.ndarray]]:
         "newest": np.maximum.reduceat(when, at),
     }
     return entry, leaves
+
+
+def layers_in(root: Path) -> list[Path]:
+    """Folders of the picture layers in an atlas folder. The streets of the coverage number lie beside them."""
+    return sorted(p.parent for p in root.glob("*/manifest.json") if p.parent.name != "streets")
