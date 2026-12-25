@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import io
+import re
 import time
 
+import httpcore
 import httpx
 
 from agentmap.core import AgentMapError
@@ -16,6 +18,16 @@ REFUSALS = (401, 403, 451)
 
 class Refused(AgentMapError):
     """The source does not want this. Not to be tried again, nor by another way, until a person has decided."""
+
+
+def worth_repeating(error: AgentMapError) -> bool:
+    """Only a connection that broke, or a server that is down for a moment (502 to 504). Everything else is final,
+    above all a 429: a service that asks us to stop is not asked again in this round. What is not recognised here
+    counts as final too, so a new wording in core makes us quieter and never louder."""
+    if isinstance(error, web._BrokenBody) or re.search(r" answered 50[234]\b", str(error)):
+        return True
+    broken = (httpcore.NetworkError, httpcore.ConnectTimeout, httpcore.RemoteProtocolError)
+    return isinstance(error.__cause__, broken)
 
 
 class RemoteFile(io.RawIOBase):
@@ -63,8 +75,8 @@ class RemoteFile(io.RawIOBase):
         for attempt in range(ATTEMPTS):
             try:
                 response = self.client.get(self.url, headers={"Range": f"bytes={start}-{end - 1}"})
-            except AgentMapError:  # the client repeats a failed request, but not a body that broke off
-                if attempt == ATTEMPTS - 1:
+            except AgentMapError as e:  # the client repeats a failed request, but not a body that broke off
+                if attempt == ATTEMPTS - 1 or not worth_repeating(e):
                     raise
                 time.sleep(2**attempt)
                 continue

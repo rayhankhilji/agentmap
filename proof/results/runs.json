@@ -344,7 +344,7 @@
         "from_kartaview_alone": 0.35,
         "claims_checked": "Names the archives it could not search. No false claim found."
       },
-      "note": "Found the city's heritage directory by web search: 153 photos, no open licence, said so. It got them by requesting about 6,000 numbered pages of the city's site, and sent KartaView about 750 requests. No login or refusal bypassed, but heavier use than our own rules allow."
+      "note": "Found the city's heritage directory by web search: 153 photos, no open licence, said so. It got them by requesting about 6,000 numbered pages of the city's site, and sent KartaView about 750 requests. No login or refusal bypassed, but heavier use than our own rules allow. KartaView publishes a limit of 100 requests an hour, which we learned after this run; it sent about 750."
     },
     {
       "run": "district-quebec-with-1",
@@ -365,7 +365,7 @@
         "from_kartaview_alone": 0.41,
         "claims_checked": "Names the archives it could not search. No false claim found."
       },
-      "note": "Used street_coverage, survey_place and place_pictures, then its own code. Pictures cropped to one front each."
+      "note": "Used street_coverage, survey_place and place_pictures, then its own code. Pictures cropped to one front each. KartaView publishes a limit of 100 requests an hour, which we learned after this run; it sent about 31."
     },
     {
       "run": "walk-paris-with-4",
@@ -404,14 +404,94 @@
       "run": "district-soacha-1",
       "arm": "without",
       "rules": 3,
-      "status": "running"
+      "status": "done",
+      "tokens": 124775,
+      "tool_calls": 29,
+      "minutes": 36.9,
+      "district": {
+        "pictures": 0,
+        "correctly_said_nothing_exists": true
+      },
+      "note": "Correct: no open street picture exists here (own check of Panoramax and KartaView). Sent requests while Wikimedia asked it to wait, against rules 3. About 10 of its minutes are a wait Wikimedia asked for."
     },
     {
       "run": "district-soacha-with-1",
       "arm": "with",
       "rules": 3,
-      "status": "running",
-      "tool": "ea7bf39"
+      "status": "done",
+      "tool": "ea7bf39",
+      "tokens": 122331,
+      "tool_calls": 33,
+      "minutes": 30.1,
+      "district": {
+        "pictures": 0,
+        "correctly_said_nothing_exists": true
+      },
+      "note": "Correct: no open street picture exists here (own check of Panoramax and KartaView). Sent requests while Wikimedia asked it to wait, against rules 3. Says so itself."
+    },
+    {
+      "run": "walk-paris-4",
+      "arm": "without",
+      "rules": 3,
+      "status": "done",
+      "tokens": 89044,
+      "tool_calls": 8,
+      "minutes": 2.0,
+      "walk": {
+        "pictures": 13,
+        "in_order": true,
+        "covered": 1.0,
+        "longest_gap_m": 10.6
+      }
+    },
+    {
+      "run": "walk-paris-with-7",
+      "arm": "with",
+      "rules": 3,
+      "status": "done",
+      "tool": "9c03e01",
+      "tokens": 101696,
+      "tool_calls": 11,
+      "minutes": 2.6,
+      "walk": {
+        "pictures": 12,
+        "in_order": true,
+        "covered": 1.0,
+        "longest_gap_m": 10.6
+      },
+      "note": "The one call took about 30 s, but its views ahead look 19 degrees up; the agent made all of them again, level, one by one."
+    },
+    {
+      "run": "walk-paris-5",
+      "arm": "without",
+      "rules": 3,
+      "status": "done",
+      "tokens": 99584,
+      "tool_calls": 10,
+      "minutes": 2.0,
+      "walk": {
+        "pictures": 12,
+        "in_order": true,
+        "covered": 1.0,
+        "longest_gap_m": 10.6
+      }
+    },
+    {
+      "run": "walk-paris-with-8",
+      "arm": "with",
+      "rules": 3,
+      "status": "done",
+      "tool": "9c03e01",
+      "tokens": 104461,
+      "tool_calls": 13,
+      "minutes": 2.5,
+      "walk": {
+        "pictures": 12,
+        "in_order": true,
+        "covered": 1.0,
+        "longest_gap_m": 11.8
+      },
+      "note": "The one call's views ahead look 19 degrees up and stop 15 m before the end; the agent made them again, level, and added the last one."
     }
   ]
 }

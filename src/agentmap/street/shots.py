@@ -23,6 +23,7 @@ from . import optics, quality
 from .net import Net
 
 KIND = "views"
+COVER = ("kartaview",)  # sources that do not blur faces and number plates reliably
 Image.MAX_IMAGE_PIXELS = 400_000_000  # a survey panorama has 75 million
 
 
@@ -127,7 +128,11 @@ def take(
     done: dict[str, View] = {
         s.id: known[s.id]
         for s in shots
-        if s.id in known and s.mark in known[s.id].path and ws.path(known[s.id].path).exists()
+        if s.id in known
+        and s.mark in known[s.id].path
+        and ws.path(known[s.id].path).exists()
+        # One from before faces were covered is made again.
+        and (s.source.provenance.source not in COVER or "privacy" in known[s.id].extra)
     }
     by_source: dict[str, list[Shot]] = {}
     for s in shots:
@@ -159,6 +164,18 @@ def take(
             view = done[s.id]
             out.append(view.model_copy(update={"extra": view.extra | s.facts}))
     return out, problems
+
+
+def _covered(image: Image.Image) -> tuple[Image.Image, dict[str, Any]]:
+    """The picture with the faces and number plates that are detected covered, and what was done."""
+    try:
+        from agentmap.finds.blur import blur
+
+        found = blur(image, panorama=False)
+    except (ImportError, AgentMapError) as e:
+        return image, {"not_covered": str(e) or "the `finds` extra is not installed"}
+    facts = {"faces_covered": found.faces, "plates_covered": found.plates, "by": found.version}
+    return found.picture, facts
 
 
 def _take(net: Net, ws: Workspace, shot: Shot, folder: str, decoded: _Decoded) -> View:
@@ -216,11 +233,17 @@ def _take(net: Net, ws: Workspace, shot: Shot, folder: str, decoded: _Decoded) -
         image = optics.reproject(source, cam, rays, wanted)
     w, h = image.size
     extra["quality"] = quality.measure(image)
+    covered = ""
+    if src.provenance.source in COVER:
+        image, extra["privacy"] = _covered(image)
+        if "faces_covered" in extra["privacy"]:
+            covered = ", faces and number plates covered where detected"
     when = src.provenance.captured_at
     stamp = when.strftime("%Y-%m") if when else "undated"
     toward = f"_h{round(camera.heading) % 360:03d}" if camera.heading is not None and not shot.wall else ""
     file = f"{folder}/{shot.name}_{stamp}{toward}_{shot.mark}.jpg"
     changed = "cropped and reprojected from the original" if rays is not None else "resized"
+    changed += covered
     lic = src.provenance.license
     path = ws.write(
         "street", file, _jpeg(image, camera, lic.attribution, lic.id, src.provenance.url, changed)

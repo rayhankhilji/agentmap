@@ -26,7 +26,7 @@ from agentmap.core.http import cache_dir
 from . import licenses, look, match, quality
 from .errands import Errands
 from .http import Http
-from .places import ALL, FEW_REQUESTS, Place, fold, landmarks, merge
+from .places import ALL, FEW_REQUESTS, Place, Unfetched, fold, landmarks, merge
 from .sources import Query, commons, internet_archive, ksamsok, loc, openverse
 
 # How much a kind of shot helps someone who wants to rebuild a place.
@@ -58,6 +58,7 @@ class PictureSearch(BaseModel):
     places: list[Place] = Field(default_factory=list)
     pictures: list[View] = Field(default_factory=list)
     gaps: list[Gap] = Field(default_factory=list)
+    not_fetched: list[Unfetched] = Field(default_factory=list, description="Nearest first, at most 40")
 
 
 def shows(view: View, places: Iterable[Place], filed: dict[str, set[str]]) -> list[dict[str, str]]:
@@ -184,6 +185,7 @@ class _Search(Errands):
         self.most: float = float("inf") if seconds else max(200, 4 * wanted["limit"])
         self.ahead = 2 * wanted["limit"]  # how many to have fetched, if need be after the answer
         self.silent: list[str] = []
+        self.wide = False
         self.offered: dict[str, View] = {}
         self.filed: dict[str, set[str]] = {}
         self.places: list[Place] = [self.about] if self.about else []
@@ -253,14 +255,13 @@ class _Search(Errands):
     def know(self, answer: object) -> None:
         """The landmarks are known: ask for pictures of them, and in archives that know names only."""
         places, silent = answer
-        if not self.seconds:
-            self.silent = silent
+        self.silent = silent
         self.places = merge([*self.places, *places])
         best = sorted(self.places, key=lambda p: (p.commons_category is None, -p.notability, p.distance_m))[
             :12
         ]
         self.context = list(dict.fromkeys([*self.context, *(a for p in best for a in p.within)]))
-        queries = _phrases([p for p in best if p is not self.about])
+        queries = _phrases([p for p in best if not self.about or p.id != self.about.id])
         if not self.seconds:
             self.by_words(queries)
         elif not self.about and self.pages == 1 and any("by location" in p for p in self.pending):
@@ -290,6 +291,37 @@ class _Search(Errands):
             self.begin("openverse", lambda: openverse.search(http, query), self.take)
         if 55 < h.lat < 69.5 and 10.5 < h.lon < 24.5:
             self.begin("k-samsok (Sweden)", lambda: ksamsok.search(http, query), self.take)
+
+    def widen(self) -> None:
+        """Too few so far: ask every source for landmarks and search for the best of them, once per search."""
+        if self.wide or not self.seconds:
+            return
+        self.wide, h = True, self.here
+        self.begin(
+            "a wider search by more landmarks",
+            lambda: landmarks(h.lat, h.lon, self.radius_m, self.http, sources=ALL),
+            self.know_more,
+        )
+
+    def know_more(self, answer: object) -> None:
+        places, self.silent = answer
+        self.places = merge([*self.places, *places])
+        around = [p for p in self.places if not self.about or p.id != self.about.id]
+        best = sorted(around, key=lambda p: (p.commons_category is None, -p.notability, p.distance_m))[:6]
+        filed = [f'deepcat:"{p.commons_category}"' for p in best if p.commons_category]
+        asked = {name.removeprefix("commons: ") for name in self.jobs}
+        self.by_words([q for q in [*filed[:3], *_phrases(best)[:3]] if q not in asked])  # we get 10 a minute
+        names = [n for p in best for n in p.all_names()[:2]]
+        if names and not self.about:
+            h, within = self.here, list(dict.fromkeys(a for p in best for a in p.within))
+            query = Query(
+                names=names, context=within[:2], lat=h.lat, lon=h.lon, radius_m=self.radius_m, limit=60
+            )
+            self.begin(
+                "internet archive: more landmarks",
+                lambda: internet_archive.search(self.http.hurried(30), query, media="photo", each=self.take),
+                self.take,
+            )
 
     def more_street(self, views: object) -> None:
         """The first ones are small, so that there is something to see in seconds; better ones follow."""
@@ -680,6 +712,9 @@ def find_pictures(
             if seconds:
                 _going[key] = search
     vectors, notes, blind = _look(search, looking_for, 0.17 * seconds if seconds else 0, progress)
+    commons_done = not any(n.startswith("commons") for n in [*search.pending, *search.failed])
+    if commons_done and "landmarks" not in search.pending and len(search.sort_out()[0]) < limit:
+        search.widen()
     with search.lock:
         pending, files = sorted(search.pending), dict(search.files)
         failed = dict(search.failed)
@@ -768,13 +803,27 @@ def find_pictures(
         why = f"no answer within {seconds:.0f} s, so more may exist{again}"
         gaps.append(Gap(what=", ".join(pending), why=why, where=here))
     lost = list(search.lost.values())
+    unseen = [_unfetched(v, here) for v in good if v.id not in files]
+    unseen.sort(key=lambda u: (u.distance_m is None, u.distance_m or 0))
+    placed = sum(u.distance_m is not None for u in unseen)
+    inside = sum(u.distance_m is not None and u.distance_m <= radius_m for u in unseen)
+    where_they_are = (
+        f"; of all {len(unseen)} not fetched, {inside or 'none'} {'has' if inside < 2 else 'have'} a position within "
+        f"{radius_m:.0f} m and {len(unseen) - placed} state no position; see `not_fetched`"
+        if unseen
+        else ""
+    )
     if lost:
-        why = f"{len(lost)} could not be fetched: {Counter(lost).most_common(1)[0][0]}{again}"
+        why = f"{len(lost)} could not be fetched: {Counter(lost).most_common(1)[0][0]}{again}{where_they_are}"
         gaps.append(Gap(what="pictures found but not looked at", why=why, where=here))
     waiting = len(good) - len(views) - len(lost)
     if waiting > 0:
         gaps.append(
-            Gap(what=f"{waiting} more pictures", why=f"found but not looked at yet{again}", where=here)
+            Gap(
+                what=f"{waiting} more pictures",
+                why=f"found but not looked at yet{again}{'' if lost else where_they_are}",
+                where=here,
+            )
         )
     if search.uncovered and own:
         gaps.append(Gap(what="covering faces and number plates", why=search.uncovered, where=here))
@@ -790,6 +839,21 @@ def find_pictures(
         places=search.places,
         pictures=pictures,
         gaps=gaps,
+        not_fetched=unseen[:40],
+    )
+
+
+def _unfetched(v: View, here: LatLon) -> Unfetched:
+    at, taken = v.camera.position, v.provenance.captured_at
+    if not at and (shown := v.extra.get("subject_position")):
+        at = LatLon(lat=shown[0], lon=shown[1])
+    return Unfetched(
+        id=v.id,
+        title=str(v.extra.get("title") or "")[:120],
+        distance_m=round(distance(at, here)) if at else None,
+        captured=str(v.extra.get("captured") or (taken.date() if taken else "")) or None,
+        license=v.provenance.license.id,
+        page=v.provenance.url,
     )
 
 

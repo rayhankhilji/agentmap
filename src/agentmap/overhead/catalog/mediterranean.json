@@ -1,0 +1,9002 @@
+[
+ {
+  "id": "es-ign-pnoa",
+  "name": "PNOA, newest orthophoto of Spain",
+  "publisher": "Instituto Geográfico Nacional / Sistema Cartográfico Nacional",
+  "area": [
+   "ES",
+   "GI"
+  ],
+  "gsd_m": 0.25,
+  "captured": "2022/2026",
+  "license": {
+   "id": "CC-BY-4.0",
+   "url": "https://creativecommons.org/licenses/by/4.0/",
+   "attribution": "PNOA CC BY 4.0 scne.es",
+   "share_alike": false,
+   "commercial": true,
+   "derivatives": true
+  },
+  "terms": {
+   "url": "https://www.ign.es/wms-inspire/pnoa-ma?SERVICE=WMS&REQUEST=GetCapabilities",
+   "quote": "CC BY 4.0 scne.es",
+   "read": "2026-12-25",
+   "store": true
+  },
+  "access": {
+   "kind": "wms",
+   "url": "https://www.ign.es/wms-inspire/pnoa-ma",
+   "layer": "OI.OrthoimageCoverage",
+   "max_px": 4096
+  },
+  "dates": {
+   "kind": "wms_info",
+   "url": "https://www.ign.es/wms-inspire/pnoa-ma",
+   "layer": "OI.MosaicElement",
+   "field": "Fecha",
+   "gsd_field": "Resolucion"
+  },
+  "editions": [
+   {
+    "captured": "1997/2003",
+    "layer": "SIGPAC",
+    "gsd_m": 1.0,
+    "url": "https://www.ign.es/wms/pnoa-historico"
+   },
+   {
+    "captured": "1981/1986",
+    "layer": "Nacional_1981-1986",
+    "gsd_m": 1.0,
+    "bands": "grey",
+    "url": "https://www.ign.es/wms/pnoa-historico"
+   },
+   {
+    "captured": "1973/1986",
+    "layer": "Interministerial_1973-1986",
+    "gsd_m": 0.5,
+    "bands": "grey",
+    "url": "https://www.ign.es/wms/pnoa-historico"
+   },
+   {
+    "captured": "1956/1957",
+    "layer": "AMS_1956-1957",
+    "gsd_m": 1.0,
+    "bands": "grey",
+    "url": "https://www.ign.es/wms/pnoa-historico"
+   }
+  ],
+  "tests": [
+   [
+    37.3886,
+    -5.9953
+   ],
+   [
+    42.237,
+    -8.72
+   ],
+   [
+    28.1248,
+    -15.43
+   ],
+   [
+    41.656,
+    -0.879
+   ]
+  ],
+  "notes": "25 cm as a rule; true orthophotos of 15 cm in many towns; the date lookup gives month and resolution of the spot. Melilla is a Pléiades Neo picture (© Airbus DS 2022). Single flight years from 2004 are layers PNOA2004 ... PNOA2024 of the pnoa-historico service."
+ },
+ {
+  "id": "es-icgc-catalunya",
+  "name": "Ortofoto de Catalunya 25 cm",
+  "publisher": "Institut Cartogràfic i Geològic de Catalunya",
+  "area": [
+   "ES-B",
+   "ES-GI",
+   "ES-L",
+   "ES-T"
+  ],
+  "gsd_m": 0.25,
+  "captured": "2025",
+  "license": {
+   "id": "CC-BY-4.0",
+   "url": "https://creativecommons.org/licenses/by/4.0/",
+   "attribution": "Institut Cartogràfic i Geològic de Catalunya (ICGC), CC BY 4.0",
+   "share_alike": false,
+   "commercial": true,
+   "derivatives": true
+  },
+  "terms": {
+   "url": "https://www.icgc.cat/ca/LICGC/Informacio-publica/Transparencia/Reutilitzacio-de-la-informacio",
+   "quote": "La llicència Creative Commons que regeix la informació de l'ICGC és la de Reconeixement 4.0 Internacional, coneguda com a CC BY 4.0.",
+   "read": "2026-12-25",
+   "store": true
+  },
+  "access": {
+   "kind": "wms",
+   "url": "https://geoserveis.icgc.cat/servei/catalunya/orto-territorial/wms",
+   "layer": "ortofoto_color_vigent",
+   "max_px": 4096
+  },
+  "editions": [
+   {
+    "captured": "2024",
+    "layer": "ortofoto_color_2024"
+   },
+   {
+    "captured": "2023",
+    "layer": "ortofoto_color_2023"
+   },
+   {
+    "captured": "2022",
+    "layer": "ortofoto_color_2022"
+   },
+   {
+    "captured": "2021",
+    "layer": "ortofoto_color_2021"
+   },
+   {
+    "captured": "2020",
+    "layer": "ortofoto_color_2020"
+   },
+   {
+    "captured": "2019",
+    "layer": "ortofoto_color_2019"
+   },
+   {
+    "captured": "2018",
+    "layer": "ortofoto_color_2018"
+   },
+   {
+    "captured": "2017",
+    "layer": "ortofoto_color_2017"
+   },
+   {
+    "captured": "2016",
+    "layer": "ortofoto_color_2016"
+   },
+   {
+    "captured": "2015",
+    "layer": "ortofoto_color_2015"
+   },
+   {
+    "captured": "2014",
+    "layer": "ortofoto_color_2014"
+   },
+   {
+    "captured": "2013",
+    "layer": "ortofoto_color_2013"
+   },
+   {
+    "captured": "2012",
+    "layer": "ortofoto_color_2012"
+   },
+   {
+    "captured": "2011",
+    "layer": "ortofoto_color_2011"
+   },
+   {
+    "captured": "2010",
+    "layer": "ortofoto_color_2010"
+   },
+   {
+    "captured": "2009",
+    "layer": "ortofoto_color_2009"
+   },
+   {
+    "captured": "2004/2005",
+    "layer": "ortofoto_color_2004-2005",
+    "gsd_m": 0.5
+   },
+   {
+    "captured": "2000/2003",
+    "layer": "ortofoto_color_2000-2003",
+    "gsd_m": 0.5
+   },
+   {
+    "captured": "1994/1997",
+    "layer": "ortofoto_blanc_i_negre_1994-1997",
+    "gsd_m": 0.5,
+    "bands": "grey"
+   },
+   {
+    "captured": "1983/1989",
+    "layer": "ortofoto_blanc_i_negre_1983-1989",
+    "gsd_m": 0.5,
+    "bands": "grey"
+   }
+  ],
+  "tests": [
+   [
+    41.3917,
+    2.1649
+   ],
+   [
+    41.6148,
+    0.6268
+   ],
+   [
+    41.548,
+    2.108
+   ]
+  ],
+  "notes": "The flight of the running year appears first as layer ortofoto_color_provisional. The publisher excepts the American flights of 1945 and 1956 from CC BY; they are left out here."
+ },
+ {
+  "id": "es-icgc-local",
+  "name": "Catalan towns, 10 cm",
+  "publisher": "Institut Cartogràfic i Geològic de Catalunya",
+  "area": {
+   "type": "MultiPolygon",
+   "coordinates": [
+    [
+     [
+      [
+       0.3936,
+       41.7395
+      ],
+      [
+       0.5451,
+       41.7158
+      ],
+      [
+       0.477,
+       41.783
+      ],
+      [
+       0.582,
+       41.8607
+      ],
+      [
+       0.9797,
+       41.5893
+      ],
+      [
+       1.3557,
+       41.6236
+      ],
+      [
+       1.3286,
+       41.5626
+      ],
+      [
+       1.378,
+       41.5479
+      ],
+      [
+       1.4314,
+       41.6021
+      ],
+      [
+       1.4678,
+       41.5503
+      ],
+      [
+       1.3753,
+       41.4917
+      ],
+      [
+       1.4876,
+       41.4729
+      ],
+      [
+       1.3993,
+       41.4043
+      ],
+      [
+       1.2941,
+       41.4448
+      ],
+      [
+       1.2462,
+       41.4246
+      ],
+      [
+       1.4021,
+       41.3825
+      ],
+      [
+       1.4751,
+       41.4474
+      ],
+      [
+       1.4406,
+       41.3248
+      ],
+      [
+       1.6354,
+       41.2988
+      ],
+      [
+       1.5773,
+       41.2487
+      ],
+      [
+       1.6543,
+       41.2078
+      ],
+      [
+       0.9852,
+       41.0389
+      ],
+      [
+       0.5931,
+       40.6645
+      ],
+      [
+       0.5136,
+       40.7135
+      ],
+      [
+       0.4665,
+       40.6417
+      ],
+      [
+       0.4927,
+       40.7395
+      ],
+      [
+       0.554,
+       40.7389
+      ],
+      [
+       0.4141,
+       40.85
+      ],
+      [
+       0.4915,
+       40.9285
+      ],
+      [
+       0.5807,
+       40.7646
+      ],
+      [
+       0.8654,
+       40.9857
+      ],
+      [
+       0.7672,
+       40.9935
+      ],
+      [
+       0.8059,
+       41.0407
+      ],
+      [
+       0.9273,
+       41.0624
+      ],
+      [
+       0.7747,
+       41.1277
+      ],
+      [
+       0.9472,
+       41.2189
+      ],
+      [
+       1.12,
+       41.2176
+      ],
+      [
+       1.1757,
+       41.3004
+      ],
+      [
+       1.0712,
+       41.238
+      ],
+      [
+       1.1381,
+       41.3513
+      ],
+      [
+       0.8948,
+       41.424
+      ],
+      [
+       1.0218,
+       41.4727
+      ],
+      [
+       1.1649,
+       41.4076
+      ],
+      [
+       1.1746,
+       41.4812
+      ],
+      [
+       0.79,
+       41.5215
+      ],
+      [
+       0.7758,
+       41.4695
+      ],
+      [
+       0.6658,
+       41.5632
+      ],
+      [
+       0.7246,
+       41.6352
+      ],
+      [
+       0.3936,
+       41.7395
+      ]
+     ],
+     [
+      [
+       1.3296,
+       41.4785
+      ],
+      [
+       1.3578,
+       41.4529
+      ],
+      [
+       1.372,
+       41.4893
+      ],
+      [
+       1.3296,
+       41.4785
+      ]
+     ],
+     [
+      [
+       1.3073,
+       41.5328
+      ],
+      [
+       1.3111,
+       41.5034
+      ],
+      [
+       1.3511,
+       41.5237
+      ],
+      [
+       1.3073,
+       41.5328
+      ]
+     ],
+     [
+      [
+       1.0916,
+       41.5373
+      ],
+      [
+       1.1953,
+       41.5445
+      ],
+      [
+       1.2839,
+       41.5051
+      ],
+      [
+       1.2404,
+       41.5546
+      ],
+      [
+       1.0916,
+       41.5373
+      ]
+     ],
+     [
+      [
+       1.2069,
+       41.484
+      ],
+      [
+       1.2031,
+       41.4442
+      ],
+      [
+       1.2709,
+       41.4824
+      ],
+      [
+       1.2069,
+       41.484
+      ]
+     ],
+     [
+      [
+       1.0659,
+       41.1577
+      ],
+      [
+       1.1163,
+       41.1056
+      ],
+      [
+       1.1707,
+       41.1216
+      ],
+      [
+       1.141,
+       41.175
+      ],
+      [
+       1.0659,
+       41.1577
+      ]
+     ],
+     [
+      [
+       0.9206,
+       41.5916
+      ],
+      [
+       0.9745,
+       41.5077
+      ],
+      [
+       1.1025,
+       41.5081
+      ],
+      [
+       0.9206,
+       41.5916
+      ]
+     ]
+    ],
+    [
+     [
+      [
+       2.4863,
+       41.7773
+      ],
+      [
+       2.6251,
+       41.8292
+      ],
+      [
+       2.5858,
+       41.9851
+      ],
+      [
+       2.8176,
+       42.093
+      ],
+      [
+       2.879,
+       41.9448
+      ],
+      [
+       3.0395,
+       41.9852
+      ],
+      [
+       2.9868,
+       41.8876
+      ],
+      [
+       3.2204,
+       41.9428
+      ],
+      [
+       2.7785,
+       41.6495
+      ],
+      [
+       2.769,
+       41.7335
+      ],
+      [
+       2.5375,
+       41.6993
+      ],
+      [
+       2.4863,
+       41.7773
+      ]
+     ]
+    ],
+    [
+     [
+      [
+       1.8169,
+       41.3318
+      ],
+      [
+       1.9226,
+       41.3818
+      ],
+      [
+       1.9111,
+       41.4556
+      ],
+      [
+       2.2601,
+       41.5993
+      ],
+      [
+       2.2126,
+       41.5537
+      ],
+      [
+       2.2989,
+       41.4716
+      ],
+      [
+       2.1771,
+       41.3478
+      ],
+      [
+       2.0879,
+       41.3396
+      ],
+      [
+       2.0967,
+       41.406
+      ],
+      [
+       1.9381,
+       41.3776
+      ],
+      [
+       2.0676,
+       41.271
+      ],
+      [
+       1.8672,
+       41.2525
+      ],
+      [
+       1.8169,
+       41.3318
+      ]
+     ]
+    ],
+    [
+     [
+      [
+       0.3364,
+       41.4067
+      ],
+      [
+       0.4894,
+       41.6085
+      ],
+      [
+       0.6438,
+       41.5773
+      ],
+      [
+       0.7753,
+       41.4471
+      ],
+      [
+       0.6381,
+       41.4622
+      ],
+      [
+       0.7343,
+       41.3817
+      ],
+      [
+       0.4986,
+       41.4698
+      ],
+      [
+       0.3364,
+       41.4067
+      ]
+     ]
+    ],
+    [
+     [
+      [
+       1.1855,
+       41.8418
+      ],
+      [
+       1.2445,
+       41.9374
+      ],
+      [
+       1.4546,
+       41.7996
+      ],
+      [
+       1.3149,
+       41.7496
+      ],
+      [
+       1.3004,
+       41.8366
+      ],
+      [
+       1.1855,
+       41.8418
+      ]
+     ]
+    ],
+    [
+     [
+      [
+       1.2348,
+       41.9748
+      ],
+      [
+       1.3496,
+       42.042
+      ],
+      [
+       1.6613,
+       41.9963
+      ],
+      [
+       1.5871,
+       41.867
+      ],
+      [
+       1.4976,
+       41.8669
+      ],
+      [
+       1.5585,
+       41.9159
+      ],
+      [
+       1.477,
+       41.9918
+      ],
+      [
+       1.2348,
+       41.9748
+      ]
+     ]
+    ],
+    [
+     [
+      [
+       0.6881,
+       41.1549
+      ],
+      [
+       0.8268,
+       41.274
+      ],
+      [
+       1.048,
+       41.2967
+      ],
+      [
+       1.0027,
+       41.2423
+      ],
+      [
+       0.6881,
+       41.1549
+      ]
+     ]
+    ]
+   ]
+  },
+  "gsd_m": 0.1,
+  "captured": "2021/2024",
+  "license": {
+   "id": "CC-BY-4.0",
+   "url": "https://creativecommons.org/licenses/by/4.0/",
+   "attribution": "Institut Cartogràfic i Geològic de Catalunya (ICGC), CC BY 4.0",
+   "share_alike": false,
+   "commercial": true,
+   "derivatives": true
+  },
+  "terms": {
+   "url": "https://www.icgc.cat/ca/LICGC/Informacio-publica/Transparencia/Reutilitzacio-de-la-informacio",
+   "quote": "La llicència Creative Commons que regeix la informació de l'ICGC és la de Reconeixement 4.0 Internacional, coneguda com a CC BY 4.0.",
+   "read": "2026-12-25",
+   "store": true
+  },
+  "access": {
+   "kind": "wms",
+   "url": "https://geoserveis.icgc.cat/servei/catalunya/orto-local/wms",
+   "layer": "orto-local-rgb-vigents",
+   "max_px": 4096
+  },
+  "tests": [
+   [
+    41.3917,
+    2.1649
+   ],
+   [
+    41.9833,
+    2.824
+   ],
+   [
+    41.117,
+    1.25
+   ]
+  ],
+  "notes": "Newest flight of each municipality of 2021 to 2024, by municipality; Sabadell is missing. White where not flown."
+ },
+ {
+  "id": "es-euskadi",
+  "name": "Basque Country, true orthophoto 2025",
+  "publisher": "Eusko Jaurlaritza / Gobierno Vasco",
+  "area": [
+   "ES-SS",
+   "ES-BI",
+   "ES-VI"
+  ],
+  "gsd_m": 0.15,
+  "captured": "2025",
+  "true_ortho": true,
+  "license": {
+   "id": "CC-BY-4.0",
+   "url": "https://creativecommons.org/licenses/by/4.0/",
+   "attribution": "Eusko Jaurlaritza / Gobierno Vasco. geoEuskadi",
+   "share_alike": false,
+   "commercial": true,
+   "derivatives": true
+  },
+  "terms": {
+   "url": "https://datos.gob.es/ca/catalogo/a16003011-servicio-de-visualizacion-de-ortofotografias-de-la-comunidad-autonoma-del-pais-vasco",
+   "quote": "Llicència https://creativecommons.org/licenses/by/4.0/",
+   "read": "2026-12-25",
+   "store": true
+  },
+  "access": {
+   "kind": "wms",
+   "url": "https://www.geo.euskadi.eus/WMS_ORTOARGAZKIAK",
+   "layer": "ORTO_VERDADERA_2025",
+   "max_px": 4096
+  },
+  "editions": [
+   {
+    "captured": "2024",
+    "layer": "ORTO_2024",
+    "gsd_m": 0.25
+   },
+   {
+    "captured": "2023",
+    "layer": "ORTO_2023",
+    "gsd_m": 0.25
+   },
+   {
+    "captured": "2022",
+    "layer": "ORTO_2022",
+    "gsd_m": 0.25
+   },
+   {
+    "captured": "2021",
+    "layer": "ORTO_2021",
+    "gsd_m": 0.25
+   },
+   {
+    "captured": "2020",
+    "layer": "ORTO_2020",
+    "gsd_m": 0.25
+   },
+   {
+    "captured": "2019",
+    "layer": "ORTO_2019",
+    "gsd_m": 0.25
+   },
+   {
+    "captured": "2018",
+    "layer": "ORTO_2018",
+    "gsd_m": 0.25
+   },
+   {
+    "captured": "2017",
+    "layer": "ORTO_2017",
+    "gsd_m": 0.25
+   },
+   {
+    "captured": "2016",
+    "layer": "ORTO_2016",
+    "gsd_m": 0.25
+   },
+   {
+    "captured": "2015",
+    "layer": "ORTO_2015",
+    "gsd_m": 0.25
+   },
+   {
+    "captured": "2014",
+    "layer": "ORTO_2014",
+    "gsd_m": 0.25
+   },
+   {
+    "captured": "2013",
+    "layer": "ORTO_2013",
+    "gsd_m": 0.25
+   },
+   {
+    "captured": "2012",
+    "layer": "ORTO_2012",
+    "gsd_m": 0.25
+   },
+   {
+    "captured": "2011",
+    "layer": "ORTO_2011",
+    "gsd_m": 0.25
+   },
+   {
+    "captured": "2010",
+    "layer": "ORTO_2010",
+    "gsd_m": 0.25
+   },
+   {
+    "captured": "2009",
+    "layer": "ORTO_2009",
+    "gsd_m": 0.25
+   },
+   {
+    "captured": "2008",
+    "layer": "ORTO_2008",
+    "gsd_m": 0.25
+   },
+   {
+    "captured": "2007",
+    "layer": "ORTO_2007",
+    "gsd_m": 0.25
+   },
+   {
+    "captured": "2006",
+    "layer": "ORTO_2006",
+    "gsd_m": 0.25
+   },
+   {
+    "captured": "2005",
+    "layer": "ORTO_2005",
+    "gsd_m": 0.25
+   },
+   {
+    "captured": "2004",
+    "layer": "ORTO_2004",
+    "gsd_m": 0.25
+   },
+   {
+    "captured": "2002",
+    "layer": "ORTO_2002",
+    "gsd_m": 0.25
+   },
+   {
+    "captured": "2001",
+    "layer": "ORTO_2001",
+    "gsd_m": 0.25
+   },
+   {
+    "captured": "1991",
+    "layer": "ORTO_1991",
+    "gsd_m": 0.5,
+    "bands": "grey"
+   },
+   {
+    "captured": "1984/1985",
+    "layer": "ORTO_1984_85",
+    "gsd_m": 0.5,
+    "bands": "grey"
+   },
+   {
+    "captured": "1977/1978",
+    "layer": "ORTO_INTERMINISTERIAL_1977_78",
+    "gsd_m": 0.5,
+    "bands": "grey"
+   },
+   {
+    "captured": "1956/1957",
+    "layer": "ORTO_1956_57_AMERICANO",
+    "gsd_m": 0.5,
+    "bands": "grey"
+   },
+   {
+    "captured": "1945/1946",
+    "layer": "ORTO_1945_46_AMERICANO",
+    "gsd_m": 1.0,
+    "bands": "grey"
+   }
+  ],
+  "tests": [
+   [
+    43.263,
+    -2.935
+   ],
+   [
+    43.318,
+    -1.981
+   ],
+   [
+    42.8467,
+    -2.6716
+   ]
+  ]
+ },
+ {
+  "id": "es-euskadi-urban",
+  "name": "Basque towns, true orthophoto 5 cm",
+  "publisher": "Eusko Jaurlaritza / Gobierno Vasco",
+  "area": {
+   "type": "MultiPolygon",
+   "coordinates": [
+    [
+     [
+      [
+       -3.1332,
+       43.3511
+      ],
+      [
+       -3.0856,
+       43.38
+      ],
+      [
+       -3.0924,
+       43.3664
+      ],
+      [
+       -3.0324,
+       43.3584
+      ],
+      [
+       -3.032,
+       43.3805
+      ],
+      [
+       -2.998,
+       43.3753
+      ],
+      [
+       -2.9904,
+       43.3446
+      ],
+      [
+       -2.9575,
+       43.3301
+      ],
+      [
+       -2.9709,
+       43.3098
+      ],
+      [
+       -2.9543,
+       43.2796
+      ],
+      [
+       -2.8964,
+       43.2642
+      ],
+      [
+       -2.8327,
+       43.2244
+      ],
+      [
+       -2.8733,
+       43.2268
+      ],
+      [
+       -2.9023,
+       43.1956
+      ],
+      [
+       -2.8985,
+       43.2129
+      ],
+      [
+       -2.9527,
+       43.2343
+      ],
+      [
+       -2.9816,
+       43.2745
+      ],
+      [
+       -3.0446,
+       43.3028
+      ],
+      [
+       -3.1299,
+       43.3179
+      ],
+      [
+       -3.118,
+       43.333
+      ],
+      [
+       -3.1332,
+       43.3511
+      ]
+     ]
+    ],
+    [
+     [
+      [
+       -2.7658,
+       42.8408
+      ],
+      [
+       -2.6957,
+       42.883
+      ],
+      [
+       -2.6423,
+       42.883
+      ],
+      [
+       -2.6344,
+       42.865
+      ],
+      [
+       -2.6089,
+       42.8582
+      ],
+      [
+       -2.6883,
+       42.8146
+      ],
+      [
+       -2.7113,
+       42.8321
+      ],
+      [
+       -2.7558,
+       42.8251
+      ],
+      [
+       -2.7658,
+       42.8408
+      ]
+     ]
+    ],
+    [
+     [
+      [
+       -2.0247,
+       43.3027
+      ],
+      [
+       -2.0134,
+       43.3243
+      ],
+      [
+       -1.9725,
+       43.3336
+      ],
+      [
+       -1.886,
+       43.3257
+      ],
+      [
+       -1.89,
+       43.3126
+      ],
+      [
+       -1.8732,
+       43.3104
+      ],
+      [
+       -1.9357,
+       43.31
+      ],
+      [
+       -1.9401,
+       43.2879
+      ],
+      [
+       -1.9849,
+       43.2846
+      ],
+      [
+       -2.0247,
+       43.3027
+      ]
+     ]
+    ],
+    [
+     [
+      [
+       -1.8435,
+       43.3293
+      ],
+      [
+       -1.792,
+       43.3519
+      ],
+      [
+       -1.751,
+       43.3366
+      ],
+      [
+       -1.8358,
+       43.3173
+      ],
+      [
+       -1.8435,
+       43.3293
+      ]
+     ]
+    ],
+    [
+     [
+      [
+       -2.4933,
+       43.05
+      ],
+      [
+       -2.5214,
+       43.073
+      ],
+      [
+       -2.4598,
+       43.0754
+      ],
+      [
+       -2.4933,
+       43.05
+      ]
+     ]
+    ],
+    [
+     [
+      [
+       -2.9683,
+       43.1288
+      ],
+      [
+       -2.9763,
+       43.1549
+      ],
+      [
+       -2.936,
+       43.151
+      ],
+      [
+       -2.9683,
+       43.1288
+      ]
+     ]
+    ],
+    [
+     [
+      [
+       -2.1828,
+       43.2831
+      ],
+      [
+       -2.1799,
+       43.2917
+      ],
+      [
+       -2.1436,
+       43.2943
+      ],
+      [
+       -2.1482,
+       43.2787
+      ],
+      [
+       -2.1828,
+       43.2831
+      ]
+     ]
+    ],
+    [
+     [
+      [
+       -2.6466,
+       43.171
+      ],
+      [
+       -2.6193,
+       43.1732
+      ],
+      [
+       -2.6117,
+       43.1566
+      ],
+      [
+       -2.6376,
+       43.1544
+      ],
+      [
+       -2.6466,
+       43.171
+      ]
+     ]
+    ],
+    [
+     [
+      [
+       -2.5137,
+       43.1861
+      ],
+      [
+       -2.5013,
+       43.1936
+      ],
+      [
+       -2.4931,
+       43.1798
+      ],
+      [
+       -2.449,
+       43.1907
+      ],
+      [
+       -2.4696,
+       43.1779
+      ],
+      [
+       -2.5018,
+       43.1759
+      ],
+      [
+       -2.5137,
+       43.1861
+      ]
+     ]
+    ],
+    [
+     [
+      [
+       -2.741,
+       43.4201
+      ],
+      [
+       -2.7201,
+       43.4269
+      ],
+      [
+       -2.6997,
+       43.4138
+      ],
+      [
+       -2.7308,
+       43.4139
+      ],
+      [
+       -2.741,
+       43.4201
+      ]
+     ]
+    ]
+   ]
+  },
+  "gsd_m": 0.05,
+  "captured": "2026",
+  "true_ortho": true,
+  "license": {
+   "id": "CC-BY-4.0",
+   "url": "https://creativecommons.org/licenses/by/4.0/",
+   "attribution": "Eusko Jaurlaritza / Gobierno Vasco. geoEuskadi",
+   "share_alike": false,
+   "commercial": true,
+   "derivatives": true
+  },
+  "terms": {
+   "url": "https://datos.gob.es/ca/catalogo/a16003011-servicio-de-visualizacion-de-ortofotografias-de-la-comunidad-autonoma-del-pais-vasco",
+   "quote": "Llicència https://creativecommons.org/licenses/by/4.0/",
+   "read": "2026-12-25",
+   "store": true
+  },
+  "access": {
+   "kind": "wms",
+   "url": "https://www.geo.euskadi.eus/WMS_ORTOARGAZKIAK",
+   "layer": "ORTO_VERDADERA_URBANA_2026",
+   "max_px": 4096
+  },
+  "tests": [
+   [
+    43.263,
+    -2.935
+   ],
+   [
+    43.318,
+    -1.981
+   ],
+   [
+    42.8467,
+    -2.6716
+   ]
+  ],
+  "notes": "Towns above 15,000 people. Resolution as in the public tender of the flight (5 cm). White outside the towns."
+ },
+ {
+  "id": "es-navarra",
+  "name": "Navarre, newest orthophoto",
+  "publisher": "Gobierno de Navarra (IDENA / SITNA)",
+  "area": [
+   "ES-NA"
+  ],
+  "gsd_m": 0.2,
+  "captured": "2026-05/2026-07",
+  "license": {
+   "id": "CC-BY-4.0",
+   "url": "https://creativecommons.org/licenses/by/4.0/",
+   "attribution": "SITNA / IDENA, Gobierno de Navarra",
+   "share_alike": false,
+   "commercial": true,
+   "derivatives": true
+  },
+  "terms": {
+   "url": "https://idena.navarra.es/ogc/ows?SERVICE=WMS&REQUEST=GetCapabilities",
+   "quote": "Licencia Creative Commons Reconocimiento 4.0 Internacional (CC BY 4.0 ES) Será necesario nombrar la fuente de procedencia de la información",
+   "read": "2026-12-25",
+   "store": true
+  },
+  "access": {
+   "kind": "wms",
+   "url": "https://idena.navarra.es/ogc/ows",
+   "layer": "ortofoto_5000_2026"
+  },
+  "editions": [
+   {
+    "captured": "2025",
+    "layer": "ortofoto_5000_2025",
+    "gsd_m": 0.25
+   },
+   {
+    "captured": "2024",
+    "layer": "ortofoto_5000_2024",
+    "gsd_m": 0.15
+   },
+   {
+    "captured": "2023",
+    "layer": "ortofoto_5000_2023",
+    "gsd_m": 0.25
+   },
+   {
+    "captured": "2022",
+    "layer": "ortofoto_5000_2022",
+    "gsd_m": 0.25
+   },
+   {
+    "captured": "2021",
+    "layer": "ortofoto_5000_2021",
+    "gsd_m": 0.25
+   },
+   {
+    "captured": "2020",
+    "layer": "ortofoto_5000_2020",
+    "gsd_m": 0.25
+   },
+   {
+    "captured": "2019",
+    "layer": "ortofoto_5000_2019",
+    "gsd_m": 0.25
+   },
+   {
+    "captured": "2018",
+    "layer": "ortofoto_5000_2018",
+    "gsd_m": 0.25
+   },
+   {
+    "captured": "2017",
+    "layer": "ortofoto_5000_2017",
+    "gsd_m": 0.25
+   },
+   {
+    "captured": "2012",
+    "layer": "ortofoto_5000_2012",
+    "gsd_m": 0.25
+   },
+   {
+    "captured": "2008",
+    "layer": "ortofoto_5000_2008",
+    "gsd_m": 0.25
+   },
+   {
+    "captured": "1998/2000",
+    "layer": "ortofoto_5000_98_00",
+    "gsd_m": 0.42
+   },
+   {
+    "captured": "1982/1984",
+    "layer": "ortofoto_5000_1982_1984",
+    "gsd_m": 0.25,
+    "bands": "grey"
+   },
+   {
+    "captured": "1966/1971",
+    "layer": "ortofoto_5000_1966",
+    "gsd_m": 0.4,
+    "bands": "grey"
+   }
+  ],
+  "tests": [
+   [
+    42.0617,
+    -1.6045
+   ],
+   [
+    42.8169,
+    -1.6432
+   ]
+  ]
+ },
+ {
+  "id": "es-pamplona",
+  "name": "Pamplona, true orthophoto 5 cm",
+  "publisher": "Gobierno de Navarra (IDENA / SITNA)",
+  "area": {
+   "type": "Polygon",
+   "coordinates": [
+    [
+     [
+      -1.7326,
+      42.806
+     ],
+     [
+      -1.7171,
+      42.833
+     ],
+     [
+      -1.7014,
+      42.8385
+     ],
+     [
+      -1.6982,
+      42.8671
+     ],
+     [
+      -1.6814,
+      42.8672
+     ],
+     [
+      -1.6729,
+      42.8504
+     ],
+     [
+      -1.6192,
+      42.8549
+     ],
+     [
+      -1.5601,
+      42.8442
+     ],
+     [
+      -1.5573,
+      42.8183
+     ],
+     [
+      -1.5458,
+      42.8125
+     ],
+     [
+      -1.5464,
+      42.783
+     ],
+     [
+      -1.5491,
+      42.7778
+     ],
+     [
+      -1.5964,
+      42.778
+     ],
+     [
+      -1.5979,
+      42.7557
+     ],
+     [
+      -1.6186,
+      42.7546
+     ],
+     [
+      -1.6197,
+      42.7483
+     ],
+     [
+      -1.6031,
+      42.7424
+     ],
+     [
+      -1.5954,
+      42.7224
+     ],
+     [
+      -1.5986,
+      42.7173
+     ],
+     [
+      -1.6229,
+      42.7175
+     ],
+     [
+      -1.6261,
+      42.7224
+     ],
+     [
+      -1.6539,
+      42.7231
+     ],
+     [
+      -1.6539,
+      42.7546
+     ],
+     [
+      -1.6748,
+      42.7555
+     ],
+     [
+      -1.6721,
+      42.7739
+     ],
+     [
+      -1.7118,
+      42.7749
+     ],
+     [
+      -1.7139,
+      42.7983
+     ],
+     [
+      -1.7326,
+      42.806
+     ]
+    ]
+   ]
+  },
+  "gsd_m": 0.05,
+  "captured": "2025-04-07",
+  "true_ortho": true,
+  "license": {
+   "id": "CC-BY-4.0",
+   "url": "https://creativecommons.org/licenses/by/4.0/",
+   "attribution": "SITNA / IDENA, Gobierno de Navarra",
+   "share_alike": false,
+   "commercial": true,
+   "derivatives": true
+  },
+  "terms": {
+   "url": "https://idena.navarra.es/ogc/ows?SERVICE=WMS&REQUEST=GetCapabilities",
+   "quote": "Licencia Creative Commons Reconocimiento 4.0 Internacional (CC BY 4.0 ES) Será necesario nombrar la fuente de procedencia de la información",
+   "read": "2026-12-25",
+   "store": true
+  },
+  "access": {
+   "kind": "wms",
+   "url": "https://idena.navarra.es/ogc/ows",
+   "layer": "ortofoto_500_Pamplona_2025"
+  },
+  "editions": [
+   {
+    "captured": "2020-09",
+    "layer": "ortofoto_500_Pamplona_2020",
+    "gsd_m": 0.075
+   }
+  ],
+  "tests": [
+   [
+    42.8169,
+    -1.6432
+   ],
+   [
+    42.813,
+    -1.664
+   ]
+  ]
+ },
+ {
+  "id": "es-valencia-province",
+  "name": "Province of Valencia, true orthophoto 15 cm",
+  "publisher": "Institut Cartogràfic Valencià, Generalitat Valenciana",
+  "area": [
+   "ES-V"
+  ],
+  "gsd_m": 0.15,
+  "captured": "2025-03-30/2025-05-24",
+  "true_ortho": true,
+  "license": {
+   "id": "CC-BY-4.0",
+   "url": "https://creativecommons.org/licenses/by/4.0/",
+   "attribution": "Institut Cartogràfic Valencià, Generalitat, CC BY 4.0",
+   "share_alike": false,
+   "commercial": true,
+   "derivatives": true
+  },
+  "terms": {
+   "url": "https://terramapas.icv.gva.es/0202_2025PVAL0015?SERVICE=WMS&REQUEST=GetCapabilities&VERSION=1.3.0",
+   "quote": "CC BY 4.0 Generalitat",
+   "read": "2026-12-25",
+   "store": true
+  },
+  "access": {
+   "kind": "wms",
+   "url": "https://terramapas.icv.gva.es/0202_2025PVAL0015",
+   "layer": "2025PVAL0015_RGB",
+   "max_px": 4096,
+   "format": "image/png"
+  },
+  "tests": [
+   [
+    39.4699,
+    -0.3763
+   ],
+   [
+    38.968,
+    -0.184
+   ],
+   [
+    39.152,
+    -0.435
+   ]
+  ]
+ },
+ {
+  "id": "es-madrid-city",
+  "name": "City of Madrid, true orthophoto 10 cm",
+  "publisher": "Ayuntamiento de Madrid",
+  "area": {
+   "type": "Polygon",
+   "coordinates": [
+    [
+     [
+      -3.9365,
+      40.6636
+     ],
+     [
+      -3.9351,
+      40.6644
+     ],
+     [
+      -3.8294,
+      40.6648
+     ],
+     [
+      -3.8279,
+      40.6653
+     ],
+     [
+      -3.7707,
+      40.6653
+     ],
+     [
+      -3.7691,
+      40.6657
+     ],
+     [
+      -3.6359,
+      40.6661
+     ],
+     [
+      -3.6344,
+      40.6665
+     ],
+     [
+      -3.5567,
+      40.6665
+     ],
+     [
+      -3.5551,
+      40.6669
+     ],
+     [
+      -3.4824,
+      40.6667
+     ],
+     [
+      -3.4822,
+      40.6449
+     ],
+     [
+      -3.4816,
+      40.6438
+     ],
+     [
+      -3.4816,
+      40.5696
+     ],
+     [
+      -3.4811,
+      40.5685
+     ],
+     [
+      -3.4811,
+      40.4943
+     ],
+     [
+      -3.4805,
+      40.4931
+     ],
+     [
+      -3.4806,
+      40.4199
+     ],
+     [
+      -3.48,
+      40.4176
+     ],
+     [
+      -3.48,
+      40.3424
+     ],
+     [
+      -3.4795,
+      40.3413
+     ],
+     [
+      -3.4797,
+      40.2817
+     ],
+     [
+      -3.5429,
+      40.2815
+     ],
+     [
+      -3.5445,
+      40.2811
+     ],
+     [
+      -3.6243,
+      40.2811
+     ],
+     [
+      -3.6258,
+      40.2807
+     ],
+     [
+      -3.696,
+      40.2807
+     ],
+     [
+      -3.6975,
+      40.2803
+     ],
+     [
+      -3.7612,
+      40.2803
+     ],
+     [
+      -3.7628,
+      40.2798
+     ],
+     [
+      -3.8216,
+      40.2798
+     ],
+     [
+      -3.8231,
+      40.2794
+     ],
+     [
+      -3.8771,
+      40.2794
+     ],
+     [
+      -3.8786,
+      40.279
+     ],
+     [
+      -3.9309,
+      40.2792
+     ],
+     [
+      -3.9311,
+      40.2844
+     ],
+     [
+      -3.9317,
+      40.2854
+     ],
+     [
+      -3.9317,
+      40.3233
+     ],
+     [
+      -3.9322,
+      40.3245
+     ],
+     [
+      -3.9322,
+      40.3627
+     ],
+     [
+      -3.9328,
+      40.3639
+     ],
+     [
+      -3.9328,
+      40.4017
+     ],
+     [
+      -3.9333,
+      40.4029
+     ],
+     [
+      -3.9333,
+      40.4407
+     ],
+     [
+      -3.9338,
+      40.4419
+     ],
+     [
+      -3.9338,
+      40.4797
+     ],
+     [
+      -3.9344,
+      40.4809
+     ],
+     [
+      -3.9344,
+      40.5186
+     ],
+     [
+      -3.9349,
+      40.5198
+     ],
+     [
+      -3.9349,
+      40.5571
+     ],
+     [
+      -3.9354,
+      40.5583
+     ],
+     [
+      -3.9354,
+      40.596
+     ],
+     [
+      -3.936,
+      40.5972
+     ],
+     [
+      -3.9365,
+      40.6636
+     ]
+    ]
+   ]
+  },
+  "gsd_m": 0.1,
+  "captured": "2023-05-05/2023-05-07",
+  "true_ortho": true,
+  "license": {
+   "id": "CC-BY-4.0",
+   "url": "https://creativecommons.org/licenses/by/4.0/",
+   "attribution": "Ayuntamiento de Madrid",
+   "share_alike": false,
+   "commercial": true,
+   "derivatives": true
+  },
+  "terms": {
+   "url": "https://datos.madrid.es/dataset/300740-0-ortofoto-cubierta-mosaico",
+   "quote": "Creative Commons Attribution 4.0 International (CC BY 4.0)",
+   "read": "2026-12-25",
+   "store": true
+  },
+  "access": {
+   "kind": "wms",
+   "url": "https://servpub.madrid.es/georaster/ORTOFOTOS/ORTOFOTO_MADRID/ows",
+   "layer": "ORTOFOTO_MADRID"
+  },
+  "tests": [
+   [
+    40.4168,
+    -3.7038
+   ],
+   [
+    40.473,
+    -3.689
+   ],
+   [
+    40.391,
+    -3.695
+   ]
+  ],
+  "notes": "10 cm over the built-up city; El Pardo and the rim are a 25 cm picture of July 2021."
+ },
+ {
+  "id": "it-agea-2024",
+  "name": "AGEA orthophoto 2024",
+  "publisher": "AGEA, Agenzia per le Erogazioni in Agricoltura",
+  "area": [
+   "IT-AO",
+   "IT-VB",
+   "IT-CN",
+   "IT-TO",
+   "IT-AT",
+   "IT-VC",
+   "IT-NO",
+   "IT-AL",
+   "IT-BI",
+   "IT-VA",
+   "IT-CO",
+   "IT-SO",
+   "IT-BG",
+   "IT-BS",
+   "IT-CR",
+   "IT-MN",
+   "IT-MI",
+   "IT-LC",
+   "IT-MB",
+   "IT-LO",
+   "IT-PV",
+   "IT-BL",
+   "IT-VE",
+   "IT-PD",
+   "IT-RO",
+   "IT-VI",
+   "IT-VR",
+   "IT-TV"
+  ],
+  "gsd_m": 0.45,
+  "captured": "2024",
+  "license": {
+   "id": "CC-BY-4.0",
+   "url": "https://creativecommons.org/licenses/by/4.0/",
+   "attribution": "AGEA, CC BY 4.0",
+   "share_alike": false,
+   "commercial": true,
+   "derivatives": true
+  },
+  "terms": {
+   "url": "https://geoportale.agea.gov.it/legal-notes",
+   "quote": "Le ortofoto RGB, in formato GeoTiff, scaricabili dal GeoPortale AgEA sono messe a disposizione per il riutilizzo alle condizioni della licenza Creative Commons BY 4.0.",
+   "read": "2026-12-25",
+   "store": true
+  },
+  "access": {
+   "kind": "tiles",
+   "url": "https://geoportale.agea.gov.it/image/rest/services/AgEA/Ortofoto_AgEA_2024/ImageServer/tile/{z}/{y}/{x}",
+   "max_zoom": 18
+  },
+  "dates": {
+   "kind": "arcgis_identify",
+   "url": "https://geoportale.agea.gov.it/server/rest/services/AgEA/Quadro_Unione_2024/MapServer",
+   "field": "Date_Volo",
+   "params": {
+    "layers": "all",
+    "tolerance": "0",
+    "mapExtent": "6,36,19,47",
+    "imageDisplay": "1000,1000,96",
+    "sr": "4326"
+   }
+  },
+  "tests": [
+   [
+    45.4641,
+    9.19
+   ],
+   [
+    45.438,
+    12.327
+   ],
+   [
+    45.0703,
+    7.6869
+   ],
+   [
+    45.737,
+    7.32
+   ]
+  ],
+  "notes": "Flown at 20 cm; the open tiles end at level 18, which is 0.42 to 0.48 m in Italy, and that is what comes back. The 20 cm files come only by e-mail from geoportale.agea.gov.it, 20 sheets at a time. The metadata of the tile service say CC BY 4.0 too."
+ },
+ {
+  "id": "it-agea-2024-south",
+  "name": "AGEA orthophoto 2024",
+  "publisher": "AGEA, Agenzia per le Erogazioni in Agricoltura",
+  "area": [
+   "IT-CB",
+   "IT-IS",
+   "IT-CS",
+   "IT-KR",
+   "IT-CZ",
+   "IT-RC",
+   "IT-VV"
+  ],
+  "gsd_m": 0.45,
+  "captured": "2024",
+  "license": {
+   "id": "CC-BY-4.0",
+   "url": "https://creativecommons.org/licenses/by/4.0/",
+   "attribution": "AGEA, CC BY 4.0",
+   "share_alike": false,
+   "commercial": true,
+   "derivatives": true
+  },
+  "terms": {
+   "url": "https://geoportale.agea.gov.it/legal-notes",
+   "quote": "Le ortofoto RGB, in formato GeoTiff, scaricabili dal GeoPortale AgEA sono messe a disposizione per il riutilizzo alle condizioni della licenza Creative Commons BY 4.0.",
+   "read": "2026-12-25",
+   "store": true
+  },
+  "access": {
+   "kind": "tiles",
+   "url": "https://geoportale.agea.gov.it/image/rest/services/AgEA/Ortofoto_AgEA_2024/ImageServer/tile/{z}/{y}/{x}",
+   "max_zoom": 18
+  },
+  "dates": {
+   "kind": "arcgis_identify",
+   "url": "https://geoportale.agea.gov.it/server/rest/services/AgEA/Quadro_Unione_2024/MapServer",
+   "field": "date_volo",
+   "params": {
+    "layers": "all",
+    "tolerance": "0",
+    "mapExtent": "6,36,19,47",
+    "imageDisplay": "1000,1000,96",
+    "sr": "4326"
+   }
+  },
+  "tests": [
+   [
+    41.56,
+    14.66
+   ],
+   [
+    38.905,
+    16.59
+   ],
+   [
+    38.111,
+    15.647
+   ]
+  ],
+  "notes": "Flown at 20 cm; the open tiles end at level 18, which is 0.42 to 0.48 m in Italy, and that is what comes back. The 20 cm files come only by e-mail from geoportale.agea.gov.it, 20 sheets at a time. The metadata of the tile service say CC BY 4.0 too."
+ },
+ {
+  "id": "it-agea-2023",
+  "name": "AGEA orthophoto 2023",
+  "publisher": "AGEA, Agenzia per le Erogazioni in Agricoltura",
+  "area": [
+   "IT-BZ",
+   "IT-TN",
+   "IT-UD",
+   "IT-GO",
+   "IT-TS",
+   "IT-PN",
+   "IT-RN",
+   "IT-FE",
+   "IT-RA",
+   "IT-FC",
+   "IT-PC",
+   "IT-PR",
+   "IT-RE",
+   "IT-MO",
+   "IT-BO",
+   "IT-TR",
+   "IT-PG",
+   "IT-LT",
+   "IT-RM",
+   "IT-VT",
+   "IT-RI",
+   "IT-FR",
+   "IT-SA",
+   "IT-NA",
+   "IT-CE",
+   "IT-BN",
+   "IT-AV",
+   "IT-MT",
+   "IT-PZ",
+   "SM",
+   "VA"
+  ],
+  "gsd_m": 0.45,
+  "captured": "2023",
+  "license": {
+   "id": "CC-BY-4.0",
+   "url": "https://creativecommons.org/licenses/by/4.0/",
+   "attribution": "AGEA, CC BY 4.0",
+   "share_alike": false,
+   "commercial": true,
+   "derivatives": true
+  },
+  "terms": {
+   "url": "https://geoportale.agea.gov.it/legal-notes",
+   "quote": "Le ortofoto RGB, in formato GeoTiff, scaricabili dal GeoPortale AgEA sono messe a disposizione per il riutilizzo alle condizioni della licenza Creative Commons BY 4.0.",
+   "read": "2026-12-25",
+   "store": true
+  },
+  "access": {
+   "kind": "tiles",
+   "url": "https://geoportale.agea.gov.it/image/rest/services/AgEA/Ortofoto_AgEA_2023/ImageServer/tile/{z}/{y}/{x}",
+   "max_zoom": 18
+  },
+  "dates": {
+   "kind": "arcgis_identify",
+   "url": "https://geoportale.agea.gov.it/server/rest/services/AgEA/Quadro_Unione_2023/MapServer",
+   "field": "date_volo",
+   "params": {
+    "layers": "all",
+    "tolerance": "0",
+    "mapExtent": "6,36,19,47",
+    "imageDisplay": "1000,1000,96",
+    "sr": "4326"
+   }
+  },
+  "tests": [
+   [
+    41.8986,
+    12.4769
+   ],
+   [
+    40.8518,
+    14.2681
+   ],
+   [
+    43.936,
+    12.447
+   ],
+   [
+    45.65,
+    13.77
+   ]
+  ],
+  "notes": "Flown at 20 cm; the open tiles end at level 18, which is 0.42 to 0.48 m in Italy, and that is what comes back. The 20 cm files come only by e-mail from geoportale.agea.gov.it, 20 sheets at a time. The metadata of the tile service say CC BY 4.0 too."
+ },
+ {
+  "id": "it-agea-2022",
+  "name": "AGEA orthophoto 2022",
+  "publisher": "AGEA, Agenzia per le Erogazioni in Agricoltura",
+  "area": [
+   "IT-IM",
+   "IT-SP",
+   "IT-GE",
+   "IT-SV",
+   "IT-GR",
+   "IT-LI",
+   "IT-PI",
+   "IT-LU",
+   "IT-MS",
+   "IT-SI",
+   "IT-AR",
+   "IT-FI",
+   "IT-PT",
+   "IT-PO",
+   "IT-PU",
+   "IT-AN",
+   "IT-MC",
+   "IT-FM",
+   "IT-AP",
+   "IT-TE",
+   "IT-PE",
+   "IT-CH",
+   "IT-AQ",
+   "IT-FG",
+   "IT-BT",
+   "IT-BA",
+   "IT-BR",
+   "IT-LE",
+   "IT-TA",
+   "IT-TP",
+   "IT-ME",
+   "IT-PA",
+   "IT-AG",
+   "IT-CL",
+   "IT-RG",
+   "IT-SR",
+   "IT-CT",
+   "IT-EN",
+   "IT-CI",
+   "IT-SS",
+   "IT-NU",
+   "IT-OT",
+   "IT-OR",
+   "IT-VS",
+   "IT-CA",
+   "IT-OG"
+  ],
+  "gsd_m": 0.45,
+  "captured": "2022",
+  "license": {
+   "id": "CC-BY-4.0",
+   "url": "https://creativecommons.org/licenses/by/4.0/",
+   "attribution": "AGEA, CC BY 4.0",
+   "share_alike": false,
+   "commercial": true,
+   "derivatives": true
+  },
+  "terms": {
+   "url": "https://geoportale.agea.gov.it/legal-notes",
+   "quote": "Le ortofoto RGB, in formato GeoTiff, scaricabili dal GeoPortale AgEA sono messe a disposizione per il riutilizzo alle condizioni della licenza Creative Commons BY 4.0.",
+   "read": "2026-12-25",
+   "store": true
+  },
+  "access": {
+   "kind": "tiles",
+   "url": "https://geoportale.agea.gov.it/image/rest/services/AgEA/Ortofoto_AgEA_2022/ImageServer/tile/{z}/{y}/{x}",
+   "max_zoom": 18
+  },
+  "dates": {
+   "kind": "arcgis_identify",
+   "url": "https://geoportale.agea.gov.it/server/rest/services/AgEA/Quadro_Unione_2022/MapServer",
+   "field": "date_volo",
+   "params": {
+    "layers": "all",
+    "tolerance": "0",
+    "mapExtent": "6,36,19,47",
+    "imageDisplay": "1000,1000,96",
+    "sr": "4326"
+   }
+  },
+  "tests": [
+   [
+    38.1157,
+    13.3615
+   ],
+   [
+    43.7731,
+    11.256
+   ],
+   [
+    41.1258,
+    16.8693
+   ]
+  ],
+  "notes": "Flown at 20 cm; the open tiles end at level 18, which is 0.42 to 0.48 m in Italy, and that is what comes back. The 20 cm files come only by e-mail from geoportale.agea.gov.it, 20 sheets at a time. The metadata of the tile service say CC BY 4.0 too."
+ },
+ {
+  "id": "it-lombardia",
+  "name": "Lombardy, orthophoto 2024",
+  "publisher": "Regione Lombardia / AGEA",
+  "area": [
+   "IT-VA",
+   "IT-CO",
+   "IT-SO",
+   "IT-BG",
+   "IT-BS",
+   "IT-CR",
+   "IT-MN",
+   "IT-MI",
+   "IT-LC",
+   "IT-MB",
+   "IT-LO",
+   "IT-PV"
+  ],
+  "gsd_m": 0.2,
+  "captured": "2024",
+  "license": {
+   "id": "CC-BY-4.0",
+   "url": "https://creativecommons.org/licenses/by/4.0/",
+   "attribution": "Regione Lombardia, AGEA, CC BY 4.0",
+   "share_alike": false,
+   "commercial": true,
+   "derivatives": true
+  },
+  "terms": {
+   "url": "https://geodati.gov.it/geoportal-catalog/rest/metadata/item/r_lombar%3Af06d2574-15a5-46ae-8c94-2fc32b27e727/html",
+   "quote": "https://creativecommons.org/licenses/by/4.0/legalcode.it",
+   "read": "2026-12-25",
+   "store": true
+  },
+  "access": {
+   "kind": "arcgis_image",
+   "url": "https://www.cartografia.servizirl.it/arcgis5/rest/services/BaseMap/Ortofoto2024/ImageServer"
+  },
+  "tests": [
+   [
+    45.4641,
+    9.19
+   ],
+   [
+    45.54,
+    10.22
+   ],
+   [
+    45.695,
+    9.67
+   ]
+  ],
+  "notes": "The licence is the use constraint of the metadata record \"Ortofoto 2024 - WMTS\"; the years 2021 and 2018 of the same server are marked copyright and are left out."
+ },
+ {
+  "id": "it-toscana",
+  "name": "Tuscany, orthophoto 2024/2025",
+  "publisher": "Regione Toscana",
+  "area": [
+   "IT-GR",
+   "IT-LI",
+   "IT-PI",
+   "IT-LU",
+   "IT-MS",
+   "IT-SI",
+   "IT-AR",
+   "IT-FI",
+   "IT-PT",
+   "IT-PO"
+  ],
+  "gsd_m": 0.2,
+  "captured": "2024/2025",
+  "license": {
+   "id": "CC-BY-4.0",
+   "url": "https://creativecommons.org/licenses/by/4.0/",
+   "attribution": "Regione Toscana, CC BY 4.0",
+   "share_alike": false,
+   "commercial": true,
+   "derivatives": true
+  },
+  "terms": {
+   "url": "https://geodati.gov.it/geoportal-catalog/rest/metadata/item/r_toscan%3Ade032cbd-a3d9-45dd-bdfe-338ee729e424/html",
+   "quote": "La risorsa è liberamente accessibile e usabile con licenza CC BY 4.0",
+   "read": "2026-12-25",
+   "store": true
+  },
+  "access": {
+   "kind": "wms",
+   "url": "https://www502.regione.toscana.it/ows_ofc/com.rt.wms.RTmap/wms",
+   "layer": "rt_ofc.5k24.32bit",
+   "max_px": 4096,
+   "params": {
+    "map": "owsofc_rt"
+   }
+  },
+  "editions": [
+   {
+    "captured": "2023",
+    "layer": "rt_ofc.5k23.32bit"
+   },
+   {
+    "captured": "2021",
+    "layer": "rt_ofc.5k21.32bit"
+   },
+   {
+    "captured": "1978",
+    "layer": "rt_ofc.10k78",
+    "gsd_m": 1.0,
+    "bands": "grey",
+    "url": "https://www502.regione.toscana.it/wmsraster/com.rt.wms.RTmap/wms",
+    "params": {
+     "map": "wmsofc"
+    }
+   },
+   {
+    "captured": "1954/1956",
+    "layer": "rt_ofc.10k54",
+    "gsd_m": 1.0,
+    "bands": "grey",
+    "url": "https://www502.regione.toscana.it/wmsraster/com.rt.wms.RTmap/wms",
+    "params": {
+     "map": "wmsofc"
+    }
+   }
+  ],
+  "tests": [
+   [
+    43.7731,
+    11.256
+   ],
+   [
+    43.318,
+    11.331
+   ],
+   [
+    43.716,
+    10.402
+   ]
+  ],
+  "notes": "Flown in the cold season: long shadows. A faint line of source text stands at the left edge of every answer. Layer rt_ofc.5k26.32bit (2026) was still filling up in December 2026 and had no record of its own terms."
+ },
+ {
+  "id": "it-emilia-romagna-2025",
+  "name": "Emilia-Romagna, orthophoto 2025/26 (Parma and rivers)",
+  "publisher": "Regione Emilia-Romagna",
+  "area": {
+   "type": "MultiPolygon",
+   "coordinates": [
+    [
+     [
+      [
+       10.1276,
+       44.7148
+      ],
+      [
+       10.1246,
+       44.7403
+      ],
+      [
+       10.1885,
+       44.8132
+      ],
+      [
+       10.1888,
+       44.8677
+      ],
+      [
+       10.2049,
+       44.9002
+      ],
+      [
+       10.205,
+       45.0006
+      ],
+      [
+       10.2209,
+       45.0354
+      ],
+      [
+       10.2647,
+       45.0282
+      ],
+      [
+       10.3542,
+       44.9759
+      ],
+      [
+       10.3869,
+       44.9924
+      ],
+      [
+       10.4149,
+       44.9901
+      ],
+      [
+       10.4324,
+       44.981
+      ],
+      [
+       10.4323,
+       44.9622
+      ],
+      [
+       10.4492,
+       44.9474
+      ],
+      [
+       10.5079,
+       44.9326
+      ],
+      [
+       10.5064,
+       44.92
+      ],
+      [
+       10.4862,
+       44.9153
+      ],
+      [
+       10.4573,
+       44.8866
+      ],
+      [
+       10.4292,
+       44.8314
+      ],
+      [
+       10.4259,
+       44.6885
+      ],
+      [
+       10.3986,
+       44.6516
+      ],
+      [
+       10.3271,
+       44.6507
+      ],
+      [
+       10.2668,
+       44.6784
+      ],
+      [
+       10.1639,
+       44.6988
+      ],
+      [
+       10.1276,
+       44.7148
+      ]
+     ]
+    ],
+    [
+     [
+      [
+       11.6453,
+       43.9896
+      ],
+      [
+       11.6587,
+       44.0187
+      ],
+      [
+       11.6822,
+       44.0254
+      ],
+      [
+       11.7186,
+       44.0684
+      ],
+      [
+       11.9169,
+       43.9903
+      ],
+      [
+       11.9366,
+       43.9729
+      ],
+      [
+       12.1497,
+       43.8932
+      ],
+      [
+       12.1615,
+       43.8791
+      ],
+      [
+       12.1429,
+       43.8592
+      ],
+      [
+       12.1479,
+       43.8286
+      ],
+      [
+       12.1236,
+       43.8162
+      ],
+      [
+       12.106,
+       43.789
+      ],
+      [
+       12.1046,
+       43.7525
+      ],
+      [
+       12.0688,
+       43.7406
+      ],
+      [
+       12.0537,
+       43.7539
+      ],
+      [
+       11.9839,
+       43.7624
+      ],
+      [
+       11.9052,
+       43.8078
+      ],
+      [
+       11.8207,
+       43.8161
+      ],
+      [
+       11.7857,
+       43.8448
+      ],
+      [
+       11.7098,
+       43.878
+      ],
+      [
+       11.7109,
+       43.9208
+      ],
+      [
+       11.6856,
+       43.9343
+      ],
+      [
+       11.6873,
+       43.9549
+      ],
+      [
+       11.6453,
+       43.9896
+      ]
+     ]
+    ]
+   ]
+  },
+  "gsd_m": 0.2,
+  "captured": "2025/2026",
+  "license": {
+   "id": "CC-BY-4.0",
+   "url": "https://creativecommons.org/licenses/by/4.0/",
+   "attribution": "Regione Emilia-Romagna, CC BY 4.0",
+   "share_alike": false,
+   "commercial": true,
+   "derivatives": true
+  },
+  "terms": {
+   "url": "https://geodati.gov.it/geoportal-catalog/rest/metadata/item/r_emiro%3A2026-09-03T164637/html",
+   "quote": "CC BY 4.0 (Creative Commons - Attribuzione) https://creativecommons.org/licenses/by/4.0/deed.it",
+   "read": "2026-12-25",
+   "store": true
+  },
+  "access": {
+   "kind": "wms",
+   "url": "https://servizigis.regione.emilia-romagna.it/wms/rer2025_26_rgb",
+   "layer": "RER2025_26_RGB"
+  },
+  "tests": [
+   [
+    44.8015,
+    10.3279
+   ],
+   [
+    44.808,
+    10.34
+   ]
+  ]
+ },
+ {
+  "id": "it-emilia-romagna-2024",
+  "name": "Emilia-Romagna, orthophoto 2023/24",
+  "publisher": "Regione Emilia-Romagna",
+  "area": {
+   "type": "MultiPolygon",
+   "coordinates": [
+    [
+     [
+      [
+       10.1988,
+       44.4809
+      ],
+      [
+       10.3811,
+       44.5454
+      ],
+      [
+       10.6861,
+       44.853
+      ],
+      [
+       10.7893,
+       44.8705
+      ],
+      [
+       10.8728,
+       44.8499
+      ],
+      [
+       10.8654,
+       44.7451
+      ],
+      [
+       11.0159,
+       44.7673
+      ],
+      [
+       11.2459,
+       44.7257
+      ],
+      [
+       11.2251,
+       44.5742
+      ],
+      [
+       11.3382,
+       44.6083
+      ],
+      [
+       12.2456,
+       44.6023
+      ],
+      [
+       12.3917,
+       44.2225
+      ],
+      [
+       12.7613,
+       43.9677
+      ],
+      [
+       12.746,
+       43.8697
+      ],
+      [
+       12.6102,
+       43.8169
+      ],
+      [
+       12.4885,
+       43.9697
+      ],
+      [
+       12.15,
+       43.8867
+      ],
+      [
+       11.7229,
+       44.06
+      ],
+      [
+       11.7324,
+       44.1192
+      ],
+      [
+       11.5883,
+       44.1137
+      ],
+      [
+       11.6022,
+       44.1552
+      ],
+      [
+       11.4988,
+       44.162
+      ],
+      [
+       11.4299,
+       44.2235
+      ],
+      [
+       11.2484,
+       44.1445
+      ],
+      [
+       11.2724,
+       44.0968
+      ],
+      [
+       11.1994,
+       44.0978
+      ],
+      [
+       10.1988,
+       44.4809
+      ]
+     ],
+     [
+      [
+       11.5263,
+       44.2702
+      ],
+      [
+       11.7099,
+       44.1885
+      ],
+      [
+       11.7822,
+       44.2219
+      ],
+      [
+       11.742,
+       44.2828
+      ],
+      [
+       11.5263,
+       44.2702
+      ]
+     ],
+     [
+      [
+       11.2612,
+       44.5014
+      ],
+      [
+       11.3133,
+       44.436
+      ],
+      [
+       11.4147,
+       44.5181
+      ],
+      [
+       11.3529,
+       44.5428
+      ],
+      [
+       11.2612,
+       44.5014
+      ]
+     ],
+     [
+      [
+       10.8274,
+       44.6334
+      ],
+      [
+       10.9713,
+       44.5883
+      ],
+      [
+       10.9796,
+       44.6895
+      ],
+      [
+       10.8991,
+       44.7048
+      ],
+      [
+       10.8274,
+       44.6334
+      ]
+     ]
+    ],
+    [
+     [
+      [
+       9.3131,
+       45.0082
+      ],
+      [
+       9.4089,
+       45.093
+      ],
+      [
+       9.5438,
+       45.0868
+      ],
+      [
+       9.5409,
+       45.1371
+      ],
+      [
+       9.7155,
+       45.0601
+      ],
+      [
+       9.7497,
+       45.1122
+      ],
+      [
+       9.8859,
+       45.0822
+      ],
+      [
+       9.8848,
+       45.1387
+      ],
+      [
+       9.9851,
+       45.1352
+      ],
+      [
+       10.0921,
+       45.0277
+      ],
+      [
+       10.2233,
+       45.0294
+      ],
+      [
+       10.1966,
+       44.8031
+      ],
+      [
+       10.1026,
+       44.7197
+      ],
+      [
+       9.3154,
+       44.9321
+      ],
+      [
+       9.3131,
+       45.0082
+      ]
+     ]
+    ]
+   ]
+  },
+  "gsd_m": 0.2,
+  "captured": "2023/2024",
+  "license": {
+   "id": "CC-BY-4.0",
+   "url": "https://creativecommons.org/licenses/by/4.0/",
+   "attribution": "Regione Emilia-Romagna, CC BY 4.0",
+   "share_alike": false,
+   "commercial": true,
+   "derivatives": true
+  },
+  "terms": {
+   "url": "https://geodati.gov.it/geoportal-catalog/rest/metadata/item/r_emiro%3A2024-02-14T095114/html",
+   "quote": "CC BY 4.0 (Creative Commons - Attribuzione) https://creativecommons.org/licenses/by/4.0/deed.it",
+   "read": "2026-12-25",
+   "store": true
+  },
+  "access": {
+   "kind": "wms",
+   "url": "https://servizigis.regione.emilia-romagna.it/wms/rer2023_24_rgb",
+   "layer": "RER2023_24_RGB"
+  },
+  "tests": [
+   [
+    44.4184,
+    12.2035
+   ],
+   [
+    44.0594,
+    12.5683
+   ],
+   [
+    45.0526,
+    9.693
+   ],
+   [
+    44.6983,
+    10.6312
+   ]
+  ]
+ },
+ {
+  "id": "it-emilia-romagna-2024-10",
+  "name": "Emilia-Romagna, after the flood of October 2024",
+  "publisher": "Regione Emilia-Romagna",
+  "area": {
+   "type": "MultiPolygon",
+   "coordinates": [
+    [
+     [
+      [
+       10.7466,
+       44.6241
+      ],
+      [
+       10.7922,
+       44.749
+      ],
+      [
+       10.9552,
+       44.7551
+      ],
+      [
+       10.9545,
+       44.7937
+      ],
+      [
+       10.9137,
+       44.8041
+      ],
+      [
+       10.9393,
+       44.9011
+      ],
+      [
+       11.1659,
+       44.7977
+      ],
+      [
+       11.1662,
+       44.7507
+      ],
+      [
+       11.0865,
+       44.7198
+      ],
+      [
+       11.0835,
+       44.6851
+      ],
+      [
+       11.1742,
+       44.6267
+      ],
+      [
+       11.2037,
+       44.6315
+      ],
+      [
+       11.2494,
+       44.7483
+      ],
+      [
+       11.335,
+       44.7993
+      ],
+      [
+       11.3911,
+       44.7998
+      ],
+      [
+       11.6222,
+       44.7244
+      ],
+      [
+       11.7158,
+       44.6516
+      ],
+      [
+       11.8728,
+       44.6193
+      ],
+      [
+       11.9182,
+       44.5961
+      ],
+      [
+       11.9162,
+       44.5531
+      ],
+      [
+       11.7953,
+       44.4953
+      ],
+      [
+       11.7892,
+       44.427
+      ],
+      [
+       11.7456,
+       44.3993
+      ],
+      [
+       11.5133,
+       44.3969
+      ],
+      [
+       11.4293,
+       44.422
+      ],
+      [
+       11.4089,
+       44.3738
+      ],
+      [
+       11.3738,
+       44.3751
+      ],
+      [
+       11.37,
+       44.4193
+      ],
+      [
+       11.2812,
+       44.4708
+      ],
+      [
+       11.131,
+       44.4739
+      ],
+      [
+       11.093,
+       44.4984
+      ],
+      [
+       11.0414,
+       44.4679
+      ],
+      [
+       10.9865,
+       44.3258
+      ],
+      [
+       10.9366,
+       44.3217
+      ],
+      [
+       10.8748,
+       44.3505
+      ],
+      [
+       10.8733,
+       44.3805
+      ],
+      [
+       10.9558,
+       44.5179
+      ],
+      [
+       10.8763,
+       44.5246
+      ],
+      [
+       10.7466,
+       44.6241
+      ]
+     ]
+    ],
+    [
+     [
+      [
+       10.0667,
+       45.0054
+      ],
+      [
+       10.2294,
+       45.0057
+      ],
+      [
+       10.5036,
+       44.8702
+      ],
+      [
+       10.4434,
+       44.8381
+      ],
+      [
+       10.364,
+       44.8703
+      ],
+      [
+       10.1068,
+       44.8958
+      ],
+      [
+       10.0667,
+       45.0054
+      ]
+     ]
+    ],
+    [
+     [
+      [
+       10.4981,
+       44.7816
+      ],
+      [
+       10.5709,
+       44.8278
+      ],
+      [
+       10.5473,
+       44.8856
+      ],
+      [
+       10.7805,
+       44.9161
+      ],
+      [
+       10.6988,
+       44.8257
+      ],
+      [
+       10.6789,
+       44.6494
+      ],
+      [
+       10.6183,
+       44.6517
+      ],
+      [
+       10.4981,
+       44.7816
+      ]
+     ]
+    ]
+   ]
+  },
+  "gsd_m": 0.2,
+  "captured": "2024-10",
+  "license": {
+   "id": "CC-BY-4.0",
+   "url": "https://creativecommons.org/licenses/by/4.0/",
+   "attribution": "Regione Emilia-Romagna, CC BY 4.0",
+   "share_alike": false,
+   "commercial": true,
+   "derivatives": true
+  },
+  "terms": {
+   "url": "https://geodati.gov.it/geoportal-catalog/rest/metadata/item/r_emiro%3A2025-04-03T153717/html",
+   "quote": "CC BY 4.0 (Creative Commons - Attribuzione) https://creativecommons.org/licenses/by/4.0/deed.it",
+   "read": "2026-12-25",
+   "store": true
+  },
+  "access": {
+   "kind": "wms",
+   "url": "https://servizigis.regione.emilia-romagna.it/wms/apc_emg_202410_rgb",
+   "layer": "Apc_emg_202410_rgb"
+  },
+  "tests": [
+   [
+    44.6471,
+    10.9252
+   ],
+   [
+    44.494,
+    11.3426
+   ]
+  ]
+ },
+ {
+  "id": "it-bologna",
+  "name": "Bologna, orthophoto 2026",
+  "publisher": "Comune di Bologna",
+  "area": {
+   "type": "Polygon",
+   "coordinates": [
+    [
+     [
+      11.2271,
+      44.5299
+     ],
+     [
+      11.2442,
+      44.5574
+     ],
+     [
+      11.2535,
+      44.5567
+     ],
+     [
+      11.2677,
+      44.5386
+     ],
+     [
+      11.2759,
+      44.5492
+     ],
+     [
+      11.2827,
+      44.5503
+     ],
+     [
+      11.3033,
+      44.5351
+     ],
+     [
+      11.3106,
+      44.5425
+     ],
+     [
+      11.3098,
+      44.55
+     ],
+     [
+      11.3347,
+      44.5487
+     ],
+     [
+      11.343,
+      44.5551
+     ],
+     [
+      11.3653,
+      44.5579
+     ],
+     [
+      11.3944,
+      44.545
+     ],
+     [
+      11.4172,
+      44.5409
+     ],
+     [
+      11.4118,
+      44.5292
+     ],
+     [
+      11.4216,
+      44.5309
+     ],
+     [
+      11.4361,
+      44.5139
+     ],
+     [
+      11.4227,
+      44.4936
+     ],
+     [
+      11.4296,
+      44.4901
+     ],
+     [
+      11.4281,
+      44.484
+     ],
+     [
+      11.4052,
+      44.4737
+     ],
+     [
+      11.402,
+      44.4594
+     ],
+     [
+      11.3776,
+      44.4576
+     ],
+     [
+      11.3751,
+      44.4479
+     ],
+     [
+      11.3623,
+      44.4478
+     ],
+     [
+      11.3336,
+      44.4237
+     ],
+     [
+      11.3128,
+      44.4193
+     ],
+     [
+      11.2976,
+      44.4273
+     ],
+     [
+      11.281,
+      44.4242
+     ],
+     [
+      11.2787,
+      44.4443
+     ],
+     [
+      11.2877,
+      44.4622
+     ],
+     [
+      11.287,
+      44.4818
+     ],
+     [
+      11.293,
+      44.4861
+     ],
+     [
+      11.2608,
+      44.4896
+     ],
+     [
+      11.234,
+      44.5018
+     ],
+     [
+      11.2298,
+      44.5092
+     ],
+     [
+      11.2385,
+      44.5212
+     ],
+     [
+      11.2302,
+      44.5231
+     ],
+     [
+      11.2271,
+      44.5299
+     ]
+    ]
+   ]
+  },
+  "gsd_m": 0.05,
+  "captured": "2026",
+  "license": {
+   "id": "ODbL-1.0",
+   "url": "https://opendatacommons.org/licenses/odbl/1-0/",
+   "attribution": "Comune di Bologna",
+   "share_alike": true,
+   "commercial": true,
+   "derivatives": true
+  },
+  "terms": {
+   "url": "https://opendata.comune.bologna.it/explore/dataset/tile-server-ortofoto-comune-di-bologna/information/",
+   "quote": "Open Database License",
+   "read": "2026-12-25",
+   "store": true
+  },
+  "access": {
+   "kind": "tiles",
+   "url": "https://sitmappe.comune.bologna.it/tms/tileserver/Ortofoto2026/{z}/{x}/{y}.png",
+   "max_zoom": 21
+  },
+  "editions": [
+   {
+    "captured": "2025",
+    "url": "https://sitmappe.comune.bologna.it/tms/tileserver/Ortofoto2025/{z}/{x}/{y}.png"
+   },
+   {
+    "captured": "2024",
+    "url": "https://sitmappe.comune.bologna.it/tms/tileserver/Ortofoto2024/{z}/{x}/{y}.png"
+   },
+   {
+    "captured": "2023",
+    "url": "https://sitmappe.comune.bologna.it/tms/tileserver/Ortofoto2023/{z}/{x}/{y}.png"
+   },
+   {
+    "captured": "2022",
+    "url": "https://sitmappe.comune.bologna.it/tms/tileserver/Ortofoto2022/{z}/{x}/{y}.png"
+   },
+   {
+    "captured": "2021",
+    "url": "https://sitmappe.comune.bologna.it/tms/tileserver/Ortofoto2021/{z}/{x}/{y}.png"
+   },
+   {
+    "captured": "2020",
+    "url": "https://sitmappe.comune.bologna.it/tms/tileserver/Ortofoto2020/{z}/{x}/{y}.png"
+   },
+   {
+    "captured": "2018",
+    "url": "https://sitmappe.comune.bologna.it/tms/tileserver/Ortofoto2018/{z}/{x}/{y}.png"
+   },
+   {
+    "captured": "2017",
+    "url": "https://sitmappe.comune.bologna.it/tms/tileserver/Ortofoto2017/{z}/{x}/{y}.png"
+   }
+  ],
+  "tests": [
+   [
+    44.494,
+    11.3426
+   ],
+   [
+    44.501,
+    11.353
+   ]
+  ],
+  "notes": "Level 21 is 5.3 cm on the ground. The resolution is stated for the flight of 2023 (5 cm); the city publishes none for the others."
+ },
+ {
+  "id": "it-genova",
+  "name": "Genoa, true orthophoto 2021",
+  "publisher": "Comune di Genova",
+  "area": {
+   "type": "Polygon",
+   "coordinates": [
+    [
+     [
+      8.6629,
+      44.4663
+     ],
+     [
+      8.6741,
+      44.4842
+     ],
+     [
+      8.6951,
+      44.4858
+     ],
+     [
+      8.7228,
+      44.4741
+     ],
+     [
+      8.7458,
+      44.4507
+     ],
+     [
+      8.7648,
+      44.4578
+     ],
+     [
+      8.777,
+      44.4758
+     ],
+     [
+      8.7664,
+      44.482
+     ],
+     [
+      8.768,
+      44.4912
+     ],
+     [
+      8.7817,
+      44.4914
+     ],
+     [
+      8.7843,
+      44.4992
+     ],
+     [
+      8.8068,
+      44.4948
+     ],
+     [
+      8.8173,
+      44.5012
+     ],
+     [
+      8.8405,
+      44.492
+     ],
+     [
+      8.8558,
+      44.4934
+     ],
+     [
+      8.8619,
+      44.4803
+     ],
+     [
+      8.8828,
+      44.4768
+     ],
+     [
+      8.8893,
+      44.5169
+     ],
+     [
+      8.9015,
+      44.5223
+     ],
+     [
+      8.9162,
+      44.5141
+     ],
+     [
+      8.9104,
+      44.4889
+     ],
+     [
+      8.9248,
+      44.486
+     ],
+     [
+      8.9421,
+      44.4564
+     ],
+     [
+      8.9557,
+      44.4575
+     ],
+     [
+      8.9616,
+      44.4742
+     ],
+     [
+      8.9993,
+      44.4865
+     ],
+     [
+      9.0071,
+      44.4867
+     ],
+     [
+      9.0118,
+      44.476
+     ],
+     [
+      9.0317,
+      44.4858
+     ],
+     [
+      9.0614,
+      44.4868
+     ],
+     [
+      9.0617,
+      44.4747
+     ],
+     [
+      9.0397,
+      44.4521
+     ],
+     [
+      9.0665,
+      44.4224
+     ],
+     [
+      9.0994,
+      44.4085
+     ],
+     [
+      9.0727,
+      44.3928
+     ],
+     [
+      9.0666,
+      44.3804
+     ],
+     [
+      9.0448,
+      44.3769
+     ],
+     [
+      8.8392,
+      44.4085
+     ],
+     [
+      8.8202,
+      44.4124
+     ],
+     [
+      8.8178,
+      44.4208
+     ],
+     [
+      8.7759,
+      44.415
+     ],
+     [
+      8.769,
+      44.4214
+     ],
+     [
+      8.7448,
+      44.4242
+     ],
+     [
+      8.7275,
+      44.4143
+     ],
+     [
+      8.7022,
+      44.4112
+     ],
+     [
+      8.6927,
+      44.4354
+     ],
+     [
+      8.6795,
+      44.4348
+     ],
+     [
+      8.6651,
+      44.4485
+     ],
+     [
+      8.6629,
+      44.4663
+     ]
+    ]
+   ]
+  },
+  "gsd_m": 0.06,
+  "captured": "2021",
+  "true_ortho": true,
+  "license": {
+   "id": "CC-BY-4.0",
+   "url": "https://creativecommons.org/licenses/by/4.0/",
+   "attribution": "Comune di Genova, CC BY 4.0",
+   "share_alike": false,
+   "commercial": true,
+   "derivatives": true
+  },
+  "terms": {
+   "url": "https://geodati.gov.it/geoportal-catalog/rest/metadata/item/c_d969%3A233b1e19-acbb-4ac1-88dd-d8f053e0c6cd/html",
+   "quote": "Creative Commons Attribution 4.0",
+   "read": "2026-12-25",
+   "store": true
+  },
+  "access": {
+   "kind": "wms",
+   "url": "https://mappe.comune.genova.it/geoserver/CTC/orto_2021_tif/wms",
+   "layer": "orto_2021_tif"
+  },
+  "tests": [
+   [
+    44.407,
+    8.934
+   ],
+   [
+    44.42,
+    8.85
+   ]
+  ]
+ },
+ {
+  "id": "it-torino",
+  "name": "Turin, orthophoto March 2023",
+  "publisher": "Città di Torino",
+  "area": {
+   "type": "Polygon",
+   "coordinates": [
+    [
+     [
+      7.576,
+      45.0411
+     ],
+     [
+      7.5873,
+      45.0464
+     ],
+     [
+      7.6095,
+      45.0366
+     ],
+     [
+      7.6155,
+      45.0422
+     ],
+     [
+      7.6222,
+      45.0568
+     ],
+     [
+      7.6061,
+      45.0596
+     ],
+     [
+      7.608,
+      45.0669
+     ],
+     [
+      7.6014,
+      45.0709
+     ],
+     [
+      7.6172,
+      45.0944
+     ],
+     [
+      7.6097,
+      45.1075
+     ],
+     [
+      7.6201,
+      45.1098
+     ],
+     [
+      7.622,
+      45.1151
+     ],
+     [
+      7.6509,
+      45.114
+     ],
+     [
+      7.6514,
+      45.1363
+     ],
+     [
+      7.6644,
+      45.1418
+     ],
+     [
+      7.7,
+      45.1329
+     ],
+     [
+      7.7206,
+      45.1395
+     ],
+     [
+      7.7267,
+      45.1372
+     ],
+     [
+      7.7245,
+      45.1287
+     ],
+     [
+      7.7396,
+      45.1233
+     ],
+     [
+      7.7508,
+      45.1248
+     ],
+     [
+      7.7412,
+      45.1148
+     ],
+     [
+      7.7541,
+      45.1033
+     ],
+     [
+      7.7459,
+      45.0906
+     ],
+     [
+      7.7526,
+      45.0848
+     ],
+     [
+      7.77,
+      45.0831
+     ],
+     [
+      7.7749,
+      45.0771
+     ],
+     [
+      7.7342,
+      45.0369
+     ],
+     [
+      7.7086,
+      45.0229
+     ],
+     [
+      7.6876,
+      45.0232
+     ],
+     [
+      7.6783,
+      45.0149
+     ],
+     [
+      7.6612,
+      45.015
+     ],
+     [
+      7.6559,
+      45.006
+     ],
+     [
+      7.6098,
+      45.0083
+     ],
+     [
+      7.5882,
+      45.0154
+     ],
+     [
+      7.6021,
+      45.0263
+     ],
+     [
+      7.576,
+      45.0411
+     ]
+    ]
+   ]
+  },
+  "gsd_m": 0.1,
+  "captured": "2023-03-03/2023-03-05",
+  "license": {
+   "id": "CC-BY-4.0",
+   "url": "https://creativecommons.org/licenses/by/4.0/",
+   "attribution": "Città di Torino, CC BY 4.0",
+   "share_alike": false,
+   "commercial": true,
+   "derivatives": true
+  },
+  "terms": {
+   "url": "https://geodati.gov.it/geoportal-catalog/rest/metadata/item/c_l219%3Ae9b9f64d-ae84-4ed8-82d5-32113a3c0c0d/html",
+   "quote": "https://creativecommons.org/licenses/by/4.0/deed.it",
+   "read": "2026-12-25",
+   "store": true
+  },
+  "access": {
+   "kind": "wms",
+   "url": "https://geomap.reteunitaria.piemonte.it/mapproxy/service",
+   "layer": "coto_ortofoto_2023"
+  },
+  "editions": [
+   {
+    "captured": "2018",
+    "layer": "coto_ortofoto_2018"
+   }
+  ],
+  "tests": [
+   [
+    45.0703,
+    7.6869
+   ],
+   [
+    45.035,
+    7.64
+   ]
+  ],
+  "notes": "The city states no resolution; 0.1 m is judged from the picture. The licence stands on the record of the data set; the record of the service says \"Condizioni sconosciute\"."
+ },
+ {
+  "id": "it-sardegna-coast",
+  "name": "Coast of Sardinia, 8 cm",
+  "publisher": "Regione Autonoma della Sardegna",
+  "area": {
+   "type": "Polygon",
+   "coordinates": [
+    [
+     [
+      8.1238,
+      40.74
+     ],
+     [
+      8.1996,
+      40.8667
+     ],
+     [
+      8.1611,
+      40.9299
+     ],
+     [
+      8.2053,
+      41.0431
+     ],
+     [
+      8.3076,
+      41.1302
+     ],
+     [
+      8.3635,
+      41.091
+     ],
+     [
+      8.3446,
+      41.0454
+     ],
+     [
+      8.2759,
+      41.04
+     ],
+     [
+      8.246,
+      40.9071
+     ],
+     [
+      8.3119,
+      40.8581
+     ],
+     [
+      8.4822,
+      40.8242
+     ],
+     [
+      8.6032,
+      40.8559
+     ],
+     [
+      8.6272,
+      40.9035
+     ],
+     [
+      8.7886,
+      40.9303
+     ],
+     [
+      9.0074,
+      41.145
+     ],
+     [
+      9.1457,
+      41.1597
+     ],
+     [
+      9.119,
+      41.2485
+     ],
+     [
+      9.239,
+      41.2676
+     ],
+     [
+      9.3067,
+      41.2399
+     ],
+     [
+      9.3256,
+      41.3172
+     ],
+     [
+      9.4009,
+      41.3191
+     ],
+     [
+      9.5421,
+      41.2175
+     ],
+     [
+      9.4928,
+      41.1925
+     ],
+     [
+      9.6168,
+      41.0932
+     ],
+     [
+      9.5745,
+      41.0361
+     ],
+     [
+      9.6787,
+      40.9969
+     ],
+     [
+      9.6052,
+      40.975
+     ],
+     [
+      9.5972,
+      40.9328
+     ],
+     [
+      9.6933,
+      40.9181
+     ],
+     [
+      9.7418,
+      40.9427
+     ],
+     [
+      9.7369,
+      40.8835
+     ],
+     [
+      9.7864,
+      40.8847
+     ],
+     [
+      9.6893,
+      40.7908
+     ],
+     [
+      9.7809,
+      40.6827
+     ],
+     [
+      9.7678,
+      40.5973
+     ],
+     [
+      9.8328,
+      40.5459
+     ],
+     [
+      9.7717,
+      40.3759
+     ],
+     [
+      9.634,
+      40.2528
+     ],
+     [
+      9.6624,
+      40.1547
+     ],
+     [
+      9.7483,
+      40.0702
+     ],
+     [
+      9.7019,
+      39.987
+     ],
+     [
+      9.672,
+      39.5199
+     ],
+     [
+      9.6087,
+      39.363
+     ],
+     [
+      9.6444,
+      39.2891
+     ],
+     [
+      9.5852,
+      39.2527
+     ],
+     [
+      9.5903,
+      39.1327
+     ],
+     [
+      9.5608,
+      39.0981
+     ],
+     [
+      9.539,
+      39.1206
+     ],
+     [
+      9.547,
+      39.0761
+     ],
+     [
+      9.3733,
+      39.1347
+     ],
+     [
+      9.2875,
+      39.206
+     ],
+     [
+      9.1891,
+      39.2118
+     ],
+     [
+      9.1989,
+      39.1793
+     ],
+     [
+      9.1611,
+      39.1699
+     ],
+     [
+      9.0787,
+      39.1876
+     ],
+     [
+      9.0293,
+      39.144
+     ],
+     [
+      9.0614,
+      39.088
+     ],
+     [
+      9.0388,
+      38.9765
+     ],
+     [
+      8.9262,
+      38.9211
+     ],
+     [
+      8.9477,
+      38.8995
+     ],
+     [
+      8.8409,
+      38.8646
+     ],
+     [
+      8.7316,
+      38.9215
+     ],
+     [
+      8.723,
+      38.889
+     ],
+     [
+      8.6112,
+      38.8586
+     ],
+     [
+      8.5618,
+      39.0361
+     ],
+     [
+      8.4801,
+      39.0453
+     ],
+     [
+      8.4576,
+      38.9583
+     ],
+     [
+      8.4097,
+      38.9425
+     ],
+     [
+      8.3298,
+      39.0931
+     ],
+     [
+      8.2698,
+      39.0762
+     ],
+     [
+      8.2177,
+      39.112
+     ],
+     [
+      8.2132,
+      39.1747
+     ],
+     [
+      8.3199,
+      39.2015
+     ],
+     [
+      8.3192,
+      39.1004
+     ],
+     [
+      8.4153,
+      39.1203
+     ],
+     [
+      8.3449,
+      39.2305
+     ],
+     [
+      8.4228,
+      39.2775
+     ],
+     [
+      8.3708,
+      39.3325
+     ],
+     [
+      8.3684,
+      39.4684
+     ],
+     [
+      8.4506,
+      39.5784
+     ],
+     [
+      8.4351,
+      39.776
+     ],
+     [
+      8.4969,
+      39.7465
+     ],
+     [
+      8.5479,
+      39.8398
+     ],
+     [
+      8.5138,
+      39.895
+     ],
+     [
+      8.4268,
+      39.848
+     ],
+     [
+      8.3891,
+      39.9011
+     ],
+     [
+      8.4056,
+      40.0066
+     ],
+     [
+      8.3716,
+      40.0502
+     ],
+     [
+      8.4794,
+      40.0865
+     ],
+     [
+      8.4466,
+      40.1523
+     ],
+     [
+      8.4654,
+      40.289
+     ],
+     [
+      8.367,
+      40.3355
+     ],
+     [
+      8.3904,
+      40.4305
+     ],
+     [
+      8.2879,
+      40.5795
+     ],
+     [
+      8.1283,
+      40.5653
+     ],
+     [
+      8.129,
+      40.6242
+     ],
+     [
+      8.1882,
+      40.6785
+     ],
+     [
+      8.1238,
+      40.74
+     ]
+    ],
+    [
+     [
+      8.1654,
+      40.741
+     ],
+     [
+      8.2283,
+      40.6923
+     ],
+     [
+      8.2365,
+      40.5958
+     ],
+     [
+      8.3413,
+      40.5857
+     ],
+     [
+      8.4103,
+      40.4652
+     ],
+     [
+      8.4113,
+      40.3718
+     ],
+     [
+      8.4928,
+      40.3261
+     ],
+     [
+      8.5088,
+      40.0745
+     ],
+     [
+      8.4318,
+      40.0274
+     ],
+     [
+      8.4183,
+      39.9188
+     ],
+     [
+      8.5896,
+      39.8963
+     ],
+     [
+      8.5521,
+      39.7397
+     ],
+     [
+      8.471,
+      39.6887
+     ],
+     [
+      8.4858,
+      39.5693
+     ],
+     [
+      8.4186,
+      39.4751
+     ],
+     [
+      8.4089,
+      39.3518
+     ],
+     [
+      8.4584,
+      39.3006
+     ],
+     [
+      8.4005,
+      39.2167
+     ],
+     [
+      8.4596,
+      39.1372
+     ],
+     [
+      8.5153,
+      39.0747
+     ],
+     [
+      8.5877,
+      39.0584
+     ],
+     [
+      8.5928,
+      38.9818
+     ],
+     [
+      8.6621,
+      38.9283
+     ],
+     [
+      8.7346,
+      38.9512
+     ],
+     [
+      8.8695,
+      38.9072
+     ],
+     [
+      9.0048,
+      39.0149
+     ],
+     [
+      8.9864,
+      39.1243
+     ],
+     [
+      9.041,
+      39.2324
+     ],
+     [
+      9.25,
+      39.2406
+     ],
+     [
+      9.446,
+      39.145
+     ],
+     [
+      9.5455,
+      39.1459
+     ],
+     [
+      9.6202,
+      39.4482
+     ],
+     [
+      9.6561,
+      39.9567
+     ],
+     [
+      9.7158,
+      40.0798
+     ],
+     [
+      9.6493,
+      40.1048
+     ],
+     [
+      9.6069,
+      40.1733
+     ],
+     [
+      9.6022,
+      40.2672
+     ],
+     [
+      9.744,
+      40.399
+     ],
+     [
+      9.7987,
+      40.5209
+     ],
+     [
+      9.7299,
+      40.579
+     ],
+     [
+      9.7298,
+      40.6781
+     ],
+     [
+      9.6546,
+      40.756
+     ],
+     [
+      9.6463,
+      40.8441
+     ],
+     [
+      9.5943,
+      40.8867
+     ],
+     [
+      9.4838,
+      40.9034
+     ],
+     [
+      9.489,
+      40.9427
+     ],
+     [
+      9.564,
+      40.9677
+     ],
+     [
+      9.4783,
+      41.0127
+     ],
+     [
+      9.5154,
+      41.1187
+     ],
+     [
+      9.4334,
+      41.0848
+     ],
+     [
+      9.3844,
+      41.1644
+     ],
+     [
+      9.2879,
+      41.1594
+     ],
+     [
+      9.2063,
+      41.2305
+     ],
+     [
+      9.158,
+      41.1287
+     ],
+     [
+      9.0187,
+      41.1068
+     ],
+     [
+      8.829,
+      40.9197
+     ],
+     [
+      8.7063,
+      40.8968
+     ],
+     [
+      8.5565,
+      40.8111
+     ],
+     [
+      8.2854,
+      40.8274
+     ],
+     [
+      8.2339,
+      40.8562
+     ],
+     [
+      8.1654,
+      40.741
+     ]
+    ],
+    [
+     [
+      8.429,
+      39.0812
+     ],
+     [
+      8.3764,
+      39.0458
+     ],
+     [
+      8.4231,
+      38.9889
+     ],
+     [
+      8.429,
+      39.0812
+     ]
+    ]
+   ]
+  },
+  "gsd_m": 0.08,
+  "captured": "2022",
+  "license": {
+   "id": "CC-BY-4.0",
+   "url": "https://creativecommons.org/licenses/by/4.0/",
+   "attribution": "Regione Autonoma della Sardegna, CC BY 4.0",
+   "share_alike": false,
+   "commercial": true,
+   "derivatives": true
+  },
+  "terms": {
+   "url": "https://webgis2.regione.sardegna.it/geonetwork/srv/api/records/R_SARDEG:62acc7a3-be56-4123-a90e-d41f28d6787f",
+   "quote": "https://creativecommons.org/licenses/by/4.0",
+   "read": "2026-12-25",
+   "store": true
+  },
+  "access": {
+   "kind": "wms",
+   "url": "https://webgis2.regione.sardegna.it/geoserverraster/ows",
+   "layer": "raster:Mosaico_ortofoto_costa_2022"
+  },
+  "tests": [
+   [
+    40.559,
+    8.314
+   ],
+   [
+    39.215,
+    9.17
+   ]
+  ],
+  "notes": "Summer 2022, a strip along the shore. The layers of 2022 and 2025 for the whole island bear \"Tutti i diritti riservati\" in the picture and are left out."
+ },
+ {
+  "id": "it-bolzano",
+  "name": "South Tyrol, orthophoto 2023",
+  "publisher": "Provincia Autonoma di Bolzano - Alto Adige",
+  "area": [
+   "IT-BZ"
+  ],
+  "gsd_m": 0.2,
+  "captured": "2023",
+  "license": {
+   "id": "CC-BY-4.0",
+   "url": "https://creativecommons.org/licenses/by/4.0/",
+   "attribution": "Provincia Autonoma di Bolzano - Alto Adige, CC BY 4.0",
+   "share_alike": false,
+   "commercial": true,
+   "derivatives": true
+  },
+  "terms": {
+   "url": "https://geonetwork1.civis.bz.it/geonetwork/srv/api/records/p_bz:Orthoimagery:Aerial-2023-RGB",
+   "quote": "L’utilizzo dei dati è vincolato dal rispetto delle condizioni di cui al modello di licenza Creative Commons BY 4.0",
+   "read": "2026-12-25",
+   "store": true
+  },
+  "access": {
+   "kind": "wms",
+   "url": "https://geoservices.buergernetz.bz.it/mapproxy/p_bz-Orthoimagery/wms",
+   "layer": "Aerial-2023-RGB"
+  },
+  "editions": [
+   {
+    "captured": "2020",
+    "layer": "Aerial-2020-RGB"
+   }
+  ],
+  "tests": [
+   [
+    46.499,
+    11.354
+   ],
+   [
+    46.669,
+    11.16
+   ]
+  ]
+ },
+ {
+  "id": "it-aosta",
+  "name": "Aosta Valley, orthophoto 2024",
+  "publisher": "Regione Autonoma Valle d'Aosta",
+  "area": [
+   "IT-AO"
+  ],
+  "gsd_m": 0.2,
+  "captured": "2024-08-21/2024-11-02",
+  "license": {
+   "id": "CC-BY-4.0",
+   "url": "https://creativecommons.org/licenses/by/4.0/",
+   "attribution": "Estratto dall'Ortofoto 2024 di proprietà della Regione autonoma Valle d'Aosta",
+   "share_alike": false,
+   "commercial": true,
+   "derivatives": true
+  },
+  "terms": {
+   "url": "https://sct-outil.regione.vda.it/SCTProfessional/static/pdf/CC_BY_Ortofoto_2024.pdf",
+   "quote": "la Regione concede all’utente l’Ortofoto 2024 con licenza Creative Commons Attribuzione 4.0 Internazionale (CC BY 4.0).",
+   "read": "2026-12-25",
+   "store": true
+  },
+  "access": {
+   "kind": "wms",
+   "url": "https://servizisct.regione.vda.it/ows/public/WMS_Ortofoto2024",
+   "layer": "Ortofoto_2024"
+  },
+  "tests": [
+   [
+    45.737,
+    7.32
+   ],
+   [
+    45.7356,
+    7.313
+   ]
+  ]
+ },
+ {
+  "id": "pt-dgt-2025",
+  "name": "Portugal mainland, orthophotos 2025",
+  "publisher": "Direção-Geral do Território",
+  "area": [
+   "PT-01",
+   "PT-02",
+   "PT-03",
+   "PT-04",
+   "PT-05",
+   "PT-06",
+   "PT-07",
+   "PT-08",
+   "PT-09",
+   "PT-10",
+   "PT-11",
+   "PT-12",
+   "PT-13",
+   "PT-14",
+   "PT-15",
+   "PT-16",
+   "PT-17",
+   "PT-18"
+  ],
+  "gsd_m": 0.25,
+  "captured": "2025",
+  "license": {
+   "id": "CC-BY-4.0",
+   "url": "https://creativecommons.org/licenses/by/4.0/",
+   "attribution": "Fonte: Direção-Geral do Território (DGT), CC BY 4.0",
+   "share_alike": false,
+   "commercial": true,
+   "derivatives": true
+  },
+  "terms": {
+   "url": "https://snig.dgterritorio.gov.pt/rndg/srv/api/records/96d83932-f957-40d6-a2ea-3a25751c4b2d",
+   "quote": "Licença de utilização - CC-BY-4.0 (https://creativecommons.org/licenses/by/4.0/). Em qualquer utilização ou divulgação da informação, deve ser atribuída a respetiva autoria à Direção-Geral do Território (DGT)",
+   "read": "2026-12-25",
+   "store": true
+  },
+  "access": {
+   "kind": "wms",
+   "url": "https://geo.dgterritorio.gov.pt/wms/ortos2025",
+   "layer": "Ortos2025-RGB"
+  },
+  "editions": [
+   {
+    "captured": "2018",
+    "layer": "Ortos2018-RGB",
+    "url": "https://geo.dgterritorio.gov.pt/wms/ortos2018"
+   },
+   {
+    "captured": "2004/2006",
+    "layer": "Ortos2004-2006-RGB",
+    "gsd_m": 0.5,
+    "url": "https://geo.dgterritorio.gov.pt/wms/ortos2004-2006"
+   }
+  ],
+  "tests": [
+   [
+    38.7139,
+    -9.1394
+   ],
+   [
+    41.1496,
+    -8.611
+   ],
+   [
+    37.015,
+    -7.934
+   ],
+   [
+    40.209,
+    -8.429
+   ]
+  ]
+ },
+ {
+  "id": "pt-dgt-coast",
+  "name": "Portugal, coast at 10 cm",
+  "publisher": "Direção-Geral do Território",
+  "area": {
+   "type": "MultiPolygon",
+   "coordinates": [
+    [
+     [
+      [
+       -8.787,
+       41.922
+      ],
+      [
+       -8.782,
+       41.913
+      ],
+      [
+       -8.768,
+       41.913
+      ],
+      [
+       -8.768,
+       41.88
+      ],
+      [
+       -8.782,
+       41.88
+      ],
+      [
+       -8.787,
+       41.863
+      ],
+      [
+       -8.8,
+       41.863
+      ],
+      [
+       -8.807,
+       41.853
+      ],
+      [
+       -8.825,
+       41.848
+      ],
+      [
+       -8.825,
+       41.72
+      ],
+      [
+       -8.82,
+       41.715
+      ],
+      [
+       -8.785,
+       41.715
+      ],
+      [
+       -8.777,
+       41.705
+      ],
+      [
+       -8.77,
+       41.715
+      ],
+      [
+       -8.758,
+       41.715
+      ],
+      [
+       -8.752,
+       41.733
+      ],
+      [
+       -8.738,
+       41.733
+      ],
+      [
+       -8.732,
+       41.742
+      ],
+      [
+       -8.71,
+       41.742
+      ],
+      [
+       -8.705,
+       41.733
+      ],
+      [
+       -8.69,
+       41.733
+      ],
+      [
+       -8.69,
+       41.7
+      ],
+      [
+       -8.723,
+       41.693
+      ],
+      [
+       -8.727,
+       41.683
+      ],
+      [
+       -8.742,
+       41.683
+      ],
+      [
+       -8.748,
+       41.672
+      ],
+      [
+       -8.78,
+       41.672
+      ],
+      [
+       -8.785,
+       41.668
+      ],
+      [
+       -8.785,
+       41.638
+      ],
+      [
+       -8.765,
+       41.633
+      ],
+      [
+       -8.765,
+       41.568
+      ],
+      [
+       -8.745,
+       41.56
+      ],
+      [
+       -8.745,
+       41.395
+      ],
+      [
+       -8.725,
+       41.39
+      ],
+      [
+       -8.725,
+       41.36
+      ],
+      [
+       -8.705,
+       41.355
+      ],
+      [
+       -8.705,
+       41.278
+      ],
+      [
+       -8.685,
+       41.273
+      ],
+      [
+       -8.685,
+       41.215
+      ],
+      [
+       -8.665,
+       41.21
+      ],
+      [
+       -8.66,
+       41.193
+      ],
+      [
+       -8.57,
+       41.193
+      ],
+      [
+       -8.565,
+       41.185
+      ],
+      [
+       -8.553,
+       41.185
+      ],
+      [
+       -8.55,
+       41.135
+      ],
+      [
+       -8.565,
+       41.135
+      ],
+      [
+       -8.57,
+       41.125
+      ],
+      [
+       -8.585,
+       41.125
+      ],
+      [
+       -8.59,
+       41.115
+      ],
+      [
+       -8.623,
+       41.115
+      ],
+      [
+       -8.627,
+       41.11
+      ],
+      [
+       -8.627,
+       41.055
+      ],
+      [
+       -8.607,
+       41.05
+      ],
+      [
+       -8.607,
+       40.973
+      ],
+      [
+       -8.625,
+       40.968
+      ],
+      [
+       -8.625,
+       40.89
+      ],
+      [
+       -8.64,
+       40.89
+      ],
+      [
+       -8.645,
+       40.883
+      ],
+      [
+       -8.64,
+       40.878
+      ],
+      [
+       -8.607,
+       40.878
+      ],
+      [
+       -8.607,
+       40.858
+      ],
+      [
+       -8.6,
+       40.85
+      ],
+      [
+       -8.588,
+       40.85
+      ],
+      [
+       -8.588,
+       40.81
+      ],
+      [
+       -8.567,
+       40.805
+      ],
+      [
+       -8.567,
+       40.782
+      ],
+      [
+       -8.582,
+       40.782
+      ],
+      [
+       -8.588,
+       40.775
+      ],
+      [
+       -8.567,
+       40.77
+      ],
+      [
+       -8.562,
+       40.76
+      ],
+      [
+       -8.547,
+       40.76
+      ],
+      [
+       -8.547,
+       40.72
+      ],
+      [
+       -8.53,
+       40.715
+      ],
+      [
+       -8.53,
+       40.602
+      ],
+      [
+       -8.572,
+       40.602
+      ],
+      [
+       -8.578,
+       40.62
+      ],
+      [
+       -8.61,
+       40.62
+      ],
+      [
+       -8.615,
+       40.638
+      ],
+      [
+       -8.623,
+       40.63
+      ],
+      [
+       -8.637,
+       40.63
+      ],
+      [
+       -8.643,
+       40.625
+      ],
+      [
+       -8.643,
+       40.602
+      ],
+      [
+       -8.66,
+       40.598
+      ],
+      [
+       -8.66,
+       40.568
+      ],
+      [
+       -8.643,
+       40.562
+      ],
+      [
+       -8.643,
+       40.513
+      ],
+      [
+       -8.685,
+       40.513
+      ],
+      [
+       -8.69,
+       40.53
+      ],
+      [
+       -8.723,
+       40.53
+      ],
+      [
+       -8.723,
+       40.553
+      ],
+      [
+       -8.732,
+       40.558
+      ],
+      [
+       -8.738,
+       40.553
+      ],
+      [
+       -8.735,
+       40.53
+      ],
+      [
+       -8.755,
+       40.525
+      ],
+      [
+       -8.755,
+       40.46
+      ],
+      [
+       -8.735,
+       40.453
+      ],
+      [
+       -8.735,
+       40.43
+      ],
+      [
+       -8.768,
+       40.43
+      ],
+      [
+       -8.772,
+       40.405
+      ],
+      [
+       -8.793,
+       40.398
+      ],
+      [
+       -8.79,
+       40.36
+      ],
+      [
+       -8.81,
+       40.352
+      ],
+      [
+       -8.81,
+       40.312
+      ],
+      [
+       -8.828,
+       40.308
+      ],
+      [
+       -8.828,
+       40.267
+      ],
+      [
+       -8.848,
+       40.263
+      ],
+      [
+       -8.845,
+       40.225
+      ],
+      [
+       -8.865,
+       40.218
+      ],
+      [
+       -8.865,
+       40.188
+      ],
+      [
+       -8.86,
+       40.183
+      ],
+      [
+       -8.828,
+       40.175
+      ],
+      [
+       -8.822,
+       40.157
+      ],
+      [
+       -8.79,
+       40.157
+      ],
+      [
+       -8.79,
+       40.115
+      ],
+      [
+       -8.805,
+       40.113
+      ],
+      [
+       -8.807,
+       40.098
+      ],
+      [
+       -8.84,
+       40.098
+      ],
+      [
+       -8.845,
+       40.093
+      ],
+      [
+       -8.845,
+       40.06
+      ],
+      [
+       -8.862,
+       40.055
+      ],
+      [
+       -8.862,
+       40.015
+      ],
+      [
+       -8.883,
+       40.01
+      ],
+      [
+       -8.88,
+       39.98
+      ],
+      [
+       -8.9,
+       39.975
+      ],
+      [
+       -8.9,
+       39.935
+      ],
+      [
+       -8.918,
+       39.93
+      ],
+      [
+       -8.918,
+       39.898
+      ],
+      [
+       -8.935,
+       39.892
+      ],
+      [
+       -8.935,
+       39.863
+      ],
+      [
+       -8.955,
+       39.858
+      ],
+      [
+       -8.955,
+       39.825
+      ],
+      [
+       -8.973,
+       39.82
+      ],
+      [
+       -8.973,
+       39.79
+      ],
+      [
+       -8.99,
+       39.785
+      ],
+      [
+       -8.99,
+       39.755
+      ],
+      [
+       -9.01,
+       39.75
+      ],
+      [
+       -9.01,
+       39.708
+      ],
+      [
+       -9.027,
+       39.703
+      ],
+      [
+       -9.027,
+       39.655
+      ],
+      [
+       -9.045,
+       39.65
+      ],
+      [
+       -9.045,
+       39.572
+      ],
+      [
+       -9.057,
+       39.572
+      ],
+      [
+       -9.062,
+       39.547
+      ],
+      [
+       -9.078,
+       39.543
+      ],
+      [
+       -9.082,
+       39.528
+      ],
+      [
+       -9.1,
+       39.523
+      ],
+      [
+       -9.095,
+       39.515
+      ],
+      [
+       -9.08,
+       39.515
+      ],
+      [
+       -9.08,
+       39.483
+      ],
+      [
+       -9.1,
+       39.477
+      ],
+      [
+       -9.098,
+       39.447
+      ],
+      [
+       -9.14,
+       39.447
+      ],
+      [
+       -9.145,
+       39.455
+      ],
+      [
+       -9.16,
+       39.455
+      ],
+      [
+       -9.165,
+       39.465
+      ],
+      [
+       -9.172,
+       39.46
+      ],
+      [
+       -9.172,
+       39.447
+      ],
+      [
+       -9.19,
+       39.44
+      ],
+      [
+       -9.19,
+       39.42
+      ],
+      [
+       -9.172,
+       39.415
+      ],
+      [
+       -9.172,
+       39.383
+      ],
+      [
+       -9.205,
+       39.383
+      ],
+      [
+       -9.217,
+       39.373
+      ],
+      [
+       -9.25,
+       39.373
+      ],
+      [
+       -9.26,
+       39.383
+      ],
+      [
+       -9.265,
+       39.373
+      ],
+      [
+       -9.297,
+       39.365
+      ],
+      [
+       -9.303,
+       39.355
+      ],
+      [
+       -9.315,
+       39.355
+      ],
+      [
+       -9.32,
+       39.345
+      ],
+      [
+       -9.338,
+       39.34
+      ],
+      [
+       -9.332,
+       39.322
+      ],
+      [
+       -9.32,
+       39.322
+      ],
+      [
+       -9.317,
+       39.285
+      ],
+      [
+       -9.3,
+       39.28
+      ],
+      [
+       -9.3,
+       39.23
+      ],
+      [
+       -9.317,
+       39.223
+      ],
+      [
+       -9.317,
+       39.175
+      ],
+      [
+       -9.335,
+       39.17
+      ],
+      [
+       -9.335,
+       39.138
+      ],
+      [
+       -9.352,
+       39.133
+      ],
+      [
+       -9.352,
+       39.112
+      ],
+      [
+       -9.37,
+       39.105
+      ],
+      [
+       -9.37,
+       39.085
+      ],
+      [
+       -9.39,
+       39.08
+      ],
+      [
+       -9.39,
+       38.91
+      ],
+      [
+       -9.38,
+       38.89
+      ],
+      [
+       -9.367,
+       38.89
+      ],
+      [
+       -9.367,
+       38.85
+      ],
+      [
+       -9.38,
+       38.85
+      ],
+      [
+       -9.385,
+       38.833
+      ],
+      [
+       -9.365,
+       38.825
+      ],
+      [
+       -9.365,
+       38.76
+      ],
+      [
+       -9.383,
+       38.755
+      ],
+      [
+       -9.383,
+       38.733
+      ],
+      [
+       -9.365,
+       38.727
+      ],
+      [
+       -9.36,
+       38.72
+      ],
+      [
+       -9.345,
+       38.72
+      ],
+      [
+       -9.34,
+       38.71
+      ],
+      [
+       -9.32,
+       38.71
+      ],
+      [
+       -9.315,
+       38.72
+      ],
+      [
+       -9.282,
+       38.72
+      ],
+      [
+       -9.277,
+       38.73
+      ],
+      [
+       -9.227,
+       38.73
+      ],
+      [
+       -9.223,
+       38.735
+      ],
+      [
+       -9.223,
+       38.775
+      ],
+      [
+       -9.21,
+       38.775
+      ],
+      [
+       -9.203,
+       38.785
+      ],
+      [
+       -9.168,
+       38.797
+      ],
+      [
+       -9.17,
+       38.855
+      ],
+      [
+       -9.15,
+       38.862
+      ],
+      [
+       -9.15,
+       38.875
+      ],
+      [
+       -9.09,
+       38.875
+      ],
+      [
+       -9.082,
+       38.867
+      ],
+      [
+       -9.078,
+       38.883
+      ],
+      [
+       -9.06,
+       38.89
+      ],
+      [
+       -9.06,
+       38.903
+      ],
+      [
+       -9.04,
+       38.907
+      ],
+      [
+       -9.04,
+       38.93
+      ],
+      [
+       -9.025,
+       38.932
+      ],
+      [
+       -9.022,
+       38.947
+      ],
+      [
+       -9.01,
+       38.947
+      ],
+      [
+       -9.005,
+       38.965
+      ],
+      [
+       -8.945,
+       38.968
+      ],
+      [
+       -8.94,
+       38.958
+      ],
+      [
+       -8.925,
+       38.958
+      ],
+      [
+       -8.92,
+       38.95
+      ],
+      [
+       -8.907,
+       38.95
+      ],
+      [
+       -8.902,
+       38.94
+      ],
+      [
+       -8.887,
+       38.94
+      ],
+      [
+       -8.883,
+       38.93
+      ],
+      [
+       -8.87,
+       38.93
+      ],
+      [
+       -8.87,
+       38.91
+      ],
+      [
+       -8.85,
+       38.903
+      ],
+      [
+       -8.845,
+       38.885
+      ],
+      [
+       -8.832,
+       38.885
+      ],
+      [
+       -8.828,
+       38.86
+      ],
+      [
+       -8.795,
+       38.86
+      ],
+      [
+       -8.795,
+       38.837
+      ],
+      [
+       -8.865,
+       38.835
+      ],
+      [
+       -8.87,
+       38.83
+      ],
+      [
+       -8.867,
+       38.8
+      ],
+      [
+       -8.887,
+       38.795
+      ],
+      [
+       -8.883,
+       38.77
+      ],
+      [
+       -8.812,
+       38.77
+      ],
+      [
+       -8.812,
+       38.755
+      ],
+      [
+       -8.825,
+       38.755
+      ],
+      [
+       -8.832,
+       38.745
+      ],
+      [
+       -8.85,
+       38.74
+      ],
+      [
+       -8.85,
+       38.703
+      ],
+      [
+       -8.83,
+       38.697
+      ],
+      [
+       -8.83,
+       38.675
+      ],
+      [
+       -8.85,
+       38.67
+      ],
+      [
+       -8.85,
+       38.655
+      ],
+      [
+       -8.873,
+       38.655
+      ],
+      [
+       -8.873,
+       38.67
+      ],
+      [
+       -8.89,
+       38.675
+      ],
+      [
+       -8.895,
+       38.7
+      ],
+      [
+       -8.918,
+       38.7
+      ],
+      [
+       -8.922,
+       38.695
+      ],
+      [
+       -8.922,
+       38.672
+      ],
+      [
+       -8.938,
+       38.67
+      ],
+      [
+       -8.94,
+       38.655
+      ],
+      [
+       -8.955,
+       38.655
+      ],
+      [
+       -8.96,
+       38.638
+      ],
+      [
+       -8.977,
+       38.633
+      ],
+      [
+       -8.977,
+       38.62
+      ],
+      [
+       -8.99,
+       38.62
+      ],
+      [
+       -8.995,
+       38.61
+      ],
+      [
+       -9.027,
+       38.61
+      ],
+      [
+       -9.032,
+       38.605
+      ],
+      [
+       -9.032,
+       38.572
+      ],
+      [
+       -9.055,
+       38.572
+      ],
+      [
+       -9.06,
+       38.583
+      ],
+      [
+       -9.072,
+       38.583
+      ],
+      [
+       -9.078,
+       38.593
+      ],
+      [
+       -9.11,
+       38.59
+      ],
+      [
+       -9.115,
+       38.6
+      ],
+      [
+       -9.127,
+       38.6
+      ],
+      [
+       -9.133,
+       38.61
+      ],
+      [
+       -9.165,
+       38.617
+      ],
+      [
+       -9.165,
+       38.63
+      ],
+      [
+       -9.175,
+       38.635
+      ],
+      [
+       -9.18,
+       38.63
+      ],
+      [
+       -9.18,
+       38.6
+      ],
+      [
+       -9.172,
+       38.587
+      ],
+      [
+       -9.16,
+       38.587
+      ],
+      [
+       -9.16,
+       38.547
+      ],
+      [
+       -9.155,
+       38.542
+      ],
+      [
+       -9.105,
+       38.542
+      ],
+      [
+       -9.105,
+       38.52
+      ],
+      [
+       -9.117,
+       38.52
+      ],
+      [
+       -9.123,
+       38.51
+      ],
+      [
+       -9.155,
+       38.51
+      ],
+      [
+       -9.16,
+       38.485
+      ],
+      [
+       -9.135,
+       38.47
+      ],
+      [
+       -9.112,
+       38.47
+      ],
+      [
+       -9.107,
+       38.487
+      ],
+      [
+       -9.095,
+       38.487
+      ],
+      [
+       -9.09,
+       38.498
+      ],
+      [
+       -9.072,
+       38.502
+      ],
+      [
+       -9.072,
+       38.515
+      ],
+      [
+       -9.04,
+       38.515
+      ],
+      [
+       -9.035,
+       38.525
+      ],
+      [
+       -9.005,
+       38.535
+      ],
+      [
+       -9.0,
+       38.56
+      ],
+      [
+       -8.987,
+       38.56
+      ],
+      [
+       -8.982,
+       38.57
+      ],
+      [
+       -8.967,
+       38.57
+      ],
+      [
+       -8.963,
+       38.58
+      ],
+      [
+       -8.885,
+       38.58
+      ],
+      [
+       -8.885,
+       38.568
+      ],
+      [
+       -8.867,
+       38.562
+      ],
+      [
+       -8.865,
+       38.55
+      ],
+      [
+       -8.857,
+       38.545
+      ],
+      [
+       -8.85,
+       38.553
+      ],
+      [
+       -8.852,
+       38.57
+      ],
+      [
+       -8.84,
+       38.57
+      ],
+      [
+       -8.835,
+       38.58
+      ],
+      [
+       -8.81,
+       38.58
+      ],
+      [
+       -8.805,
+       38.57
+      ],
+      [
+       -8.79,
+       38.57
+      ],
+      [
+       -8.78,
+       38.58
+      ],
+      [
+       -8.765,
+       38.58
+      ],
+      [
+       -8.76,
+       38.59
+      ],
+      [
+       -8.692,
+       38.59
+      ],
+      [
+       -8.688,
+       38.6
+      ],
+      [
+       -8.665,
+       38.6
+      ],
+      [
+       -8.665,
+       38.568
+      ],
+      [
+       -8.695,
+       38.568
+      ],
+      [
+       -8.703,
+       38.553
+      ],
+      [
+       -8.695,
+       38.545
+      ],
+      [
+       -8.682,
+       38.545
+      ],
+      [
+       -8.682,
+       38.495
+      ],
+      [
+       -8.662,
+       38.49
+      ],
+      [
+       -8.662,
+       38.46
+      ],
+      [
+       -8.645,
+       38.455
+      ],
+      [
+       -8.64,
+       38.445
+      ],
+      [
+       -8.607,
+       38.445
+      ],
+      [
+       -8.602,
+       38.428
+      ],
+      [
+       -8.535,
+       38.428
+      ],
+      [
+       -8.53,
+       38.41
+      ],
+      [
+       -8.518,
+       38.41
+      ],
+      [
+       -8.512,
+       38.403
+      ],
+      [
+       -8.48,
+       38.403
+      ],
+      [
+       -8.48,
+       38.343
+      ],
+      [
+       -8.502,
+       38.343
+      ],
+      [
+       -8.508,
+       38.352
+      ],
+      [
+       -8.522,
+       38.352
+      ],
+      [
+       -8.527,
+       38.36
+      ],
+      [
+       -8.557,
+       38.36
+      ],
+      [
+       -8.557,
+       38.383
+      ],
+      [
+       -8.562,
+       38.388
+      ],
+      [
+       -8.688,
+       38.388
+      ],
+      [
+       -8.692,
+       38.395
+      ],
+      [
+       -8.723,
+       38.395
+      ],
+      [
+       -8.727,
+       38.405
+      ],
+      [
+       -8.738,
+       38.4
+      ],
+      [
+       -8.735,
+       38.388
+      ],
+      [
+       -8.75,
+       38.388
+      ],
+      [
+       -8.755,
+       38.377
+      ],
+      [
+       -8.772,
+       38.373
+      ],
+      [
+       -8.772,
+       38.315
+      ],
+      [
+       -8.755,
+       38.31
+      ],
+      [
+       -8.752,
+       38.3
+      ],
+      [
+       -8.752,
+       38.18
+      ],
+      [
+       -8.77,
+       38.175
+      ],
+      [
+       -8.77,
+       38.125
+      ],
+      [
+       -8.787,
+       38.12
+      ],
+      [
+       -8.787,
+       38.062
+      ],
+      [
+       -8.803,
+       38.062
+      ],
+      [
+       -8.807,
+       38.057
+      ],
+      [
+       -8.805,
+       38.035
+      ],
+      [
+       -8.825,
+       38.03
+      ],
+      [
+       -8.825,
+       37.998
+      ],
+      [
+       -8.842,
+       37.992
+      ],
+      [
+       -8.842,
+       37.962
+      ],
+      [
+       -8.805,
+       37.95
+      ],
+      [
+       -8.8,
+       37.94
+      ],
+      [
+       -8.787,
+       37.94
+      ],
+      [
+       -8.787,
+       37.865
+      ],
+      [
+       -8.768,
+       37.86
+      ],
+      [
+       -8.768,
+       37.81
+      ],
+      [
+       -8.785,
+       37.805
+      ],
+      [
+       -8.785,
+       37.737
+      ],
+      [
+       -8.768,
+       37.733
+      ],
+      [
+       -8.768,
+       37.692
+      ],
+      [
+       -8.785,
+       37.688
+      ],
+      [
+       -8.785,
+       37.63
+      ],
+      [
+       -8.803,
+       37.625
+      ],
+      [
+       -8.803,
+       37.595
+      ],
+      [
+       -8.785,
+       37.59
+      ],
+      [
+       -8.785,
+       37.567
+      ],
+      [
+       -8.78,
+       37.562
+      ],
+      [
+       -8.765,
+       37.562
+      ],
+      [
+       -8.765,
+       37.495
+      ],
+      [
+       -8.782,
+       37.49
+      ],
+      [
+       -8.782,
+       37.413
+      ],
+      [
+       -8.8,
+       37.407
+      ],
+      [
+       -8.8,
+       37.377
+      ],
+      [
+       -8.817,
+       37.373
+      ],
+      [
+       -8.817,
+       37.343
+      ],
+      [
+       -8.855,
+       37.328
+      ],
+      [
+       -8.852,
+       37.288
+      ],
+      [
+       -8.835,
+       37.282
+      ],
+      [
+       -8.835,
+       37.25
+      ],
+      [
+       -8.848,
+       37.25
+      ],
+      [
+       -8.852,
+       37.233
+      ],
+      [
+       -8.87,
+       37.227
+      ],
+      [
+       -8.87,
+       37.197
+      ],
+      [
+       -8.887,
+       37.192
+      ],
+      [
+       -8.887,
+       37.142
+      ],
+      [
+       -8.905,
+       37.137
+      ],
+      [
+       -8.905,
+       37.115
+      ],
+      [
+       -8.925,
+       37.11
+      ],
+      [
+       -8.922,
+       37.08
+      ],
+      [
+       -8.94,
+       37.078
+      ],
+      [
+       -8.942,
+       37.06
+      ],
+      [
+       -8.955,
+       37.06
+      ],
+      [
+       -8.96,
+       37.042
+      ],
+      [
+       -8.938,
+       37.038
+      ],
+      [
+       -8.928,
+       37.047
+      ],
+      [
+       -8.915,
+       37.047
+      ],
+      [
+       -8.91,
+       37.057
+      ],
+      [
+       -8.88,
+       37.065
+      ],
+      [
+       -8.875,
+       37.075
+      ],
+      [
+       -8.807,
+       37.075
+      ],
+      [
+       -8.803,
+       37.085
+      ],
+      [
+       -8.772,
+       37.085
+      ],
+      [
+       -8.765,
+       37.095
+      ],
+      [
+       -8.7,
+       37.102
+      ],
+      [
+       -8.692,
+       37.123
+      ],
+      [
+       -8.665,
+       37.123
+      ],
+      [
+       -8.66,
+       37.13
+      ],
+      [
+       -8.645,
+       37.13
+      ],
+      [
+       -8.64,
+       37.14
+      ],
+      [
+       -8.617,
+       37.14
+      ],
+      [
+       -8.613,
+       37.13
+      ],
+      [
+       -8.492,
+       37.13
+      ],
+      [
+       -8.488,
+       37.112
+      ],
+      [
+       -8.455,
+       37.112
+      ],
+      [
+       -8.45,
+       37.105
+      ],
+      [
+       -8.412,
+       37.105
+      ],
+      [
+       -8.387,
+       37.123
+      ],
+      [
+       -8.348,
+       37.123
+      ],
+      [
+       -8.342,
+       37.112
+      ],
+      [
+       -8.312,
+       37.105
+      ],
+      [
+       -8.307,
+       37.095
+      ],
+      [
+       -8.295,
+       37.095
+      ],
+      [
+       -8.29,
+       37.087
+      ],
+      [
+       -8.268,
+       37.095
+      ],
+      [
+       -8.262,
+       37.105
+      ],
+      [
+       -8.223,
+       37.105
+      ],
+      [
+       -8.215,
+       37.095
+      ],
+      [
+       -8.207,
+       37.105
+      ],
+      [
+       -8.15,
+       37.105
+      ],
+      [
+       -8.145,
+       37.095
+      ],
+      [
+       -8.133,
+       37.095
+      ],
+      [
+       -8.127,
+       37.087
+      ],
+      [
+       -8.098,
+       37.087
+      ],
+      [
+       -8.09,
+       37.078
+      ],
+      [
+       -8.078,
+       37.078
+      ],
+      [
+       -8.072,
+       37.067
+      ],
+      [
+       -8.043,
+       37.06
+      ],
+      [
+       -8.037,
+       37.05
+      ],
+      [
+       -8.025,
+       37.05
+      ],
+      [
+       -8.02,
+       37.042
+      ],
+      [
+       -8.008,
+       37.042
+      ],
+      [
+       -8.0,
+       37.023
+      ],
+      [
+       -7.97,
+       37.015
+      ],
+      [
+       -7.965,
+       37.005
+      ],
+      [
+       -7.952,
+       37.005
+      ],
+      [
+       -7.947,
+       36.995
+      ],
+      [
+       -7.918,
+       36.987
+      ],
+      [
+       -7.91,
+       36.977
+      ],
+      [
+       -7.89,
+       36.977
+      ],
+      [
+       -7.885,
+       36.987
+      ],
+      [
+       -7.872,
+       36.987
+      ],
+      [
+       -7.867,
+       36.995
+      ],
+      [
+       -7.855,
+       36.995
+      ],
+      [
+       -7.85,
+       37.005
+      ],
+      [
+       -7.835,
+       37.005
+      ],
+      [
+       -7.83,
+       37.015
+      ],
+      [
+       -7.817,
+       37.015
+      ],
+      [
+       -7.812,
+       37.032
+      ],
+      [
+       -7.782,
+       37.04
+      ],
+      [
+       -7.758,
+       37.06
+      ],
+      [
+       -7.728,
+       37.067
+      ],
+      [
+       -7.723,
+       37.078
+      ],
+      [
+       -7.71,
+       37.078
+      ],
+      [
+       -7.702,
+       37.095
+      ],
+      [
+       -7.675,
+       37.102
+      ],
+      [
+       -7.67,
+       37.112
+      ],
+      [
+       -7.655,
+       37.112
+      ],
+      [
+       -7.65,
+       37.123
+      ],
+      [
+       -7.638,
+       37.123
+      ],
+      [
+       -7.633,
+       37.14
+      ],
+      [
+       -7.603,
+       37.148
+      ],
+      [
+       -7.595,
+       37.157
+      ],
+      [
+       -7.582,
+       37.157
+      ],
+      [
+       -7.578,
+       37.167
+      ],
+      [
+       -7.565,
+       37.165
+      ],
+      [
+       -7.56,
+       37.175
+      ],
+      [
+       -7.53,
+       37.175
+      ],
+      [
+       -7.522,
+       37.185
+      ],
+      [
+       -7.492,
+       37.185
+      ],
+      [
+       -7.487,
+       37.192
+      ],
+      [
+       -7.393,
+       37.192
+      ],
+      [
+       -7.393,
+       37.16
+      ],
+      [
+       -7.415,
+       37.16
+      ],
+      [
+       -7.422,
+       37.17
+      ],
+      [
+       -7.478,
+       37.17
+      ],
+      [
+       -7.502,
+       37.152
+      ],
+      [
+       -7.532,
+       37.152
+      ],
+      [
+       -7.537,
+       37.142
+      ],
+      [
+       -7.567,
+       37.135
+      ],
+      [
+       -7.592,
+       37.117
+      ],
+      [
+       -7.605,
+       37.117
+      ],
+      [
+       -7.61,
+       37.097
+      ],
+      [
+       -7.64,
+       37.09
+      ],
+      [
+       -7.647,
+       37.08
+      ],
+      [
+       -7.66,
+       37.08
+      ],
+      [
+       -7.665,
+       37.072
+      ],
+      [
+       -7.678,
+       37.072
+      ],
+      [
+       -7.683,
+       37.062
+      ],
+      [
+       -7.713,
+       37.052
+      ],
+      [
+       -7.72,
+       37.035
+      ],
+      [
+       -7.75,
+       37.027
+      ],
+      [
+       -7.755,
+       37.017
+      ],
+      [
+       -7.768,
+       37.017
+      ],
+      [
+       -7.772,
+       37.01
+      ],
+      [
+       -7.785,
+       37.01
+      ],
+      [
+       -7.793,
+       36.99
+      ],
+      [
+       -7.822,
+       36.983
+      ],
+      [
+       -7.827,
+       36.972
+      ],
+      [
+       -7.857,
+       36.965
+      ],
+      [
+       -7.862,
+       36.955
+      ],
+      [
+       -7.92,
+       36.955
+      ],
+      [
+       -7.928,
+       36.965
+      ],
+      [
+       -7.957,
+       36.965
+      ],
+      [
+       -7.963,
+       36.972
+      ],
+      [
+       -7.975,
+       36.972
+      ],
+      [
+       -7.98,
+       36.983
+      ],
+      [
+       -7.992,
+       36.983
+      ],
+      [
+       -7.992,
+       36.995
+      ],
+      [
+       -8.01,
+       37.0
+      ],
+      [
+       -8.015,
+       37.01
+      ],
+      [
+       -8.03,
+       37.01
+      ],
+      [
+       -8.053,
+       37.027
+      ],
+      [
+       -8.065,
+       37.027
+      ],
+      [
+       -8.07,
+       37.038
+      ],
+      [
+       -8.082,
+       37.038
+      ],
+      [
+       -8.088,
+       37.045
+      ],
+      [
+       -8.1,
+       37.045
+      ],
+      [
+       -8.105,
+       37.055
+      ],
+      [
+       -8.135,
+       37.062
+      ],
+      [
+       -8.143,
+       37.072
+      ],
+      [
+       -8.172,
+       37.072
+      ],
+      [
+       -8.178,
+       37.082
+      ],
+      [
+       -8.217,
+       37.082
+      ],
+      [
+       -8.223,
+       37.072
+      ],
+      [
+       -8.27,
+       37.072
+      ],
+      [
+       -8.277,
+       37.062
+      ],
+      [
+       -8.315,
+       37.062
+      ],
+      [
+       -8.322,
+       37.072
+      ],
+      [
+       -8.335,
+       37.072
+      ],
+      [
+       -8.34,
+       37.082
+      ],
+      [
+       -8.352,
+       37.082
+      ],
+      [
+       -8.357,
+       37.09
+      ],
+      [
+       -8.38,
+       37.09
+      ],
+      [
+       -8.385,
+       37.08
+      ],
+      [
+       -8.477,
+       37.08
+      ],
+      [
+       -8.485,
+       37.09
+      ],
+      [
+       -8.515,
+       37.09
+      ],
+      [
+       -8.52,
+       37.1
+      ],
+      [
+       -8.588,
+       37.108
+      ],
+      [
+       -8.592,
+       37.117
+      ],
+      [
+       -8.63,
+       37.117
+      ],
+      [
+       -8.635,
+       37.108
+      ],
+      [
+       -8.65,
+       37.108
+      ],
+      [
+       -8.655,
+       37.102
+      ],
+      [
+       -8.652,
+       37.072
+      ],
+      [
+       -8.692,
+       37.07
+      ],
+      [
+       -8.7,
+       37.08
+      ],
+      [
+       -8.72,
+       37.08
+      ],
+      [
+       -8.727,
+       37.07
+      ],
+      [
+       -8.758,
+       37.07
+      ],
+      [
+       -8.762,
+       37.062
+      ],
+      [
+       -8.775,
+       37.062
+      ],
+      [
+       -8.78,
+       37.052
+      ],
+      [
+       -8.803,
+       37.052
+      ],
+      [
+       -8.81,
+       37.062
+      ],
+      [
+       -8.815,
+       37.052
+      ],
+      [
+       -8.848,
+       37.052
+      ],
+      [
+       -8.852,
+       37.047
+      ],
+      [
+       -8.85,
+       37.035
+      ],
+      [
+       -8.883,
+       37.035
+      ],
+      [
+       -8.887,
+       37.015
+      ],
+      [
+       -8.918,
+       37.008
+      ],
+      [
+       -8.922,
+       36.998
+      ],
+      [
+       -8.935,
+       36.998
+      ],
+      [
+       -8.942,
+       36.987
+      ],
+      [
+       -8.963,
+       36.987
+      ],
+      [
+       -8.963,
+       37.005
+      ],
+      [
+       -8.97,
+       37.015
+      ],
+      [
+       -9.018,
+       37.015
+      ],
+      [
+       -9.018,
+       37.03
+      ],
+      [
+       -9.0,
+       37.035
+      ],
+      [
+       -9.0,
+       37.075
+      ],
+      [
+       -8.987,
+       37.075
+      ],
+      [
+       -8.982,
+       37.093
+      ],
+      [
+       -8.97,
+       37.093
+      ],
+      [
+       -8.965,
+       37.11
+      ],
+      [
+       -8.947,
+       37.115
+      ],
+      [
+       -8.947,
+       37.137
+      ],
+      [
+       -8.93,
+       37.142
+      ],
+      [
+       -8.93,
+       37.207
+      ],
+      [
+       -8.912,
+       37.215
+      ],
+      [
+       -8.912,
+       37.227
+      ],
+      [
+       -8.895,
+       37.233
+      ],
+      [
+       -8.895,
+       37.255
+      ],
+      [
+       -8.877,
+       37.26
+      ],
+      [
+       -8.877,
+       37.282
+      ],
+      [
+       -8.895,
+       37.288
+      ],
+      [
+       -8.895,
+       37.328
+      ],
+      [
+       -8.883,
+       37.328
+      ],
+      [
+       -8.877,
+       37.345
+      ],
+      [
+       -8.86,
+       37.35
+      ],
+      [
+       -8.86,
+       37.373
+      ],
+      [
+       -8.848,
+       37.373
+      ],
+      [
+       -8.842,
+       37.398
+      ],
+      [
+       -8.822,
+       37.405
+      ],
+      [
+       -8.825,
+       37.453
+      ],
+      [
+       -8.82,
+       37.457
+      ],
+      [
+       -8.825,
+       37.46
+      ],
+      [
+       -8.825,
+       37.48
+      ],
+      [
+       -8.805,
+       37.485
+      ],
+      [
+       -8.807,
+       37.56
+      ],
+      [
+       -8.825,
+       37.565
+      ],
+      [
+       -8.825,
+       37.66
+      ],
+      [
+       -8.807,
+       37.665
+      ],
+      [
+       -8.807,
+       37.733
+      ],
+      [
+       -8.828,
+       37.737
+      ],
+      [
+       -8.828,
+       37.785
+      ],
+      [
+       -8.81,
+       37.792
+      ],
+      [
+       -8.81,
+       37.913
+      ],
+      [
+       -8.828,
+       37.917
+      ],
+      [
+       -8.832,
+       37.928
+      ],
+      [
+       -8.842,
+       37.917
+      ],
+      [
+       -8.865,
+       37.917
+      ],
+      [
+       -8.87,
+       37.925
+      ],
+      [
+       -8.883,
+       37.925
+      ],
+      [
+       -8.887,
+       37.935
+      ],
+      [
+       -8.902,
+       37.935
+      ],
+      [
+       -8.902,
+       37.975
+      ],
+      [
+       -8.887,
+       37.975
+      ],
+      [
+       -8.883,
+       37.995
+      ],
+      [
+       -8.865,
+       38.0
+      ],
+      [
+       -8.865,
+       38.023
+      ],
+      [
+       -8.848,
+       38.027
+      ],
+      [
+       -8.848,
+       38.057
+      ],
+      [
+       -8.83,
+       38.062
+      ],
+      [
+       -8.83,
+       38.102
+      ],
+      [
+       -8.812,
+       38.108
+      ],
+      [
+       -8.812,
+       38.148
+      ],
+      [
+       -8.795,
+       38.152
+      ],
+      [
+       -8.795,
+       38.335
+      ],
+      [
+       -8.815,
+       38.343
+      ],
+      [
+       -8.815,
+       38.373
+      ],
+      [
+       -8.832,
+       38.377
+      ],
+      [
+       -8.832,
+       38.4
+      ],
+      [
+       -8.838,
+       38.405
+      ],
+      [
+       -8.852,
+       38.405
+      ],
+      [
+       -8.852,
+       38.425
+      ],
+      [
+       -8.87,
+       38.43
+      ],
+      [
+       -8.875,
+       38.44
+      ],
+      [
+       -8.887,
+       38.44
+      ],
+      [
+       -8.893,
+       38.447
+      ],
+      [
+       -8.905,
+       38.447
+      ],
+      [
+       -8.907,
+       38.462
+      ],
+      [
+       -8.925,
+       38.468
+      ],
+      [
+       -8.93,
+       38.475
+      ],
+      [
+       -8.953,
+       38.475
+      ],
+      [
+       -8.957,
+       38.465
+      ],
+      [
+       -8.975,
+       38.46
+      ],
+      [
+       -8.975,
+       38.447
+      ],
+      [
+       -9.008,
+       38.447
+      ],
+      [
+       -9.012,
+       38.438
+      ],
+      [
+       -9.043,
+       38.43
+      ],
+      [
+       -9.047,
+       38.42
+      ],
+      [
+       -9.09,
+       38.42
+      ],
+      [
+       -9.098,
+       38.43
+      ],
+      [
+       -9.102,
+       38.42
+      ],
+      [
+       -9.152,
+       38.42
+      ],
+      [
+       -9.157,
+       38.41
+      ],
+      [
+       -9.17,
+       38.41
+      ],
+      [
+       -9.182,
+       38.4
+      ],
+      [
+       -9.235,
+       38.4
+      ],
+      [
+       -9.237,
+       38.45
+      ],
+      [
+       -9.223,
+       38.45
+      ],
+      [
+       -9.217,
+       38.455
+      ],
+      [
+       -9.217,
+       38.477
+      ],
+      [
+       -9.2,
+       38.483
+      ],
+      [
+       -9.2,
+       38.54
+      ],
+      [
+       -9.207,
+       38.555
+      ],
+      [
+       -9.22,
+       38.555
+      ],
+      [
+       -9.22,
+       38.585
+      ],
+      [
+       -9.24,
+       38.593
+      ],
+      [
+       -9.24,
+       38.62
+      ],
+      [
+       -9.258,
+       38.625
+      ],
+      [
+       -9.262,
+       38.642
+      ],
+      [
+       -9.277,
+       38.645
+      ],
+      [
+       -9.282,
+       38.67
+      ],
+      [
+       -9.303,
+       38.67
+      ],
+      [
+       -9.312,
+       38.66
+      ],
+      [
+       -9.35,
+       38.66
+      ],
+      [
+       -9.355,
+       38.67
+      ],
+      [
+       -9.385,
+       38.678
+      ],
+      [
+       -9.393,
+       38.688
+      ],
+      [
+       -9.402,
+       38.678
+      ],
+      [
+       -9.442,
+       38.678
+      ],
+      [
+       -9.447,
+       38.688
+      ],
+      [
+       -9.498,
+       38.688
+      ],
+      [
+       -9.498,
+       38.745
+      ],
+      [
+       -9.518,
+       38.75
+      ],
+      [
+       -9.518,
+       38.807
+      ],
+      [
+       -9.5,
+       38.812
+      ],
+      [
+       -9.5,
+       38.835
+      ],
+      [
+       -9.487,
+       38.835
+      ],
+      [
+       -9.482,
+       38.84
+      ],
+      [
+       -9.482,
+       38.862
+      ],
+      [
+       -9.465,
+       38.867
+      ],
+      [
+       -9.465,
+       38.907
+      ],
+      [
+       -9.447,
+       38.913
+      ],
+      [
+       -9.45,
+       39.043
+      ],
+      [
+       -9.435,
+       39.043
+      ],
+      [
+       -9.43,
+       39.06
+      ],
+      [
+       -9.45,
+       39.065
+      ],
+      [
+       -9.45,
+       39.087
+      ],
+      [
+       -9.432,
+       39.093
+      ],
+      [
+       -9.432,
+       39.115
+      ],
+      [
+       -9.412,
+       39.12
+      ],
+      [
+       -9.415,
+       39.142
+      ],
+      [
+       -9.395,
+       39.148
+      ],
+      [
+       -9.395,
+       39.17
+      ],
+      [
+       -9.377,
+       39.175
+      ],
+      [
+       -9.377,
+       39.205
+      ],
+      [
+       -9.36,
+       39.21
+      ],
+      [
+       -9.36,
+       39.305
+      ],
+      [
+       -9.38,
+       39.31
+      ],
+      [
+       -9.385,
+       39.335
+      ],
+      [
+       -9.418,
+       39.345
+      ],
+      [
+       -9.418,
+       39.385
+      ],
+      [
+       -9.37,
+       39.385
+      ],
+      [
+       -9.362,
+       39.395
+      ],
+      [
+       -9.312,
+       39.395
+      ],
+      [
+       -9.305,
+       39.415
+      ],
+      [
+       -9.275,
+       39.422
+      ],
+      [
+       -9.27,
+       39.432
+      ],
+      [
+       -9.252,
+       39.438
+      ],
+      [
+       -9.252,
+       39.45
+      ],
+      [
+       -9.232,
+       39.455
+      ],
+      [
+       -9.235,
+       39.477
+      ],
+      [
+       -9.22,
+       39.477
+      ],
+      [
+       -9.215,
+       39.495
+      ],
+      [
+       -9.197,
+       39.5
+      ],
+      [
+       -9.195,
+       39.515
+      ],
+      [
+       -9.165,
+       39.523
+      ],
+      [
+       -9.16,
+       39.532
+      ],
+      [
+       -9.147,
+       39.532
+      ],
+      [
+       -9.143,
+       39.557
+      ],
+      [
+       -9.123,
+       39.565
+      ],
+      [
+       -9.125,
+       39.578
+      ],
+      [
+       -9.105,
+       39.583
+      ],
+      [
+       -9.105,
+       39.65
+      ],
+      [
+       -9.088,
+       39.655
+      ],
+      [
+       -9.088,
+       39.695
+      ],
+      [
+       -9.07,
+       39.7
+      ],
+      [
+       -9.07,
+       39.75
+      ],
+      [
+       -9.053,
+       39.755
+      ],
+      [
+       -9.053,
+       39.785
+      ],
+      [
+       -9.032,
+       39.79
+      ],
+      [
+       -9.035,
+       39.82
+      ],
+      [
+       -9.015,
+       39.828
+      ],
+      [
+       -9.015,
+       39.858
+      ],
+      [
+       -8.998,
+       39.863
+      ],
+      [
+       -8.998,
+       39.892
+      ],
+      [
+       -8.98,
+       39.9
+      ],
+      [
+       -8.98,
+       39.938
+      ],
+      [
+       -8.96,
+       39.945
+      ],
+      [
+       -8.96,
+       39.975
+      ],
+      [
+       -8.942,
+       39.98
+      ],
+      [
+       -8.942,
+       40.013
+      ],
+      [
+       -8.925,
+       40.017
+      ],
+      [
+       -8.925,
+       40.055
+      ],
+      [
+       -8.905,
+       40.062
+      ],
+      [
+       -8.905,
+       40.093
+      ],
+      [
+       -8.887,
+       40.098
+      ],
+      [
+       -8.887,
+       40.155
+      ],
+      [
+       -8.925,
+       40.168
+      ],
+      [
+       -8.925,
+       40.21
+      ],
+      [
+       -8.907,
+       40.215
+      ],
+      [
+       -8.907,
+       40.255
+      ],
+      [
+       -8.89,
+       40.26
+      ],
+      [
+       -8.89,
+       40.29
+      ],
+      [
+       -8.87,
+       40.295
+      ],
+      [
+       -8.873,
+       40.345
+      ],
+      [
+       -8.852,
+       40.35
+      ],
+      [
+       -8.852,
+       40.4
+      ],
+      [
+       -8.835,
+       40.405
+      ],
+      [
+       -8.835,
+       40.453
+      ],
+      [
+       -8.815,
+       40.458
+      ],
+      [
+       -8.817,
+       40.498
+      ],
+      [
+       -8.797,
+       40.503
+      ],
+      [
+       -8.797,
+       40.57
+      ],
+      [
+       -8.78,
+       40.575
+      ],
+      [
+       -8.78,
+       40.67
+      ],
+      [
+       -8.762,
+       40.675
+      ],
+      [
+       -8.762,
+       40.723
+      ],
+      [
+       -8.742,
+       40.73
+      ],
+      [
+       -8.742,
+       40.77
+      ],
+      [
+       -8.725,
+       40.775
+      ],
+      [
+       -8.725,
+       40.805
+      ],
+      [
+       -8.705,
+       40.81
+      ],
+      [
+       -8.707,
+       40.875
+      ],
+      [
+       -8.688,
+       40.883
+      ],
+      [
+       -8.688,
+       40.94
+      ],
+      [
+       -8.67,
+       40.945
+      ],
+      [
+       -8.67,
+       41.083
+      ],
+      [
+       -8.69,
+       41.09
+      ],
+      [
+       -8.69,
+       41.138
+      ],
+      [
+       -8.707,
+       41.143
+      ],
+      [
+       -8.707,
+       41.16
+      ],
+      [
+       -8.715,
+       41.17
+      ],
+      [
+       -8.727,
+       41.17
+      ],
+      [
+       -8.727,
+       41.21
+      ],
+      [
+       -8.748,
+       41.215
+      ],
+      [
+       -8.748,
+       41.282
+      ],
+      [
+       -8.768,
+       41.288
+      ],
+      [
+       -8.768,
+       41.345
+      ],
+      [
+       -8.787,
+       41.35
+      ],
+      [
+       -8.787,
+       41.38
+      ],
+      [
+       -8.793,
+       41.385
+      ],
+      [
+       -8.807,
+       41.385
+      ],
+      [
+       -8.807,
+       41.56
+      ],
+      [
+       -8.828,
+       41.565
+      ],
+      [
+       -8.828,
+       41.615
+      ],
+      [
+       -8.848,
+       41.62
+      ],
+      [
+       -8.848,
+       41.66
+      ],
+      [
+       -8.867,
+       41.665
+      ],
+      [
+       -8.867,
+       41.695
+      ],
+      [
+       -8.887,
+       41.7
+      ],
+      [
+       -8.887,
+       41.73
+      ],
+      [
+       -8.905,
+       41.735
+      ],
+      [
+       -8.907,
+       41.742
+      ],
+      [
+       -8.907,
+       41.775
+      ],
+      [
+       -8.887,
+       41.783
+      ],
+      [
+       -8.887,
+       41.885
+      ],
+      [
+       -8.855,
+       41.885
+      ],
+      [
+       -8.85,
+       41.903
+      ],
+      [
+       -8.835,
+       41.903
+      ],
+      [
+       -8.83,
+       41.92
+      ],
+      [
+       -8.787,
+       41.922
+      ]
+     ]
+    ]
+   ]
+  },
+  "gsd_m": 0.1,
+  "captured": "2014/2015",
+  "license": {
+   "id": "CC-BY-4.0",
+   "url": "https://creativecommons.org/licenses/by/4.0/",
+   "attribution": "Fonte: Direção-Geral do Território (DGT), CC BY 4.0",
+   "share_alike": false,
+   "commercial": true,
+   "derivatives": true
+  },
+  "terms": {
+   "url": "https://snig.dgterritorio.gov.pt/rndg/srv/api/records/66425725-0ab4-4d7a-ad1c-b0d923881a61",
+   "quote": "Licença de utilização - CC-BY-4.0 (https://creativecommons.org/licenses/by/4.0/). Em qualquer utilização ou divulgação da informação, deve ser atribuída a respetiva autoria à Direção-Geral do Território (DGT)",
+   "read": "2026-12-25",
+   "store": true
+  },
+  "access": {
+   "kind": "wms",
+   "url": "https://cartografia.dgterritorio.gov.pt/wms/ortos2014-2015-litoral",
+   "layer": "Ortoimagens_2014-2015_Litoral"
+  },
+  "tests": [
+   [
+    41.15,
+    -8.674
+   ],
+   [
+    38.696,
+    -9.421
+   ]
+  ],
+  "notes": "A strip along the shore only. Older than the 25 cm of 2025: take it for detail, not for the present state. The service draws a thin red line where two flights meet."
+ },
+ {
+  "id": "hr-dgu-2025",
+  "name": "Croatia, orthophoto 2025/26 (east and south so far)",
+  "publisher": "Državna geodetska uprava",
+  "area": {
+   "type": "MultiPolygon",
+   "coordinates": [
+    [
+     [
+      [
+       16.2413,
+       46.4804
+      ],
+      [
+       16.3739,
+       46.5574
+      ],
+      [
+       16.6589,
+       46.4657
+      ],
+      [
+       17.4006,
+       45.9463
+      ],
+      [
+       17.8632,
+       45.784
+      ],
+      [
+       18.4316,
+       45.7455
+      ],
+      [
+       18.6587,
+       45.9194
+      ],
+      [
+       18.9044,
+       45.9212
+      ],
+      [
+       18.8604,
+       45.7693
+      ],
+      [
+       18.9812,
+       45.7147
+      ],
+      [
+       18.9035,
+       45.5762
+      ],
+      [
+       19.1025,
+       45.5157
+      ],
+      [
+       18.9768,
+       45.3793
+      ],
+      [
+       19.4359,
+       45.1706
+      ],
+      [
+       19.0891,
+       45.1332
+      ],
+      [
+       19.1559,
+       44.9512
+      ],
+      [
+       18.9212,
+       44.8467
+      ],
+      [
+       18.6699,
+       45.0515
+      ],
+      [
+       18.2596,
+       45.135
+      ],
+      [
+       18.1661,
+       45.0737
+      ],
+      [
+       17.9988,
+       45.1455
+      ],
+      [
+       17.8426,
+       45.0413
+      ],
+      [
+       16.9191,
+       45.2484
+      ],
+      [
+       16.8196,
+       45.1801
+      ],
+      [
+       16.3114,
+       45.2282
+      ],
+      [
+       16.2413,
+       46.4804
+      ]
+     ]
+    ],
+    [
+     [
+      [
+       15.8686,
+       43.5771
+      ],
+      [
+       16.1257,
+       43.6161
+      ],
+      [
+       16.1247,
+       44.1451
+      ],
+      [
+       16.3097,
+       44.1484
+      ],
+      [
+       17.0156,
+       43.5764
+      ],
+      [
+       17.2849,
+       43.4729
+      ],
+      [
+       17.3416,
+       43.2618
+      ],
+      [
+       17.7143,
+       42.9772
+      ],
+      [
+       17.554,
+       42.9172
+      ],
+      [
+       17.8439,
+       42.9081
+      ],
+      [
+       18.2296,
+       42.6251
+      ],
+      [
+       18.3721,
+       42.6184
+      ],
+      [
+       18.5381,
+       42.3912
+      ],
+      [
+       18.1911,
+       42.6099
+      ],
+      [
+       17.2323,
+       42.9621
+      ],
+      [
+       16.6367,
+       42.9203
+      ],
+      [
+       16.6164,
+       42.9965
+      ],
+      [
+       17.0083,
+       42.9795
+      ],
+      [
+       17.0018,
+       43.0503
+      ],
+      [
+       17.5125,
+       42.9422
+      ],
+      [
+       16.8826,
+       43.3929
+      ],
+      [
+       16.4991,
+       43.4976
+      ],
+      [
+       16.1253,
+       43.4117
+      ],
+      [
+       15.8686,
+       43.5771
+      ]
+     ]
+    ],
+    [
+     [
+      [
+       16.1669,
+       43.3967
+      ],
+      [
+       16.609,
+       43.386
+      ],
+      [
+       16.906,
+       43.3122
+      ],
+      [
+       16.6302,
+       43.2529
+      ],
+      [
+       16.1669,
+       43.3967
+      ]
+     ]
+    ],
+    [
+     [
+      [
+       16.3119,
+       43.1644
+      ],
+      [
+       16.5706,
+       43.239
+      ],
+      [
+       17.1998,
+       43.1256
+      ],
+      [
+       16.6999,
+       43.0759
+      ],
+      [
+       16.3119,
+       43.1644
+      ]
+     ]
+    ],
+    [
+     [
+      [
+       17.3122,
+       42.79
+      ],
+      [
+       17.3885,
+       42.8073
+      ],
+      [
+       17.7601,
+       42.6896
+      ],
+      [
+       17.5575,
+       42.711
+      ],
+      [
+       17.3122,
+       42.79
+      ]
+     ]
+    ]
+   ]
+  },
+  "gsd_m": 0.5,
+  "captured": "2025/2026",
+  "license": {
+   "id": "Otvorena dozvola (Croatian Open Licence)",
+   "url": "https://narodne-novine.nn.hr/clanci/sluzbeni/2017_07_67_1577.html",
+   "attribution": "Izvor: Državna geodetska uprava, digitalni ortofoto, Otvorena dozvola",
+   "share_alike": false,
+   "commercial": true,
+   "derivatives": true
+  },
+  "terms": {
+   "url": "https://geoportal.dgu.hr/services/inspire/orthophoto_2025_2026/wms?SERVICE=WMS&REQUEST=GetCapabilities",
+   "quote": "Na mrežnu uslugu i podatke primjenjuju se uvjeti korištenja navedeni pod otvorenom dozvolom dostupnom na poveznici https://data.gov.hr/otvorena-dozvola.",
+   "read": "2026-12-25",
+   "store": true
+  },
+  "access": {
+   "kind": "wms",
+   "url": "https://geoportal.dgu.hr/services/inspire/orthophoto_2025_2026/wms",
+   "layer": "OI.OrthoimageCoverage"
+  },
+  "tests": [
+   [
+    43.5081,
+    16.4402
+   ],
+   [
+    45.555,
+    18.695
+   ],
+   [
+    42.641,
+    18.108
+   ]
+  ],
+  "notes": "The service has pixels of 0.5 m, measured in its answers. The licence (Official Gazette 67/2017) allows copying, passing on, changing and commercial use; name the source and the date. The west is to follow with the flight of 2026."
+ },
+ {
+  "id": "hr-dgu-2024",
+  "name": "Croatia, orthophoto 2023/24",
+  "publisher": "Državna geodetska uprava",
+  "area": [
+   "HR"
+  ],
+  "gsd_m": 0.5,
+  "captured": "2023/2024",
+  "license": {
+   "id": "Otvorena dozvola (Croatian Open Licence)",
+   "url": "https://narodne-novine.nn.hr/clanci/sluzbeni/2017_07_67_1577.html",
+   "attribution": "Izvor: Državna geodetska uprava, digitalni ortofoto, Otvorena dozvola",
+   "share_alike": false,
+   "commercial": true,
+   "derivatives": true
+  },
+  "terms": {
+   "url": "https://geoportal.dgu.hr/services/inspire/orthophoto_2023_2024/wms?SERVICE=WMS&REQUEST=GetCapabilities",
+   "quote": "Na mrežnu uslugu i podatke primjenjuju se uvjeti korištenja navedeni pod otvorenom dozvolom dostupnom na poveznici https://data.gov.hr/otvorena-dozvola.",
+   "read": "2026-12-25",
+   "store": true
+  },
+  "access": {
+   "kind": "wms",
+   "url": "https://geoportal.dgu.hr/services/inspire/orthophoto_2023_2024/wms",
+   "layer": "OI.OrthoimageCoverage"
+  },
+  "tests": [
+   [
+    45.813,
+    15.977
+   ],
+   [
+    45.327,
+    14.442
+   ],
+   [
+    44.119,
+    15.231
+   ]
+  ],
+  "notes": "The publisher prints a pale GEOPORTAL mark across these pictures; the newer flight of 2025/26 has none but has not reached the west and Zagreb. Same licence."
+ },
+ {
+  "id": "cy-dls-2014",
+  "name": "Cyprus, orthophoto 2014",
+  "publisher": "Department of Lands and Surveys, Cyprus",
+  "area": {
+   "type": "Polygon",
+   "coordinates": [
+    [
+     [
+      32.2594,
+      35.0024
+     ],
+     [
+      32.2671,
+      35.1127
+     ],
+     [
+      32.3005,
+      35.1231
+     ],
+     [
+      32.3724,
+      35.0541
+     ],
+     [
+      32.4399,
+      35.0607
+     ],
+     [
+      32.5039,
+      35.1255
+     ],
+     [
+      32.5064,
+      35.1622
+     ],
+     [
+      32.6103,
+      35.2033
+     ],
+     [
+      32.7134,
+      35.2002
+     ],
+     [
+      32.73,
+      35.1485
+     ],
+     [
+      32.8101,
+      35.1467
+     ],
+     [
+      32.8437,
+      35.1067
+     ],
+     [
+      32.9368,
+      35.1157
+     ],
+     [
+      32.9958,
+      35.1407
+     ],
+     [
+      33.0383,
+      35.1853
+     ],
+     [
+      33.2582,
+      35.2079
+     ],
+     [
+      33.2468,
+      35.1828
+     ],
+     [
+      33.2985,
+      35.1844
+     ],
+     [
+      33.3142,
+      35.2079
+     ],
+     [
+      33.3272,
+      35.1892
+     ],
+     [
+      33.3579,
+      35.1932
+     ],
+     [
+      33.3437,
+      35.2068
+     ],
+     [
+      33.4173,
+      35.2075
+     ],
+     [
+      33.4722,
+      35.0958
+     ],
+     [
+      33.5745,
+      35.0998
+     ],
+     [
+      33.5873,
+      35.0549
+     ],
+     [
+      33.717,
+      35.056
+     ],
+     [
+      33.7118,
+      35.0759
+     ],
+     [
+      33.799,
+      35.0754
+     ],
+     [
+      33.8013,
+      35.093
+     ],
+     [
+      33.8397,
+      35.0988
+     ],
+     [
+      33.9041,
+      35.0844
+     ],
+     [
+      34.0125,
+      35.0921
+     ],
+     [
+      34.0969,
+      35.0274
+     ],
+     [
+      34.079,
+      35.016
+     ],
+     [
+      34.0972,
+      34.9541
+     ],
+     [
+      33.9219,
+      34.9681
+     ],
+     [
+      33.8621,
+      34.9357
+     ],
+     [
+      33.7969,
+      34.9675
+     ],
+     [
+      33.695,
+      34.9673
+     ],
+     [
+      33.671,
+      34.9468
+     ],
+     [
+      33.691,
+      34.9299
+     ],
+     [
+      33.6636,
+      34.9314
+     ],
+     [
+      33.6633,
+      34.8471
+     ],
+     [
+      33.6357,
+      34.8405
+     ],
+     [
+      33.6335,
+      34.7967
+     ],
+     [
+      33.5715,
+      34.8038
+     ],
+     [
+      33.538,
+      34.7732
+     ],
+     [
+      33.4449,
+      34.7571
+     ],
+     [
+      33.3422,
+      34.6875
+     ],
+     [
+      33.1141,
+      34.6863
+     ],
+     [
+      33.0146,
+      34.6226
+     ],
+     [
+      33.0477,
+      34.5551
+     ],
+     [
+      32.9341,
+      34.5554
+     ],
+     [
+      32.9106,
+      34.6147
+     ],
+     [
+      32.8605,
+      34.6543
+     ],
+     [
+      32.6962,
+      34.6279
+     ],
+     [
+      32.5615,
+      34.6864
+     ],
+     [
+      32.4475,
+      34.6951
+     ],
+     [
+      32.4534,
+      34.7094
+     ],
+     [
+      32.4277,
+      34.7119
+     ],
+     [
+      32.3701,
+      34.7765
+     ],
+     [
+      32.3689,
+      34.8407
+     ],
+     [
+      32.3262,
+      34.8543
+     ],
+     [
+      32.2947,
+      34.8919
+     ],
+     [
+      32.3147,
+      34.9206
+     ],
+     [
+      32.2876,
+      34.9565
+     ],
+     [
+      32.2877,
+      34.9983
+     ],
+     [
+      32.2594,
+      35.0024
+     ]
+    ]
+   ]
+  },
+  "gsd_m": 0.1,
+  "captured": "2014",
+  "license": {
+   "id": "CC-BY-4.0",
+   "url": "https://creativecommons.org/licenses/by/4.0/",
+   "attribution": "Department of Lands and Surveys, Republic of Cyprus, CC BY 4.0",
+   "share_alike": false,
+   "commercial": true,
+   "derivatives": true
+  },
+  "terms": {
+   "url": "https://www.data.gov.cy/el/dataset/hartis-orthofotografion-toy-2014-analysi-10cm-imagery-orthophoto-map-2014-resolution-10cm",
+   "quote": "Creative Commons Attribution 4.0 International (CC BY 4.0)",
+   "read": "2026-12-25",
+   "store": true
+  },
+  "access": {
+   "kind": "arcgis_map",
+   "url": "https://eservices.dls.moi.gov.cy/arcgis/rest/services/BASEMAPS/Imagery_Orthophoto_2014_10cm/MapServer"
+  },
+  "tests": [
+   [
+    35.172,
+    33.3617
+   ],
+   [
+    34.913,
+    33.637
+   ],
+   [
+    34.6786,
+    33.0413
+   ],
+   [
+    34.775,
+    32.424
+   ]
+  ],
+  "notes": "Only the areas under the control of the Republic. The same server holds an orthophoto of 2019 (Orthoimagery_2019_WebMercator), but no terms are published for it, so it is left out."
+ }
+]

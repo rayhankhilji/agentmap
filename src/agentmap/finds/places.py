@@ -394,6 +394,17 @@ class Match(BaseModel):
     provenance: Provenance
 
 
+class Unfetched(BaseModel):
+    """A picture that was found but not fetched: what the archive's answer already said about it."""
+
+    id: str
+    title: str = ""
+    distance_m: int | None = Field(default=None, description="None: the archive states no position")
+    captured: str | None = None
+    license: str
+    page: str | None = None
+
+
 class Resolved(Match):
     alternatives: list[Match] = Field(
         default_factory=list, description="Other places it may mean, best first"

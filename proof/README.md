@@ -147,3 +147,9 @@ A difference is only quoted with at least three runs on each side.
   tool is tested on new houses from a new draw, because these are now known.
 - 25 December 2026: rule and prompt for "every building front of a street" written before the draw: `proof/score/fronts.md`,
   drand round 6761500. The next district runs use the places from round 6761600.
+- 25 December 2026: KartaView's limit is 100 requests an hour without a token (kartaview.org/doc/faq). Proof itself went past it that
+  evening, with about 220 requests while preparing the `compare_model` pictures, checking Soacha and running two walks. From now on
+  all requests from the test machine are counted together, and runs wait until there is room.
+- 25 December 2026, 23:01 UTC: the two rounds above are replaced by 6760420 (street) and 6760430 (district). Proof had reckoned with a round
+  every 3 seconds; it is one every 30. None of the four existed at the time of the change. The script for the street is
+  `proof/tasks/street/draw_street.py <round> fronts`.

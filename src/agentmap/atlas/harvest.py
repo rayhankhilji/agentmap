@@ -9,7 +9,8 @@ What it keeps to:
 - Only positions, times, directions, sizes, licences and links are stored, never a picture.
 - robots.txt of every host that is read is fetched before each round and obeyed.
 - A refusal (status 401, 403, 451, a firewall's page, robots.txt) stops that source for good. Only a person lifts it.
-  A server that is down is not a refusal: it is asked again at the next round.
+  A server that is down is not a refusal: it is asked again at the next round. The same holds for one that says "too
+  many requests" (429): that ends the round for this source at once.
 - A changed source is read again as a whole and its layer replaced, so what the source deleted is gone here too. The
   old layer answers until the new one is complete. An interrupted reading goes on where it stopped.
 - Nothing in a country listed in `left_out` is kept. A country newly listed there is taken out of every layer at the
@@ -156,7 +157,7 @@ def ask_robots(url: str) -> None:
     response = web.client().get(f"{parts.scheme}://{parts.host}/robots.txt")
     if response.status_code in REFUSALS:
         raise Refused(f"{parts.host} refuses its robots.txt ({response.status_code})")
-    if response.status_code >= 500:
+    if response.status_code >= 500 or response.status_code == 429:
         raise AgentMapError(f"{parts.host} cannot show its robots.txt now ({response.status_code})")
     if response.status_code != 200:
         return
@@ -309,7 +310,7 @@ def go(atlas: Path, sources=SOURCES, now: datetime | None = None, measure=street
         if "stopped" in s:
             trouble[name] = f"refused us on {s['stopped']['on'][:10]} and waits for a person"
         elif "failed" in s:
-            trouble[name] = "could not be read this time"
+            trouble[name] = f"could not be read this time ({s['failed']['why']})"
     entry = {
         "at": now.isoformat(timespec="seconds"),
         "pictures": pictures_in(atlas),

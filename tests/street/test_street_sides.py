@@ -2,6 +2,7 @@
 
 import csv
 import io
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -55,3 +56,17 @@ def test_each_view_is_aimed_at_what_it_was_chosen_for():
 def test_the_index_is_a_plain_table():
     rows = [{"street": "Rue de l’Évêque, haut", "label": "front"}, {"street": "x", "label": "none"}]
     assert list(csv.DictReader(io.StringIO(district.table(rows).decode()))) == rows
+
+
+def test_a_flat_picture_is_made_once_whatever_it_shows():
+    place, vp, parts, chosen = planned(lambda place: [pano(place, 0, 2, heading=0, pano=False)])
+    shots = district.shots(vp, place, [WAY], parts, chosen)
+    assert len(shots) == 1 and sorted(shots[0][1]) == sorted(chosen) and len(chosen) > 1
+
+
+def test_a_house_in_passing_is_not_a_front():
+    house, open_side = (SimpleNamespace(building=b) for b in (0, None))
+    assert district.label(house, 10, 20, 0.1) == "front"
+    assert district.label(house, 10, 70, 0.1) == "partly"  # along the street
+    assert district.label(house, 10, 20, 0.8) == "partly"  # at the edge of the picture
+    assert district.label(open_side, 10, 20, 0.1) == "no building"

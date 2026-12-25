@@ -88,11 +88,15 @@ def test_a_search_keeps_open_distinct_pictures_and_reports_the_rest(tmp_path, mo
         page(2, "Sharjah Fort gate copy"),
         page(3, "Sharjah Fort tower"),
         page(4, "Sharjah Fort closed licence", LicenseShortName="Copyrighted"),
+        page(5, "Sharjah Fort well"),
     ]
+    pages[4]["coordinates"] = [{"lat": HERE.lat + 0.001, "lon": HERE.lon, "primary": True}]
 
     def answer(request):
         if request.url.host == "upload.wikimedia.org":
             id = int(request.url.path.strip("/").split(".")[0])
+            if id == 5:
+                raise AgentMapError("asks to wait 600 s")
             import io
 
             out = io.BytesIO()
@@ -119,12 +123,16 @@ def test_a_search_keeps_open_distinct_pictures_and_reports_the_rest(tmp_path, mo
     monkeypatch.setattr(blur, "prepare", lambda: None)
     http = h.Http(client=web)
     ws = Workspace(tmp_path / "ws")
-    got = pictures.find_pictures(ws, HERE.lat, HERE.lon, http=http)
+    got = pictures.find_pictures(ws, HERE.lat, HERE.lon, http=http, limit=3)
 
-    assert got.found == 4
+    assert got.found == 5
     assert {v.id for v in got.pictures} == {"commons:1", "commons:3"}
     assert got.left_out == {"licence does not clearly allow adaptation": 1, "duplicate": 1}
-    assert {g.what for g in got.gaps} == {"picture contents"}
+    assert {g.what for g in got.gaps} == {"picture contents", "pictures found but not looked at", "landmarks"}
+    (missed,) = got.not_fetched
+    assert (missed.id, missed.distance_m, missed.page) == ("commons:5", 111, "https://c.test")
+    assert "well" in missed.title and missed.captured.startswith("2019-01-05")
+    assert "1 has a position within 500 m" in next(g.why for g in got.gaps if "not looked at" in g.what)
     first = next(v for v in ws.all("views", View) if v.id == "commons:1")
     assert first.extra["duplicates"] == ["commons:2"]
     assert ws.path(first.path).stat().st_size > 1000
@@ -228,7 +236,8 @@ def test_what_was_asked_by_name_is_searched_first(tmp_path, monkeypatch):
         return []
 
     search(tmp_path, monkeypatch, glance, name="Rue Bailleul")(2)
-    assert asked == ['"Rue Bailleul"', None]
+    assert asked[:2] == ['"Rue Bailleul"', None]
+    assert not any("Bailleul" in words for words in asked[2:])  # wider, not the same again
 
 
 def test_renditions_come_in_standard_sizes_and_tiny_pictures_as_they_are():
@@ -300,3 +309,30 @@ def test_street_pictures_right_in_front_of_a_wall_are_passed_over(tmp_path, monk
     TOWARDS(pictures._Search(None, HERE, 300, 5, limit=8, **wanted), ["panoramax"])
     (shot,) = shots
     assert shot.source.id == "panoramax:south" and shot.heading == pytest.approx(0, abs=0.5)
+
+
+def test_few_pictures_lead_to_a_wider_search_and_the_answer_says_so(tmp_path, monkeypatch):
+    make = globals()["page"]
+    gate = make(1, "A gate") | {"coordinates": [{"lat": HERE.lat, "lon": HERE.lon, "primary": True}]}
+
+    def glance(http, lat, lon, radius_m, words=None, page=0):
+        if words and "Sharjah Fort" in words:
+            return [commons.to_view(make(2, "Sharjah Fort tower"), "text")]
+        return [commons.to_view(gate, "near")] if not (words or page) else []
+
+    def known(lat, lon, radius_m, http, sources):
+        if sources is pictures.ALL:
+            time.sleep(0.5)
+            return [FORT], []
+        return [], ["wikidata_query: did not answer in time"]
+
+    ask = search(tmp_path, monkeypatch, glance)
+    monkeypatch.setattr(pictures, "landmarks", known)
+    first = ask(2)
+    assert [v.id for v in first.pictures] == ["commons:1"] and first.again_in_s
+    assert any("wider search" in g.what and "more may exist" in g.why for g in first.gaps)
+    assert any(g.what == "landmarks" and "did not answer" in g.why for g in first.gaps)
+    time.sleep(1.5)
+    then = ask(2)
+    assert {v.id for v in then.pictures} == {"commons:1", "commons:2"} and then.again_in_s is None
+    assert not any("wider" in g.what or g.what == "landmarks" for g in then.gaps)

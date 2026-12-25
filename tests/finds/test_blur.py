@@ -230,19 +230,72 @@ def test_careful_adds_heads_only_where_no_face_was_found():
     assert heads[0].left == 400 and heads[0].top < 100 and 130 < heads[0].bottom < 150
 
 
-def test_a_wrong_model_file_is_refused(monkeypatch, tmp_path):
+@pytest.fixture
+def served(monkeypatch, tmp_path):
+    """Addresses and what they answer; the model for faces is `b"right"` under the licence `b"terms"`."""
+    pytest.importorskip("onnxruntime")
     monkeypatch.setenv("AGENTMAP_CACHE", str(tmp_path))
-    monkeypatch.setitem(b._FILES, "faces", ("https://example.org/x", hashlib.sha256(b"right").hexdigest()))
+    sums = [hashlib.sha256(x).hexdigest() for x in (b"right", b"terms")]
+    monkeypatch.setitem(b._FILES, "faces", b._File("model", sums[0], "licence", sums[1]))
+    answers = {"model": b"right", "licence": b"terms"}
 
     def download(url, path, max_bytes):
-        path.parent.mkdir(parents=True)
-        path.write_bytes(b"wrong")
+        if url not in answers:
+            raise AgentMapError("no network")
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(answers[url])
 
     monkeypatch.setattr(b, "download", download)
+    monkeypatch.setattr("onnxruntime.InferenceSession", lambda path, *a, **k: path)
     b._session.cache_clear()
+    yield answers
+    b._session.cache_clear()
+
+
+def test_a_wrong_model_file_is_refused(served, tmp_path):
+    served["model"] = b"wrong"
     with pytest.raises(AgentMapError, match="not the expected file"):
         b._session("faces")
     assert not list(tmp_path.rglob("*.onnx"))
+
+
+def test_the_licence_lies_beside_the_model(served, tmp_path):
+    path = b._session("faces")
+    (text,) = tmp_path.rglob("*.LICENSE.txt")
+    assert text.read_bytes() == b"terms" and path == str(text).replace(".LICENSE.txt", ".onnx")
+
+
+def test_no_model_comes_without_its_licence_but_one_already_here_works_offline(served, tmp_path):
+    del served["licence"]
+    with pytest.raises(AgentMapError, match="no network"):
+        b._session("faces")
+    assert not list(tmp_path.rglob("*.onnx"))
+    served["licence"] = b"terms"
+    b._session("faces")
+    next(tmp_path.rglob("*.LICENSE.txt")).unlink()
+    served.clear()
+    b._session.cache_clear()
+    assert b._session("faces").endswith(".onnx")
+
+
+def test_plates_come_back_in_pixels_of_the_picture_without_tall_slivers(monkeypatch):
+    tall = box(300, 100, 340, 220)  # a letter of a sign
+    monkeypatch.setattr(b, "_plates_in", lambda tile: [box(100, 100, 140, 120), tall])
+    (got,) = b._plates(np.zeros((320, 320, 3), np.uint8))[:1]
+    assert np.allclose(got[:4], (50, 50, 70, 60)) or np.allclose(got[:4], (80, 80, 112, 96))
+    assert all(p.right - p.left > p.bottom - p.top for p in b._plates(np.zeros((320, 320, 3), np.uint8)))
+
+
+def test_the_plate_model_is_given_a_padded_tile(monkeypatch):
+    class Session:
+        def run(self, _, given):
+            tensor = given["images"]
+            assert tensor.shape == (1, 3, 640, 640) and tensor[0, 0, 0, 0] == 1
+            assert tensor[0, 0, 500, 500] == pytest.approx(114 / 255)
+            return [np.float32([[0, 10, 20, 30, 40, 0, 0.75]])]
+
+    monkeypatch.setattr(b, "_session", lambda name: Session())
+    assert b._plates_in(np.full((100, 200, 3), 255, np.uint8)) == [box(10, 20, 30, 40, 0.75)]
 
 
 @pytest.mark.parametrize(

@@ -125,7 +125,7 @@ def test_a_drive_too_long_to_read_says_so(tmp_path):
 
 
 def test_discs_cover_a_large_area():
-    area = Area(center=LatLon(lat=60, lon=10), radius_m=2000)
+    area = Area(center=LatLon(lat=60, lon=10), radius_m=1500)
     parts = discs(area, 500)
     assert len(parts) <= MAX_REQUESTS
     w, s, e, n = area.bbox()
@@ -167,6 +167,18 @@ def test_detail_drops_photos_whose_file_is_lost(tmp_path, monkeypatch, views):
         )
 
     assert source(tmp_path, handler).detail([lost, kept]) == [kept]
+
+
+def test_an_id_alone_is_looked_up(tmp_path):
+    from agentmap.street.api import _bare
+
+    def handler(request):
+        if request.url.path.endswith("/3928582"):
+            return httpx.Response(200, json={"result": {"data": PHOTO}})
+        return httpx.Response(200, content=b"jpeg")
+
+    (found,) = source(tmp_path, handler).detail([_bare("kartaview", "3928582")])
+    assert found.id == "kartaview:3928582" and found.provenance.license.id == "CC-BY-SA-4.0"
 
 
 @pytest.mark.live
