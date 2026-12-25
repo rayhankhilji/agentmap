@@ -149,6 +149,42 @@ def test_a_time_without_a_zone_is_not_guessed(folder, ws):
     assert ws.get("views", View, known.view_ids[0]).camera.position.lat == pytest.approx(48 + 10 * STEP)
 
 
+def test_footage_from_the_emirates_works_and_says_that_it_stays_here(folder, ws):
+    photo(folder / "a.jpg", 1, gps=(24, 54))  # open desert
+    photo(folder / "b.jpg", 2, gps=(48, 2))
+    result = import_footage(ws, folder)
+    assert len(result.view_ids) == 2
+    assert all(ws.path(ws.get("views", View, i).path).exists() for i in result.view_ids)
+    assert ws.get("views", View, result.view_ids[0]).camera.position.lat == 24
+    said = [g.why for g in result.gaps if g.what == "sharing this footage"]
+    assert said == [
+        "Footage from the United Arab Emirates stays on this machine and cannot be shared through Agent Map."
+    ]
+    (folder / "a.jpg").unlink()
+    assert not any(g.what == "sharing this footage" for g in import_footage(ws, folder).gaps)
+
+
+@video
+def test_a_video_that_only_knows_its_start_in_the_emirates(film, ws):
+    there = film.with_name("there.mp4")
+    command = [
+        "ffmpeg",
+        "-v",
+        "error",
+        "-i",
+        film,
+        "-c",
+        "copy",
+        "-metadata",
+        "location=+24.0000+054.0000/",
+        there,
+    ]
+    subprocess.run(command, check=True)
+    result = import_footage(ws, there)
+    assert result.view_ids and result.sources[0].start_location.lat == 24
+    assert result.gaps[0].what == "sharing this footage"
+
+
 def test_open_material_keeps_its_licence(folder, ws):
     photo(folder / "a.jpg", 1)
     given = Provenance(source="archive", url="https://example.org/1", license=License(id="CC-BY-4.0"))

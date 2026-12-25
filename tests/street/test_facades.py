@@ -74,6 +74,15 @@ def test_wires_and_poles_are_not_the_roof_line():
     assert facades.skyline(image, 100)[0] == pytest.approx(700, abs=25)
 
 
+def test_deep_blue_and_the_unseen_zenith_are_sky():
+    image = drawn(sky=700)
+    draw = ImageDraw.Draw(image)
+    draw.rectangle((0, 0, 600, 700), fill=(35, 75, 150))
+    assert facades.skyline(image, 100)[0] == pytest.approx(700, abs=25)
+    draw.rectangle((0, 0, 600, 300), fill=(4, 4, 6))
+    assert facades.skyline(image, 100)[0] == pytest.approx(700, abs=25)
+
+
 def test_a_wall_partly_behind_another_is_shown_where_it_is_free():
     near, far = house(6, 0, 16, 20), house(9, 10, 19, 40)
     place = place_with(near, far, tops=[10, 10])

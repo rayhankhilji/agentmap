@@ -46,7 +46,7 @@ _ELSEWHERE = {
 }
 # Bits two fingerprints may differ in for the pictures to be compared closely. A tenth cropped off costs up to 20.
 _ALIKE = 24
-_REVISION = 3  # raise when the same files would now give other views
+_REVISION = 5  # raise when the same files would now give other views
 
 
 class Source(BaseModel):
@@ -199,7 +199,7 @@ def import_footage(
         duration_s=round(sum(v.info.duration_s for v in videos), 3),
         dropped={k: n for k, n in dropped.items() if n},
         rejected=rejected,
-        gaps=_gaps(views, videos, segments, log, dropped),
+        gaps=_stays_here(views, videos) + _gaps(views, videos, segments, log, dropped),
     )
     ws.put("views", *views)
     ws.put("footage", footage)
@@ -543,6 +543,23 @@ def _describe(item: _Photo | _Video, clock: timedelta) -> Source:
         duration_s=item.info.duration_s,
         start_location=item.info.location,
     )
+
+
+def _stays_here(views: list[View], videos: list[_Video]) -> list[Gap]:
+    """The rule for the United Arab Emirates, wherever a picture or the start of a video says it was there."""
+    places = [v.camera.position for v in views if v.camera.position]
+    places += [v.info.location for v in videos if v.info.location]
+    if not places:
+        return []
+    from agentmap.atlas.left_out import LEFT_OUT, country_of
+
+    there = country_of([p.lon for p in places], [p.lat for p in places]) == list(LEFT_OUT).index("ARE")
+    if not there.any():
+        return []
+    why = (
+        "Footage from the United Arab Emirates stays on this machine and cannot be shared through Agent Map."
+    )
+    return [Gap(what="sharing this footage", why=why)]
 
 
 def _gaps(
