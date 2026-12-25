@@ -1,0 +1,228 @@
+"""Work that outlasts a client's patience.
+
+Clients give up on a tool call after anything from 30 seconds to hours. So a call runs in a thread; when it is
+not done in time, the agent gets a job id and asks again. What an agent can see of a job lives in
+`jobs/<id>.json` in the workspace. If the process dies, asking for the job starts the same call again, and
+tools skip what they find in the workspace, so work goes on from where it stopped.
+"""
+
+from __future__ import annotations
+
+import contextvars
+import hashlib
+import json
+import os
+import re
+import sys
+import threading
+import time
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
+
+from agentmap.core import AgentMapError, Workspace
+
+from . import catalog
+from .present import Shown, dumps, show
+
+WAIT_S = float(os.environ.get("AGENTMAP_WAIT_S", 40))  # the shortest known client limits are 60 s
+
+_reporter: contextvars.ContextVar[Callable[[float, float | None, str], None] | None] = contextvars.ContextVar(
+    "agentmap_progress", default=None
+)
+
+
+class Cancelled(AgentMapError):
+    pass
+
+
+def progress(done: float, total: float | None = None, note: str = "") -> None:
+    """Report how far a tool is. Cheap, and safe to call anywhere; outside a job it does nothing.
+
+    Call it from the thread the tool was called in. A cancelled job stops here.
+    """
+    if report := _reporter.get():
+        report(done, total, note)
+
+
+def reporting(report: Callable[[float, float | None, str], None]) -> None:
+    _reporter.set(report)
+
+
+class _Lock:
+    """Held by the process that runs a job; the system releases it when that process ends, however it ends."""
+
+    def __init__(self, path: Path):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        self.file = path.open("a+b")
+
+    def take(self) -> bool:
+        try:
+            if sys.platform == "win32":
+                import msvcrt
+
+                self.file.seek(0)
+                msvcrt.locking(self.file.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                import fcntl
+
+                fcntl.flock(self.file, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            return True
+        except OSError:
+            self.file.close()
+            return False
+
+    def release(self) -> None:
+        self.file.close()
+
+
+class Job:
+    def __init__(self, tool: str, given: dict[str, Any], ws: Workspace):
+        self.tool, self.given, self.ws = tool, given, ws
+        key = hashlib.sha256(dumps([tool, given]).encode()).hexdigest()[:6]
+        self.id = f"{tool}-{key}"
+        self.file = ws.root / "jobs" / f"{self.id}.json"
+        self.lock: _Lock | None = None
+        self.finished = threading.Event()
+        self.cancelled = False
+        self.visible = False  # written to disk only once the agent has been told about it
+        self.started = time.time()
+        self.state: dict[str, Any] = {"state": "running"}
+        self.shown: Shown | None = None
+        self.error: AgentMapError | None = None
+        self._saved = 0.0
+        self._guard = threading.Lock()
+
+    def _report(self, done: float, total: float | None, note: str) -> None:
+        if self.cancelled:
+            raise Cancelled(f"{self.id} was cancelled; what it had finished is in the workspace")
+        self.state |= {"done": done, "total": total, "note": note}
+        if self.visible and time.time() - self._saved > 1:
+            self.save()
+
+    def _work(self, tool, args) -> None:
+        reporting(self._report)
+        try:
+            self.shown = show(self.tool, catalog.run(tool, args), self.ws)
+            self.state["state"] = "done"
+        except Cancelled as e:
+            self.error, self.state["state"] = e, "cancelled"
+        except AgentMapError as e:
+            self.error, self.state["state"] = e, "failed"
+        except Exception as e:  # presenting failed, not the tool
+            self.error, self.state["state"] = AgentMapError(f"{type(e).__name__}: {e}"), "failed"
+        with self._guard:
+            self.finished.set()
+            if self.visible:
+                self._write()
+        if self.lock:
+            self.lock.release()
+
+    def start(self) -> None:
+        tool = catalog.find(self.tool)
+        args = catalog.validate(tool, self.given)
+        context = contextvars.copy_context()
+        threading.Thread(target=context.run, args=(self._work, tool, args), daemon=True, name=self.id).start()
+
+    def save(self) -> None:
+        with self._guard:
+            self.visible = True
+            self._write()
+
+    def _write(self) -> None:
+        self._saved = time.time()
+        record = {"id": self.id, "tool": self.tool, "arguments": self.given, **self.summary()}
+        if self.shown:
+            record |= {"result": self.shown.data, "previews": [str(p) for p in self.shown.previews]}
+        if self.error:
+            record["error"] = str(self.error)
+        self.file.parent.mkdir(parents=True, exist_ok=True)
+        temporary = self.file.with_suffix(".tmp")
+        temporary.write_text(dumps(record), encoding="utf-8")
+        os.replace(temporary, self.file)
+
+    def summary(self) -> dict[str, Any]:
+        seconds = round(time.time() - self.started)
+        out = {k: v for k, v in self.state.items() if v not in (None, "")}
+        return {"job": self.id, **out, "seconds": seconds}
+
+
+_running: dict[tuple[str, str], Job] = {}
+_table = threading.Lock()
+
+
+def start(tool: str, given: dict[str, Any], ws: Workspace | None = None) -> Job:
+    """Begin a call, or join the identical one that is already running in this process."""
+    job = Job(tool, given, ws or Workspace())
+    key = (str(job.ws.root), job.id)
+    with _table:
+        for k in [k for k, j in _running.items() if j.finished.is_set() and time.time() - j.started > 3600]:
+            del _running[k]
+        known = _running.get(key)
+        if known and not known.finished.is_set():
+            return known
+        job.start()
+        _running[key] = job
+    return job
+
+
+def hand_over(job: Job) -> dict[str, Any]:
+    """The agent stops waiting: from now on the job is on disk, and marked as alive by its lock."""
+    if not job.lock:
+        lock = _Lock(job.file.with_suffix(".lock"))
+        if lock.take():
+            job.lock = lock
+    job.save()
+    return job.summary()
+
+
+def listing(ws: Workspace | None = None) -> list[dict[str, Any]]:
+    ws = ws or Workspace()
+    files = sorted((ws.root / "jobs").glob("*.json"), key=lambda p: p.stat().st_mtime, reverse=True)
+    return [_status(ws, json.loads(f.read_text(encoding="utf-8"))) for f in files[:20]]
+
+
+def _status(ws: Workspace, record: dict[str, Any]) -> dict[str, Any]:
+    if record["state"] == "running" and (str(ws.root), record["id"]) not in _running:
+        if not _alive(ws, record["id"]):
+            record["state"] = "interrupted"
+    return {k: record[k] for k in ("job", "state", "done", "total", "note", "seconds") if k in record}
+
+
+def _alive(ws: Workspace, id: str) -> bool:
+    lock = _Lock(ws.root / "jobs" / f"{id}.lock")
+    if lock.take():
+        lock.release()
+        return False
+    return True
+
+
+def resume(id: str, ws: Workspace | None = None) -> Job | Shown | dict[str, Any]:
+    """The live job, or its finished result, or its status if another process runs it. Restarts a dead one."""
+    ws = ws or Workspace()
+    if job := _running.get((str(ws.root), id)):
+        return job
+    file = ws.root / "jobs" / f"{id}.json"
+    if not re.fullmatch(r"[\w-]+", id) or not file.exists():
+        known = [j["job"] for j in listing(ws)]
+        raise AgentMapError(f"no job {id!r}; jobs here: {', '.join(known) or 'none'}")
+    record = json.loads(file.read_text(encoding="utf-8"))
+    if record["state"] == "done":
+        return Shown(record["result"], [p for p in map(Path, record["previews"]) if p.is_file()])
+    if record["state"] in ("failed", "cancelled"):
+        raise AgentMapError(record["error"])
+    if _alive(ws, id):
+        return _status(ws, record)
+    job = start(record["tool"], record["arguments"], ws)
+    hand_over(job)
+    return job
+
+
+def cancel(id: str, ws: Workspace | None = None) -> dict[str, Any]:
+    ws = ws or Workspace()
+    job = _running.get((str(ws.root), id))
+    if not job or job.finished.is_set():
+        raise AgentMapError(f"{id!r} is not running in this process, so there is nothing to cancel")
+    job.cancelled = True
+    job.finished.wait(5)
+    return {"job": id, "state": "cancelled" if job.finished.is_set() else "stopping at its next step"}

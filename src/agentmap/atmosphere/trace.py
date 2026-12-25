@@ -16,9 +16,21 @@ FAR = np.float32(1e5)
 
 
 @njit(cache=True, fastmath=True, inline="always")
+def _turns(y, x):
+    """atan2(y, x) / (2 pi), good to a hundredth of a degree (Abramowitz and Stegun 4.4.49)."""
+    a, b = abs(x), abs(y)
+    r = min(a, b) / (max(a, b) + 1e-30)
+    s = r * r
+    t = (((-0.0464964749 * s + 0.15931422) * s - 0.327622764) * s * r + r) * 0.15915494309
+    t = 0.25 - t if b > a else t
+    t = 0.5 - t if x < 0 else t
+    return -t if y < 0 else t
+
+
+@njit(cache=True, fastmath=True, inline="always")
 def _pixel(x, y, z, w, h):
-    u = (math.atan2(x, y) / (2 * math.pi) + 0.5) * w
-    v = (0.5 - math.atan2(z, math.sqrt(x * x + y * y)) / math.pi) * h
+    u = (_turns(x, y) + 0.5) * w
+    v = (0.5 - 2 * _turns(z, math.sqrt(x * x + y * y))) * h
     i, j = int(u), int(v)
     return min(max(j, 0), h - 1), i % w
 

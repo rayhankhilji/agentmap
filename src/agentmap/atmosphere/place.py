@@ -56,8 +56,8 @@ ADE = {
     "plant": Kind.PLANT, "palm": Kind.PLANT, "flower": Kind.PLANT, "car": Kind.VEHICLE, "bus": Kind.VEHICLE,
     "truck": Kind.VEHICLE, "van": Kind.VEHICLE, "person": Kind.PERSON, "awning": Kind.CLOTH,
     "flag": Kind.CLOTH, "signboard": Kind.CLOTH, "streetlight": Kind.LAMP, "water": Kind.WATER,
-    "sea": Kind.WATER, "river": Kind.WATER, "fence": Kind.THIN, "railing": Kind.THIN, "pole": Kind.THIN, "bicycle": Kind.THIN,
-    "minibike": Kind.THIN, "chair": Kind.THIN, "table": Kind.THIN,
+    "sea": Kind.WATER, "river": Kind.WATER, "fence": Kind.THIN, "railing": Kind.THIN, "pole": Kind.THIN,
+    "bicycle": Kind.THIN, "minibike": Kind.THIN, "chair": Kind.THIN, "table": Kind.THIN,
 }  # fmt: skip
 
 
@@ -75,6 +75,7 @@ class Place:
 
     dist: np.ndarray
     thick: np.ndarray
+    far: tuple[np.ndarray, np.ndarray]  # both again, coarser: enough for soft light, and many times faster
     kind: np.ndarray
     photo: np.ndarray  # linear, exposure as taken
     exposure: float  # photo value per unit of radiance under a sky that lights open ground with 1
@@ -84,7 +85,7 @@ class Place:
     albedo: np.ndarray
 
     def lit(self, points: np.ndarray, normal: np.ndarray, sky, glow, count: int, seed: int = 0) -> np.ndarray:
-        return gather(points, normal, sky, glow, self.dist, self.thick, count, seed)[0]
+        return gather(points, normal, sky, glow, *self.far, count, seed)[0]
 
 
 def _smooth(light: np.ndarray, dist: np.ndarray, normal: np.ndarray) -> np.ndarray:
@@ -109,6 +110,7 @@ def understand(
     d = np.where(k == Kind.SKY, FAR, d).astype(np.float32)
     thick = np.array([DEPTH_OF[Kind(i)] for i in range(len(Kind))], np.float32)[k]
 
+    far = tuple(cv2.resize(a, (1024, 512), interpolation=cv2.INTER_NEAREST) for a in (d, thick))
     gw, gh = 768, 384
     small = shrink(photo, 4 * gw, 4 * gh)
     turn = rays(NORTH, gw * 2, gh * 2)
@@ -127,7 +129,7 @@ def understand(
     exposure = 0.5
     for _ in range(4):
         glow = np.where(seen[..., None], flat / exposure, 0).astype(np.float32)
-        light, _ = gather(points, normal, sky, glow, d, thick, 96, 0)
+        light, _ = gather(points, normal, sky, glow, *far, 64, 0)
         light = _smooth(light, near, normal)
         ratios = []
         for known, value in REFLECTS.items():
@@ -143,4 +145,4 @@ def understand(
             n, r = np.array(ratios).T
             exposure = float(np.exp((n * np.log(r)).sum() / n.sum()))
     albedo = np.clip(np.pi * flat / exposure / np.maximum(light, 0.02), 0.01, 0.9)
-    return Place(d, thick, k, flat, exposure, points, normal, light, albedo.astype(np.float32))
+    return Place(d, thick, far, k, flat, exposure, points, normal, light, albedo.astype(np.float32))
