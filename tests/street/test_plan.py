@@ -137,3 +137,15 @@ def test_many_points_at_once_land_where_the_frame_puts_them():
     lat, lon = np.array([48.861, 48.857, 48.86]), np.array([2.345, 2.335, 2.341])
     one = [place.xy(LatLon(lat=a, lon=b)) for a, b in zip(lat, lon, strict=True)]
     assert place.many_xy(lat, lon) == pytest.approx(np.array(one), abs=1e-4)
+
+
+def test_a_camera_in_an_underpass_is_told_from_one_on_the_street_above():
+    place = place_with()
+    place.tunnels = [np.array([[0.0, 0.0], [0.0, 40.0]])]
+    place.roads = [
+        np.array([[0.0, 40.0], [0.0, 200.0]]),  # the ramp and what follows
+        np.array([[15.0, -200.0], [15.0, 200.0]]),  # the frontage road
+    ]
+    spots = np.array([[1.0, 20], [1.0, 80], [1.0, 180], [14.0, 20], [300.0, 0]])
+    below = place.below_street(spots)
+    assert "in a mapped" in below[0] and "way down" in below[1] and below[2:] == [None] * 3

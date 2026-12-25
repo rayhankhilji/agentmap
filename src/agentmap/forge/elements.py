@@ -394,6 +394,8 @@ def photo_face(
     shrink = max(1.0, shot.pose.focal / (ppm * float(np.median(depth))))
     image = shot.sample(px.reshape(nv, nu, 2), shrink)
     geo = Geo.of(name, [o, o + r, o + r + t, o + t], [[0, 1, 2], [0, 2, 3]], [[0, 0], [w, 0], [w, h], [0, h]])
+    if shot.id:
+        material.setdefault("pictures", (shot.id,))
     return geo, Material(name, texture=image, size=(w, h), **material)
 
 
@@ -419,6 +421,7 @@ def drape(geo: Geo, shots, plane, material: str, *, u: float = 0.0, v: float = 0
     skin = geo.material(material)
     part = skin.parts[material]
     part.uv = part.v[:, :2] - lo[:2]
+    look.setdefault("pictures", tuple(s.id for s in shots if s.id))
     return skin, Material(material, texture=image, size=size, **look)
 
 

@@ -55,6 +55,20 @@ def test_shell_parameters():
     }  # fmt: skip
 
 
+def test_required_parameters_may_come_first_without_names():
+    tool = catalog.find("look")
+    assert cli._parse(tool, ["Al Hisn Fort, Sharjah", "--heading", "90"])[0]["place"] == "Al Hisn Fort, Sharjah"
+    assert cli._parse(tool, ["-33.857,151.215"])[0] == {"place": "-33.857,151.215"}
+    with pytest.raises(AgentMapError, match="unexpected 'Paris'"):
+        cli._parse(tool, ["Louvre", "Paris"])
+
+
+def test_a_silent_call_shows_that_it_is_running(capfd, monkeypatch):
+    monkeypatch.setattr(cli, "QUIET_S", 1)
+    code, out, err = shell(capfd, "slow", "--steps", "1", "--step_s", "2.5")
+    assert code == 0 and json.loads(out)["count"] == 1 and "still running, 1 s" in err
+
+
 def test_python(tmp_path):
     assert agentmap.slow(steps=1, step_s=0).count == 1
     assert "show" in dir(agentmap)
@@ -112,6 +126,10 @@ def test_show(tmp_path):
     assert agentmap.show(paths=["files/street"], start=13).next_start is None
     cut = agentmap.show(paths=[str(tmp_path / "files/street/a/03.jpg")], region=[0, 0, 0.5, 1])
     assert Image.open(ws.path(cut.preview)).size == (1000, 1000)
+    assert agentmap.show(paths=[str(tmp_path / "files/street/**/*.jpg")]).count == 15
+    for outside in ("../*.jpg", str(tmp_path.parent / "*.jpg"), str(tmp_path.parent / "x.jpg")):
+        with pytest.raises(AgentMapError, match="outside the workspace"):
+            agentmap.show(paths=[outside])
     (tmp_path / "bad.jpg").write_text("no")
     with pytest.raises(AgentMapError, match="cannot be read"):
         agentmap.show(paths=["bad.jpg"])

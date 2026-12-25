@@ -95,10 +95,7 @@ zip holds an id, so read each zip directory once and cache an id-to-zip index.
 UAE total 14,954 in train + 95 in test. Train by city: Abu Dhabi 4,927, Dubai 3,245, **Sharjah 3,125**, Al Ain 1,818, Ajman 807.
 UAE years: 2013-2022, mostly 2017 (10,306). Also Kuwait 10,845, Oman 10,537, Bahrain 8,567, Qatar 5,059, Saudi Arabia 3,280.
 
-```json
-{"id":"312406090410537","latitude":25.360222060221,"longitude":55.388709643288,"country":"AE","city":"Sharjah",
- "captured_at":"1496557061000","sequence":"tziq8zHq4JSUWe5RBjqh_A"}
-```
+Columns include `id, latitude, longitude, country, city, captured_at` (milliseconds) and `sequence`.
 **Picture**: `images/train/04.zip` -> `<id>.jpg`, tested 910x512 (others 682x512). This is the largest size here. The id is
 the Mapillary id, so with a free token the same picture should be available larger (not tested).
 **Projection**: perspective, mostly dashcam (windscreen and dashboard visible, wide-angle distortion).

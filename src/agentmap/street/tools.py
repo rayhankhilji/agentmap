@@ -12,15 +12,16 @@ from agentmap.core import tool
 from .models import Coverage, Look, Views
 
 Place = Annotated[str, Field(description="'lat,lon', address, landmark or view id")]
-Since = Annotated[date | None, Field(description="earliest capture date")]
-Until = Annotated[date | None, Field(description="latest capture date")]
+Since = date | None
+Until = date | None
+NoShareAlike = Annotated[bool, Field(description="skip share-alike licences")]
 
 
 @tool("look", read_only=True)
 def look(
     place: Place,
     heading: Annotated[float | None, Field(description="degrees from north")] = None,
-    pitch: Annotated[float, Field(ge=-90, le=90)] = 0,
+    pitch: Annotated[float | None, Field(ge=-90, le=90)] = None,
     hfov: Annotated[float, Field(ge=5, le=120, description="smaller zooms in")] = 90,
     toward: Annotated[str | None, Field(description="a place to face, instead of heading")] = None,
     move_m: Annotated[
@@ -28,11 +29,11 @@ def look(
     ] = 0,
     since: Since = None,
     until: Until = None,
+    no_share_alike: NoShareAlike = False,
 ) -> Look:
     """A street-level photo from a place in any direction, and `ways`: where the next photos are.
 
-    A returned id as `place` continues from there. Without a heading it faces the place, or looks along the
-    street when on it."""
+    A returned id as `place` continues from there. Default heading: towards the place, or along the street."""
     from . import api
 
     return api.look(
@@ -44,6 +45,7 @@ def look(
         move_m=move_m,
         since=since,
         until=until,
+        no_share_alike=no_share_alike,
     )
 
 
@@ -51,30 +53,32 @@ def look(
 def collect(
     place: Place,
     what: Annotated[
-        Literal["sides", "all", "facade", "nearby"],
-        Field(description="both sides of a street; also ahead and back; one building; every photo as taken"),
+        Literal["sides", "all", "facade", "building", "nearby"],
+        Field(description="sides of a street; also ahead, back; one front; whole building; photos as taken"),
     ] = "sides",
     to: Annotated[str | None, Field(description="walk from place to here")] = None,
-    street: Annotated[str | None, Field(description="walk along; default: the one at place")] = None,
+    street: Annotated[str | None, Field(description="default: the one at place")] = None,
     length_m: Annotated[float, Field(gt=0, le=1500)] = 120,
     every_m: Annotated[float, Field(ge=1, le=50)] = 5,
-    heading: Annotated[float | None, Field(description="facade: direction one faces it in")] = None,
-    reach_m: Annotated[float, Field(gt=0, le=500, description="facade, nearby: farthest camera")] = 60,
+    heading: Annotated[float | None, Field(description="facade: which side, by the way one faces it")] = None,
+    reach_m: Annotated[float, Field(gt=0, le=500, description="farthest camera, except on walks")] = 60,
     limit: Annotated[int, Field(ge=1, le=2000)] = 200,
     since: Since = None,
     until: Until = None,
+    no_share_alike: NoShareAlike = False,
 ) -> Views:
     """Hundreds of street-level photos as files with pose, date and licence, and numbered contact sheets.
 
-    `facade`: the building front nearest to the place from all angles, best first, plus rectified elevations
-    in metres per pixel; `clear` false marks views probably blocked by a tree or bus. About 1 s per photo;
-    the same call again continues."""
+    Fronts come best view first, plus rectified. About 1 s per photo; the same call again continues."""
     from . import api
 
     where, _ = api.locate(place)
-    shared = {"limit": limit, "since": since, "until": until, "progress": _progress()}
+    shared = {"limit": limit, "since": since, "until": until, "no_share_alike": no_share_alike}
+    shared["progress"] = _progress()
     if what == "facade":
         return api.angles(where, toward=heading, reach_m=reach_m, **shared)
+    if what == "building":
+        return api.around(where, reach_m=reach_m, **shared)
     if what == "nearby":
         return api.nearby(where, reach_m, **shared)
     sides = ("left", "right") if what == "sides" else ("left", "right", "ahead", "back")
@@ -88,12 +92,14 @@ def street_coverage(
     radius_m: Annotated[float, Field(gt=0, le=1000)] = 250,
     since: Since = None,
     until: Until = None,
+    no_share_alike: NoShareAlike = False,
 ) -> Coverage:
-    """Which street-level photos exist around a place: by source, day and camera, with resolution and
-    spacing, and the named streets without any. Downloads no photos."""
+    """Which street-level photos exist around a place, by source, day and camera, and streets without any."""
     from . import api
 
-    return api.coverage(api.locate(place)[0], radius_m, since=since, until=until)
+    return api.coverage(
+        api.locate(place)[0], radius_m, since=since, until=until, no_share_alike=no_share_alike
+    )
 
 
 def _progress():
