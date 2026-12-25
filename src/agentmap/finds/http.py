@@ -50,10 +50,13 @@ def _contact() -> str | None:
 
 
 def user_agent() -> str:
-    """Generic on purpose. Whoever runs this may add a contact address or URL through AGENTMAP_CONTACT."""
+    """A steady, generic client name; services refuse the bare name of a library.
+
+    Whoever runs this may add a contact address or URL through AGENTMAP_CONTACT.
+    """
     contact = _contact()
-    about = f"{contact}; place research" if contact else "place research"
-    return f"AgentMap/0.0.1 ({about}) python-httpx/{httpx.__version__}"
+    about = f"open data client; {contact}" if contact else "open data client"
+    return f"place-research/1.0 ({about}) python-httpx/{httpx.__version__}"
 
 
 class Http:
