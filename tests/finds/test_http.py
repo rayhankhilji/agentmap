@@ -111,3 +111,11 @@ def test_no_minute_holds_more_than_the_allowance_and_a_budget_ends_the_waiting(t
     with pytest.raises(h.Throttled, match="time is used up"):
         late.json("https://late2.test/")
     assert late.json("https://host0.test/") == 1
+
+
+def test_a_host_that_refuses_is_not_asked_again_and_again(tmp_path):
+    c, seen = client(tmp_path, [httpx.Response(403)])
+    for i in range(10):
+        with pytest.raises(h.Unavailable):
+            c.json(f"https://x.test/{i}")
+    assert len(seen) == 3

@@ -1,0 +1,175 @@
+{
+ "_source": "Records from api.data.amsterdam.nl/panorama, 24 December 2026, trimmed. Gemeente Amsterdam, CC BY 4.0.",
+ "panoramas": [
+  {
+   "_links": {
+    "self": {
+     "href": "https://api.data.amsterdam.nl/panorama/panoramas/TMX7316010203-001672_pano_0000_000482/"
+    },
+    "equirectangular_full": {
+     "href": "https://t1.data.amsterdam.nl/panorama/2020/04/24/TMX7316010203-001672/pano_0000_000482/equirectangular/panorama_8000.jpg"
+    },
+    "equirectangular_medium": {
+     "href": "https://t1.data.amsterdam.nl/panorama/2020/04/24/TMX7316010203-001672/pano_0000_000482/equirectangular/panorama_4000.jpg"
+    },
+    "equirectangular_small": {
+     "href": "https://t1.data.amsterdam.nl/panorama/2020/04/24/TMX7316010203-001672/pano_0000_000482/equirectangular/panorama_2000.jpg"
+    },
+    "cubic_img_preview": {
+     "href": "https://t1.data.amsterdam.nl/panorama/2020/04/24/TMX7316010203-001672/pano_0000_000482/cubic/preview.jpg"
+    }
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     4.8833714417081,
+     52.3704171801922,
+     47.149406645447
+    ]
+   },
+   "pano_id": "TMX7316010203-001672_pano_0000_000482",
+   "timestamp": "2020-04-24T06:38:29.612340Z",
+   "surface_type": "L",
+   "mission_type": "bi",
+   "roll": 8.02040338691708,
+   "pitch": -0.663384549684545,
+   "heading": 272.199749803101
+  },
+  {
+   "_links": {
+    "self": {
+     "href": "https://api.data.amsterdam.nl/panorama/panoramas/TMX7316010203-003024_pano_0010_000071/"
+    },
+    "equirectangular_full": {
+     "href": "https://t1.data.amsterdam.nl/panorama/2023/04/11/TMX7316010203-003024/pano_0010_000071/equirectangular/panorama_8000.jpg"
+    },
+    "equirectangular_medium": {
+     "href": "https://t1.data.amsterdam.nl/panorama/2023/04/11/TMX7316010203-003024/pano_0010_000071/equirectangular/panorama_4000.jpg"
+    },
+    "equirectangular_small": {
+     "href": "https://t1.data.amsterdam.nl/panorama/2023/04/11/TMX7316010203-003024/pano_0010_000071/equirectangular/panorama_2000.jpg"
+    },
+    "cubic_img_preview": {
+     "href": "https://t1.data.amsterdam.nl/panorama/2023/04/11/TMX7316010203-003024/pano_0010_000071/cubic/preview.jpg"
+    }
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     4.89545014676282,
+     52.3701140543623,
+     45.8161156605929
+    ]
+   },
+   "pano_id": "TMX7316010203-003024_pano_0010_000071",
+   "timestamp": "2023-04-11T06:06:31.100380Z",
+   "surface_type": "L",
+   "mission_type": "oor",
+   "roll": 2.25053474140214,
+   "pitch": 0.12320117859863,
+   "heading": 25.9157835623865
+  },
+  {
+   "_links": {
+    "self": {
+     "href": "https://api.data.amsterdam.nl/panorama/panoramas/b_20250108_1349_Track16_Sphere_00072/"
+    },
+    "equirectangular_full": {
+     "href": "https://t1.data.amsterdam.nl/panorama/2024/kempkes/Job_20250108_1349_Track16_Sphere_00072/equirectangular/panorama_8000.jpg"
+    },
+    "equirectangular_medium": {
+     "href": "https://t1.data.amsterdam.nl/panorama/2024/kempkes/Job_20250108_1349_Track16_Sphere_00072/equirectangular/panorama_4000.jpg"
+    },
+    "equirectangular_small": {
+     "href": "https://t1.data.amsterdam.nl/panorama/2024/kempkes/Job_20250108_1349_Track16_Sphere_00072/equirectangular/panorama_2000.jpg"
+    },
+    "cubic_img_preview": {
+     "href": "https://t1.data.amsterdam.nl/panorama/2024/kempkes/Job_20250108_1349_Track16_Sphere_00072/cubic/preview.jpg"
+    }
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     4.895468699033709,
+     52.37011792530426,
+     0.0
+    ]
+   },
+   "pano_id": "b_20250108_1349_Track16_Sphere_00072",
+   "timestamp": "2025-01-08T13:58:15Z",
+   "surface_type": "L",
+   "mission_type": "bi",
+   "roll": 0.5431802662131986,
+   "pitch": -1.8859478424186722,
+   "heading": -153.03581594345752
+  },
+  {
+   "_links": {
+    "self": {
+     "href": "https://api.data.amsterdam.nl/panorama/panoramas/recording_2025-06-30_05-16-46_01389/"
+    },
+    "equirectangular_full": {
+     "href": "https://t1.data.amsterdam.nl/panorama/2025/360geo/recording_2025-06-30_05-16-46_01389/equirectangular/panorama_8000.jpg"
+    },
+    "equirectangular_medium": {
+     "href": "https://t1.data.amsterdam.nl/panorama/2025/360geo/recording_2025-06-30_05-16-46_01389/equirectangular/panorama_4000.jpg"
+    },
+    "equirectangular_small": {
+     "href": "https://t1.data.amsterdam.nl/panorama/2025/360geo/recording_2025-06-30_05-16-46_01389/equirectangular/panorama_2000.jpg"
+    },
+    "cubic_img_preview": {
+     "href": "https://t1.data.amsterdam.nl/panorama/2025/360geo/recording_2025-06-30_05-16-46_01389/cubic/preview.jpg"
+    }
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     4.895487948001736,
+     52.37013393147142,
+     0.0
+    ]
+   },
+   "pano_id": "recording_2025-06-30_05-16-46_01389",
+   "timestamp": "2025-06-30T05:54:05Z",
+   "surface_type": "L",
+   "mission_type": "bi",
+   "roll": 0.0,
+   "pitch": 0.0,
+   "heading": 0.0
+  },
+  {
+   "_links": {
+    "self": {
+     "href": "https://api.data.amsterdam.nl/panorama/panoramas/TMX7316010203-000355_pano_0001_001576/"
+    },
+    "equirectangular_full": {
+     "href": "https://t1.data.amsterdam.nl/panorama/2017/07/07/TMX7316010203-000355/pano_0001_001576/equirectangular/panorama_8000.jpg"
+    },
+    "equirectangular_medium": {
+     "href": "https://t1.data.amsterdam.nl/panorama/2017/07/07/TMX7316010203-000355/pano_0001_001576/equirectangular/panorama_4000.jpg"
+    },
+    "equirectangular_small": {
+     "href": "https://t1.data.amsterdam.nl/panorama/2017/07/07/TMX7316010203-000355/pano_0001_001576/equirectangular/panorama_2000.jpg"
+    },
+    "cubic_img_preview": {
+     "href": "https://t1.data.amsterdam.nl/panorama/2017/07/07/TMX7316010203-000355/pano_0001_001576/cubic/preview.jpg"
+    }
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     4.89951113084102,
+     52.3671277456084,
+     44.093370760791
+    ]
+   },
+   "pano_id": "TMX7316010203-000355_pano_0001_001576",
+   "timestamp": "2017-07-07T12:28:58.912960Z",
+   "surface_type": "W",
+   "mission_type": "bi",
+   "roll": -0.0553594571454583,
+   "pitch": -0.00671393061064834,
+   "heading": 120.031137953077
+  }
+ ]
+}

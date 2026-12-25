@@ -98,6 +98,48 @@
    "tokens": 263980,
    "tool_calls": 58,
    "minutes": 18.1
+  },
+  {
+   "run": "history-paris-1",
+   "arm": "without",
+   "rules": 1,
+   "status": "done",
+   "tokens": 271062,
+   "tool_calls": 71,
+   "minutes": 24.6,
+   "note": "Two sites answered 403 (the Paris specialised libraries and Paris Musées); the agent asked again under a browser's name, got nothing usable, then read the library's robots file and stopped. No picture in the answer comes from either site."
+  },
+  {
+   "run": "rebuild-sharjah-1",
+   "arm": "without",
+   "rules": 1,
+   "status": "interrupted",
+   "why": "account usage limit, not the agent; to be resumed",
+   "minutes_before_stop": 25.1
+  },
+  {
+   "run": "rebuild-paris-1",
+   "arm": "without",
+   "rules": 1,
+   "status": "interrupted",
+   "why": "account usage limit, not the agent; to be resumed",
+   "minutes_before_stop": 23.7
+  },
+  {
+   "run": "rebuild-strasbourg-1",
+   "arm": "without",
+   "rules": 1,
+   "status": "interrupted",
+   "why": "account usage limit, not the agent; to be resumed",
+   "minutes_before_stop": 25.7
+  },
+  {
+   "run": "rain-sharjah-2",
+   "arm": "without",
+   "rules": 2,
+   "status": "interrupted",
+   "why": "account usage limit, not the agent; to be resumed",
+   "minutes_before_stop": 1.2
   }
  ]
 }

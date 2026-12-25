@@ -45,6 +45,29 @@ class Area(BaseModel):
         return math.hypot(north, east) <= self.radius_m
 
 
+def discs(area: Area, limit_m: int) -> list[Area]:
+    """Discs of at most `limit_m` that together cover the area, nearest to its centre first."""
+    if area.radius_m <= limit_m:
+        return [area]
+    # Centres on a triangular lattice with this spacing leave no hole between discs. A little less than the
+    # exact sqrt(3) absorbs the difference between flat and real earth.
+    step = limit_m * math.sqrt(3) * 0.99
+    reach = area.radius_m + limit_m
+    n = math.ceil(reach / (step * 0.8))
+    centres = []
+    for row in range(-n, n + 1):
+        for col in range(-n, n + 1):
+            east, north = (col + row % 2 / 2) * step, row * step * math.sqrt(3) / 2
+            if math.hypot(east, north) < reach:
+                centres.append((east, north))
+    centres.sort(key=lambda p: math.hypot(*p))
+    c, m_per_lon = area.center, 111_320 * math.cos(math.radians(area.center.lat))
+    return [
+        Area(center=LatLon(lat=c.lat + north / 111_320, lon=c.lon + east / m_per_lon), radius_m=limit_m)
+        for east, north in centres
+    ]
+
+
 class Found(BaseModel):
     source: str
     views: list[View] = Field(default_factory=list)
