@@ -14,6 +14,7 @@ import os
 import re
 import threading
 import time
+from collections import Counter
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
@@ -76,6 +77,7 @@ class Http:
         self.cache.mkdir(parents=True, exist_ok=True)
         self.patience = patience
         self._end = time.time() + budget if budget else float("inf")
+        self._refusals: Counter[str] = Counter()
         self._client = httpx.Client(
             headers={"User-Agent": user_agent()}, follow_redirects=True, transport=transport
         )
@@ -148,6 +150,8 @@ class Http:
         host = urlsplit(url).hostname or ""
         deadline = min(time.time() + self.patience, self._end)
         failures = 0
+        if self._refusals[host] >= 3:
+            raise Unavailable(f"{host} refused three requests in a row, so it is not asked again")
         while True:
             self._wait(host, deadline)
             left = max(1.0, min(timeout, self.patience, self._end - time.time()))
@@ -167,6 +171,7 @@ class Http:
                         if failures > 12:
                             raise Unavailable(f"{host} answered {r.status_code} {failures} times")
                         continue
+                    self._refusals[host] = self._refusals[host] + 1 if r.status_code in (401, 403) else 0
                     if r.status_code >= 400:
                         raise Unavailable(f"{host} answered {r.status_code} for {r.url}")
                     if sink is None:

@@ -1,16 +1,18 @@
 import json
 import subprocess
 import sys
+import threading
 from pathlib import Path
 
 import fake
+import httpx
 import pytest
 from PIL import Image
 from starlette.testclient import TestClient
 
 import agentmap
 from agentmap.core import AgentMapError, Camera, LatLon, License, Provenance, View, Workspace
-from agentmap.surface import catalog, cli, pictures, present
+from agentmap.surface import catalog, cli, explore, pictures, present
 from agentmap.surface.http import app
 
 
@@ -146,3 +148,30 @@ def test_picture_records_are_brief_and_kept_whole(tmp_path):
     }  # fmt: skip
     whole = json.loads(Path(shown["_full"]).read_text())["views"][0]
     assert whole["provenance"]["license"]["attribution"] == "Someone"
+
+
+def test_the_journal_says_no_more_than_the_results(tmp_path, capfd):
+    ws = Workspace(tmp_path)
+    ws.write("street", "home.jpg", pictures.jpeg(Image.new("RGB", (40, 30))))
+    shell(capfd, "show", "--paths", "files/street/home.jpg", "--limit", "3")
+    shell(capfd, "long", "--kind", "b", "--names", "12 Secret Street", "b0")
+    shell(capfd, "show", "--paths", "12 Secret Street")
+    shell(capfd, "workspace")
+    text = (tmp_path / "records/calls.jsonl").read_text()
+    calls = [json.loads(line) for line in text.splitlines()]
+    assert [c["tool"] for c in calls] == ["show", "long", "show"] and "Secret" not in text
+    assert calls[0]["arguments"]["limit"] == 3 and (tmp_path / calls[0]["preview"][0]).is_file()
+    assert calls[1]["arguments"] == {"kind": "b", "names": ["b0"]}
+    assert calls[2]["failed"] and calls[2]["arguments"] == {}
+
+
+def test_explore_serves_the_workspace_and_only_locally(tmp_path):
+    ws = Workspace(tmp_path)
+    ws.write("street", "a.txt", b"x")
+    running = explore.server(ws, 0)
+    threading.Thread(target=running.serve_forever, daemon=True).start()
+    web = httpx.Client(base_url=f"http://127.0.0.1:{running.server_port}", trust_env=False)
+    assert "Explorer" in web.get("/explore/").text
+    assert web.get("/workspace/index.json").json()["files"][0]["path"].endswith("a.txt")
+    assert web.get("/explore/", headers={"Host": "evil.example"}).status_code == 403
+    running.shutdown()

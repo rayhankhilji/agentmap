@@ -111,6 +111,9 @@ class Job:
             self.error, self.state["state"] = e, "failed"
         except Exception as e:  # presenting failed, not the tool
             self.error, self.state["state"] = AgentMapError(f"{type(e).__name__}: {e}"), "failed"
+        from . import journal
+
+        journal.record(tool, {k: args[k] for k in self.given}, self.started, self.shown, self.ws)
         with self._guard:
             self.finished.set()
             if self.visible:

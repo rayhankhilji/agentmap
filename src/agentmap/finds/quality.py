@@ -180,6 +180,8 @@ def follow(a: list[np.ndarray], b: list[np.ndarray], points: np.ndarray) -> tupl
             bx, by = dot(patch - there, gx), dot(patch - there, gy)
             step = np.stack([(yy * bx - xy * by) / det, (xx * by - xy * bx) / det], 1)
             moved = moved + np.clip(step, -r, r)
+            if np.quantile(np.abs(step).max(1), 0.9) < 0.03:  # nearly all have settled
+                break
         if level == 0:
             there = flat(_patches(b[0], at + moved, r))
             score = dot(patch, there) / (np.sqrt(dot(patch, patch) * dot(there, there)) + 1e-6)
