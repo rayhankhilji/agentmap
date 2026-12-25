@@ -437,13 +437,17 @@ class _Builder:
         found = [r for r in self._osm_buildings(landmarks=True) if self._area_m2(r["geometry"]) <= 10_000]
         for r in sorted(found, key=lambda r: -r["geometry"].area):
             shape, guesses = shapely.make_valid(r["geometry"]), []
+            whole = shapely.union_all(
+                [shapely.Polygon(g.exterior) for g in shapely.get_parts(shape) if g.geom_type == "Polygon"]
+            )
             for i, (_, other) in enumerate(rows):
                 if not other["geometry"].intersects(shape):
                     continue
-                shared = shapely.make_valid(other["geometry"]).intersection(shape).area
-                datasets = {s["dataset"] for s in other.get("sources") or []}
-                if shared > 0.5 * other["geometry"].area and "OpenStreetMap" not in datasets:
-                    guesses.append(i)
+                theirs = shapely.make_valid(other["geometry"])
+                shared = theirs.intersection(shape).area
+                if not any(s["dataset"] == "OpenStreetMap" for s in other.get("sources") or []):
+                    if theirs.intersection(whole).area > 0.4 * theirs.area:
+                        guesses.append(i)
                 elif shared > 0.1 * shape.area:
                     break
             else:
