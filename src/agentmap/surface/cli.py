@@ -284,6 +284,8 @@ def _call(name: str, rest: list[str]) -> int:
             (shown.data if isinstance(shown.data, str) else json.dumps(shown.data, ensure_ascii=False)) + "\n"
         )
         real.flush()
+        if sys.stderr.isatty() and not isinstance(shown.data, str) and shown.previews:
+            print(f"\nPicture: {shown.previews[0]}\n`agentmap explore` shows it in the browser.", file=sys.stderr)
     finally:
         over.set()
         sys.stderr.flush()
