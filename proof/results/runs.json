@@ -179,7 +179,10 @@
    "run": "angles-paris-1",
    "arm": "without",
    "rules": 2,
-   "status": "running"
+   "status": "done",
+   "tokens": 181162,
+   "tool_calls": 31,
+   "minutes": 32.1
   },
   {
    "run": "walk-paris-with-1",
@@ -196,7 +199,7 @@
     "longest_gap_m": 12.3,
     "covered": 1.0
    },
-   "note": "Our tool did not find the street by name; the survey used instead took about 94 s. Both reported to their owners."
+   "note": "Our tool did not find the street by name; the survey used instead took about 90 s. Both reported to their owners."
   },
   {
    "run": "walk-paris-2",
@@ -250,7 +253,17 @@
    "arm": "with",
    "rules": 2,
    "tool": "af11b25",
-   "status": "running"
+   "status": "done",
+   "tokens": 105264,
+   "tool_calls": 11,
+   "minutes": 3.3,
+   "walk": {
+    "pictures": 13,
+    "in_order": true,
+    "longest_gap_m": 10.4,
+    "covered": 1.0
+   },
+   "note": "collect refused the street name over a hyphen; the agent then dropped our picture tools and wrote its own. The survey used for the street's line took about 90 s."
   }
  ]
 }

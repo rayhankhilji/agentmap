@@ -2,6 +2,7 @@
 
 import os
 import subprocess
+import sys
 import time
 from typing import Literal
 
@@ -35,7 +36,8 @@ def noisy() -> Out:
     """Prints, starts a child that prints and reads."""
     print("noise from python")
     os.write(1, b"noise from a library\n")
-    subprocess.run("cat; echo noise from a child", shell=True, timeout=5)
+    child = "import sys; sys.stdin.read(); print('noise from a child')"
+    subprocess.run([sys.executable, "-c", child], timeout=5)
     return Out(count=1)
 
 

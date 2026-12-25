@@ -189,7 +189,7 @@ def _status(ws: Workspace, record: dict[str, Any]) -> dict[str, Any]:
     if record["state"] == "running" and (str(ws.root), record["id"]) not in _running:
         if not _alive(ws, record["id"]):
             record["state"] = "interrupted"
-    return {k: record[k] for k in ("job", "state", "done", "total", "note", "seconds") if k in record}
+    return {k: record[k] for k in ("job", "state", "done", "total", "note", "seconds", "restarts") if k in record}
 
 
 def _alive(ws: Workspace, id: str) -> bool:
@@ -217,6 +217,7 @@ def resume(id: str, ws: Workspace | None = None) -> Job | Shown | dict[str, Any]
     if _alive(ws, id):
         return _status(ws, record)
     job = start(record["tool"], record["arguments"], ws)
+    job.state["restarts"] = record.get("restarts", 0) + 1  # the process that ran it ended; without this it looks stuck
     hand_over(job)
     return job
 
