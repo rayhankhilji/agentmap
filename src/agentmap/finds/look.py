@@ -1,0 +1,156 @@
+"""See what a picture shows, with a small vision model that runs on an ordinary processor.
+
+Archives file a fort's gate, a coin in its display case and a visitor's portrait under the same place. The
+model (SigLIP 2, Apache-2.0) tells them apart, and finds pictures by a description in words. It is optional:
+`pip install agentmap[finds]`, and 95 MB fetched on first use; searching by words fetches another 320 MB.
+
+Scores rank pictures against each other. They are not proof of what a picture shows.
+"""
+
+from __future__ import annotations
+
+import os
+from collections.abc import Sequence
+from functools import cache
+from pathlib import Path
+
+import numpy as np
+from PIL import Image, ImageOps
+
+from agentmap.core import AgentMapError
+
+from .http import Http
+
+_MODEL = "onnx-community/siglip2-base-patch16-224-ONNX"
+_REVISION = "dedd1e35000301332db9d8d769b3c0f9d5af72ad"
+_VECTORS = Path(__file__).with_name("shots.npz")
+
+# What a picture is, for someone who wants to rebuild the place. Each kind is the best of its descriptions.
+SHOTS: dict[str, tuple[str, ...]] = {
+    "exterior": (
+        "a photo of the outside of a building",
+        "a photo of a fort or tower seen from outside",
+        "a photo of a mosque or church facade",
+        "a photo of a monument in a square",
+    ),
+    "street": (
+        "a photo of a street with buildings",
+        "a photo of a narrow old alley between houses",
+        "a photo of a public square or waterfront",
+        "a photo of a market street with shops",
+    ),
+    "aerial": ("an aerial photo of a city", "a skyline seen from high above"),
+    "courtyard": ("a photo of the courtyard of a historic house",),
+    "interior": (
+        "a photo of the inside of a room",
+        "a photo of an exhibition hall in a museum",
+        "a photo of a ceiling or dome from inside",
+    ),
+    "detail": (
+        "a close-up photo of a wooden door",
+        "a close-up photo of a wall, its stone and plaster",
+        "a close-up photo of architectural ornament",
+    ),
+    "object": (
+        "a photo of a museum object in a display case",
+        "a photo of an old manuscript or book page",
+        "a photo of a painting hanging on a wall",
+        "a photo of pottery, coins or weapons",
+        "a photo of food",
+        "a photo of a car",
+    ),
+    "people": (
+        "a portrait photo of a person",
+        "a group of people posing for the camera",
+        "a crowd at an event",
+    ),
+    "nature": ("a photo of an animal", "a photo of a plant or flower", "a photo of the empty sea or sky"),
+    "graphic": ("a map or floor plan", "a logo or a poster with text", "a photo of an information sign"),
+}
+PLACE_SHOTS = ("exterior", "street", "aerial", "courtyard")
+
+
+def _file(name: str) -> Path:
+    """A model file, from the cache or fetched once."""
+    base = Path(os.environ.get("AGENTMAP_CACHE") or Path.home() / ".cache" / "agentmap")
+    url = f"https://huggingface.co/{_MODEL}/resolve/{_REVISION}/{name}"
+    return Http(base).download(url, base / "models" / "siglip2-base-224" / Path(name).name, limit=400_000_000)
+
+
+def available() -> bool:
+    try:
+        import onnxruntime  # noqa: F401
+    except ImportError:
+        return False
+    return True
+
+
+@cache
+def _session(name: str):
+    try:
+        import onnxruntime
+    except ImportError as e:
+        raise AgentMapError("seeing what pictures show needs the extra: pip install 'agentmap[finds]'") from e
+    onnxruntime.set_default_logger_severity(3)
+    return onnxruntime.InferenceSession(str(_file(name)), providers=["CPUExecutionProvider"])
+
+
+def _unit(vectors: np.ndarray) -> np.ndarray:
+    return vectors / np.linalg.norm(vectors, axis=-1, keepdims=True)
+
+
+def embed(images: Sequence[Image.Image | str | Path], batch: int = 16) -> np.ndarray:
+    """One unit vector per picture. Similar content gives similar vectors."""
+
+    def pixels(image) -> np.ndarray:
+        if not isinstance(image, Image.Image):
+            with Image.open(image) as opened:
+                opened.draft("RGB", (448, 448))
+                image = ImageOps.exif_transpose(opened).convert("RGB")
+        small = image.convert("RGB").resize((224, 224), Image.Resampling.BILINEAR, reducing_gap=3)
+        return (np.asarray(small, np.float32) / 127.5 - 1).transpose(2, 0, 1)
+
+    session = _session("onnx/vision_model_quantized.onnx")
+    parts = [
+        session.run(
+            ["pooler_output"], {"pixel_values": np.stack([pixels(i) for i in images[k : k + batch]])}
+        )[0]
+        for k in range(0, len(images), batch)
+    ]
+    return _unit(np.concatenate(parts)) if parts else np.zeros((0, 768), np.float32)
+
+
+def encode(texts: Sequence[str]) -> np.ndarray:
+    """One unit vector per description, comparable with those of pictures."""
+    session = _session("onnx/text_model_quantized.onnx")
+    from tokenizers import Tokenizer
+
+    tokenizer = Tokenizer.from_file(str(_file("tokenizer.json")))
+    if hasattr(tokenizer, "compile"):  # version 1 separates editing from encoding
+        tokenizer = tokenizer.compile()
+    ids = np.zeros((len(texts), 64), np.int64)  # the model was trained on exactly 64, padded with 0
+    for row, text in zip(ids, texts, strict=True):
+        tokens = tokenizer.encode(text.lower()).ids[:64]
+        row[: len(tokens)] = tokens
+    return _unit(session.run(["pooler_output"], {"input_ids": ids})[0])
+
+
+@cache
+def _shots() -> tuple[list[str], np.ndarray]:
+    stored = np.load(_VECTORS)
+    return list(stored["kinds"]), stored["vectors"].astype(np.float32)
+
+
+def classify(vectors: np.ndarray) -> np.ndarray:
+    """For each picture vector, its share of every kind in SHOTS, in that order; each row sums to 1."""
+    kinds, known = _shots()
+    logits = 117.0 * vectors @ known.T  # the model's own trained scale
+    best = np.stack([logits[:, [k == n for k in kinds]].max(axis=1) for n in SHOTS], axis=1)
+    share = np.exp(best - best.max(axis=1, keepdims=True))
+    return share / share.sum(axis=1, keepdims=True)
+
+
+def build_vectors() -> None:
+    """Recompute the stored description vectors after changing SHOTS."""
+    kinds, texts = zip(*[(k, t) for k, group in SHOTS.items() for t in group], strict=True)
+    np.savez_compressed(_VECTORS, kinds=np.array(kinds), vectors=encode(texts).astype(np.float16))

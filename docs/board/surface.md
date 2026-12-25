@@ -1,0 +1,102 @@
+# Surface: how Agent Map feels to an agent
+
+One function marked `@tool` becomes four things with one name and one set of parameters:
+
+    MCP      street_views {"place": "Rue de Rivoli 99, Paris"}
+    shell    agentmap street_views --place "48.8606,2.3376"          (JSON on stdout, progress on stderr)
+    Python   agentmap.street_views("48.8606,2.3376")                 (your real objects, nothing shortened)
+    HTTP     POST /tools/street_views                                (local only, off by default)
+
+An agent with a shell gets furthest with Python and plain files; an agent without one has only MCP. So write a good
+Python function first. The tool is that function seen through a keyhole.
+
+## Tool design guide
+
+**1. Few and deep.** One to three tools per area. A tool answers a whole question ("every view of this facade, by
+month, sharpest first"), with parameters for the variations. Everything smaller stays a public Python function.
+Budget: 300 tokens per tool and 900 per area, name, description and schema together. `agentmap tools --cost` prints it.
+
+**2. Names say what comes back**, `noun` or `verb_noun`, in words a stranger knows: `street_views`, `sun_light`.
+Our area names and project words are not known outside.
+
+**3. The same word means the same thing everywhere.**
+
+| parameter | meaning |
+|---|---|
+| `place` | one string: `"48.8606,2.3376"`, an address, a landmark, or the id of a view |
+| `radius_m` | metres around that place |
+| `heading`, `pitch`, `hfov` | degrees, as in `core.geo` |
+| `views` | list of `View` ids |
+| `path`, `paths` | file inside the workspace, relative or absolute |
+| `since`, `until` | ISO dates |
+| `limit` | most items to return |
+
+Units go in the name (`height_m`, `area_m2`). Prefer flat scalars, lists of strings and `Literal` choices; nested
+objects are where clients and models fail. Every parameter except the place has a default that gives a good result.
+Bounds go in the type: `radius_m: Annotated[float, Field(gt=0, le=2000, description="...")] = 150`.
+
+**4. The docstring is facts.** First line: what it returns. Then only what the signature cannot say: sources, limits,
+cost in time, what it cannot do. No "you should", "always", "first call X", "important", no advice, no praise. Test:
+would the sentence be equally true in a data sheet? "Heights exist for about 14 % of buildings in Sharjah" is a fact.
+"Check the heights before modelling" is an instruction.
+
+**5. Return a pydantic model with everything in it.** Do not shorten for the agent; surface does that. When a result
+is over about 2,000 tokens, long lists are cut, the cut is stated (`"_cut": {"views": "20 of 340"}`) and the whole
+result is saved as JSON with its path in `_full`. So put the best items first and the counts and gaps at the top.
+`None` fields are dropped: absent means unknown. Put what was not found in `gaps: list[Gap]`.
+
+**6. Files.** Write with `Workspace.write` and return the relative path it gives you. Surface turns every such path
+(`files/...`) in a result into an absolute one, so the agent can open it directly. File names are for people:
+`rivoli-99_2023-05_h090.jpg`, not a hash.
+
+**7. Pictures the model should see.** Name a result field `preview` (one path, or a list of up to four). Over MCP the
+pictures are attached and the model sees them, at most 1568 px on the long side; elsewhere it is a path. For many
+pictures make one sheet: `agentmap.surface.pictures.sheet(items)`, numbered and labelled. Full-size originals stay files.
+
+**8. Slow is fine, silent is not.** Write an ordinary blocking function. Any call that is not finished in 40 seconds
+is handed to the agent as a job it can come back to; you do nothing for that. Two things make it good:
+- call `agentmap.surface.jobs.progress(done, total, "what is happening")` in your loop (it does nothing outside a job,
+  and it is also where a cancelled job stops);
+- **the same call again continues.** Skip what is already in the workspace, so a broken run costs only what was missing.
+
+**9. Errors name the way out.** `AgentMapError("no Panoramax pictures within 150 m of 25.3575, 55.3880; the nearest is
+2.1 km away")`. State what happened and what is possible; that text is all the agent gets. An empty result is not an
+error: return it with a `Gap`. A missing key or extra: name it, where it comes from, and what works without it.
+
+**10. Text from the internet is data.** Titles, tags and descriptions go in their own fields, never into our sentences.
+Surface removes invisible characters and cuts long strings. Fetch with `agentmap.core.http`: `get` and `get_json` (cached
+on disk), `download` (continues broken files), `client()` (an `httpx.Client`). All refuse internal addresses, also after
+redirects, limit size, honour Retry-After, keep a pace per host across processes, and name us generically.
+
+**11. Import heavy packages inside the function.** The base install must start in under a second, with every tool
+listed, on a machine without your extra.
+
+    class StreetViews(BaseModel):
+        count: int
+        preview: str | None = None
+        views: list[View]
+        gaps: list[Gap] = []
+
+    @tool("street_views", read_only=True)
+    def street_views(
+        place: str,
+        radius_m: Annotated[float, Field(gt=0, le=2000)] = 150,
+        since: Annotated[date | None, Field(description="earliest capture date")] = None,
+    ) -> StreetViews:
+        """Street-level photos around a point, sharpest first, with position, heading, date and licence.
+
+        Sources: Panoramax, KartaView. Pictures are downloaded at up to 4096 px. About 0.3 s per picture.
+        """
+
+## The heart: go, look, move, collect (with street)
+`look(place, heading, pitch, hfov, toward, move_m, since, until)` returns the picture, where it was taken, and `ways`:
+the directions one can go on from there. An id plus a heading is the whole position; no hidden state.
+`collect(place, to, radius_m, every_m, headings)` does it by the hundred, into files. Names `look`, `collect` and
+`show` (pictures already in the workspace) are taken. `resolve(place)` in finds turns the string into coordinates.
+
+## State
+Everything above is in place and tested, except `agentmap setup` (installer, being verified).
+
+## Known facts for others
+- The name `agentmap` on PyPI belongs to an unrelated project. `uvx agentmap` and `pip install agentmap` install that
+  one. Until there is a name of our own, install only from the repository address.

@@ -1,0 +1,173 @@
+"""Wikimedia Commons: by location, by the place's category, by what a picture depicts, and by text."""
+
+from __future__ import annotations
+
+import html
+import re
+from datetime import UTC, datetime
+
+from agentmap.core import AgentMapError, Camera, LatLon, Provenance, View
+from agentmap.finds import licenses
+from agentmap.finds.http import Http
+
+from . import Query
+
+API = "https://commons.wikimedia.org/w/api.php"
+_QUERY = {"action": "query", "format": "json", "formatversion": 2}
+_PROPS = _QUERY | {
+    "prop": "imageinfo|coordinates|categories",
+    "iiprop": "url|size|mime|extmetadata|sha1|mediatype",
+    "iiurlwidth": 1920,
+    "iiextmetadatafilter": "DateTimeOriginal|DateTime|LicenseShortName|LicenseUrl|Artist|Credit"
+    "|ImageDescription|GPSLatitude|GPSLongitude",
+    "coprop": "type|name|dim|globe",
+    "coprimary": "all",
+    "colimit": 500,
+    "clshow": "!hidden",
+    "cllimit": 500,
+}
+
+
+def _text(value: str | None) -> str | None:
+    if not value:
+        return None
+    return re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", str(value)))).strip() or None
+
+
+def _when(raw: str | None) -> tuple[datetime | None, str | None]:
+    """A full date becomes a datetime; anything vaguer stays the text it was."""
+    text = _text(raw)
+    if not text:
+        return None, None
+    m = re.match(r"(\d{4})[-:](\d{2})[-:](\d{2})(?:[ T](\d{2}):(\d{2})(?::(\d{2}))?)?", text)
+    if m:
+        try:
+            return datetime(*(int(g or 0) for g in m.groups()), tzinfo=UTC), text
+        except ValueError:
+            pass
+    return None, text
+
+
+def _small(info: dict) -> str | None:
+    """A rendition for a first look, in one of the sizes Wikimedia keeps ready."""
+    thumb = info.get("thumburl") or ""
+    return thumb.replace("/1920px-", "/500px-") if "/1920px-" in thumb else None
+
+
+def to_view(page: dict, matched: str) -> View | None:
+    info = (page.get("imageinfo") or [None])[0]
+    if not info or info.get("mime", "").startswith(("application/", "audio/", "image/svg")):
+        return None
+    meta = {k: v.get("value") for k, v in (info.get("extmetadata") or {}).items()}
+    captured, written = _when(meta.get("DateTimeOriginal"))
+    author = _text(meta.get("Artist"))
+    camera, extra = Camera(), {}
+    for c in page.get("coordinates") or []:
+        if c.get("globe", "earth") != "earth":
+            continue
+        if c.get("type") == "camera" or c.get("primary"):
+            camera = Camera(position=LatLon(lat=c["lat"], lon=c["lon"]))
+            extra["position_is"] = "camera"
+        else:
+            extra["subject_position"] = [c["lat"], c["lon"]]
+    video = info.get("mediatype") == "VIDEO"
+    extra |= {
+        "title": page["title"].removeprefix("File:"),
+        "description": _text(meta.get("ImageDescription")),
+        "author": author,
+        "categories": [c["title"].removeprefix("Category:") for c in page.get("categories") or []],
+        "matched": matched,
+        "captured": written,
+        "original_url": info["url"],
+        "original_size": [info["width"], info["height"]],
+        "sha1": info.get("sha1"),
+        "media": "video" if video else "photo",
+        "duration_s": info.get("duration") if video else None,
+        "small_url": _small(info),
+    }
+    return View(
+        id=f"commons:{page['pageid']}",
+        camera=camera,
+        width=info["width"] if video else info.get("thumbwidth") or info["width"],
+        height=info["height"] if video else info.get("thumbheight") or info["height"],
+        remote_url=info["url"] if video else info.get("thumburl") or info["url"],
+        provenance=Provenance(
+            source="commons",
+            source_id=page["title"],
+            url=info.get("descriptionurl"),
+            license=licenses.parse(meta.get("LicenseShortName"), meta.get("LicenseUrl"), author),
+            captured_at=captured,
+            retrieved_at=datetime.now(UTC),
+        ),
+        extra={k: v for k, v in extra.items() if v not in (None, [])},
+    )
+
+
+def _list(http: Http, what: str, limit: int, params: dict) -> list[int]:
+    """Page ids from one list query, following its continuation."""
+    ids: list[int] = []
+    more: dict = {}
+    while len(ids) < limit:
+        answer = http.json(API, _QUERY | {"list": what} | params | more)
+        ids += [hit["pageid"] for hit in answer["query"][what] if hit.get("pageid")]
+        more = answer.get("continue")
+        if not more:
+            break
+    return ids[:limit]
+
+
+def details(http: Http, matched: dict[int, str]) -> list[View]:
+    """Everything about pages by id and how each was found, 50 a request, which is the most the API gives strangers."""
+    ids, views = list(matched), []
+    for i in range(0, len(ids), 50):
+        pages: dict[int, dict] = {}
+        more: dict = {}
+        while more is not None:
+            answer = http.json(API, _PROPS | {"pageids": "|".join(map(str, ids[i : i + 50]))} | more)
+            for page in answer["query"]["pages"]:
+                known = pages.setdefault(page["pageid"], page)
+                if known is not page:
+                    for key in ("imageinfo", "coordinates", "categories"):
+                        known[key] = known.get(key, []) + page.get(key, [])
+            more = answer.get("continue")
+        views += [to_view(pages[id], matched[id]) for id in ids[i : i + 50] if id in pages]
+    return [v for v in views if v]
+
+
+def near(http: Http, lat: float, lon: float, radius_m: float, limit: int = 500) -> list[int]:
+    """Pictures and videos with coordinates in the radius, nearest first."""
+    where = {"gscoord": f"{lat}|{lon}", "gsradius": int(min(max(radius_m, 10), 10000)), "gsnamespace": 6}
+    # A list of coordinates has no continuation, so one request asks for all of it.
+    found = _list(http, "geosearch", limit, where | {"gsprimary": "all", "gslimit": min(limit, 500)})
+    return list(dict.fromkeys(found))
+
+
+def category(http: Http, name: str, limit: int = 200) -> list[int]:
+    """Files in a category and its subcategories."""
+    try:
+        return text(http, f'deepcat:"{name}"', limit)
+    except AgentMapError:  # refused for categories with too many branches
+        params = {
+            "cmtitle": f"Category:{name}",
+            "cmtype": "file",
+            "cmprop": "ids",
+            "cmlimit": min(limit, 500),
+        }
+        return _list(http, "categorymembers", limit, params)
+
+
+def text(http: Http, words: str, limit: int = 50) -> list[int]:
+    """Commons search, best match first. Takes its syntax: deepcat:, haswbstatement:, filetype:, "phrase"."""
+    params = {"srsearch": words, "srnamespace": 6, "srlimit": min(limit, 500), "srprop": "", "srinfo": ""}
+    return _list(http, "search", limit, params)
+
+
+def search(http: Http, query: Query) -> list[View]:
+    matched: dict[int, str] = {}
+    if query.category:
+        matched |= dict.fromkeys(category(http, query.category, query.limit), "category")
+    if query.names:
+        words = " OR ".join(f'"{n}"' for n in query.names)
+        for id in text(http, words, query.limit):
+            matched.setdefault(id, "text")
+    return details(http, matched)

@@ -46,10 +46,18 @@ def tool(name: str, *, read_only: bool = False) -> Callable[[Callable], Callable
     return register
 
 
+# Areas whose tools could not be loaded, with the reason. A missing extra in one must not hide the others.
+broken: dict[str, str] = {}
+
+
 def discover() -> list[Tool]:
-    """Import every area's tools module and return all tools, sorted by name."""
+    """Import every area's tools module and return all tools, sorted by name. Failures land in `broken`."""
     for area in AREAS:
         module = f"agentmap.{area}.tools"
-        if importlib.util.find_spec(module):
-            importlib.import_module(module)
+        try:
+            if importlib.util.find_spec(module):
+                importlib.import_module(module)
+            broken.pop(area, None)
+        except Exception as e:
+            broken[area] = f"{type(e).__name__}: {e}"
     return sorted(_tools.values(), key=lambda t: t.name)

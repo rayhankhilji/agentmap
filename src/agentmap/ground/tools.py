@@ -1,0 +1,231 @@
+"""What agents can ask the ground area."""
+
+from __future__ import annotations
+
+import importlib.util
+import math
+from collections import Counter
+
+from pydantic import BaseModel, Field
+
+from agentmap.core import AgentMapError, LatLon, Workspace, tool
+
+
+class SurveySummary(BaseModel):
+    scene_id: str
+    scene_file: str = Field(description="Full scene as JSON, relative to the workspace")
+    plan_image: str
+    oblique_image: str
+    terrain_grid: str | None
+    surface_grid: str | None
+    size_m: float
+    counts: dict[str, int]
+    building_heights: dict[str, int] = Field(description="Number of buildings by kind of evidence")
+    median_height_error_m: float | None
+    tallest: list[str]
+    named: list[str]
+    streets: list[str]
+    gaps: list[str]
+    licenses: list[str]
+    share_alike: bool
+
+
+class Answer(BaseModel):
+    at: list[float] = Field(description="[x, y] in the scene frame, metres")
+    terrain_z: float | None = None
+    surface_z: float | None = None
+    building: dict | None = None
+    street: dict | None = None
+    trees_within_10m: list[dict] = Field(default_factory=list)
+    distance_m: float | None = None
+    height_difference_m: float | None = None
+    heading: float | None = None
+
+
+def _ready() -> None:
+    missing = [
+        m for m in ("pyarrow", "pyproj", "rasterio", "scipy", "shapely") if not importlib.util.find_spec(m)
+    ]
+    if missing:
+        raise AgentMapError(f"surveying needs {', '.join(missing)}: pip install 'agentmap[ground]'")
+
+
+def _say(q, digits: int = 1) -> str:
+    return "unknown" if q is None else f"{q.value:.{digits}f} ± {q.error:.{digits}f} {q.unit} ({q.evidence})"
+
+
+@tool("survey_place", read_only=True)
+def survey_place(lat: float, lon: float, size_m: float = 500) -> SurveySummary:
+    """Measure a square of the real world around a point: buildings, streets, terrain, trees, street furniture.
+
+    Every height and width carries a one-sigma error, a source and a kind of evidence: measured (laser survey),
+    observed (recorded in a map), derived (such as floors x storey height) or assumed (like comparable buildings).
+    Returns a summary and writes to the workspace: scene.json with all geometry in metres (x east, y north, z up,
+    origin at the centre), a north-up plan and an oblique view as PNG, and terrain and surface height grids (.npy).
+
+    size_m is 20 to 2000. Takes 5 to 60 seconds the first time. Laser surveys exist for some countries only;
+    elsewhere many heights are derived or assumed, and `gaps` says how many. Interiors and facades are not covered.
+    """
+    _ready()
+    from .build import survey
+    from .render import oblique, plan
+
+    ws = Workspace()
+    s = survey(LatLon(lat=lat, lon=lon), size_m, workspace=ws)
+    known = [b for b in s.buildings if b.height]
+    tall = sorted((b for b in known if not b.part_of), key=lambda b: -b.height.value)[:5]
+    errors = sorted(b.height.error for b in known)
+    streets = {}
+    for r in s.roads:
+        if r.name and r.width and (r.name not in streets or r.width.error < streets[r.name][0]):
+            across = f", facades {_say(r.street_width)}" if r.street_width else ""
+            streets[r.name] = (r.width.error, f"{r.name}: carriageway {_say(r.width)}{across}")
+    return SurveySummary(
+        scene_id=s.id,
+        scene_file=f"files/ground/{s.id}/scene.json",
+        plan_image=plan(s, ws),
+        oblique_image=oblique(s, ws),
+        terrain_grid=s.terrain.path if s.terrain else None,
+        surface_grid=s.surface.path if s.surface else None,
+        size_m=size_m,
+        counts={k: len(getattr(s, k)) for k in ("buildings", "roads", "trees", "things", "areas", "lines")},
+        building_heights=dict(
+            Counter(str(b.height.evidence) if b.height else "unknown" for b in s.buildings)
+        ),
+        median_height_error_m=errors[len(errors) // 2] if errors else None,
+        tallest=[f"{b.name or b.use or 'building'} [{b.id}]: {_say(b.height)}" for b in tall],
+        named=[f"{b.name} [{b.id}]: {_say(b.height)}" for b in s.buildings if b.name][:20],
+        streets=[text for _, text in list(streets.values())[:20]],
+        gaps=[f"{g.what}: {g.why}" for g in s.gaps][:20],
+        licenses=sorted({f"{x.id}: {x.attribution}" for x in s.licenses}),
+        share_alike=s.share_alike,
+    )
+
+
+@tool("measure_place", read_only=True)
+def measure_place(
+    scene_id: str,
+    at: list[float] | None = None,
+    to: list[float] | None = None,
+    building_id: str | None = None,
+    geographic: bool = False,
+) -> Answer:
+    """What is at a point of a surveyed scene, and how far it is to another point.
+
+    Give `at` as [x, y] in scene metres, or as [lat, lon] with geographic=true, or give a building_id. Returns the
+    building there with its height, roof, floors, and every source's claim including those that disagree; the
+    nearest street with its carriageway and facade-to-facade width; trees within 10 m; ground and surface height.
+    With `to`, also the horizontal distance, terrain height difference and heading. Works on scenes made by
+    survey_place; it fetches nothing.
+    """
+    _ready()
+    import numpy as np
+    import shapely
+    from shapely.geometry import LineString, Point
+
+    from .build import load, raster
+    from .local import shape_of, to_local
+
+    ws = Workspace()
+    s = load(scene_id, ws)
+
+    def place(p) -> tuple[float, float]:
+        if len(p) != 2:
+            raise AgentMapError("a point is two numbers: [x, y], or [lat, lon] with geographic=true")
+        if not geographic:
+            return float(p[0]), float(p[1])
+        x, y, _ = to_local(s.frame, p[1], p[0])
+        return float(x), float(y)
+
+    building = None
+    if building_id:
+        building = next((b for b in s.buildings if b.id == building_id), None)
+        if building is None:
+            raise AgentMapError(f"no building {building_id!r} in scene {scene_id}")
+    if at is not None:
+        x, y = place(at)
+    elif building:
+        c = shape_of(building.polygons).representative_point()
+        x, y = c.x, c.y
+    else:
+        raise AgentMapError("give a point `at` or a building_id")
+    if max(abs(x), abs(y)) > s.size_m[0] / 2 + 60:
+        raise AgentMapError(f"[{x:.0f}, {y:.0f}] lies outside the scene, which spans {s.size_m[0]:.0f} m")
+    here = Point(x, y)
+
+    def height(which: str, px: float, py: float) -> float | None:
+        r = getattr(s, which)
+        if r is None:
+            return None
+        z = raster(s, which, ws)
+        i, j = round((py - r.y0) / r.step), round((px - r.x0) / r.step)
+        if not (0 <= i < z.shape[0] and 0 <= j < z.shape[1]) or not np.isfinite(z[i, j]):
+            return None
+        return round(float(z[i, j]), 2)
+
+    out = Answer(
+        at=[round(x, 2), round(y, 2)], terrain_z=height("terrain", x, y), surface_z=height("surface", x, y)
+    )
+    if building is None:
+        inside = [b for b in s.buildings if shapely.intersects(shape_of(b.polygons), here)]
+        # A part says more about its spot than the whole it belongs to.
+        building = min(inside, key=lambda b: (b.part_of is None, shape_of(b.polygons).area), default=None)
+    if building:
+        b, shape = building, shape_of(building.polygons)
+        box = shape.minimum_rotated_rectangle
+        sides = sorted(
+            LineString(e).length for e in zip(box.exterior.coords, box.exterior.coords[1:], strict=False)
+        )
+        out.building = {
+            "id": b.id,
+            "name": b.name,
+            "use": b.use,
+            "height": _say(b.height),
+            "height_method": b.height.method if b.height else None,
+            "claims": [f"{_say(c)}: {c.method} [{c.provenance.source}]" for c in b.height_claims],
+            "conflicts": [f"{c.spread} m apart: {', '.join(c.claims)}" for c in b.conflicts],
+            "floors": b.floors.value if b.floors else None,
+            "roof": {
+                "shape": b.roof.shape,
+                "eaves": _say(b.roof.eaves),
+                "pitch": _say(b.roof.pitch_deg, 0),
+                "ridge_heading": b.roof.ridge_heading,
+            },
+            "ground_z": b.ground_z,
+            "footprint_m2": round(shape.area, 1),
+            "length_and_width_m": [round(sides[-1], 1), round(sides[0], 1)],
+        }
+    lines = [(LineString([p[:2] for p in r.line]).distance(here), r) for r in s.roads if len(r.line) > 1]
+    if lines:
+        d, r = min(lines, key=lambda v: v[0] + (0 if v[1].name else 5))
+        near = min(r.sections, key=lambda c: math.dist(c.point, (x, y)), default=None)
+        out.street = {
+            "id": r.id,
+            "name": r.name,
+            "kind": r.kind,
+            "distance_m": round(d, 1),
+            "carriageway": _say(r.width, 2),
+            "claims": [f"{_say(c, 2)}: {c.method} [{c.provenance.source}]" for c in r.width_claims],
+            "facade_to_facade": _say(r.street_width, 2),
+            "nearest_cross_section": near.model_dump(exclude_none=True) if near else None,
+            "lanes": r.lanes,
+            "surface": r.surface,
+        }
+    for t in s.trees:
+        d = math.dist(t.position[:2], (x, y))
+        if d <= 10:
+            out.trees_within_10m.append(
+                {
+                    "distance_m": round(d, 1),
+                    "species": t.species,
+                    "height": _say(t.height),
+                    "crown": _say(t.crown_diameter),
+                }
+            )
+    if to is not None:
+        x2, y2 = place(to)
+        out.distance_m = round(math.hypot(x2 - x, y2 - y), 2)
+        out.heading = round(math.degrees(math.atan2(x2 - x, y2 - y)) % 360, 1)
+        z1, z2 = height("terrain", x, y), height("terrain", x2, y2)
+        out.height_difference_m = None if z1 is None or z2 is None else round(z2 - z1, 2)
+    return out

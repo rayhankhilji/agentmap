@@ -1,0 +1,138 @@
+import math
+from datetime import UTC, datetime
+
+import numpy as np
+import pytest
+
+from agentmap.core import AgentMapError, Camera, Frame, LatLon, License, Projection, Provenance, View
+from agentmap.street import plan
+from agentmap.street.place import Place
+
+ORIGIN = LatLon(lat=48.86, lon=2.341)
+
+
+def place_with(*rings, tops=None, streets=()) -> Place:
+    place = Place(frame=Frame(origin=ORIGIN), streets=list(streets))
+    a, b, top, owner, ring = [], [], [], [], []
+    for i, r in enumerate(rings):
+        r = np.array(r, float)
+        ring.append(np.tile([sum(map(len, a)), len(r)], (len(r), 1)))
+        a.append(r)
+        b.append(np.roll(r, -1, axis=0))
+        top.append(np.full(len(r), tops[i] if tops else math.inf))
+        owner.append(np.full(len(r), i))
+    if rings:
+        place.a, place.b, place.ring = np.vstack(a), np.vstack(b), np.vstack(ring)
+        place.top, place.owner = np.concatenate(top), np.concatenate(owner)
+    return place
+
+
+def pano(place, x, y, name=None, heading=0.0, density=34, pano=True, day=1):
+    return View(
+        id=name or f"p{x},{y}",
+        camera=Camera(
+            position=place.world(np.array([x, y], float)),
+            heading=heading,
+            projection=Projection.EQUIRECTANGULAR if pano else Projection.PERSPECTIVE,
+            hfov=360 if pano else 60,
+        ),
+        provenance=Provenance(
+            source="test", license=License(id="CC0-1.0"), captured_at=datetime(2025, 5, day, tzinfo=UTC)
+        ),
+        extra={"density": density, "sequence": f"s{day}"},
+    )
+
+
+BLOCK = [(5, 0), (25, 0), (25, 20), (5, 20)]  # anticlockwise, east of the origin
+
+
+def test_walls_block_and_the_target_wall_does_not():
+    place = place_with(BLOCK, tops=[10])
+    eye = np.array([0.0, 10.0])
+    assert place.clear(eye, np.array([[5, 10, 3]]))[0]
+    assert not place.clear(eye, np.array([[30, 10, 3]]))[0]
+    assert place.clear(eye, np.array([[30, 10, 100]]))[0]  # over the roof
+    assert place.inside(np.array([[10, 10], [0, 10]])).tolist() == [True, False]
+    assert place.wall_ahead(eye, 90)[0] == pytest.approx(5)
+    assert place.wall_ahead(eye, 270) is None
+
+
+def test_the_facade_is_the_one_facing_the_camera_and_reads_left_to_right():
+    place = place_with(BLOCK)
+    f = place.facade(np.array([6.0, 10.0]), np.array([[-5.0, 10.0]]))
+    assert f.width == pytest.approx(20) and f.outward == pytest.approx([-1, 0])
+    # Standing in the west and looking east, left is north.
+    assert f.left[1] > f.right[1]
+
+
+def test_pilasters_belong_to_the_facade_and_courtyards_do_not_count():
+    ring = [(0, 0), (8, 0), (8, -0.4), (9, -0.4), (9, 0), (20, 0), (20, 15), (0, 15)]
+    court = [(5, 5), (5, 10), (15, 10), (15, 5)]  # a hole runs clockwise
+    place = place_with(ring, court)
+    f = place.facade(np.array([10.0, 4.0]), np.array([[10.0, -8.0]]))
+    assert f.width == pytest.approx(20) and f.outward == pytest.approx([0, -1])
+
+
+def test_a_walk_looks_both_ways_and_reports_the_stretch_nobody_photographed():
+    place = place_with()
+    views = [pano(place, 0, y) for y in range(0, 41, 4)] + [pano(place, 0, y) for y in range(80, 101, 4)]
+    line = np.array([[0.0, 0.0], [0.0, 100.0]])
+    shots, holes = plan.walk_shots(plan.Viewpoints(views, place), place, line, 5, ("left", "right"))
+    first = shots[:2]
+    assert [s.facts["side"] for s in first] == ["left", "right"]
+    assert [round(s.heading) for s in first] == [270, 90]
+    assert len(holes) == 1 and 45 <= holes[0][0] <= 50 and 70 <= holes[0][1] <= 75
+    left = [s.source.id for s in shots if s.facts["side"] == "left"]
+    assert len(left) == len(set(left))  # no picture twice
+
+
+def test_the_way_goes_around_a_building():
+    place = place_with(BLOCK)
+    ring = (
+        [(0, y) for y in range(-6, 28, 6)]
+        + [(x, -6) for x in range(6, 31, 6)]
+        + [(30, y) for y in range(0, 28, 6)]
+    )
+    vp = plan.Viewpoints([pano(place, *p) for p in ring], place)
+    line = plan.route(vp, place, np.array([0.0, 10.0]), np.array([30.0, 10.0]))
+    assert not place.inside(line).any()
+    assert np.linalg.norm(np.diff(line, axis=0), axis=1).sum() > 45
+
+
+def test_sights_know_occlusion_side_and_resolution():
+    house, kiosk = BLOCK, [(-6, 8), (-4, 8), (-4, 12), (-6, 12)]
+    place = place_with(house, kiosk)
+    vp = plan.Viewpoints(
+        [pano(place, 0, 10, "front"), pano(place, -15, 10, "behind the kiosk"), pano(place, 35, 10, "back")]
+        + [pano(place, 0, 10, "looks away", heading=270, pano=False)],
+        place,
+    )
+    f = place.facade(np.array([5.0, 10.0]), vp.xy)
+    seen = {vp.views[s.index].id: s for s in plan.sights(vp, place, f, 60)}
+    assert set(seen) == {"front", "behind the kiosk"}
+    assert seen["front"].visible == 1 and seen["behind the kiosk"].visible < 0.8
+    assert seen["front"].px_per_m == pytest.approx(34 * 57.3 / 5, rel=0.01)
+
+
+def test_selection_prefers_new_dates_over_more_of_the_same():
+    place = place_with(BLOCK)
+    many = [pano(place, 0, 9 + i * 0.4, f"a{i}", day=1) for i in range(8)]
+    vp = plan.Viewpoints([*many, pano(place, -3, 10, "other day", density=16, day=2)], place)
+    f = place.facade(np.array([5.0, 10.0]), vp.xy)
+    best = plan.spread(vp, plan.sights(vp, place, f, 60), 3)
+    assert "other day" in {vp.views[s.index].id for s in best}
+
+
+def test_street_names_match_without_accents_and_unknown_ones_list_what_there_is():
+    line = np.array([[0.0, 0.0], [50.0, 0.0]])
+    place = place_with(streets=[("Rue de l’Évêque", line), ("Rue de l’Évêque", line + [50, 0])])
+    assert len(place.street("rue de l'eveque", np.zeros(2))) == 3
+    with pytest.raises(AgentMapError, match="Évêque"):
+        place.street("Main Street", np.zeros(2))
+
+
+def test_many_points_at_once_land_where_the_frame_puts_them():
+    place = place_with()
+    lat, lon = np.array([48.861, 48.857, 48.86]), np.array([2.345, 2.335, 2.341])
+    one = [place.xy(LatLon(lat=a, lon=b)) for a, b in zip(lat, lon, strict=True)]
+    assert place.many_xy(lat, lon) == pytest.approx(np.array(one), abs=1e-4)
