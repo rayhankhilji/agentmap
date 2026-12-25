@@ -41,3 +41,12 @@ def test_the_pose_is_found(pose):
 def test_an_empty_picture_tells_nothing():
     pytest.importorskip("cv2")
     assert level.solve(np.full((H, W), 128, np.uint8), 0, NORTH) is None
+
+
+@pytest.mark.parametrize("turn", [0, 12, -15])
+def test_a_flat_picture_held_askew_is_noticed(turn):
+    pytest.importorskip("cv2")
+    whole = Image.fromarray(street_pano(90, 0, 0)).crop((774, 262, 1274, 762)).resize((900, 900))
+    leaning = whole.rotate(-turn, resample=Image.Resampling.BICUBIC, fillcolor=128).crop((150, 150, 750, 750))
+    assert level.lean(leaning) == pytest.approx(turn, abs=2)
+    assert level.lean(Image.new("L", (600, 600), 128)) is None
