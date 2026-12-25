@@ -45,7 +45,8 @@ def read(where: Bounds) -> list[dict]:
     """Elements with tags and geometry touching the box, as Overpass returns them (`out geom`)."""
     box = f"{where.south:.6f},{where.west:.6f},{where.north:.6f},{where.east:.6f}"
     body = "".join(f'nwr["{k}"]({box});' for k in KEYS)
-    query = f"[out:json][timeout:50];({body});out tags geom qt;"
+    # `out tags geom` would be shorter, but it leaves out the members of relations, and with them forts and blocks.
+    query = f"[out:json][timeout:50];({body});out geom qt;"
     stored = cache_dir() / "osm" / f"{hashlib.sha256(query.encode()).hexdigest()[:32]}.json"
     if stored.exists() and time.time() - stored.stat().st_mtime < 30 * 86400:
         return json.loads(stored.read_text())

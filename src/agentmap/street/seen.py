@@ -49,7 +49,7 @@ def available() -> bool:
     return look.available()
 
 
-def shares(paths: list[Path]) -> list[dict[str, float]]:
+def shares(paths: list[Path], sure: float = 0.0) -> list[dict[str, float]]:
     """For each picture, the share of its tiles that show each kind."""
     tiles = []
     for path in paths:
@@ -64,7 +64,7 @@ def shares(paths: list[Path]) -> list[dict[str, float]]:
         ]
     if not tiles:
         return []
-    found = np.array(kinds(tiles)).reshape(len(paths), -1)
+    found = np.array(kinds(tiles, sure)).reshape(len(paths), -1)
     return [{name: round(float((row == name).mean()), 2) for name in KINDS} for row in found]
 
 

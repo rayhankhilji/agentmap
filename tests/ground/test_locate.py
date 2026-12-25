@@ -130,3 +130,19 @@ def test_one_table_tells_which_files_cover_a_place():
     pq.write_table(pa.Table.from_pylist(rows), sink)
     index = overture._index(sink.getvalue().to_pybytes())
     assert index == {"water": [["release/x/a.parquet", [0, 1, 2, 3]], ["release/x/b.parquet", [0, 1, 2, 3]]]}
+
+
+def test_members_of_relations_are_asked_for(monkeypatch, tmp_path):
+    import json
+
+    from agentmap.ground.grid import Bounds
+    from agentmap.ground.sources import osm
+
+    asked = []
+    monkeypatch.setenv("AGENTMAP_CACHE", str(tmp_path))
+    monkeypatch.setattr(
+        osm, "fetch", lambda url, data, **_: asked.append(data["data"]) or b'{"elements": []}'
+    )
+    assert osm.read(Bounds(0, 0, 0.001, 0.001)) == json.loads("[]")
+    # "out tags geom" would drop the members, and every fort or block with a courtyard with them.
+    assert asked[0].endswith("out geom qt;")
