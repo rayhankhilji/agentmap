@@ -19,7 +19,9 @@ From facts and pictures to production-ready 3D. The agent designs, the kit makes
 - Limits: the test "is this camera certain" was set on one Paris building. It refuses the neighbouring window bay, but a
   start 8 degrees or more off, beyond the promised 2 m and 3 degrees, passed wrongly in 2 of 5 drawn cases. An error
   shared by the whole model is absorbed by the camera.
-- In progress: roofs, materials from photos, engine exports, Sharjah historic centre.
+- New, tested by file checks but not yet used on a real building: roofs, materials, exports. Exports have not been
+  opened by this area in Unreal, Unity or Godot as part of the tests. USD needs `usd-core`, which the extra leaves out.
+- Next: roof kit and stone from photos on the Paris block; Sharjah historic centre (waits for usable pictures).
 
 ## Interface (`agentmap.forge.*`), extra `forge`
 Local frame everywhere: `core.Frame`, metres, x east, y north, z up. On a wall: u right, v up, w out.
@@ -37,6 +39,9 @@ Local frame everywhere: `core.Frame`, metres, x east, y north, z up. On a wall: 
 | `load` | `load_glb(path)` -> `Model`, from any program (no Draco or meshopt compression) |
 | `scene` | `Model`, `Node`, `Material`, `Fact` (evidence, sources, error) |
 | `glb` | `save_glb(model, path)` |
+| `roof` | `roof(footprint, kind, holes=, eaves=, ridge=)`: 12 kinds, closed bodies; dormers, chimneys, wind towers |
+| `material` | `clean_patch`, `gain`, `from_patch`: repeating PBR surface from photos; drawn ones: ashlar, zinc, teak |
+| `export` | `export(model, folder, target)`: gltf, unreal, unity, godot, blender, three, usd, obj, cad (DXF, IFC) |
 | `render` | `Scene(model).render(pose, light)` -> colour, depth, normal, part and material per pixel |
 
 ## Needs
@@ -51,4 +56,5 @@ Local frame everywhere: `core.Frame`, metres, x east, y north, z up. On a wall: 
 - IGN LiDAR HD surface and terrain models are served as 32-bit GeoTIFF by `data.geopf.fr/wms-r` (0.5 m, open licence).
 
 ## Licences used
-embree through embreex (Apache-2.0, BSD-2), mapbox-earcut (ISC), OpenCV (Apache-2.0), SciPy and Shapely (BSD-3).
+embree through embreex (Apache-2.0, BSD-2), mapbox-earcut (ISC), OpenCV (Apache-2.0), SciPy and Shapely (BSD-3),
+ezdxf and fast-simplification (MIT).

@@ -70,6 +70,10 @@ better: floors seen from the street, or shadows from above. The Sharjah scene: 1
 - street / finds: floor counts per facade, as `(building id, floors, view id)`.
 
 ## Sources and licences
-Overture and OpenStreetMap (ODbL), IGN LiDAR HD and BD TOPO (Etalab 2.0), Paris open data (ODbL), Copernicus
-GLO-30 (free with attribution), ICESat-2 (CC0), PLATEAU for Japan (ODC-BY; measured heights and floors), 3D-GloBFP (CC BY 4.0 on Zenodo). OpenStreetMap comes from public Overpass servers, which are often overloaded; the
-editing API is the last resort for small boxes.
+Overture and OpenStreetMap (ODbL), Copernicus GLO-30 (free with attribution), ICESat-2 (CC0), 3D-GloBFP (CC BY 4.0 on
+Zenodo), Paris open data (ODbL), IGN BD TOPO (Etalab 2.0), PLATEAU for Japan (ODC-BY; measured heights and floors).
+Open laser surveys, 0.5 to 1 m: France (IGN), United States (3DEP, public domain; slow, about 90 s fresh), Canada
+(HRDEM), New Zealand (LINZ), Netherlands (AHN), Flanders, Switzerland, Norway, England (its service turns busy callers
+away; then a gap says so). Each file in `surfaces/` states its licence, its error and where that error comes from.
+OpenStreetMap comes from public Overpass servers, which are often overloaded; the editing API is the last resort for
+small boxes.

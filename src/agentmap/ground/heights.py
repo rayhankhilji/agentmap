@@ -35,20 +35,63 @@ class Rule:
         return h, math.hypot(self.fixed, self.share * h)
 
 
-# Fitted against laser heights by `validate.py`; the numbers behind them are on the board.
-STOREYS = Rule(3.7, 2.95, 2.7, 0.08)
-STOREYS_FLAT = Rule(2.4, 2.98, 2.7, 0.10)
+# Fitted by `validate.py` against surveyed heights on 28 sites in France, the United States, Japan and New Zealand.
+# Offices, shops and schools have higher floors than homes; the base is the taller ground floor plus the roof.
+HOMES = {
+    *(
+        "apartments",
+        "residential",
+        "house",
+        "detached",
+        "semidetached_house",
+        "terrace",
+        "dormitory",
+        "bungalow",
+    ),
+    *("villa", "farm", "cabin"),
+}
+WORKPLACES = {
+    *("office", "commercial", "retail", "supermarket", "kiosk", "industrial", "warehouse", "factory"),
+    *(
+        "school",
+        "university",
+        "college",
+        "kindergarten",
+        "library",
+        "hospital",
+        "civic",
+        "public",
+        "government",
+    ),
+    *("train_station", "transportation", "entertainment", "museum", "theatre"),
+}
+STOREYS = {
+    "home": Rule(3.8, 3.1, 2.5, 0.15),
+    "work": Rule(2.9, 4.0, 5.0, 0.08),
+    "unknown use": Rule(3.0, 3.4, 2.5, 0.18),
+}
 RECORDED = {
     # Towns differ: some record the ridge, some imported gutter heights, hence more than reading error.
-    "openstreetmap": Rule(0.0, 1.0, 2.0, 0.10),
-    "microsoft-buildings": Rule(0.9, 1.44, 2.5, 0.15),
-    "ign-bdtopo": Rule(2.3, 0.98, 2.0, 0.08),
+    "openstreetmap": Rule(0.0, 1.0, 3.5, 0.08),
+    "microsoft-buildings": Rule(-1.8, 2.0, 2.0, 0.33),
+    "usgs-lidar": Rule(0.0, 1.0, 2.0, 0.12),
+    "ign-bdtopo": Rule(2.0, 1.0, 1.8, 0.10),
 }
-RECORDED_ELSE = Rule(0.0, 1.0, 2.0, 0.15)
+RECORDED_ELSE = Rule(0.0, 1.0, 3.5, 0.15)
 
 
-def from_floors(id: str, floors: float, provenance: Provenance, flat: bool = False) -> Quantity:
-    r = STOREYS_FLAT if flat else STOREYS
+def kind(use: str | None) -> str:
+    return "home" if use in HOMES else "work" if use in WORKPLACES else "unknown use"
+
+
+def from_floors(
+    id: str,
+    floors: float,
+    provenance: Provenance,
+    use: str | None = None,
+    rules: dict[str, Rule] | None = None,
+) -> Quantity:
+    r = (rules or STOREYS)[kind(use)]
     h, s = r.height(floors)
     return Quantity(
         id=f"{id}/height/floors",
@@ -57,17 +100,22 @@ def from_floors(id: str, floors: float, provenance: Provenance, flat: bool = Fal
         error=round(s, 2),
         evidence=Evidence.DERIVED,
         provenance=merged([provenance], "storeys"),
-        method=f"{floors:g} floors x {r.slope} m + {r.base} m",
+        method=f"{floors:g} floors x {r.slope:.3g} m + {r.base:.2g} m ({kind(use)})",
         raw=floors,
     )
 
 
 def from_record(
-    id: str, value: float, provenance: Provenance, note: str = "height recorded in the map"
+    id: str,
+    value: float,
+    provenance: Provenance,
+    note: str = "height recorded in the map",
+    rules: dict[str, Rule] | None = None,
 ) -> Quantity:
     """A height some database states, corrected for how that database compares with laser surveys."""
-    r = RECORDED.get(provenance.source, RECORDED_ELSE)
+    r = (rules or RECORDED).get(provenance.source, RECORDED_ELSE)
     h, s = r.height(value)
+    h = max(h, 2.0)
     corrected = (r.base, r.slope) != (0.0, 1.0)
     return Quantity(
         id=f"{id}/height/{provenance.source}",
