@@ -308,10 +308,30 @@
    "run": "district-guilin-1",
    "arm": "without",
    "rules": 2,
-   "status": "running"
+   "status": "stopped",
+   "note": "Not tested: legal question open. Started 01:14 UTC, stopped 01:19 UTC on the lead's decision of 01:15 UTC. The result was not looked at and nothing from it is published."
   },
   {
    "run": "district-guilin-with-1",
+   "arm": "with",
+   "tool": "ea7bf39",
+   "rules": 2,
+   "status": "stopped",
+   "note": "Not tested: legal question open. Started 01:14 UTC, stopped 01:19 UTC on the lead's decision of 01:15 UTC. The result was not looked at and nothing from it is published."
+  },
+  {
+   "run": "district-petersburg",
+   "status": "not run",
+   "note": "Not tested: legal question open. Lead's decision of 25 December 2026, 01:15 UTC."
+  },
+  {
+   "run": "district-quebec-1",
+   "arm": "without",
+   "rules": 2,
+   "status": "running"
+  },
+  {
+   "run": "district-quebec-with-1",
    "arm": "with",
    "tool": "ea7bf39",
    "rules": 2,
