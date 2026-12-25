@@ -9,6 +9,7 @@ provenance. `extra` uses these keys wherever the archive knows them:
     position_is          "camera" or "subject": what `camera.position` or `subject_position` rests on
     subject_position     [lat, lon] when the archive locates what is shown, not the camera
     matched              how the picture was found: "near", "category", "depicts", "text"
+    small_url            a rendition of about 500 px for a first look, where there is one
     original_size        [width, height] when `remote_url` is a smaller rendition
     captured             the date as written, when it is not a full date ("circa 1937", "1960s")
     media                "photo" (default) or "video"; a video has `remote_url` and `duration_s`

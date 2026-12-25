@@ -1,10 +1,10 @@
 """What a place is made of, in metres.
 
 Everything is in the scene's `Frame`: x east, y north, z up, z = 0 at the terrain under the centre.
-Rings are lists of [x, y]. An outer ring runs anticlockwise, holes clockwise, and the first point is not repeated.
+Rings are lists of [x, y]. An outer ring runs anticlockwise, holes clockwise; the first point is not repeated.
 
-A quantity is a core `Measurement`: value, one-sigma error, evidence and source. Where several sources speak about
-the same thing, all of them are kept in `claims` and the chosen value says in `method` how it was reached.
+A quantity is a core `Measurement`: value, one-sigma error, evidence and source. Where several sources speak
+about the same thing, all are kept in `*_claims`, and the chosen value says in `method` how it was reached.
 """
 
 from __future__ import annotations
@@ -39,7 +39,9 @@ class Conflict(BaseModel):
 
 
 class Roof(BaseModel):
-    shape: str | None = Field(default=None, description="flat, gabled, hipped, mansard, shed, complex or a source tag")
+    shape: str | None = Field(
+        default=None, description="flat, gabled, hipped, mansard, shed, complex or a source tag"
+    )
     eaves: Quantity | None = Field(default=None, description="Ground to the edge of the roof")
     pitch_deg: Quantity | None = None
     ridge_heading: float | None = Field(default=None, description="Degrees from north, 0 to 180")
@@ -54,7 +56,9 @@ class Building(BaseModel):
     ground_z: float | None = Field(default=None, description="Lowest terrain along the outline")
     height: Quantity | None = Field(default=None, description="Ground to the top of the roof, without masts")
     height_claims: list[Quantity] = Field(default_factory=list)
-    base: float = Field(default=0.0, description="Height above ground where it starts; above 0 for an overhang")
+    base: float = Field(
+        default=0.0, description="Height above ground where it starts; above 0 for an overhang"
+    )
     floors: Quantity | None = None
     roof: Roof = Field(default_factory=Roof)
     name: str | None = None
@@ -84,14 +88,18 @@ class Section(BaseModel):
 class Road(BaseModel):
     id: str
     line: list[list[float]] = Field(description="Centreline as [x, y, z]")
-    kind: str = Field(description="motorway, primary, residential, service, footway, steps, cycleway, rail ...")
+    kind: str = Field(
+        description="motorway, primary, residential, service, footway, steps, cycleway, rail ..."
+    )
     name: str | None = None
     names: dict[str, str] = Field(default_factory=dict)
     lanes: int | None = None
     oneway: bool | None = None
     surface: str | None = None
     level: int = Field(default=0, description="0 on the ground, above 0 bridge, below 0 tunnel")
-    width: Quantity | None = Field(default=None, description="Carriageway, kerb to kerb; path width for footways")
+    width: Quantity | None = Field(
+        default=None, description="Carriageway, kerb to kerb; path width for footways"
+    )
     width_claims: list[Quantity] = Field(default_factory=list)
     street_width: Quantity | None = Field(default=None, description="Median distance facade to facade")
     sections: list[Section] = Field(default_factory=list)
@@ -159,7 +167,9 @@ class Raster(BaseModel):
     step: float
     shape: tuple[int, int]
     error: float | None = Field(default=None, description="One-sigma vertical error in metres")
-    native_step: float = Field(description="Cell size of the source in metres; detail below this is interpolation")
+    native_step: float = Field(
+        description="Cell size of the source in metres; detail below this is interpolation"
+    )
     provenance: Provenance
 
 
