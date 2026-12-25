@@ -26,7 +26,7 @@ from agentmap.core.http import cache_dir
 from . import licenses, look, match, quality
 from .errands import Errands
 from .http import Http
-from .places import ALL, FEW_REQUESTS, Place, fold, landmarks, merge
+from .places import ALL, FEW_REQUESTS, Place, Unfetched, fold, landmarks, merge
 from .sources import Query, commons, internet_archive, ksamsok, loc, openverse
 
 # How much a kind of shot helps someone who wants to rebuild a place.
@@ -58,6 +58,7 @@ class PictureSearch(BaseModel):
     places: list[Place] = Field(default_factory=list)
     pictures: list[View] = Field(default_factory=list)
     gaps: list[Gap] = Field(default_factory=list)
+    not_fetched: list[Unfetched] = Field(default_factory=list, description="Nearest first, at most 40")
 
 
 def shows(view: View, places: Iterable[Place], filed: dict[str, set[str]]) -> list[dict[str, str]]:
@@ -768,13 +769,27 @@ def find_pictures(
         why = f"no answer within {seconds:.0f} s, so more may exist{again}"
         gaps.append(Gap(what=", ".join(pending), why=why, where=here))
     lost = list(search.lost.values())
+    unseen = [_unfetched(v, here) for v in good if v.id not in files]
+    unseen.sort(key=lambda u: (u.distance_m is None, u.distance_m or 0))
+    placed = sum(u.distance_m is not None for u in unseen)
+    inside = sum(u.distance_m is not None and u.distance_m <= radius_m for u in unseen)
+    where_they_are = (
+        f"; of all {len(unseen)} not fetched, {inside or 'none'} {'has' if inside < 2 else 'have'} a position within "
+        f"{radius_m:.0f} m and {len(unseen) - placed} state no position; see `not_fetched`"
+        if unseen
+        else ""
+    )
     if lost:
-        why = f"{len(lost)} could not be fetched: {Counter(lost).most_common(1)[0][0]}{again}"
+        why = f"{len(lost)} could not be fetched: {Counter(lost).most_common(1)[0][0]}{again}{where_they_are}"
         gaps.append(Gap(what="pictures found but not looked at", why=why, where=here))
     waiting = len(good) - len(views) - len(lost)
     if waiting > 0:
         gaps.append(
-            Gap(what=f"{waiting} more pictures", why=f"found but not looked at yet{again}", where=here)
+            Gap(
+                what=f"{waiting} more pictures",
+                why=f"found but not looked at yet{again}{'' if lost else where_they_are}",
+                where=here,
+            )
         )
     if search.uncovered and own:
         gaps.append(Gap(what="covering faces and number plates", why=search.uncovered, where=here))
@@ -790,6 +805,21 @@ def find_pictures(
         places=search.places,
         pictures=pictures,
         gaps=gaps,
+        not_fetched=unseen[:40],
+    )
+
+
+def _unfetched(v: View, here: LatLon) -> Unfetched:
+    at, taken = v.camera.position, v.provenance.captured_at
+    if not at and (shown := v.extra.get("subject_position")):
+        at = LatLon(lat=shown[0], lon=shown[1])
+    return Unfetched(
+        id=v.id,
+        title=str(v.extra.get("title") or "")[:120],
+        distance_m=round(distance(at, here)) if at else None,
+        captured=str(v.extra.get("captured") or (taken.date() if taken else "")) or None,
+        license=v.provenance.license.id,
+        page=v.provenance.url,
     )
 
 
