@@ -18,7 +18,7 @@ about 10 cm. Before levelling by the walls the width was 21.99 against 21.84 m a
 Not yet compared with known building dimensions, nor with proof's Strasbourg scan.
 
 `recon/facade.jpg`: 12 m of a facade at 1 cm per pixel (shown reduced), real pixels only.
-Source: Immergis pour la Ville de Paris, via Panoramax, Etalab 2.0.
+Source: Immergis pour la Ville de Paris, via Panoramax, Etalab 2.0. Made just before the levelling step was added.
 Weak in it: black patches above balconies (no view reaches there), wavy ledges and window heads, colour steps
 between views, a blurred roof line. A 12 m wall takes about 85 s, mostly painting. Relief has been checked on a
 made-up wall (30 cm recess, within 2 cm), not yet against a scan.
