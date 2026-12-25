@@ -61,6 +61,20 @@ for steep roofs, Minneapolis 55 %, Denver 56 %). No site in Africa, South Americ
 buildings that changed between map and survey. US records named `usgs-lidar` come from the same surveys as the truth
 and flatter the last row.
 
+## How much of the world has a height on the map
+Buildings in the central 1 km2, Overture 2026: a recorded height / only a floor count / neither.
+
+| | | | |
+|---|---|---|---|
+| New York 97/0/3 | Sao Paulo 93/1/6 | Warsaw 14/78/8 | Berlin 15/69/16 |
+| Sydney 9/73/19 | London 9/54/36 | Bangkok 3/35/62 | Seoul 12/18/70 |
+| Johannesburg 27/2/71 | Shanghai 0/26/74 | Lagos 0/21/79 | Lima 16/2/82 |
+| Nairobi 1/16/83 | Madrid 2/14/84 | Delhi 0/15/84 | Sharjah 4/10/86 |
+| Rome 7/6/87 | Buenos Aires 8/2/89 | Jakarta 3/8/90 | Mumbai 0/5/94 |
+| Mexico City 0/5/94 | Cairo 1/3/96 | Istanbul 0/3/97 | Dhaka 0/2/98 |
+
+In 18 of these 24 cities most buildings have neither. Only a laser survey, a range from neighbours or a photo helps there.
+
 ## Where nobody surveyed: heights from orbit
 `sample_heights(place)` reads the photons of NASA's ICESat-2 laser (CC0, no account) over 10 x 10 km anywhere on Earth.
 Its lines cross some buildings in a hundred. `survey_place` then gives those a measured height and every unknown

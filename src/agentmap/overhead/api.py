@@ -174,8 +174,8 @@ def picture(
     # A dated picture of last week beats a yearly mosaic of the same sharpness.
     sharp = [s for s in candidates if source or (s.gsd_m < 9 and s.bands != "relief")]
     for i, s in enumerate(sharp[:12]):
-        if len(out.sources) >= 4:
-            return out
+        if len(out.sources) >= 4:  # the rest is for the world-wide floor
+            break
         if problems and not out.sources and not early:  # one was empty: open the next ones side by side
             pool = ThreadPoolExecutor(4)
             early.update({o.id: pool.submit(read, o, window) for o in sharp[i : i + 4]})
@@ -434,7 +434,9 @@ def city_block(
         source=city.id,
         license=city.license.id,
         commercial=city.license.commercial,
+        share_alike=city.license.share_alike,
         attribution=city.license.attribution,
+        conditions=city.terms.service,
         others=[c.id for c in cities.covering(at) if c.id != city.id],
         gaps=gaps,
     )

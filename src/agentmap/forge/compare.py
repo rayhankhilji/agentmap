@@ -490,7 +490,7 @@ def _search(
     is how many standard deviations the answer explains more than cameras drawn at random do. The
     fourth is how well the best quite different camera fits, as a share of this one."""
     turns = 8
-    pic = scene.render(cam, OVERCAST, sky_rays=0, mirror=False)
+    pic = scene.render(cam, shape_only=True)
     if pic.mask.mean() < 0.01:
         raise AgentMapError("the model is not visible from this camera; check position, heading and frame")
     strength, normal = model_edges(pic)
@@ -622,7 +622,7 @@ def fit_camera(
             if look_at is not None
             else pose.scaled(width)
         )
-        pic = scene.render(cam, OVERCAST, sky_rays=0, mirror=False)
+        pic = scene.render(cam, shape_only=True)
         reach = float(np.clip(reach_cm / 100 * cam.focal / np.median(pic.depth[pic.mask]), 4, 40)) / (
             1 + i * 0.6
         )

@@ -38,7 +38,9 @@ def test_rows_name_their_zip_and_unknown_stays_unknown(tmp_path):
     assert missing == 1
     (tmp_path / "osv5m" / "pieces").mkdir(parents=True)
     build.spool(rows, kinds, tmp_path / "osv5m" / "pieces", "0")
-    build.join(tmp_path / "osv5m" / "pieces", tmp_path / "osv5m", {"source": "osv5m", "names": ["int", "text"]}, 0)
+    build.join(
+        tmp_path / "osv5m" / "pieces", tmp_path / "osv5m", {"source": "osv5m", "names": ["int", "text"]}, 0
+    )
     a = atlas.open(tmp_path)
     views = {v.provenance.source_id: v for v in a.near(35.51, 24.02, 50, copies=True).views()}
     assert set(views) == {"5", "9"}
