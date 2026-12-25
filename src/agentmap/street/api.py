@@ -1010,7 +1010,7 @@ def look(
     *,
     heading: float | None = None,
     pitch: float | None = None,
-    hfov: float = 90,
+    hfov: float | None = None,
     toward: str | LatLon | None = None,
     move_m: float = 0,
     since: date | None = None,
@@ -1018,15 +1018,19 @@ def look(
     no_share_alike: bool = False,
     ws: Workspace | None = None,
     _lost: frozenset[str] = frozenset(),
+    _blocked: tuple[str, ...] = (),
+    _gone: int = 0,
 ) -> Look:
     """Stand at a place, or `move_m` further along the street in the heading direction, and look.
 
-    Without a `pitch` the view is level, or tilted up as far as it takes to leave the camera car out.
+    Without a `pitch` the view is level, or tilted up as far as it takes to leave the camera car out. If the place,
+    or the one to look `toward`, is a building, the view holds all of it as far as it can, and a building as `place`
+    is seen from where it shows best.
     """
     ws, client = ws or Workspace(), net()
     client.no_share_alike = no_share_alike
     where, picture = (place, None) if isinstance(place, LatLon) else locate(place)
-    asked, aim = heading, None
+    asked, asked_pitch, asked_hfov, aim = heading, pitch, hfov, None
     if toward is not None:
         aim = toward if isinstance(toward, LatLon) else locate(toward)[0]
     if heading is None and picture and str(place).startswith("street:"):
@@ -1052,9 +1056,21 @@ def look(
         return Look(gaps=gaps)
 
     target = ground.xy(aim) if aim else None
+    building = framed = None
     if picture:
         i = next(k for k, v in enumerate(vp.views) if v.id == picture)
+        building = None if target is None else ground.building_near(target, _slack(toward))
+    elif (
+        target is None
+        and heading is None
+        and (building := ground.building_near(here, _slack(place))) is not None
+    ):
+        # An address is seen from its own door, a landmark from where it shows best.
+        best = None if _is_address(place) else plan.vantage(vp, ground, building)
+        i, framed = best or (_stand(vp, ground, here, heading, target), None)
+        target, aim = here, where
     else:
+        building = None if target is None else ground.building_near(target, _slack(toward))
         i = _stand(vp, ground, here, heading, target)
     # Far from what was asked for means it is something to look at rather than a spot to stand on.
     if heading is None:
@@ -1090,7 +1106,16 @@ def look(
     visible = None
     if target is not None:
         heading = float(plan.heading_of(target - vp.xy[i]))
-        visible = bool(ground.clear(vp.xy[i], np.array([[*target, 6.0]]), slack=3.0)[0])
+        if building is not None:
+            framed = plan.framing(ground, building, vp.xy[i])
+        if framed:
+            visible = framed.visible > 0.35
+            if visible:  # a far wing can be wider than any picture; then the place itself stays in the middle
+                heading = framed.heading if framed.needed <= 100 else heading
+                hfov = hfov or framed.hfov
+                pitch = framed.pitch if pitch is None and vp.pano[i] else pitch
+        else:
+            visible = bool(ground.clear(vp.xy[i], np.array([[*target, 6.0]]), slack=3.0)[0])
         if not visible:
             wall = ground.wall_ahead(vp.xy[i], heading)
             why = (
@@ -1102,25 +1127,54 @@ def look(
     view = vp.views[i]
     shot = Shot(view, "look", width=1400, height=1050)
     if vp.pano[i]:
-        shot = replace(shot, heading=round(heading, 2), pitch=pitch or 0, hfov=hfov)
+        shot = replace(shot, heading=round(heading, 2), pitch=pitch or 0, hfov=hfov or 90)
     elif plan.turn(vp.heading[i], heading) > 35:
         side = f"heading {vp.heading[i]:.0f}, not {heading:.0f}"
         gaps.append(
             Gap(what="the direction asked for", why=f"the only picture here looks at {side}", where=where)
         )
-    shots = [shot] if vp.pano[i] and pitch is not None else _without_car(client, [shot], vp.views)
+    chosen_pitch = asked_pitch is not None and vp.pano[i]
+    shots = [shot] if chosen_pitch else _without_car(client, [shot], vp.views)
     shots, lost = _detailed(client, shots)
     views, problems = take(client, ws, shots, "look")
-    if not views and len(_lost) < 8:  # listed, but its file is gone: the next best one, then
-        again = {"heading": asked, "pitch": pitch, "hfov": hfov, "toward": toward, "move_m": move_m}
+    if not views and _gone < 8:  # listed, but its file is gone: the next best one, then
+        again = {
+            "heading": asked,
+            "pitch": asked_pitch,
+            "hfov": asked_hfov,
+            "toward": toward,
+            "move_m": move_m,
+        }
         again |= {"since": since, "until": until, "ws": ws, "no_share_alike": no_share_alike}
-        return look(place, **again, _lost=_lost | {view.id})
+        return look(place, **again, _lost=_lost | {view.id}, _blocked=_blocked, _gone=_gone + 1)
     if not views:
-        why = f"{len(_lost) + 1} pictures are listed here, but their source no longer has the files"
+        why = f"{_gone + 1} pictures are listed here, but their source no longer has the files"
         gaps.insert(0, Gap(what="a street-level picture here", why=why, where=where, tried=tried))
         return Look(gaps=gaps + _failed(lost + problems, where))
     v = views[0]
     at = vp.xy[i]
+    if framed and visible and asked_pitch is None and asked_hfov is None:
+        if (share := _vehicles(client, ws, shots[0], v)) >= 0.5:
+            if not picture and not move_m and len(_blocked) < 3:
+                again = {"heading": asked, "toward": toward, "since": since, "until": until, "ws": ws}
+                beside = (np.linalg.norm(vp.xy - at, axis=1) < 8) & (np.array(vp.day) == vp.day[i])
+                hidden = frozenset(vp.views[k].id for k in np.flatnonzero(beside))
+                if len(hidden) < len(vp):
+                    return look(
+                        place,
+                        **again,
+                        no_share_alike=no_share_alike,
+                        _lost=_lost | hidden,
+                        _blocked=(*_blocked, v.id),
+                        _gone=_gone,
+                    )
+            gaps.append(
+                Gap(
+                    what="a clear view of the building",
+                    why=f"vehicles fill about {share:.0%} of the picture",
+                    where=aim,
+                )
+            )
     ways = []
     for h, k in plan.directions(vp, ground, i):
         path = [i, *plan.follow(vp, ground, k, h, 300)]
@@ -1174,6 +1228,38 @@ def look(
         attribution=v.provenance.license.attribution,
         gaps=gaps + _failed(lost + problems, where),
     )
+
+
+def _vehicles(client: Net, ws: Workspace, shot: Shot, view: View) -> float:
+    """The share of a picture that looks like the side of a coach or lorry; 0 if there is no model to tell.
+
+    Judged on a wide view, since glass and paint filling a narrow one could be anything. Of nine looked at, the one with a coach in front had 0.62, all others 0.25 or less.
+    """
+    if not seen.available():
+        return 0.0
+    if shot.heading is not None and shot.hfov < 85:
+        wide, _ = take(client, ws, [replace(shot, pitch=12.0, hfov=90, width=700, height=525)], "look/wide")
+        view = wide[0] if wide else view
+    try:
+        return seen.shares([ws.path(view.path)], 0.02)[0]["vehicle"]
+    except AgentMapError:
+        return 0.0
+
+
+def _slack(place: str | LatLon | None) -> float:
+    """How far a building may be from the point that stands for it: gazetteers put names beside their building,
+    while coordinates, addresses and streets mean the spot itself."""
+    if not isinstance(place, str) or _coordinates(place) or ":" in place:
+        return 0.0
+    return 0.0 if _is_address(place) else 25.0
+
+
+def _is_address(place: str | LatLon) -> bool:
+    if not isinstance(place, str) or _coordinates(place) or ":" in place:
+        return False
+    from agentmap.finds.places import resolve
+
+    return resolve(place).kind.split(",")[0] in ("address", "street", "road")
 
 
 def _by_distance(views: list[View], where: LatLon, reach: float) -> list[View]:

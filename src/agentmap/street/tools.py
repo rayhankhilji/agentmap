@@ -22,7 +22,7 @@ def look(
     place: Place,
     heading: Annotated[float | None, Field(description="degrees from north")] = None,
     pitch: Annotated[float | None, Field(ge=-90, le=90)] = None,
-    hfov: Annotated[float, Field(ge=5, le=120, description="smaller zooms in")] = 90,
+    hfov: Annotated[float | None, Field(ge=5, le=120, description="smaller zooms in")] = None,
     toward: Annotated[str | None, Field(description="a place to face, instead of heading")] = None,
     move_m: Annotated[
         float, Field(ge=0, le=300, description="first go this far along the street nearest the heading")
@@ -33,7 +33,7 @@ def look(
 ) -> Look:
     """A street-level photo from a place in any direction, and `ways`: where the next photos are.
 
-    A returned id as `place` continues from there. Default heading: towards the place, or along the street."""
+    A returned id as `place` continues from there. By default a building is framed whole, a street seen along."""
     from . import api
 
     return api.look(
