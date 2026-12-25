@@ -8,6 +8,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
+      - run: sudo apt-get update -q && sudo apt-get install -yq ffmpeg  # else the video tests are skipped
       - run: ./check
   # The core must work everywhere an agent runs.
   core:
