@@ -735,6 +735,8 @@ def find_pictures(
         worth = np.full(len(views), 0.5)
         if views:
             why = f"what the pictures show was not looked at: {blind or 'time was up'}"
+            if shots:
+                why += "; so `shots` chose nothing yet and all kinds are here"
             gaps.append(Gap(what="picture contents", why=why, where=here))
     if looking_for and views:
         if known is not None and "wanted" in notes:
@@ -758,7 +760,9 @@ def find_pictures(
             sure *= 0.7
         scores.append(float(w) * (0.4 + 0.6 * min(1, side / 2400)) * sure)
     keep = [
-        i for i, v in enumerate(views) if (v.extra.get("shot") in set(shots) if shots else worth[i] >= 0.3)
+        i
+        for i, v in enumerate(views)
+        if (v.extra.get("shot") in set(shots) if shots and known is not None else worth[i] >= 0.3)
     ]
     out["shows no part of the place (objects, people, signs, animals)"] += len(views) - len(keep)
     keep.sort(key=lambda i: -scores[i])
