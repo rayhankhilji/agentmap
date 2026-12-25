@@ -13,6 +13,9 @@
 
 **Faults seen in the golden hour picture:** a faint dot pattern where shadow edges cross the road, pale fringes
 around the two pedestrians, windows still reflect the old sky, no clouds.
+From the lead's review: the pedestrians are far too bright against the road and look cut out; the dotted shadow edge on
+the crossing gives the picture away first; the left facade is warm although it lies in shade, so check that this
+light really comes from the sunlit side opposite. Night only once these are fixed.
 
 **Next, in order:** fix those; finish night and rainy dusk of the same view (lamps from the register, bulbs and neon
 already burning in the photo, lit windows); the same for whole panoramas so an agent can look around; recipe and
