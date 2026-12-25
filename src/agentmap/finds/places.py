@@ -19,7 +19,7 @@ from pydantic import BaseModel, Field
 
 from agentmap.core import AgentMapError, LatLon, License, Provenance, distance
 
-from .names import agree, fold
+from .names import agree, fold, words
 
 if TYPE_CHECKING:  # tools import this module for its types; the network client can wait
     from .http import Http
@@ -319,8 +319,67 @@ def from_geonames(http: Http, lat: float, lon: float, radius_m: float) -> list[P
     ]
 
 
-ALL = (from_wikidata, from_openstreetmap, from_geonames)
-FEW_REQUESTS = (from_wikidata_query, from_geonames)
+# What a tile of the street map calls things worth a picture. Shops, bins and bus stops are most of the rest.
+_WORTH_SEEING = {"art_gallery", "attraction", "castle", "college", "library", "monument", "museum"}
+_WORTH_SEEING |= {"place_of_worship", "stadium", "theatre", "town_hall", "railway"}
+_NOT_WORTH = {"tram_stop", "subway_entrance", "halt", "community_centre", "artwork", "bus_stop"}
+
+
+def from_street_map(http: Http, lat: float, lon: float, radius_m: float, most: int = 40) -> list[Place]:
+    """OpenStreetMap by way of the map tiles: no category and few names, but a file or two, in any country."""
+    from agentmap.street import mvt
+    from agentmap.street.net import Net
+    from agentmap.street.place import TILES, ZOOM
+
+    here, net = LatLon(lat=lat, lon=lon), Net()
+    up = min(radius_m, 3000) / 111320
+    side = up / max(0.01, math.cos(math.radians(lat)))
+    box = (lon - side, lat - up, lon + side, lat + up)
+    (x0, y0), (x1, y1) = mvt.tile_of(box[3], box[0], ZOOM), mvt.tile_of(box[1], box[2], ZOOM)
+    tiles = [(x, y) for x in range(x0, x1 + 1) for y in range(y0, y1 + 1)]
+    template = net.json(TILES)["tiles"][0]
+    files = net.files([template.format(z=ZOOM, x=x, y=y) for x, y in tiles], suffix=".mvt", missing_ok=True)
+    odbl = License(
+        id="ODbL-1.0",
+        attribution="OpenStreetMap contributors",
+        share_alike=True,
+        commercial=True,
+        derivatives=True,
+    )
+    about = Provenance(source="openfreemap", license=odbl, retrieved_at=datetime.now(UTC))
+    seen: dict[str, tuple[int, Place]] = {}
+    for (x, y), file in zip(tiles, files, strict=True):
+        for f in mvt.decode(file.read_bytes(), ZOOM, x, y, {"poi"}, box):
+            said = f.properties
+            what = said.get("subclass") or said.get("class")
+            if not said.get("name") or said.get("class") not in _WORTH_SEEING or what in _NOT_WORTH:
+                continue
+            east, north = f.lines[0][0]
+            at = LatLon(lat=north, lon=east)
+            if (away := distance(here, at)) > radius_m:
+                continue
+            number, kind = divmod(
+                f.id or 0, 10
+            )  # the tiles keep the id of the map, with its kind as last digit
+            id = f"osm:{({1: 'node', 2: 'way', 3: 'relation'}).get(kind, 'tile')}/{number}"
+            names = {"": [said["name"]]}
+            if said.get("name_en") and said["name_en"] != said["name"]:
+                names["en"] = [said["name_en"]]
+            place = Place(
+                id=id,
+                name=said["name"],
+                names=names,
+                position=at,
+                distance_m=round(away, 1),
+                kinds=[what.replace("_", " ")],
+                provenance=[about],
+            )
+            seen.setdefault(id, (said.get("rank") or 999, place))
+    return [place for _, place in sorted(seen.values(), key=lambda s: s[0])[:most]]
+
+
+ALL = (from_wikidata, from_openstreetmap, from_geonames, from_street_map)
+FEW_REQUESTS = (from_wikidata_query, from_geonames, from_street_map)
 
 _OSM_FACTS = {"height": "height", "floors": "building:levels", "start": "start_date"}
 
@@ -360,7 +419,7 @@ def landmarks(
     lon: float,
     radius_m: float = 1000,
     http: Http | None = None,
-    sources: tuple = (from_wikidata, from_openstreetmap, from_geonames),
+    sources: tuple = ALL,
 ) -> tuple[list[Place], list[str]]:
     """Notable places, best known first, and one line for each source that could not be asked."""
     if http is None:
@@ -433,12 +492,71 @@ def _agreement(asked: str, *texts: str | None) -> float:
     return sum(w in known for w in words) / len(words) if words else 0
 
 
+# Words for a kind of place in the languages requests come in, compared after `fold`.
+_KIND_WORDS = {
+    "church": "church kirche eglise iglesia chiesa igreja kerk kirke kyrka kosciol kilise كنيسة "
+    "cathedral dom cathedrale catedral cattedrale duomo chapel kapelle chapelle capilla basilica basilique",
+    "mosque": "mosque moschee mosquee mezquita moschea cami camii masjid مسجد جامع",
+    "fort": "fort fortress festung forteresse fortaleza fortezza castle burg schloss chateau castillo castello "
+    "kasteel حصن قلعة",
+    "museum": "museum musee museo museu muzeum muze متحف",
+    "station": "station bahnhof hauptbahnhof gare estacion stazione estacao محطة",
+    "bridge": "bridge brucke pont puente ponte brug kopru جسر",
+    "tower": "tower turm tour torre toren kule برج",
+    "theatre": "theatre theater teatro opera مسرح",
+    "palace": "palace palast palais palacio palazzo قصر",
+}
+_KIND_OF = {fold(w): kind for kind, words in _KIND_WORDS.items() for w in words.split()}
+_STREET = re.compile(
+    r"\b(street|st|rue|avenue|ave|av|road|rd|boulevard|bd|lane|quai|calle|carrer|via|viale|rua|avenida|weg|"
+    r"allee|platz|place|square|plaza|piazza|ulica|caddesi|sokak|شارع)\b|(strasse|gasse|weg|platz|straat|laan|plein|"
+    r"gata|gade|vej)\b"
+)
+
+
+def _kinds_in(text: str) -> set[str]:
+    return {_KIND_OF[w] for w in fold(text).split() if w in _KIND_OF}
+
+
+def _without_kind(asked: str) -> str | None:
+    """ "church of X, Paris" as "X, Paris"; None when no kind is named or nothing else is."""
+    head, *rest = asked.split(",")
+    words = re.split(r"[\s]+", head.strip())
+    left = [w for w in words if fold(w) not in _KIND_OF]
+    while left and fold(left[0]) in {"of", "the", "de", "du", "la", "le", "der", "des", "di", "del", "da"}:
+        left = left[1:]
+    return ",".join([" ".join(left), *rest]) if left and len(left) < len(words) else None
+
+
+def _judged(asked: str, hits: list[tuple[float, Match]]) -> list[tuple[float, Match]]:
+    """Less for a street where none was asked for: it is often only named after what was."""
+    head = fold(asked.split(",")[0])
+    if _STREET.search(head) or re.search(r"\d", head):
+        return hits
+    judged, kinds = [], _kinds_in(head)
+    for score, m in hits:
+        if (m.kind or "").startswith(("street", "address")):
+            if kinds - _kinds_in(m.name):
+                score = min(score, 0.65)
+            elif _STREET.search(fold(m.name)):
+                score = min(score, 0.85)
+        judged.append((score, m))
+    return judged
+
+
 def _by_gazetteer(http: Http, asked: str) -> list[tuple[float, Match]]:
     from . import gazetteer
 
     def kind(code: str) -> str:
         return gazetteer.KINDS.get(code) or ("place or district" if code[:3] in ("PPL", "ADM") else code)
 
+    hits = gazetteer.search(asked)[:12]
+    # "church of X" is filed as "Église X" or as X, a church; only what is of that kind counts.
+    if (plain := _without_kind(asked)) and (kinds := _kinds_in(asked.split(",")[0])):
+        alike = [
+            (s, e) for s, e in gazetteer.search(plain)[:12] if kinds & _kinds_in(f"{e.name} {kind(e.kind)}")
+        ]
+        hits = sorted([*hits, *alike], key=lambda hit: -hit[0])
     return [
         (
             score,
@@ -450,7 +568,7 @@ def _by_gazetteer(http: Http, asked: str) -> list[tuple[float, Match]]:
                 provenance=e.provenance(),
             ),
         )
-        for score, e in gazetteer.search(asked)[:12]
+        for score, e in hits
     ]
 
 
@@ -640,6 +758,42 @@ def _by_street_map(http: Http, asked: str) -> list[tuple[float, Match]]:
     return []
 
 
+def _alike(a: str, b: str) -> bool:
+    """One word in two spellings, or two words for one kind of building."""
+    same_kind = a in _KIND_OF and _KIND_OF[a] == _KIND_OF.get(b)
+    return same_kind or difflib.SequenceMatcher(None, a, b).ratio() > 0.8
+
+
+def _by_sights(http: Http, asked: str) -> list[tuple[float, Match]]:
+    """ "Louvre Pyramid", or "X, city": among what the street map names around the part that is known."""
+    from . import gazetteer
+
+    head = asked.split(",")[0]
+    around = [(c.at, 3000.0) for c in gazetteer.cities(asked)[:1]]
+    if not around and len(fold(head).split()) > 1:
+        known = [hits[0] for w in fold(head).split() if len(w) > 4 and (hits := gazetteer.search(w))]
+        around = [(e.at, 800.0) for s, e in known if s >= 0.9][:2]
+    wanted, found = words(head), []
+    for at, reach in around:
+        for p in from_street_map(http, at.lat, at.lon, reach, most=2000):
+            best = 0.0
+            for name in p.all_names():
+                own = words(name)
+                share = sum(any(_alike(w, o) for o in own) for w in wanted) / len(wanted)
+                best = max(best, share - 0.03 * max(0, len(own) - len(wanted)))
+            if best >= (0.75 if reach > 800 else 0.9):  # without a city every word must fit
+                kind = f"{p.kinds[0]}, on the street map"
+                found.append(
+                    (
+                        min(best, 0.95),
+                        Match(
+                            name=p.name, position=p.position, kind=kind, id=p.id, provenance=p.provenance[0]
+                        ),
+                    )
+                )
+    return sorted(found, key=lambda hit: -hit[0])[:5]
+
+
 def _by_us_address(http: Http, asked: str) -> list[tuple[float, Match]]:
     url = "https://geocoding.geo.census.gov/geocoder/locations/onelineaddress"
     answer = http.json(url, {"address": asked, "benchmark": "Public_AR_Current", "format": "json"})
@@ -745,7 +899,7 @@ def resolve(place: str, http: Http | None = None) -> Resolved:
     # Files on this machine and address services first; the encyclopaedias allow only a few requests a minute.
     steps = [
         [_by_gazetteer, _by_french_address],
-        [_by_street_map],
+        [_by_street_map, _by_sights],
         [_by_landmark],
         [_by_article],
         [_by_photos],
@@ -759,7 +913,7 @@ def resolve(place: str, http: Http | None = None) -> Resolved:
 
     def ask(source) -> list[tuple[float, Match]]:
         try:
-            return source(http, asked)
+            return _judged(asked, source(http, asked))
         except AgentMapError as e:
             silent.append(str(e))
             return []
@@ -794,6 +948,9 @@ def resolve(place: str, http: Http | None = None) -> Resolved:
             doubts.append(f"{best.name} is {away(best) / 1000:.0f} km from {nearest.name}")
         if score < 0.75:
             doubts.append(f"the name agrees only in part with {best.name!r}")
+        kinds = _kinds_in(asked.split(",")[0]) - _kinds_in(best.name)
+        if kinds and (best.kind or "").startswith(("street", "address")):
+            doubts.append(f"a {' or '.join(sorted(kinds))} was asked for and this is a street")
         if not (doubts and silent):  # a source that is silent now may know the right one
             rival = next((m for s, m in found if m in others and s > score - 0.05), None)
             far = 1000 if rival and rival.name == best.name else 5000

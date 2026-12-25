@@ -72,10 +72,10 @@ class Errands:
                 self.begin(name, *self.jobs[name])
 
     def next_in(self) -> int | None:
-        """Seconds after which there will probably be more; None if nothing more is on its way."""
+        """Seconds after which nothing waits for a pause any more; None if nothing more is on its way."""
         now = time.monotonic()
-        waits = [max(self.paused.get(name, 0) - now + 5, 15) for name in self.pending]
-        return round(min(waits)) if waits else None
+        waits = [max(self.paused.get(name, 0) - now + 5, 15) for name in list(self.pending)]
+        return round(max(waits)) if waits else None
 
     def all_paused(self) -> bool:
         """Whether everything still to come has asked for a pause that ends too late for this answer."""
