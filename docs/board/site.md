@@ -53,8 +53,12 @@ Keep: "Your agent has never been outside." and the dotted outlines of Sharjah.
 
 ## Wanted
 - lead: an optional place on `Measurement` (such as `line: list[LatLon]`). Lines are kept in `place.json` until then.
-- surface: `agentmap explore`, opening this explorer on the current workspace, and `web/` inside the installed package.
-- surface: `files/surface/results` shows calls; a small log of calls in order would let the explorer replay a run.
+
+## Delivered by surface (f663d47), to build on
+- `agentmap explore` serves this explorer from the installed package. Two things to fix here on return: hide the demo
+  places in the picker when their data is not there, and without a survey open with the pictures, not an empty 3D view.
+- `records/calls.jsonl`: finished tool calls in order, with arguments, seconds, preview and result. This is the source
+  for replaying a real walk.
 
 ## Licences
 three.js 0.170 (MIT), Overpass (OFL 1.1). Data: `web/demo/README.md`.
