@@ -1,0 +1,372 @@
+"""The block facing the Louvre colonnade, between rue de Rivoli and place du Louvre, Paris (48.8606, 2.3408).
+
+Dimensions were read from rectified survey panoramas (about 2 cm), the plan from the cadastre, roof heights from
+the national laser survey. Numbers are metres; z = 0 is 34.3 m above the national height datum.
+"""
+
+from __future__ import annotations
+
+import numpy as np
+
+from agentmap.core import Evidence, Frame, LatLon, License, Provenance
+from agentmap.forge.elements import (
+    CORNICE,
+    awning,
+    console,
+    fit,
+    glazing,
+    guard,
+    ledge,
+    panel_door,
+    panes,
+    pediment,
+    railing,
+    surround,
+    voussoirs,
+    window,
+)  # fmt: skip
+from agentmap.forge.facade import Element, Facade
+from agentmap.forge.geo import Geo
+from agentmap.forge.ops import bar, box, extrude, face, sweep
+from agentmap.forge.plane import Plane
+from agentmap.forge.scene import Fact, Material, Model, Node, at
+from agentmap.forge.shape import moulding, opening
+
+NW, NE, SE, S, SW = (-2.109, 83.581), (26.15, 69.69), (26.38, 35.52), (16.16, 32.32), (-15.871, 43.294)
+COURT = [(1.25, 50.44), (18.18, 44.56), (20.8, 52.09), (22.89, 58.07), (6.52, 66.06), (4.27, 59.35)]
+BASE, GROUND, TOP = 0.3, 0.7, 19.55
+
+ETALAB = License(id="etalab-2.0", url="https://www.etalab.gouv.fr/licence-ouverte-open-licence/",
+                 attribution="Ville de Paris / Immergis; IGN", commercial=True, derivatives=True)  # fmt: skip
+SOURCES = {
+    "panorama": Provenance(
+        source="panoramax", source_id="ca74b4d7", url="https://panoramax.ign.fr", license=ETALAB
+    ),
+    "cadastre": Provenance(source="ign-parcellaire-express", url="https://data.geopf.fr", license=ETALAB),
+    "laser": Provenance(source="ign-lidar-hd", url="https://data.geopf.fr", license=ETALAB),
+}
+MEASURED = Fact(Evidence.MEASURED, ("panorama", "cadastre"), "read from rectified panoramas", 0.03)
+ASSUMED = Fact(Evidence.ASSUMED, (), "not visible from the street")
+
+SLAB = moulding(
+    ("line", 0.06, 0), ("line", 0, 0.1), ("line", 0.03, 0), ("cyma", 0.05, 0.1), ("line", 0, 0.05)
+)
+CORONA = moulding(("line", 0.05, 0), ("ovolo", 0.08, 0.1), ("line", 0.02, 0), ("line", 0, 0.12), ("cyma", 0.1, 0.12),
+                  ("line", 0, 0.03))  # fmt: skip
+STRING = moulding(("cavetto", 0.06, 0.06), ("line", 0.02, 0), ("line", 0, 0.05), ("line", -0.02, 0.02))
+IMPOST = moulding(
+    ("cavetto", 0.03, 0.05), ("line", 0.02, 0), ("line", 0, 0.05), ("line", 0.02, 0), ("line", 0, 0.03)
+)
+
+
+def noble_window(shutters: str | None = "folded") -> Element:
+    """First floor: tall casements with a transom, eared surround, frieze and a deep hood."""
+    o = opening(1.56, 3.42)
+    return window(1.56, 3.42, rows=(2.42,), reveal=0.3, frame=0.07, bars=0.07, shutters=shutters, name="window_noble").plus(
+        surround(o, 0.24, 0.05, ears=(0.05, 0.42), bead=0.035),
+        bar(-1.02, 1.02, 3.66, 4.02, 0, 0.05, "stone", "-z"),
+        ledge(2.04, fit(CORNICE, 0.36, 0.4), "stone", 0.05, 4.02),
+        bar(-1.38, 1.38, 4.42, 4.435, 0, 0.4, "zinc", "-z"),
+    )  # fmt: skip
+
+
+def second_window(shutters: str | None = "folded") -> Element:
+    o = opening(1.32, 2.68)
+    return window(1.32, 2.68, reveal=0.28, shutters=shutters, meeting=0.13, name="window_second").plus(
+        surround(o, 0.2, 0.05, ears=(0.03, 0.3), bead=0.03), guard(1.48, 0.44, 0.09)
+    )
+
+
+def attic_window(shutters: str | None = "folded") -> Element:
+    o = opening(1.27, 2.1)
+    return window(1.27, 2.1, reveal=0.25, meeting=0.13, shutters=shutters, name="window_attic").plus(
+        surround(o, 0.2, 0.04, bead=0.03)
+    )
+
+
+def arcade(width: float = 2.9, spring: float = 4.42) -> Geo:
+    """The archivolt of a ground floor bay, from the pavement up."""
+    return voussoirs(width, spring, 0.36, 0.07)
+
+
+def carriage_door() -> Element:
+    return panel_door(2.9, 5.87, "round", reveal=0.4, leaf_height=3.7, fanlight="panes", name="carriage_door",
+                      panels=((0.07, 0.36), (0.42, 0.95))).plus(arcade())  # fmt: skip
+
+
+def cafe_bay() -> Element:
+    """An arch with a white half-round window over a dark shop front."""
+    o = opening(2.9, 5.87, "round")
+    top = opening(2.9, 1.45, "round")
+    white = glazing(
+        top, panes(top, (-0.72, 0, 0.72), (), 0.06, 0.09, 0.13, 0.06), -0.28, "frame", "glass", 0.07
+    )
+    rails = [bar(-0.72, 0.72, y, y + 0.03, -0.16, -0.13, "iron") for y in (0.24, 0.49, 0.74)]
+    low = [bar(-1.45, 1.45, 3.62, 4.42, -0.35, -0.2, "shopfront"), face(opening(2.9, 3.62), "glass", z=-0.33)]
+    low += [bar(x - 0.05, x + 0.05, 0, 3.62, -0.33, -0.25, "shopfront") for x in (-1.4, -0.55, 0.55, 1.4)]
+    low += [bar(-1.45, 1.45, y, y + h, -0.33, -0.25, "shopfront") for y, h in ((0, 0.45), (2.4, 0.1))]
+    return Element("cafe_bay", Geo.join([white.move(0, 4.42), *(r.move(0, 4.42) for r in rails), *low, arcade()]),
+                   "shopfront", o, 0.36)  # fmt: skip
+
+
+def shop_bay() -> Element:
+    """An arch glazed over its full height, with a sign band and grey joinery."""
+    o = opening(2.9, 5.87, "round")
+    top = opening(2.9, 1.45, "round")
+    parts = [
+        glazing(
+            top, panes(top, (-0.72, 0, 0.72), (), 0.05, 0.05, None, 0.05), -0.3, "shopfront", "glass", 0.07
+        ).move(0, 4.42)
+    ]
+    low = opening(2.9, 3.1)
+    parts.append(
+        glazing(
+            low, panes(low, (-0.45, 0.45), (2.0,), 0.08, 0.09, None, 0.5), -0.34, "shopfront", "glass", 0.08
+        )
+    )
+    parts += [bar(-1.45, 1.45, 3.1, 4.42, -0.35, -0.22, "shopfront"), arcade()]
+    return Element("shop_bay", Geo.join(parts), "shopfront", o, 0.36)
+
+
+def rivoli_window(rich: bool) -> Element:
+    """Rue de Rivoli: consoles and triangular pediments on the first floor, carved heads above the second."""
+    if rich:
+        o = opening(1.4, 3.1)
+        side = [console(0.25, 0.75, 0.16).move(x, 3.95, 0.02) for x in (-1.08, 1.08)]
+        return window(1.4, 3.1, rows=(2.2,), reveal=0.3, shutters="folded", frame=0.07, name="window_rivoli_noble").plus(
+            surround(o, 0.28, 0.06, ears=(0.05, 0.35), bead=0.04), *side,
+            bar(-0.95, 0.95, 3.4, 3.95, 0, 0.05, "stone", "-z"),
+            ledge(2.4, fit(CORNICE, 0.3, 0.2), "stone", 0.05, 3.95),
+            pediment(2.75, 0.52, fit(CORNICE, 0.33, 0.14), "stone", 0.06).move(0, 4.17),
+        )  # fmt: skip
+    o = opening(1.35, 2.5)
+    mask = Geo.join(
+        [
+            box((0.42, 0.45, 0.16), "stone", (0, 3.0, 0.02), "-z"),
+            box((1.3, 0.22, 0.09), "stone", (0, 2.95, 0), "-z"),
+        ]
+    )
+    return window(1.35, 2.5, reveal=0.3, shutters="folded", name="window_rivoli_second").plus(
+        surround(o, 0.26, 0.05, bead=0.04), guard(1.5, 0.36, 0.09), mask
+    )
+
+
+def rail_run(length: float, bays: int, height: float) -> list[tuple[Geo, float]]:
+    """A balcony rail as one repeated module with its ringed panel in the middle of each pier."""
+    step = length / bays
+    module = railing(step, height, 0.145, panel="rings", panel_width=0.36)
+    return [(module, k * step) for k in range(bays)]
+
+
+def street_front(
+    plane: Plane, name: str, centres: np.ndarray, rivoli: bool = False, last: bool = False
+) -> Node:
+    """Everything between the corners of one street side, except its ground floor and the mouldings all around."""
+    f = Facade.box(plane.length, TOP, "stone", name, BASE, MEASURED)
+    n = len(centres)
+    if rivoli:
+        f.place(rivoli_window(True), centres, 8.2).place(rivoli_window(False), centres, 13.2)
+        f.place(attic_window(), centres, 16.7)
+    else:
+        f.place(noble_window(), centres, 7.95).place(second_window(), centres, 13.17)
+        f.place(attic_window(), centres, 16.7)
+    step = float(np.diff(centres).mean())
+    small, big = console(0.24, 0.24, 0.13), console(0.52, 0.52, 0.2)
+    for geo, gap, v, w, label in (
+        (big, step / 7, 7.63, 0.0, "console"),
+        (small, step / 12, 16.42, 0.0, "modillion"),
+    ):
+        count = int((plane.length - 0.3) / gap)
+        first = (plane.length - (count - 1) * gap) / 2
+        for k in range(count):
+            f.nodes.append(
+                Node(label, geo, at(first + k * gap, v, w), kind="ornament", up="y", collide=False)
+            )
+    for v, w, h in ((7.93, 0.6, 0.95), (16.88, 0.36, 0.93), (19.98, 0.02, 0.92)):
+        for geo, u in rail_run(plane.length, n, h):
+            f.nodes.append(Node("railing", geo, at(u, v, w), kind="railing", up="y"))
+    return f.node(plane), f
+
+
+def dormer() -> Geo:
+    """Zinc-roofed dormer with a small pediment; front face at w = 0, its body runs back into the roof."""
+    w, h, back = 1.56, 1.72, -1.9
+    o = opening(0.96, 1.62)
+    front = Geo.join([
+        extrude([(-w / 2, 0), (w / 2, 0), (w / 2, h), (-w / 2, h)], -0.14, 0, "frame",
+                [np.array([[-0.48, 0.001], [0.48, 0.001], [0.48, 1.62], [-0.48, 1.62]])]),
+        glazing(o, panes(o, 2, (), 0.06, 0.05, 0.12, 0.12), -0.12),
+    ])  # fmt: skip
+    cheeks = [bar(s * w / 2 - 0.03, s * w / 2 + 0.03, 0, h, back, -0.14, "zinc") for s in (-1, 1)]
+    roof = [
+        (-w / 2 - 0.12, h + 0.02),
+        (w / 2 + 0.12, h + 0.02),
+        (w / 2 + 0.12, h + 0.3),
+        (0, h + 0.62),
+        (-w / 2 - 0.12, h + 0.3),
+    ]
+    lid = extrude(roof, back, 0.1, "zinc_dark")
+    inner = [(-w / 2 + 0.05, h + 0.32), (w / 2 - 0.05, h + 0.32), (0, h + 0.52)]
+    return Geo.join(
+        [
+            front,
+            *cheeks,
+            lid,
+            sweep(inner, [(0, 0.1), (0, 0.14), (0.04, 0.14), (0.04, 0.1)], "zinc_dark", True),
+        ]
+    )
+
+
+def chimney(length: float, height: float, thick: float = 0.55, pots: int = 7) -> Geo:
+    """A Parisian wall stack: x along the stack, standing on z = 0, with clay pots."""
+    from agentmap.forge.ops import lathe
+
+    pot = lathe([(0.11, 0), (0.13, 0.05), (0.1, 0.1), (0.09, 0.42), (0.11, 0.45), (0.0, 0.45)], "clay", 10)
+    xs = np.linspace(-length / 2 + 0.3, length / 2 - 0.3, pots)
+    return Geo.join([box((length, thick, height), "render", skip="-z"),
+                     box((length + 0.12, thick + 0.12, 0.14), "render", (0, 0, height)),
+                     *(pot.move(x, 0, height + 0.14) for x in xs)])  # fmt: skip
+
+
+def build() -> Model:
+    west, south = Plane.between(NW, SW), Plane.between(SW, S)
+    east, north = Plane.between(S, SE), Plane.between(NE, NW)
+    wc = 21.35 + 3.737 * np.arange(-5, 6)
+    sc = 2.4 + 3.67 * np.arange(9)
+    ec = np.array([1.95, 5.4, 8.85])
+    nc = np.array([2.0, 5.0, 7.95, 10.9, 13.85, 16.8, 19.7, 22.6, 25.75, 29.1])
+
+    root = Node("louvre_block", fact=MEASURED)
+    walls = {}
+    for plane, name, centres, rivoli in ((west, "west_front", wc, False), (south, "south_front", sc, False),
+                                         (east, "south_east_front", ec, False), (north, "rivoli_front", nc, True)):  # fmt: skip
+        walls[name] = street_front(plane, name, centres, rivoli)[1]
+    w = walls["west_front"]
+    w.place(shop_bay(), wc[[0, 1, 2, 4, 5, 6]], GROUND).place(carriage_door(), wc[[3, 7]], GROUND)
+    w.place(cafe_bay(), wc[8:], GROUND)
+    w.add(awning(11.0, 1.3, 0.62, 0.42).move(36.4, 4.42, 0.02), "awning", "awning")
+    s = walls["south_front"]
+    s.place(cafe_bay(), sc, GROUND)
+    for a, b in ((0.9, 11.3), (11.4, 21.8), (21.9, 29.4)):
+        s.add(awning(b - a, 1.3, 0.72, 0.42).move((a + b) / 2, 4.42, 0.02), "awning", "awning")
+    # Impost bands between the arches, broken by each opening.
+    for f, centres, length in ((w, wc, west.length), (s, sc, south.length)):
+        edges = np.concatenate([[0], np.ravel([(c - 1.45, c + 1.45) for c in centres]), [length]]).reshape(
+            -1, 2
+        )
+        for a, b in edges:
+            f.add(
+                ledge(b - a - 0.02, IMPOST, "stone", 0.0, 4.97).move((a + b) / 2),
+                "impost",
+                "ornament",
+                collide=False,
+            )
+    e = walls["south_east_front"]
+    e.cut([(0.35, GROUND), (10.4, GROUND), (10.4, 7.0), (0.35, 7.0)], 0.1)
+    e.add(Geo.join([
+        bar(0.35, 10.4, 4.9, 5.2, -0.1, 0.06, "shopfront_red"),
+        glazing([(0.35, 5.2), (10.4, 5.2), (10.4, 7.0), (0.35, 7.0)],
+                [np.array([[x, 5.5], [x + 0.62, 5.5], [x + 0.62, 6.8], [x, 6.8]]) for x in np.arange(0.7, 9.9, 0.8)],
+                -0.1, "shopfront_red", "glass", 0.12),
+        glazing([(0.35, GROUND), (10.4, GROUND), (10.4, 4.9), (0.35, 4.9)],
+                [np.array([[x, 1.2], [x + 1.2, 1.2], [x + 1.2, 3.8], [x, 3.8]]) for x in np.arange(0.6, 9.2, 1.4)],
+                -0.1, "shopfront", "glass", 0.1),
+    ]), "shopfront", "shopfront")  # fmt: skip
+    e.add(awning(9.9, 1.8, 0.9, 0.35, "awning_red").move(5.4, 4.85, 0.08), "awning", "awning")
+    r = walls["rivoli_front"]
+    for a, b, lo, hi, mat in ((0.1, 6.0, 0.95, 7.05, "shopfront"), (6.1, 12.4, 0.95, 7.05, "shopfront"),
+                              (12.6, 24.1, 0.95, 5.0, "shopfront_white"), (24.6, 30.3, 0.9, 6.6, "shopfront"),
+                              (12.9, 17.7, 5.25, 7.05, "shopfront"), (18.6, 23.5, 5.25, 7.05, "shopfront")):  # fmt: skip
+        o = np.array([[a, lo], [b, lo], [b, hi], [a, hi]])
+        n = max(2, round((b - a) / 1.5))
+        tall = hi - lo > 4
+        glass = panes(o, n, (3.6, 5.1) if tall else (), 0.12, 0.12, None, 0.2)
+        r.place(
+            Element("shopfront", glazing(o, glass, -0.25, mat, "glass", 0.12), "shopfront", o, 0.25), 0.0, 0.0
+        )
+    for f, plane in zip(walls.values(), (west, south, east, north), strict=True):
+        root.add(f.node(plane))
+
+    # Mouldings that run around the street sides in one piece, mitred at the corners.
+    street = np.array([NE, NW, SW, S, SE])
+    for name, prof, z, d in (("balcony", SLAB, 7.63, 0.56), ("main_cornice", CORONA, 16.4, 0.2),
+                             ("string_course", STRING, 13.04, 0.0), ("bed_mould", IMPOST, 16.05, 0.0),
+                             ("top_cornice", CORNICE, 19.55, 0.0)):  # fmt: skip
+        p = np.asarray(prof) + (d, z)
+        closed = np.vstack([[0, p[0, 1]], p, [0, p[-1, 1]]]) if d else p
+        root.add(Node(name, sweep(street, closed, "stone"), kind="cornice", collide=name == "balcony"))
+    root.add(
+        Node(
+            "roof_edge",
+            sweep(street, [(0, 19.96), (0.24, 19.96), (0.24, 20.0), (0, 20.0)], "zinc"),
+            kind="roof",
+        )
+    )
+
+    laser = Fact(Evidence.MEASURED, ("laser", "panorama"), "heights from the laser surface model", 0.25)
+    t = np.linspace(0, 1, 9)
+    curve = np.column_stack(
+        [-0.62 - 1.35 * (1 - np.cos(t * np.pi / 2)) ** 0.9, 19.98 + 3.1 * np.sin(t * np.pi / 2)]
+    )
+    curve = np.vstack([[0, 19.98], curve, [-3.1, 24.5], [-4.2, 25.5], [-5.3, 26.2]])
+    root.add(
+        Node("mansard", sweep(street, curve[::-1], "zinc", caps=False).flipped(), kind="roof", fact=laser)
+    )
+    from agentmap.forge.shape import mitres
+
+    inner = street - mitres(street, False) * 5.3
+    root.add(Node("roof_top", face(np.vstack([inner, [SE], [NE]]), "zinc", z=26.2), kind="roof", fact=laser))
+    party = Plane.between(SE, NE)
+    root.add(Node("party_wall", face([(0, BASE), (party.length, BASE), (party.length, 26), (0, 26)], "render"),
+                  party.matrix, kind="wall", fact=ASSUMED, up="y"))  # fmt: skip
+    seam = [(float(a), float(b)) for a, b in curve[1:10]]
+    d = dormer()
+    for plane, centres in ((west, wc), (south, sc), (east, ec), (north, nc)):
+        m = plane.matrix
+        for c in centres:
+            root.add(Node("dormer", d, m @ at(c, 20.02, -0.72), kind="dormer", up="y"))
+        rib = Geo.of("zinc", *_strip(seam))
+        for u in np.arange(0.9, plane.length - 0.8, 0.62):
+            if np.abs(centres - u).min() > 0.86:
+                root.add(Node("seam", rib, m @ at(u), kind="roof", up="y", collide=False))
+    guess = Fact(Evidence.DERIVED, ("panorama", "laser"), "position from sight lines, length estimated", 0.5)
+    for plane, us in ((west, (10.6, 19.4, 23.6, 33.9)), (south, (8.6, 18.9, 23.2, 32.0)),
+                      (north, (2.4, 9.3, 14.3, 19.0, 23.2))):  # fmt: skip
+        for u in us:
+            x, y, _ = plane.to_world([u, 0, -4.2])
+            angle = np.degrees(np.arctan2(plane.direction[1], plane.direction[0])) + 90
+            root.add(Node("chimney", chimney(4.2, 5.6), at(x, y, 23.0, angle), kind="chimney", fact=guess))
+
+    model = Model("louvre_block", root, sources=SOURCES, frame=Frame(origin=LatLon(lat=48.860, lon=2.341)))
+    return model.paint(
+        Material("stone", (0.76, 0.67, 0.57), 0.85), Material("render", (0.72, 0.68, 0.62), 0.9),
+        Material("frame", (0.88, 0.87, 0.84), 0.5), Material("shutter", (0.80, 0.78, 0.72), 0.6),
+        Material("glass", (0.07, 0.09, 0.11), 0.05), Material("iron", (0.10, 0.13, 0.12), 0.5),
+        Material("wood", (0.36, 0.21, 0.15), 0.45), Material("shopfront", (0.25, 0.25, 0.25), 0.5),
+        Material("shopfront_red", (0.36, 0.22, 0.2), 0.5), Material("shopfront_white", (0.7, 0.7, 0.68), 0.5),
+        Material("awning", (0.80, 0.50, 0.32), 0.85), Material("awning_red", (0.68, 0.16, 0.2), 0.85),
+        Material("zinc", (0.55, 0.56, 0.57), 0.45, 0.2), Material("zinc_dark", (0.27, 0.29, 0.3), 0.5, 0.2),
+        Material("clay", (0.66, 0.4, 0.3), 0.8),
+    )  # fmt: skip
+
+
+def _strip(points, half: float = 0.02, lift: float = 0.045):
+    """A standing seam: a thin raised rib following the roof curve in the (w, v) plane."""
+    p = np.asarray(points, float)
+    d = np.gradient(p, axis=0)
+    n = np.column_stack([d[:, 1], -d[:, 0]]) / np.linalg.norm(d, axis=1)[:, None]
+    q = p + n * lift
+    v, f = [], []
+    for i in range(len(p)):
+        v += [
+            (-half, p[i, 1], p[i, 0]),
+            (-half, q[i, 1], q[i, 0]),
+            (half, q[i, 1], q[i, 0]),
+            (half, p[i, 1], p[i, 0]),
+        ]
+    for i in range(len(p) - 1):
+        for k in range(3):
+            a, b = i * 4 + k, i * 4 + k + 1
+            f += [(a, b, b + 4), (a, b + 4, a + 4)]
+    v, f = np.array(v), np.array(f)
+    return v, f[:, ::-1]
