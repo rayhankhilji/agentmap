@@ -12,6 +12,8 @@ What it keeps to:
   A server that is down is not a refusal: it is asked again at the next round.
 - A changed source is read again as a whole and its layer replaced, so what the source deleted is gone here too. The
   old layer answers until the new one is complete. An interrupted reading goes on where it stopped.
+- Nothing in a country listed in `left_out` is kept. A country newly listed there is taken out of every layer at the
+  next round; when one is let back in, the sources are read again.
 - One request at a time per source except Panoramax, whose export is made for this; rates are those of `core.http`.
 """
 
@@ -31,7 +33,9 @@ from pathlib import Path
 from agentmap.core import AgentMapError
 from agentmap.core import http as web
 
+from .build import apply_left_out
 from .layout import layers_in
+from .left_out import LEFT_OUT
 from .remote import REFUSALS, Refused, RemoteFile
 
 FREE_GB = 20  # room that a round needs: the largest layer twice, and its pieces
@@ -202,18 +206,29 @@ def street_km(atlas: Path) -> dict[str, float]:
     return {"any": total["walk"] + total["photo"], "walk": total["walk"]}
 
 
+def lifted(layer: Path) -> bool:
+    """Was a country let back in since this layer was read?"""
+    path = layer / "manifest.json"
+    return path.exists() and bool(set(json.loads(path.read_text()).get("left_out", ())) - set(LEFT_OUT))
+
+
 def visit(source: Source, atlas: Path, state: State, now: datetime) -> bool:
     """Ask one source, read it if something changed. True if its layer is new."""
     s = state.of.setdefault(source.name, {})
     if "stopped" in s:
         return False
-    if "checked" in s and now - datetime.fromisoformat(s["checked"]) < timedelta(days=source.every, hours=-1):
+    again = lifted(atlas / source.name)
+    if (
+        not again
+        and "checked" in s
+        and now - datetime.fromisoformat(s["checked"]) < timedelta(days=source.every, hours=-1)
+    ):
         return False
     try:
         for url in source.reads:
             ask_robots(url)
         version = source.version()
-        changed = s.get("version") != version or not (atlas / source.name / "manifest.json").exists()
+        changed = again or s.get("version") != version or not (atlas / source.name / "manifest.json").exists()
         if changed:
             if shutil.disk_usage(atlas).free < FREE_GB * 1e9:
                 raise AgentMapError(f"less than {FREE_GB} GB free, not read")
@@ -257,7 +272,8 @@ def go(atlas: Path, sources=SOURCES, now: datetime | None = None, measure=street
     now = now or datetime.now(UTC)
     state = State(atlas)
     rounds = state.rounds()
-    new = [visit(source, atlas, state, now) for source in sources]
+    new = [apply_left_out(layer) is not None for layer in layers_in(atlas)]
+    new += [visit(source, atlas, state, now) for source in sources]
     km = measure(atlas) if any(new) or not rounds else rounds[-1]["km"]
     trouble = {}
     for name, s in state.of.items():
