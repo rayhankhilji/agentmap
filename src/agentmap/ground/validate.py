@@ -182,26 +182,24 @@ def score(folder: Path) -> None:
         for k, r in table.items():
             print(f"  {k:20s} {r.base:+.2f} + {r.slope:.2f} x   sigma^2 = {r.fixed}^2 + ({r.share:.2f} h)^2")
 
-    print("\nFrom here on, every site is predicted with constants fitted on the other sites only.")
-    left_out = {s: rules([r for r in rows if r["site"] != s]) for s in sites}
-    for title, wanted in (
-        (
-            "Worldwide map sources only (tags, floors, Microsoft)",
-            {"floors", "openstreetmap", "microsoft-buildings"},
-        ),
-        ("With national data", {"floors", *SOURCES}),
+    truth = np.array([r["truth"] for r in rows])
+    site = np.array([r["site"] for r in rows])
+    country = np.array([s[:2] if s[:3] in ("us-", "jp-", "nz-") else "fr" for s in site])
+    world = {"floors", "openstreetmap", "microsoft-buildings"}
+    for title, left, wanted in (
+        ("Worldwide map sources, constants from the other sites", site, world),
+        ("Worldwide map sources, constants from the other countries", country, world),
+        ("With national data, constants from the other sites", site, {"floors", *SOURCES}),
     ):
-        said = np.array([_say(r, left_out[r["site"]], wanted) for r in rows])
-        truth = np.array([r["truth"] for r in rows])
-        site = np.array([r["site"] for r in rows])
+        without = {v: rules([r for r, x in zip(rows, left, strict=True) if x != v]) for v in np.unique(left)}
+        said = np.array([_say(r, without[x], wanted) for r, x in zip(rows, left, strict=True)])
         ok = np.isfinite(said[:, 0])
         print(f"\n{title}")
-        country = np.array([s[:3] if s[2] == "-" else "fr-" for s in site])
-        groups = [("all", ok)]
-        groups += [(c[:2], ok & (country == c)) for c in np.unique(country)]
+        groups = [("all", ok)] + [(c, ok & (country == c)) for c in np.unique(country)]
         for lo, hi in ((0, 12), (12, 30), (30, 60), (60, 500)):
             groups.append((f"we say {lo} to {hi} m", ok & (said[:, 0] >= lo) & (said[:, 0] < hi)))
-        groups += [(s, ok & (site == s)) for s in sites]
+        if left is site:
+            groups += [(s, ok & (site == s)) for s in sites]
         for name, m in groups:
             if m.sum() >= 10:
                 print(describe(name, said[m, 0], truth[m], said[m, 1]))
