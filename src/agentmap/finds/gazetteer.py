@@ -1,0 +1,139 @@
+"""Names to coordinates from GeoNames, an open file per country (CC BY 4.0) that is fetched once and then local.
+
+It knows cities, districts and many landmarks with their names in several languages. A landmark is looked for
+around its city, so a query needs one: "Louvre, Paris", "Sharjah Fort". Without a known city there is no answer.
+"""
+
+from __future__ import annotations
+
+import re
+import time
+import zipfile
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from functools import lru_cache
+from pathlib import Path
+
+from agentmap.core import LatLon, License, Provenance, distance
+from agentmap.core import http as net
+
+from .names import agree, fold, words
+
+_FILES = "https://download.geonames.org/export/dump"
+_MONTH = 30 * 86400
+KINDS = {  # GeoNames feature codes that a name most often means; https://www.geonames.org/export/codes.html
+    "AIRP": "airport", "AMTH": "amphitheatre", "ANS": "ancient site", "ARCH": "arch", "BDG": "bridge",
+    "BLDG": "building", "CH": "church", "CSTL": "castle", "CTRR": "religious centre", "FT": "fort",
+    "GATE": "gate", "GDN": "garden", "HSTS": "historic site", "HTL": "hotel", "LIBR": "library", "MALL": "mall",
+    "MKT": "market", "MNMT": "monument", "MSQE": "mosque", "MUS": "museum", "OPRA": "opera house",
+    "PAL": "palace", "PRK": "park", "RDJCT": "road junction", "RSTN": "railway station", "RUIN": "ruin",
+    "SQR": "square", "ST": "street", "STDM": "stadium", "THTR": "theatre", "TMPL": "temple", "TOWR": "tower",
+    "UNIV": "university", "ZOO": "zoo",
+}  # fmt: skip
+_HOTELS = {"HTL", "RESV", "GHSE"}
+_SETTLED = re.compile(r"PPL")
+
+
+@dataclass(frozen=True)
+class Entry:
+    id: str
+    name: str
+    names: tuple[str, ...]
+    at: LatLon
+    kind: str
+    country: str
+    people: int
+
+    def provenance(self) -> Provenance:
+        license = License(
+            id="CC-BY-4.0",
+            url="https://creativecommons.org/licenses/by/4.0/",
+            attribution="GeoNames",
+            commercial=True,
+            derivatives=True,
+        )
+        url = f"https://www.geonames.org/{self.id}"
+        now = datetime.now(UTC)
+        return Provenance(source="geonames", source_id=self.id, url=url, license=license, retrieved_at=now)
+
+
+def _file(name: str) -> Path:
+    path = net.cache_dir() / "geonames" / f"{name}.zip"
+    if path.exists() and time.time() - path.stat().st_mtime > _MONTH:
+        path.unlink()
+    return path if path.exists() else net.download(f"{_FILES}/{name}.zip", path)
+
+
+@lru_cache(maxsize=4)
+def _text(name: str) -> str:
+    with zipfile.ZipFile(_file(name)) as z:
+        return z.read(f"{name}.txt").decode()
+
+
+def _entry(line: str) -> Entry:
+    c = line.split("\t")
+    names = tuple(dict.fromkeys(n for n in (c[1], c[2], *c[3].split(",")) if n))
+    at = LatLon(lat=float(c[4]), lon=float(c[5]))
+    return Entry(c[0], c[1], names, at, c[7], c[8], int(c[14] or 0))
+
+
+@lru_cache(maxsize=1)
+def _cities() -> dict[str, list[Entry]]:
+    """Cities of more than 15,000 people by every folded name, the largest first."""
+    found: dict[str, list[Entry]] = {}
+    for line in _text("cities15000").splitlines():
+        city = _entry(line)
+        for name in {fold(n) for n in city.names}:
+            found.setdefault(name, []).append(city)
+    for group in found.values():
+        group.sort(key=lambda c: -c.people)
+    return found
+
+
+def _split(asked: str) -> list[tuple[str, Entry]]:
+    """Ways to read a query as something in a city: (what is looked for, city), likeliest first."""
+    cities, readings = _cities(), []
+    head, comma, tail = asked.partition(",")
+    if comma:
+        for part in tail.split(","):
+            readings += [(head, c) for c in cities.get(fold(part), [])[:2]]
+    tokens = fold(asked).split()
+    for size in (3, 2, 1):
+        for i in range(len(tokens) - size + 1):
+            rest = " ".join(tokens[:i] + tokens[i + size :])
+            if rest:
+                readings += [(rest, c) for c in cities.get(" ".join(tokens[i : i + size]), [])[:1]]
+    if comma:
+        return readings
+    # A small town that happens to be called like a word of the landmark is an unlikely reading.
+    return sorted(readings, key=lambda r: -r[1].people)[:2]
+
+
+def search(asked: str) -> list[tuple[float, Entry]]:
+    """What a name may mean and how well it agrees, 0 to 1, best first."""
+    found: dict[str, tuple[float, Entry]] = {}
+    for city in _cities().get(fold(asked), [])[:3]:
+        found[city.id] = (1.0, city)
+    for rest, city in _split(asked):
+        keys = sorted(words(rest), key=len)
+        if not keys:
+            continue
+        # Lines that hold the longest word in any of their names; parsing all lines of a country is slow.
+        # Typed without accents it should still meet Kölner and Koelner, so a letter that takes them is loose.
+        key = re.sub(r"[aceinosuyz]", r"\\w{1,2}", re.escape(keys[-1]))
+        for m in re.finditer(rf"^[^\n]*(?:{key})[^\n]*$", _text(city.country), re.I | re.M):
+            entry = _entry(m.group())
+            away = distance(entry.at, city.at)
+            if away > 25000 or (_SETTLED.match(entry.kind) and entry.id == city.id):
+                continue
+            score = max(max(agree(rest, n), agree(asked, n), agree(rest, n, city.names)) for n in entry.names)
+            if entry.kind in _HOTELS and "hotel" not in fold(asked):
+                score *= 0.8
+            if _SETTLED.match(entry.kind) or entry.kind.startswith("ADM"):
+                score -= 0.03  # the museum before the district named after it
+            score -= away / 1_000_000
+            if score > found.get(entry.id, (0, None))[0]:
+                found[entry.id] = (score, entry)
+        if any(score > 0.95 for score, _ in found.values()):
+            break
+    return sorted(found.values(), key=lambda hit: -hit[0])

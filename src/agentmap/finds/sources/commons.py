@@ -124,20 +124,27 @@ def _list(http: Http, what: str, limit: int, params: dict) -> list[int]:
 
 
 def details(http: Http, matched: dict[int, str]) -> list[View]:
-    """Everything about pages by id and how each was found, 50 a request, which is the most the API gives strangers."""
-    ids, views = list(matched), []
-    for i in range(0, len(ids), 50):
+    """Everything about pages by id and how each was found, 50 a request, the most the API gives strangers.
+
+    Each page is remembered by itself, so another search that meets the same pictures asks only for new ones.
+    """
+    known = {id: page for id in matched if (page := http.recall(f"commons page {id}"))}
+    missing = [id for id in matched if id not in known]
+    for i in range(0, len(missing), 50):
         pages: dict[int, dict] = {}
-        more: dict = {}
+        more: dict | None = {}
         while more is not None:
-            answer = http.json(API, _PROPS | {"pageids": "|".join(map(str, ids[i : i + 50]))} | more)
+            answer = http.json(API, _PROPS | {"pageids": "|".join(map(str, missing[i : i + 50]))} | more)
             for page in answer["query"]["pages"]:
-                known = pages.setdefault(page["pageid"], page)
-                if known is not page:
+                first = pages.setdefault(page["pageid"], page)
+                if first is not page:
                     for key in ("imageinfo", "coordinates", "categories"):
-                        known[key] = known.get(key, []) + page.get(key, [])
+                        first[key] = first.get(key, []) + page.get(key, [])
             more = answer.get("continue")
-        views += [to_view(pages[id], matched[id]) for id in ids[i : i + 50] if id in pages]
+        for id, page in pages.items():
+            http.remember(f"commons page {id}", page)
+        known |= pages
+    views = [to_view(known[id], how) for id, how in matched.items() if id in known]
     return [v for v in views if v]
 
 
