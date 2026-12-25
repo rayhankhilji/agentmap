@@ -68,4 +68,6 @@ you can look at, and you review it yourself.
   account? Tell the lead which, why, and what works without it.
 - Nothing is published, deployed, posted or sent outside this repository. The founder decides that.
 - Be a good guest: identify the client generically, respect rate limits, cache, never hammer a public service.
+  Fetch through `agentmap.core.http`, scripts and shell commands included where possible. Requests never carry the
+  project's name or address, an account name or an email, not even when a service asks for a contact.
 - Check the licence of every dataset, library and model weight before building on it, and note it on your board.

@@ -1,37 +1,35 @@
-"""Open street pictures that look at a point, cut to a normal perspective. For checking facts and as judging photos.
+"""Open street pictures that look at a point, cut to a normal perspective.
 
-    python proof/truth/look.py <lat> <lon> <up m> <hfov> <count> <folder> <prefix>
+    uv run --with scipy python proof/truth/look.py <lat> <lon> <up m> <hfov> <count> <folder> <prefix> [nearest m, default 7]
 
-Takes 360 degree pictures from Panoramax, nearest first, at most one per capture sequence, and writes source notes.
+Takes 360 degree pictures from Panoramax, nearest first, one per capture sequence,
+and writes source notes. Used to check facts and as judging photos.
 """
 
 import io
 import json
 import math
 import sys
-import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
 from PIL import Image
 from scipy.ndimage import map_coordinates
 
+from agentmap.core import http
+
 lat, lon, up, fov = map(float, sys.argv[1:5])
 count, folder, prefix = int(sys.argv[5]), sys.argv[6], sys.argv[7]
-
-
-def get(url):
-    return urllib.request.urlopen(
-        urllib.request.Request(url, headers={"User-Agent": "agentmap-proof/0.1"}), timeout=60).read()
+nearest = float(sys.argv[8]) if len(sys.argv) > 8 else 7
 
 
 dy, dx = 40 / 111200, 40 / (111320 * math.cos(math.radians(lat)))
-found = json.loads(get(f"https://api.panoramax.xyz/api/search?limit=1000&bbox={lon-dx},{lat-dy},{lon+dx},{lat+dy}"))
+found = json.loads(http.get(f"https://api.panoramax.xyz/api/search?limit=1000&bbox={lon-dx},{lat-dy},{lon+dx},{lat+dy}"))
 rows = []
 for f in found["features"]:
     p, (x, y) = f["properties"], f["geometry"]["coordinates"][:2]
     e, n = (lon - x) * 111320 * math.cos(math.radians(lat)), (lat - y) * 111200
-    if p.get("pers:interior_orientation", {}).get("field_of_view") == 360 and math.hypot(e, n) > 7:
+    if p.get("pers:interior_orientation", {}).get("field_of_view") == 360 and math.hypot(e, n) > nearest:
         rows.append((math.hypot(e, n), math.degrees(math.atan2(e, n)) % 360, f))
 rows.sort(key=lambda r: r[0])
 picked, seen = [], set()
@@ -44,7 +42,7 @@ for r in rows:
 def cut(job):
     i, (dist, head, f) = job
     p = f["properties"]
-    im = np.asarray(Image.open(io.BytesIO(get(f["assets"]["hd"]["href"]))).convert("RGB"))
+    im = np.asarray(Image.open(io.BytesIO(http.get(f["assets"]["hd"]["href"]))).convert("RGB"))
     h, w = im.shape[:2]
     pw, ph = 1200, 1000
     fl = pw / 2 / math.tan(math.radians(fov / 2))

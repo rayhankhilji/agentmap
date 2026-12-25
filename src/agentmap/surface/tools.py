@@ -15,15 +15,15 @@ from . import pictures
 _IMAGES = {".jpg", ".jpeg", ".png", ".webp", ".tif", ".tiff", ".gif", ".bmp"}
 
 
-class Looked(BaseModel):
+class Showed(BaseModel):
     count: int = Field(description="pictures that matched")
     preview: str
     shown: dict[int, str] = Field(description="number on the sheet to file or view id")
     next_start: int | None = None
 
 
-@tool("look", read_only=True)
-def look(
+@tool("show", read_only=True)
+def show(
     paths: Annotated[
         list[str], Field(description="files, folders or patterns such as files/street/**/*.jpg")
     ] = [],  # noqa: B006
@@ -34,7 +34,7 @@ def look(
     ] = None,
     start: Annotated[int, Field(ge=1, description="first picture to show, for more than fit")] = 1,
     limit: Annotated[int, Field(ge=1, le=pictures.PER_SHEET)] = 12,
-) -> Looked:
+) -> Showed:
     """Pictures from the workspace, as an image. One is shown at up to 1568 px; several as a numbered sheet.
 
     `region` enlarges a part of each picture, for reading signs or counting windows.
@@ -65,9 +65,9 @@ def look(
         image = pictures.compose(items, ws, start)
     key = hashlib.sha256(repr((part, region, start)).encode()).hexdigest()[:8]
     after = start + len(part)
-    return Looked(
+    return Showed(
         count=len(found),
-        preview=ws.write("surface", f"looks/{key}.jpg", pictures.jpeg(image)),
+        preview=ws.write("surface", f"shown/{key}.jpg", pictures.jpeg(image)),
         shown={start + i: name for i, (name, _) in enumerate(part)},
         next_start=after if after <= len(found) else None,
     )
@@ -132,7 +132,7 @@ def workspace(
 
     records/<kind>.jsonl has one JSON object per line; files/<area>/ has pictures, models and data.
     The same tools are a Python library for the interpreter `python`:
-    `import agentmap; agentmap.look(paths=[...])`.
+    `import agentmap; agentmap.show(paths=[...])`.
     """
     ws = Workspace()
     if not path:
@@ -154,7 +154,7 @@ def workspace(
     if not full.exists():
         raise AgentMapError(f"no such file in the workspace {ws.root}: {path}")
     if full.suffix.lower() in _IMAGES:
-        raise AgentMapError(f"{path} is a picture; look shows pictures")
+        raise AgentMapError(f"{path} is a picture; `show` returns pictures")
     size = 1000
     with full.open(encoding="utf-8", errors="replace") as f:
         f.read(start)
