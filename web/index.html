@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agent Map: the real world, for agents</title>
+<meta name="description" content="Agent Map gives a coding agent the real world: photographs from every side, true dimensions and 3D, each with its source.">
+<link rel="icon" href="img/mark.svg">
+<link rel="preload" href="fonts/overpass.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/site.css">
+<link rel="alternate" type="text/markdown" href="docs/index.md" title="Documentation as plain text">
+</head>
+<body>
+<a class="skip" href="#angles">Skip the street</a>
+<header class="bar">
+  <a class="name" href="./">Agent Map</a>
+  <nav aria-label="Site"><a href="explore/">Explorer</a></nav>
+  <a href="docs/">Docs</a>
+</header>
+
+<main>
+<div class="walk" id="walk">
+  <div class="stage" aria-hidden="true">
+    <picture><source media="(max-width: 820px)" srcset="img/still-phone.webp"><img class="still" src="img/still.webp" alt=""></picture>
+    <canvas id="street"></canvas>
+    <p class="where">Paris, by the Louvre. Black is what no photograph here shows.</p>
+  </div>
+  <div class="steps">
+    <section class="step hero" data-step="0">
+      <h1>Your agent has<br> never been outside.</h1>
+      <p>Agent Map gives it the real world: photographs from every side, true dimensions and 3D, each with its source.</p>
+      <a class="btn" href="explore/">Look around</a><a class="btn plain" href="#install">Install</a>
+    </section>
+    <section class="step" data-step="1"><div class="note">
+      <h2>One photograph</h2>
+      <p>Taken on 8 May 2025. Thrown back onto the street, it colours exactly what it saw. The rest stays black.</p>
+    </div></section>
+    <section class="step" data-step="2"><div class="note">
+      <h2>Fifty-one more</h2>
+      <p>Walls, ground and trees fill in. Every patch remembers which photograph it came from.</p>
+    </div></section>
+    <section class="step" data-step="3"><div class="note">
+      <h2>Then it measures</h2>
+      <p>Heights and widths come from an open laser scan, each with its error. The agent can build to size.</p>
+    </div></section>
+    <section class="step" data-step="4"><div class="note">
+      <h2>And knows what is missing</h2>
+      <p>43% of the wall area here is in none of these photographs. The agent is told so, and does not have to guess without knowing it.</p>
+    </div></section>
+  </div>
+</div>
+
+<section class="wide angles" id="angles">
+  <h2>One tower, 48 places to stand</h2>
+  <p>A person would walk around it. An agent asks once: every photograph with a clear view of this tower, turned to face it, at one scale.</p>
+  <figure>
+    <div class="sheet" id="sheet" role="img" aria-label="The same bell tower in Paris photographed from 48 positions around it"></div>
+    <figcaption>All 48 are cut by script from open street panoramas. Photographs: Immergis for the City of Paris, Licence Ouverte 2.0, via Panoramax.</figcaption>
+  </figure>
+</section>
+
+<section class="wide" id="evidence">
+  <h2>It never passes off a guess</h2>
+  <p>Everything Agent Map returns says how it is known. You can see the difference, and so can the agent.</p>
+  <ul class="looks">
+    <li><img src="img/observed.webp" alt="A Paris facade in full colour" loading="lazy" width="400" height="300"><h3>Observed</h3><p>Visible in a photograph, or recorded by a survey.</p></li>
+    <li><svg viewBox="0 0 200 150" aria-hidden="true"><path d="M46 126V28h108v98" fill="#fff" stroke="#101214" stroke-width="3"/><path d="M30 28v98M22 28h16M22 126h16" stroke="#d8330a" stroke-width="4" fill="none"/></svg><h3>Measured</h3><p>Computed from observations, with its error.</p></li>
+    <li><svg viewBox="0 0 200 150" aria-hidden="true"><defs><pattern id="h" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0v9" stroke="#101214" stroke-width="3"/></pattern></defs><path d="M46 126V28h108v98" fill="url(#h)" stroke="#101214" stroke-width="3"/></svg><h3>Derived</h3><p>Follows from other facts by a rule, such as floors times storey height.</p></li>
+    <li><svg viewBox="0 0 200 150" aria-hidden="true"><path d="M46 126V28h108v98" fill="none" stroke="#101214" stroke-width="3" stroke-dasharray="2 8" stroke-linecap="round"/></svg><h3>Assumed</h3><p>A plausible fill for something nobody recorded.</p></li>
+    <li><svg viewBox="0 0 200 150" aria-hidden="true"><path d="M46 126V28h108v98z" fill="#101214"/></svg><h3>Missing</h3><p>Looked for and not found, with the sources that were tried.</p></li>
+  </ul>
+</section>
+
+<section class="wide uses">
+  <h2>For work that needs a real place</h2>
+  <dl>
+    <div><dt>Games</dt><dd>Rebuild a neighbourhood so that people who live there recognise it.</dd></div>
+    <div><dt>Film</dt><dd>Plan a shot on a street before anybody travels to it.</dd></div>
+    <div><dt>Architecture</dt><dd>Set a design between the buildings that are really there, at their real height.</dd></div>
+    <div><dt>Robotics</dt><dd>Test a machine in a copy of the street it will drive through.</dd></div>
+  </dl>
+</section>
+
+<section class="wide get" id="install">
+  <h2>Give it to your agent</h2>
+  <p>Agent Map is open source and runs on your computer. It is a set of tools for the agent you already use, not another agent.</p>
+  <h3>Claude Code</h3>
+  <pre tabindex="0"><code>claude mcp add agentmap -- uvx --from git+https://github.com/rayhankhilji/agentmap agentmap mcp</code></pre>
+  <h3>Any other agent that speaks MCP</h3>
+  <pre tabindex="0"><code>{
+  "mcpServers": {
+    "agentmap": {
+      "command": "uvx",
+      "args": ["--from", "git+https://github.com/rayhankhilji/agentmap", "agentmap", "mcp"]
+    }
+  }
+}</code></pre>
+  <p>What it finds lands in a plain folder on your disk. <a href="docs/#watch">Open that folder in the explorer</a> to watch your agent work.</p>
+</section>
+</main>
+
+<footer>
+  <p><strong>What you saw is real.</strong> Photographs: Immergis for the City of Paris, via Panoramax. Laser scan (3 March 2023) and building outlines: IGN. All under Licence Ouverte 2.0. Walls are drawn flat, and their colour comes only from the photographs.</p>
+  <p>Typeface: Overpass, SIL Open Font License.</p>
+</footer>
+<script type="module" src="js/front.js"></script>
+</body>
+</html>
