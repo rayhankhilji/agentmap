@@ -1,0 +1,109 @@
+"""What the functions of this area return. Kept apart from them, because this is all a tool list needs."""
+
+from __future__ import annotations
+
+from datetime import date, datetime
+from typing import Literal
+
+from pydantic import BaseModel, Field
+
+from agentmap.core import Gap, LatLon, View
+
+Side = Literal["left", "right", "ahead", "back"]
+
+
+class Way(BaseModel):
+    """A direction in which there is a next picture."""
+
+    heading: float
+    id: str = Field(description="the picture there")
+    distance_m: float = Field(description="to that picture")
+    reaches_m: float = Field(description="how far pictures continue this way, followed up to 300 m")
+    street: str | None = None
+
+
+class OtherDate(BaseModel):
+    date: str
+    id: str
+
+
+class Look(BaseModel):
+    """One picture and where it leaves you."""
+
+    preview: str | None = None
+    id: str | None = Field(default=None, description="this view; accepted wherever a place is")
+    lat: float | None = None
+    lon: float | None = None
+    position_error_m: float | None = None
+    heading: float | None = None
+    pitch: float | None = None
+    hfov: float | None = None
+    street: str | None = None
+    captured_at: datetime | None = None
+    asked_distance_m: float | None = Field(default=None, description="from the place asked for to the camera")
+    moved_m: float | None = None
+    wall_m: float | None = Field(default=None, description="to the mapped building straight ahead")
+    finest_hfov: float | None = Field(
+        default=None, description="a narrower view than this magnifies without showing more"
+    )
+    ways: list[Way] = Field(default_factory=list)
+    other_dates: list[OtherDate] = Field(default_factory=list, description="pictures from this same spot")
+    source: str | None = None
+    license: str | None = None
+    attribution: str | None = None
+    gaps: list[Gap] = Field(default_factory=list)
+
+
+class SourceCoverage(BaseModel):
+    source: str
+    pictures: int
+    panoramas: int = 0
+    first: date | None = None
+    last: date | None = None
+    problem: str | None = None
+
+
+class Drive(BaseModel):
+    """Pictures of one day and camera: what a walk can be made of."""
+
+    source: str
+    date: str
+    camera: str
+    pictures: int
+    panorama: bool
+    px_per_degree: float | None = None
+    spacing_m: float | None = Field(default=None, description="median distance between neighbours")
+
+
+class Coverage(BaseModel):
+    pictures: int
+    panoramas: int
+    streets_covered: float | None = Field(
+        default=None, description="share of the mapped street length with a picture within 15 m"
+    )
+    sources: list[SourceCoverage]
+    drives: list[Drive] = Field(description="best resolution first")
+    gaps: list[Gap] = Field(default_factory=list)
+
+
+class Views(BaseModel):
+    """Pictures in the workspace, with everything known about each."""
+
+    count: int
+    preview: list[str] = Field(default_factory=list, description="numbered contact sheets")
+    folder: str | None = None
+    licenses: dict[str, int] = Field(default_factory=dict)
+    gaps: list[Gap] = Field(default_factory=list)
+    views: list[View] = Field(default_factory=list)
+
+
+class Walk(Views):
+    length_m: float = 0
+    route: list[LatLon] = Field(default_factory=list)
+
+
+class Angles(Views):
+    seen_by: int = Field(default=0, description="pictures that see the target by geometry, before selection")
+    facade: list[LatLon] = Field(default_factory=list, description="left and right end, seen from outside")
+    facade_width_m: float | None = None
+    rectified: list[View] = Field(default_factory=list)

@@ -1,0 +1,121 @@
+"""Overture Maps, read straight from the public bucket.
+
+Each file has a STAC item with its box, each row group has min/max statistics of the boxes inside, so a place
+costs a few range requests, not a download. Requests are unsigned: ambient AWS credentials are ignored.
+"""
+
+from __future__ import annotations
+
+import json
+from concurrent.futures import ThreadPoolExecutor
+
+from agentmap.core import AgentMapError
+
+from ..grid import Bounds
+from ..net import cache_dir, fetch, put_atomic
+
+STAC = "https://stac.overturemaps.org"
+FALLBACK_RELEASE = "2026-12-16.0"
+
+THEMES = {
+    "building": "buildings",
+    "building_part": "buildings",
+    "segment": "transportation",
+    "water": "base",
+    "land": "base",
+    "land_use": "base",
+    "infrastructure": "base",
+}
+
+
+def latest_release() -> str:
+    try:
+        catalog = json.loads(fetch(f"{STAC}/catalog.json", max_age_days=1))
+    except AgentMapError:
+        return FALLBACK_RELEASE
+    names = [link["href"].rstrip("/").split("/")[-2] for link in catalog["links"] if link["rel"] == "child"]
+    return max(names, default=FALLBACK_RELEASE)
+
+
+def _files(release: str, kind: str, where: Bounds) -> list[str]:
+    """Bucket paths of the files whose box touches `where`."""
+    index = cache_dir() / "overture" / release / f"{kind}.json"
+    if index.exists():
+        boxes = json.loads(index.read_text())
+    else:
+        base = f"{STAC}/{release}/{THEMES[kind]}/{kind}"
+        links = json.loads(fetch(f"{base}/collection.json"))["links"]
+        items = [x["href"] for x in links if x["rel"] == "item"]
+        with ThreadPoolExecutor(12) as pool:
+            boxes = []
+            for raw in pool.map(fetch, items):
+                item = json.loads(raw)
+                path = item["assets"]["aws"]["href"].split(".amazonaws.com/")[1]
+                boxes.append([path, item["bbox"]])
+        put_atomic(index, json.dumps(boxes).encode())
+    return [path for path, (w, s, e, n) in boxes if where.intersects(Bounds(s, w, n, e))]
+
+
+def read(kind: str, where: Bounds, release: str | None = None) -> list[dict]:
+    """Every feature of a type whose box touches `where`; `geometry` is a shapely geometry in degrees."""
+    import pyarrow as pa
+    import pyarrow.compute as pc
+    import pyarrow.parquet as pq
+    from pyarrow import fs
+
+    release = release or latest_release()
+    name = f"{kind}_{where.south:.6f}_{where.west:.6f}_{where.north:.6f}_{where.east:.6f}.parquet"
+    cached = cache_dir() / "overture" / release / name
+    if cached.exists():
+        return _rows(pq.read_table(cached))
+
+    s3 = fs.S3FileSystem(anonymous=True, region="us-west-2")
+    limits = {"xmin": where.east, "xmax": where.west, "ymin": where.north, "ymax": where.south}
+
+    def one(path: str) -> pa.Table:
+        f = pq.ParquetFile(s3.open_input_file(f"overturemaps-us-west-2/{path}"), pre_buffer=True)
+        names = [f.metadata.schema.column(i).path for i in range(f.metadata.num_columns)]
+        column = {k: names.index(f"bbox.{k}") for k in limits}
+        wanted = []
+        for g in range(f.metadata.num_row_groups):
+            stats = {k: f.metadata.row_group(g).column(i).statistics for k, i in column.items()}
+            if all(
+                s is None
+                or not s.has_min_max
+                or (s.min <= limits[k] if k.endswith("min") else s.max >= limits[k])
+                for k, s in stats.items()
+            ):
+                wanted.append(g)
+        table = f.read_row_groups(wanted)
+        box = table["bbox"].combine_chunks()
+        mask = None
+        for k, v in limits.items():
+            test = (pc.less_equal if k.endswith("min") else pc.greater_equal)(pc.struct_field(box, k), v)
+            mask = test if mask is None else pc.and_(mask, test)
+        return table.filter(mask)
+
+    try:
+        files = _files(release, kind, where)
+        with ThreadPoolExecutor(4) as pool:
+            tables = list(pool.map(one, files))
+    except (OSError, pa.ArrowException) as e:
+        raise AgentMapError(f"Overture {release} could not be read: {e}") from e
+    if not tables:
+        return []
+    table = pa.concat_tables(tables, promote_options="default")
+    sink = pa.BufferOutputStream()
+    pq.write_table(table, sink)
+    put_atomic(cached, sink.getvalue().to_pybytes())
+    return _rows(table)
+
+
+def _rows(table) -> list[dict]:
+    import shapely
+
+    shapes = shapely.from_wkb(table["geometry"].to_pylist())
+    rows = table.drop(["geometry", "bbox"]).to_pylist()
+    for row, shape in zip(rows, shapes, strict=True):
+        row["geometry"] = shape
+        if row.get("source_tags") is not None:
+            row["source_tags"] = dict(row["source_tags"])
+    return rows

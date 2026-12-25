@@ -3,6 +3,35 @@
 **Agent Map makes the real world usable by agents.** Ask for a place and get what is needed to rebuild, draw,
 simulate or understand it: every useful angle, true dimensions, materials, light, and 3D, each with its source.
 
+## The heart of it: Street View for agents
+In the founder's words: "basically Google Maps Street View, for agents". Everything else is an instrument that hangs
+off this. If only one thing is wonderful, it is this loop, in a single call each, with no browser and no clicking:
+
+- **Go** to an address, a landmark or a coordinate.
+- **Look** in any direction from there, at any zoom, and get a sharp picture the agent can really see.
+- **Move** on: forward, around the corner, along the whole street, or around a building.
+- **Collect** all of it: "both sides of this street every 5 metres", "every angle of this facade", as files.
+- **Know** at each step where it stands, what it is looking at, when the picture was taken, and where the pictures end.
+
+An agent that has never seen Agent Map should manage this within a minute of installing it. Depth on this loop comes
+before breadth anywhere else.
+
+## Scale is the product
+The founder on the first working walk: "We need a database at the scale of Street View. This won't be good enough."
+A wonderful walk through a few cities is a demo. The goal is a database of the planet. As of 25 December 2026:
+
+| archive | size, as its owner states it | can we use it |
+|---|---|---|
+| Google Street View | over 280 billion images, 110+ countries | not without a written licence |
+| Mapillary | about 3 billion images, 190 countries | open licence; token needed, terms for bulk use to be read |
+| Panoramax | 126,867,199 pictures, 1.17 million km of sequences | yes, weekly full export of all metadata |
+| KartaView | not established | open licence |
+| Bing Streetside | withdrawn from the public site in October 2025 | not without a written licence |
+
+Counts are not comparable one to one: each owner counts differently. The measure that matters is ours: **the share of
+the world's streets, weighted by where people live, that an agent can walk, and at what quality.** Three ways to
+raise it, all at once: index everything open, license what is closed, and capture what nobody has.
+
 ## The problem, as it actually happened
 A developer asked a coding agent to recreate a real neighbourhood in Sharjah for a game, exactly as it is. The
 agent fought a map website with clicks and screenshots, got a handful of weak pictures, and invented the rest.

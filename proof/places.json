@@ -1,0 +1,23 @@
+{
+  "paris": {
+    "name": "the corner of Rue Saint-Honoré and Rue de l'Arbre-Sec in Paris (around 48.8614, 2.3425)",
+    "origin": [48.8614, 2.3425],
+    "building": "the building with the Fontaine du Trahoir on it, at the corner of Rue Saint-Honoré and Rue de l'Arbre-Sec in Paris",
+    "square": "the corner of Rue Saint-Honoré and Rue de l'Arbre-Sec in Paris, with the Fontaine du Trahoir",
+    "truth": "IGN LiDAR HD, flown 2023-03-03, Licence Ouverte 2.0"
+  },
+  "strasbourg": {
+    "name": "Place Benjamin Zix in Strasbourg, where Rue du Bain-aux-Plantes starts (around 48.5813, 7.7424)",
+    "origin": [48.5813, 7.7424],
+    "building": "the Maison des Tanneurs, 42 Rue du Bain-aux-Plantes, Strasbourg",
+    "square": "Place Benjamin Zix in Strasbourg",
+    "truth": "Eurométropole de Strasbourg LiDAR 2025, at least 100 points/m2, stated 3 cm XY and 6 cm Z, Licence Ouverte 2.0"
+  },
+  "sharjah": {
+    "name": "the street corner with the Joyalukkas jewellery shop near Rolla Square in Sharjah (around 25.3569, 55.3885)",
+    "origin": [25.3569, 55.3885],
+    "building": "the building with the Joyalukkas jewellery shop near Rolla Square in Sharjah (around 25.3569, 55.3885)",
+    "square": "Rolla Square in Sharjah",
+    "truth": null
+  }
+}
