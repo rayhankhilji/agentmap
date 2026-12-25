@@ -1,11 +1,11 @@
 """Street-level imagery: what exists, moving through it, and exact views out of it.
 
-    from agentmap.street import look, walk, angles, coverage, nearby, index, fetch
+    from agentmap.street import look, walk, fronts, angles, around, coverage, nearby, index, fetch
 
 Loaded on first use, so that listing the tools stays fast.
 """
 
-__all__ = ["angles", "coverage", "fetch", "index", "look", "nearby", "around", "walk"]
+__all__ = ["angles", "coverage", "fetch", "fronts", "index", "look", "nearby", "around", "walk"]
 
 
 def __getattr__(name: str):

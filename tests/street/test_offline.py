@@ -309,6 +309,16 @@ def test_a_street_by_name_says_which_one_was_meant(ws):
     assert r.street == "Test Street" and r.count and len(r.route) > 1
 
 
+def test_every_front_of_a_street_in_one_call(ws):
+    r = street.fronts(HERE, street="Test Street", length_m=40, ws=ws)
+    assert r.fronts and r.count == sum(f.preview is not None for f in r.fronts) > 0
+    f = next(f for f in r.fronts if f.preview)
+    with Image.open(ws.path(f.preview)) as im:  # every metre has the same size
+        assert im.width * f.metres_per_pixel == pytest.approx(f.width_m * (1 + 0.08 / f.pieces), rel=0.03)
+    assert f.license and f.captured and ws.path(r.preview[0]).exists()
+    assert len(r.fronts) - r.count <= len(r.gaps)  # nothing is missing without a word
+
+
 def test_a_picture_from_above_is_a_place(ws):
     assert api.locate("above:48.8605_2.3424_150_0") == (LatLon(lat=48.8605, lon=2.3424), None)
 
