@@ -180,3 +180,18 @@ def test_names_are_written_with_letters_the_font_has(monkeypatch):
     assert sheet.plain("Boulevard Frédéric") == "Boulevard Frederic"
     monkeypatch.setattr(sheet, "_font", lambda _: SimpleNamespace(getname=lambda: ("DejaVu Sans", "Book")))
     assert sheet.plain("Boulevard Fre\u0301de\u0301ric") == "Boulevard Frédéric"
+
+
+def test_a_hedge_is_told_from_a_wall():
+    rng = np.random.default_rng(1)
+    leaves = Image.fromarray(rng.integers(20, 160, (75, 75, 3), np.uint8)).resize((300, 300))
+    picture = Image.new("RGB", (300, 500), (120, 180, 250))
+    hedge = picture.copy()
+    hedge.paste(leaves, (0, 200))
+    assert facades.leafy(hedge, 0.03) > 0.6
+    wall = picture.copy()
+    wall.paste((150, 120, 100), (0, 120, 300, 500))
+    for x in range(20, 280, 60):
+        for y in range(150, 440, 70):
+            wall.paste((30, 30, 40), (x, y, x + 30, y + 45))
+    assert facades.leafy(wall, 0.03) < 0.1

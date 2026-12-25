@@ -176,6 +176,9 @@ def aside(vp: plan.Viewpoints, place: Place, front: Facade, name: str) -> shots.
     return replace(shot, facts=shot.facts | {"part": part})
 
 
+GREEN = "trees or a hedge stand before it"
+
+
 def judge(ws: Workspace, views: Sequence[View]) -> None:
     """Note on each straightened view how much a lorry or tree hides, and whether it leans."""
     parts, count = [], []
@@ -187,6 +190,7 @@ def judge(ws: Workspace, views: Sequence[View]) -> None:
         v.extra["plumb"] = slant(across)
         metre = 1 / v.extra["metres_per_pixel"]
         v.extra["seen_height_m"] = round((im.height - skyline(im, metre)[0]) / metre - 1, 1)
+        v.extra["leafy"] = leafy(im, v.extra["metres_per_pixel"])
         new = tiles(im, v.extra["metres_per_pixel"])
         parts += new
         count.append(len(new))
@@ -200,6 +204,38 @@ def judge(ws: Workspace, views: Sequence[View]) -> None:
     for v, a, b in zip(views, ends - count, ends, strict=True):
         mine = kinds[a:b]
         v.extra["hidden"] = round(sum(k in ("vehicle", "tree") for k in mine) / len(mine), 2)
+
+
+def leafy(image: Image.Image, metres_per_pixel: float) -> float | None:
+    """The share of what stands against the sky, in half-metre cells, that is rough but has no straight edge near it.
+
+    Walls have ledges, joints and window frames that run level or upright; trees and hedges have none.
+    """
+    import cv2
+
+    k = metres_per_pixel / 0.03
+    size = max(40, round(image.width * k)), max(40, round(image.height * k))
+    small = image.convert("RGB").resize(size, Image.Resampling.BOX if k < 1 else Image.Resampling.BICUBIC)
+    metre, cell = 1 / 0.03, 17
+    grey = np.asarray(small.convert("L"))[skyline(small, metre)[0] : size[1] - round(metre)]
+    high, wide = grey.shape[0] // cell, grey.shape[1] // cell
+    if high < 3 or wide < 2:
+        return None
+    straight = np.zeros((high, wide), np.uint8)
+    lines = cv2.createLineSegmentDetector().detect(np.ascontiguousarray(grey))[0]
+    for x1, y1, x2, y2 in lines.reshape(-1, 4) if lines is not None else ():
+        long = math.hypot(x2 - x1, y2 - y1)
+        if long < 14 or 8 < math.degrees(math.atan2(abs(y2 - y1), abs(x2 - x1))) < 82:
+            continue
+        for t in np.linspace(0, 1, int(long / 6) + 2):
+            row, column = int((y1 + (y2 - y1) * t) // cell), int((x1 + (x2 - x1) * t) // cell)
+            if 0 <= row < high and 0 <= column < wide:
+                straight[row, column] = 1
+    near = cv2.dilate(straight, np.ones((3, 3), np.uint8)) > 0
+    part = grey[: high * cell, : wide * cell].astype(np.float32)
+    fine = (part - cv2.GaussianBlur(part, (0, 0), 3)) ** 2
+    rough = np.sqrt(fine.reshape(high, cell, wide, cell).mean((1, 3))) > 6
+    return round(float((rough & ~near).mean()), 2)
 
 
 def slant(image: Image.Image) -> float | None:
@@ -242,6 +278,7 @@ def fault(view: View) -> tuple[float, str]:
     x = view.extra
     reasons = [
         ((x.get("hidden") or 0) * 0.9, "a lorry or tree stands before it"),
+        ((x.get("leafy") or 0) * 2, GREEN),
         (abs(x.get("slant") or 0) / 3.5, "its ledges lean, so the pose of the camera is wrong"),
         (abs(x.get("plumb") or 0) / 3.5, "its edges are not upright, so the pose of the camera is wrong"),
         (1.0 if x.get("seen_height_m", 9) < 2.2 else 0.0, "nothing as high as a house stands there"),
