@@ -57,7 +57,7 @@ def _say(q, digits: int = 1) -> str:
     return f"{q.value:.{digits}f} ± {q.error:.{digits}f} {q.unit} ({q.evidence})"
 
 
-@tool("survey_place", read_only=True)
+@tool("survey_place", read_only=True, within_s=300)
 def survey_place(place: str, size_m: float = 500) -> SurveySummary:
     """Measure a square of the real world around a place: buildings, streets, terrain, trees, street furniture.
 
@@ -204,7 +204,7 @@ class HeightSamples(BaseModel):
     next_step: str
 
 
-@tool("sample_heights", read_only=True)
+@tool("sample_heights", read_only=True, within_s=900)
 def sample_heights(place: str, reach_m: float = 5000) -> HeightSamples:
     """Measure buildings around a place with a satellite laser, for places without an open laser survey.
 
