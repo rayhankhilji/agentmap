@@ -1,11 +1,11 @@
 # Twenty places with published street pictures that the index does not hold
 
-Read on 25 December 2026; no pictures were fetched. Searched: the European data portal in 44 phrases and many languages, France's
+Read on 25 December 2026; no pictures were fetched. Searched: the European data portal in 45 phrases and many languages, France's
 portal, 33 other public catalogues (12 of them did not answer), web searches, and our own [catalogue](../../supply/catalogue.json).
 "No find" is therefore not proof of absence: Asia, Africa and Latin America publish little that such a search can see.
 
 **In short:** only the first eight have terms that allow use as read, and only one of these, Keratsini-Drapetsona, offers its list
-to a program without a form, a key or a question. Seven of the twenty hang on one decision: a free Mapillary token.
+to a program without a form, a key or a question. Eight of the twenty (7 and 13 to 19) hang on one decision: a free Mapillary token.
 People: GHS-POP 2025, in the urban centre, or within the distance given.
 
 ## A. Open terms as read
