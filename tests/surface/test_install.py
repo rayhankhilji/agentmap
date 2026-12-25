@@ -330,6 +330,7 @@ def test_only_found_clients_are_changed(machine, capsys):
     assert cursor == {"mcpServers": {"agentmap": {"type": "stdio", **ENTRY}}}
     out = capsys.readouterr().out
     assert f"Cursor: added, ~{os.sep}{Path('.cursor/mcp.json')}" in out and "restarting" in out
+    assert "Now ask your agent" in out and 'agentmap" look "Louvre, Paris"' in out  # not in the PATH: in full
 
     assert install.main([]) == 0
     assert "Cursor: already there" in capsys.readouterr().out
