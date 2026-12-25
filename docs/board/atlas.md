@@ -129,6 +129,7 @@ Not covered by the list, the founder decides: `atlas.open()` on demand reads Pan
 | OpenStreetView-5M | 4,695,272 (5,104,806 before countries were left out), ordinary, no heading | CC BY-SA 4.0 | complete |
 | Norway, Vegbilder | 28,398,550 in 360, 2021 to 2026 | NLOD 2.0 | complete. No sizes stated; an address is one call (`extra["look_up"]`), valid ten hours |
 | Chania, Crete | 205,562 in 360 | CC BY 4.0 | complete; no sizes stated |
+| Amsterdam | 8.1 million in 360 | CC BY 4.0 | read live by Street, **not in the coverage number**; its map server answered 403 to one test filter, nothing sent since. We ask the city for an export first |
 | Mapillary | about 3 billion by its own account | CC BY-SA | reader of single tiles ready; no token, no planet run without a written yes |
 | KartaView | about 450 million (300 to 600), of them about 2 % in 360; estimated from 65 random ids | CC BY-SA 4.0 | on demand only: no export, 100 questions an hour. Its terms forbid storing content in an "information retrieval system" without consent; whether an index is meant is open |
 
@@ -137,19 +138,26 @@ Not covered by the list, the founder decides: `atlas.open()` on demand reads Pan
 - 2,963,171 Panoramax rows are marked as a second upload of the same exposure (`copies=True` shows them).
 - Some pictures of one small instance (hillview) have addresses that no pattern gives; for them `extra["look_up"]` names the call.
 
-## The harvester
+Where to look next: [twenty places](atlas/places.md).
+
+**Before a first bulk reading:** look for an export or a bulk page in the documentation; then use only documented queries of a small
+size. No trying out of filters on somebody's production server.
+
+## The harvester: ready, not running
+A person has to approve running it unattended. Until then no source is asked again by itself, and the index stays as of 25 December 2026.
+
 `python -m agentmap.atlas.harvest <atlas folder>`: one round over every source that permits it, one line as result, such as
 "Since yesterday: +1,200 pictures, +120 km of street. In all: ...". `--forever` does a round a day, `--status` shows licence,
 last question and state of each source. It stores positions and links, never a picture; obeys robots.txt; a refusal stops a
 source until a person lifts it with `--allow`; what a source deletes disappears here; an interrupted reading goes on.
-Panoramax is asked daily, Norway weekly, Chania and OpenStreetView-5M monthly. Mapillary, KartaView and Kentucky wait.
+Once it runs, Panoramax would be asked daily, Norway weekly, Chania and OpenStreetView-5M monthly. Mapillary, KartaView and Kentucky wait.
 Runs on our own machine only.
 
 **Norway's "Request Rejected".** Asked: one lookup naming 60 picture ids in a single address. Refused by a firewall with status 400;
 not repeated. Worked: about 750 questions a full reading, "how many, and which, between these two times", each for at most 100,000 pictures.
 Published terms: the service states "Fees: NONE, AccessConstraints: NONE" and answers up to 1,000,000 rows by default
 (its GetCapabilities); the catalogue says access "public", licence NLOD. No rate limit is published. We read it as normal use: one
-request at a time, once a week a count, a full reading only when the counts changed. That answer now stops the source.
+request at a time, at most once a week a count, a full reading only when the counts changed. That answer now stops the source.
 
 Data used for the number: GHS-POP and GHS-UCDB (European Commission, CC BY 4.0 / reuse with credit), geoBoundaries (CC BY
 4.0), Natural Earth (public domain), Overture Maps (ODbL). Library: pyarrow (Apache 2.0).
