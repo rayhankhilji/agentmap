@@ -27,7 +27,8 @@ from agentmap.core import AgentMapError
 # Requests a minute. Wikimedia allows 10 to clients without contact details and 200 with them, for all its
 # APIs together; https://www.mediawiki.org/wiki/Wikimedia_APIs/Rate_limits
 _WIKIMEDIA = ("wikimedia.org", "wikipedia.org", "wikidata.org")
-_PACE = {"upload.wikimedia.org": 300, "query.wikidata.org": 30, "www.loc.gov": 17, "archive.org": 60}
+_MEDIA = ("upload.wikimedia.org", "thumb.wikimedia.org")  # files, limited by bandwidth; two at a time
+_PACE = {"query.wikidata.org": 30, "www.loc.gov": 17, "archive.org": 60}
 _DAY = 86400
 
 
@@ -85,6 +86,8 @@ class Http:
     @staticmethod
     def _lane(host: str) -> tuple[str, int]:
         """Which allowance a host draws on, and how many requests a minute that is."""
+        if host in _MEDIA:
+            return "wikimedia-media", 90
         if host in _PACE:
             return host, _PACE[host]
         if host.endswith(_WIKIMEDIA):
@@ -125,8 +128,9 @@ class Http:
                 state["taken"] = [*taken, slot]
             time.sleep(slot - now)
 
-    def _hold(self, host: str, seconds: float) -> None:
+    def _hold(self, host: str, seconds: float, why: str) -> None:
         with self._state(self._lane(host)[0]) as state:
+            state["why"] = why
             state["until"] = max(state.get("until", 0), time.time() + seconds)
 
     def _send(
@@ -150,9 +154,14 @@ class Http:
                 ) as r:
                     if r.status_code in (429, 503, 504):
                         after = r.headers.get("retry-after", "")
-                        self._hold(host, float(after) if after.isdigit() else 10 * 2**failures)
+                        # A shared allowance is often gone again when the named second comes: back off as well.
+                        named = float(after) if after.isdigit() else 5.0
+                        said = r.read()[:300].decode(errors="replace")
+                        self._hold(
+                            host, max(named, min(20, 2**failures)), f"{r.status_code} for {url}: {said}"
+                        )
                         failures += 1
-                        if failures > 5:
+                        if failures > 12:
                             raise Unavailable(f"{host} answered {r.status_code} {failures} times")
                         continue
                     if r.status_code >= 400:
@@ -164,7 +173,7 @@ class Http:
             except httpx.HTTPError as e:
                 failures += 1
                 if failures > 1 or time.time() > deadline:
-                    self._hold(host, 60)  # Spare the next caller the same wait.
+                    self._hold(host, 60, type(e).__name__)  # Spare the next caller the same wait.
                     raise Unavailable(f"{host} cannot be reached: {type(e).__name__}") from e
 
     @staticmethod
