@@ -174,6 +174,9 @@ def test_a_street_named_after_what_was_asked_for_is_not_it(monkeypatch):
     assert scores("church of Saint-Germain, Paris") == [0.65, 0.9]
     assert scores("Saint-Germain, Paris") == [0.85, 0.9]
     assert scores("Rue Saint-Germain, Paris") == scores("5 Saint-Germain, Paris") == [1.0, 0.9]
+    stop, mosque = match("Jama Masjid", "subway, on the street map"), match("Jama Masjid", "mosque, IN")
+    assert [s for s, _ in places._judged("Jama Masjid mosque", [(1.0, stop), (0.9, mosque)])] == [0.65, 0.9]
+    assert places._judged("Jama Masjid station", [(1.0, stop)])[0][0] == 1.0
     named_so = match("Church Road", "street")
     assert places._judged("Church, York", [(1.0, named_so)])[0][0] == 0.85
     assert places._without_kind("church of Saint-Germain, Paris") == "Saint-Germain, Paris"
@@ -222,3 +225,16 @@ def test_a_sight_is_found_around_the_part_of_its_name_that_is_known(monkeypatch)
     assert [m.name for _, m in places._by_sights(None, "Louvre Pyramid")] == ["Pyramide du Louvre"]
     assert [m.name for _, m in places._by_sights(None, "Louvre school of art")] == []
     assert places._by_sights(None, "Grand Pyramid") == []
+
+
+def test_what_else_has_the_name_is_told_with_its_position(monkeypatch):
+    about = Provenance(source="t", license=License(id="CC0-1.0"))
+    church = Match(name="Église X", kind="church, FR", position=LatLon(lat=48.86, lon=2.34), provenance=about)
+    street = Match(name="Rue X", kind="street", position=LatLon(lat=48.863, lon=2.34), provenance=about)
+    for quiet in ("_by_french_address", "_by_street_map", "_by_sights"):
+        monkeypatch.setattr(places, quiet, lambda http, asked: [])
+    monkeypatch.setattr(places, "_by_gazetteer", lambda http, asked: [(1.0, street), (0.95, church)])
+    monkeypatch.setattr(places, "_cities_named", lambda asked, silent: [])
+    got = resolve("X", Fake())
+    assert got.name == "Église X"
+    assert got.doubt == "took Église X (church); also named so: Rue X (street) at 48.8630,2.3400"

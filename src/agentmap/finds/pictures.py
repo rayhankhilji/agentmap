@@ -186,6 +186,7 @@ class _Search(Errands):
         self.ahead = 2 * wanted["limit"]  # how many to have fetched, if need be after the answer
         self.silent: list[str] = []
         self.wide = False
+        self.one_street = threading.Lock()  # full panoramas are large: one job at a time opens them
         self.offered: dict[str, View] = {}
         self.filed: dict[str, set[str]] = {}
         self.places: list[Place] = [self.about] if self.about else []
@@ -390,7 +391,10 @@ class _Search(Errands):
                     )
                 )
         folder = f"towards_{self.here.lat:.5f}_{self.here.lon:.5f}"
-        views, _ = take(client, self.ws, shots, folder)
+        with self.one_street:
+            views = []
+            for i in range(0, len(shots), 2):  # it opens all it is given at once, 300 MB each
+                views += take(client, self.ws, shots[i : i + 2], folder)[0]
         return self.at_hand(views)
 
     def dates(self) -> tuple[date | None, date | None]:
@@ -402,14 +406,15 @@ class _Search(Errands):
         from agentmap import street
 
         first, last = self.dates()
-        found = street.walk(
-            self.here,
-            length_m=length_m,
-            every_m=20,
-            since=first,
-            until=last,
-            ws=self.ws,
-        )
+        with self.one_street:
+            found = street.walk(
+                self.here,
+                length_m=length_m,
+                every_m=20,
+                since=first,
+                until=last,
+                ws=self.ws,
+            )
         return self.at_hand(found.views)
 
     def at_hand(self, views: list[View]) -> list[View]:
@@ -796,6 +801,10 @@ def find_pictures(
     ws.put("views", *own)  # those of the street services are stored by them
 
     again = "" if not seconds else "; the same call again goes on from here"
+    wait = search.next_in() if seconds and len(pictures) < limit else None
+    if not pictures and wait and wait > 30:
+        why = f"nothing yet, and a service still wants a pause: asking again before {wait} s will hardly bring more"
+        gaps.insert(0, Gap(what="pictures", why=why, where=here))
     for what, why in failed.items():
         gaps.append(
             Gap(what=what, why=f"not searched yet, so more may exist: {why}{again}", where=here, tried=[what])
@@ -836,7 +845,7 @@ def find_pictures(
         why = f"asked {', '.join(asked)}: nothing found"
         gaps.append(Gap(what="pictures", why=why, where=here, tried=asked))
     return PictureSearch(
-        again_in_s=search.next_in() if seconds and len(pictures) < limit else None,
+        again_in_s=wait,
         found=len(search.offered),
         kept=len(best),
         left_out={k: n for k, n in out.items() if n},
