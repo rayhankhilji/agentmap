@@ -103,6 +103,9 @@ class Views(BaseModel):
     count: int
     preview: list[str] = Field(default_factory=list, description="numbered contact sheets")
     folder: str | None = None
+    index: str | None = Field(
+        default=None, description="table of the views in order: file, place, direction, date, credit"
+    )
     licenses: dict[str, int] = Field(default_factory=dict)
     gaps: list[Gap] = Field(default_factory=list)
     views: list[View] = Field(default_factory=list)
