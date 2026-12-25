@@ -51,8 +51,10 @@ def look(
 def collect(
     place: Place,
     what: Annotated[
-        Literal["sides", "all", "facade", "nearby"],
-        Field(description="both sides of a street; also ahead and back; one building; every photo as taken"),
+        Literal["sides", "all", "facade", "building", "nearby"],
+        Field(
+            description="both sides of a street; also ahead and back; one front; each side of a building; photos as taken"
+        ),
     ] = "sides",
     to: Annotated[str | None, Field(description="walk from place to here")] = None,
     street: Annotated[str | None, Field(description="walk along; default: the one at place")] = None,
@@ -66,15 +68,17 @@ def collect(
 ) -> Views:
     """Hundreds of street-level photos as files with pose, date and licence, and numbered contact sheets.
 
-    `facade`: the building front nearest to the place from all angles, best first, plus rectified elevations
-    in metres per pixel; `clear` false marks views probably blocked by a tree or bus. About 1 s per photo;
-    the same call again continues."""
+    `facade`: the front nearest to the place from all angles, best first, plus rectified elevations.
+    `building`: every side, with a gap for each nobody photographed. About 1 s per photo; the same call
+    again continues."""
     from . import api
 
     where, _ = api.locate(place)
     shared = {"limit": limit, "since": since, "until": until, "progress": _progress()}
     if what == "facade":
         return api.angles(where, toward=heading, reach_m=reach_m, **shared)
+    if what == "building":
+        return api.around(where, reach_m=reach_m, **shared)
     if what == "nearby":
         return api.nearby(where, reach_m, **shared)
     sides = ("left", "right") if what == "sides" else ("left", "right", "ahead", "back")

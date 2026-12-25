@@ -164,7 +164,17 @@ def _take(net: Net, ws: Workspace, shot: Shot, folder: str, decoded: _Decoded) -
         nearest = abs(wall.corner[0] * wall.along[1] - wall.corner[1] * wall.along[0])
         # Pixels per degree where the wall is closest to the camera; further out the source is the limit.
         wanted = nearest * math.radians(1) / wall.px_m
-        camera = cam.model_copy(update={"projection": Projection.PERSPECTIVE, "hfov": None})
+        # The picture plane is the wall, so it is seen as if facing it squarely, whatever the source did.
+        facing = math.degrees(math.atan2(-wall.along[1], wall.along[0])) % 360
+        camera = cam.model_copy(
+            update={
+                "projection": Projection.PERSPECTIVE,
+                "hfov": None,
+                "heading": round(facing, 2),
+                "pitch": 0.0,
+                "roll": 0.0,
+            }
+        )
         extra |= {"rectified": True, "metres_per_pixel": wall.px_m}
     elif shot.heading is not None:
         w, h = shot.width, shot.height
