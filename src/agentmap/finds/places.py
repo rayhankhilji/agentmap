@@ -231,6 +231,11 @@ def from_wikidata(http: Http, lat: float, lon: float, radius_m: float) -> list[P
         return _from_entity_api(http, lat, lon, radius_m)
 
 
+def from_wikidata_query(http: Http, lat: float, lon: float, radius_m: float) -> list[Place]:
+    """One request or none: the way around costs several of the few that Wikimedia grants a minute."""
+    return _from_query_service(http.hurried(10), lat, lon, radius_m)
+
+
 def from_openstreetmap(http: Http, lat: float, lon: float, radius_m: float) -> list[Place]:
     http = http.hurried(20)  # its public servers are often overloaded, and the names are mostly elsewhere too
     here = LatLon(lat=lat, lon=lon)
@@ -312,6 +317,9 @@ def from_geonames(http: Http, lat: float, lon: float, radius_m: float) -> list[P
         for e in seen
     ]
 
+
+ALL = (from_wikidata, from_openstreetmap, from_geonames)
+FEW_REQUESTS = (from_wikidata_query, from_geonames)
 
 _OSM_FACTS = {"height": "height", "floors": "building:levels", "start": "start_date"}
 

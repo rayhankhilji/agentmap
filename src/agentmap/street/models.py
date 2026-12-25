@@ -48,6 +48,11 @@ class Look(BaseModel):
         default=None,
         description="no mapped building between here and `toward`; trees and traffic are unknown",
     )
+    below_street: str | None = Field(default=None, description="if the camera seems to be in an underpass")
+    camera_car: str | None = Field(default=None, description="what was done to leave it out")
+    usable: list[float] | None = Field(
+        default=None, description="part without the camera car: left, top, right, bottom, 0 to 1"
+    )
     wall_m: float | None = Field(default=None, description="to the mapped building straight ahead")
     finest_hfov: float | None = Field(
         default=None, description="a narrower view than this magnifies without showing more"
@@ -104,6 +109,7 @@ class Views(BaseModel):
 
 
 class Walk(Views):
+    street: str | None = Field(default=None, description="as mapped, which can differ from the name given")
     length_m: float = 0
     route: list[LatLon] = Field(default_factory=list)
 

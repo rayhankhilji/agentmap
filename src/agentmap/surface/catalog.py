@@ -14,9 +14,11 @@ from typing import Annotated, Any, Union, get_args, get_origin, get_type_hints
 
 from pydantic import BaseModel, ConfigDict, ValidationError, create_model
 
-from agentmap.core import AgentMapError, Tool, Workspace, discover
+from agentmap.core import AgentMapError, Gap, Tool, Workspace, discover
+from agentmap.core.deadline import within
 
 REPOSITORY = "https://github.com/rayhankhilji/agentmap"
+LONGEST_ERROR = 700  # characters; an error names the nearest few options, not all of them
 
 
 @functools.cache
@@ -127,10 +129,23 @@ def _problem(p: dict[str, Any], model: type[BaseModel]) -> str:
 def run(tool: Tool, args: dict[str, Any]) -> Any:
     """Call a tool with validated arguments. Every failure leaves as an AgentMapError an agent can act on."""
     try:
-        result = tool.fn(**args)
-        return asyncio.run(result) if inspect.isawaitable(result) else result
-    except AgentMapError:
-        raise
+        with within(tool.within_s) as call:
+            result = tool.fn(**args)
+            result = asyncio.run(result) if inspect.isawaitable(result) else result
+        if call.ran_out and isinstance(result, BaseModel) and isinstance(gaps := getattr(result, "gaps", None), list):
+            gap = Gap(what="the rest of this result", why=_out_of_time(tool))
+            in_words = get_args(type(result).model_fields["gaps"].annotation) == (str,)
+            gaps.insert(0, f"{gap.what}: {gap.why}" if in_words else gap)
+        return result
+    except AgentMapError as e:
+        text = str(e)
+        if len(text) > LONGEST_ERROR:
+            text = f"{text[: LONGEST_ERROR - 200]} … {text[-190:]}"
+        if call.ran_out:
+            text = f"{_out_of_time(tool)}. {text}"
+        if text == str(e):
+            raise
+        raise type(e)(text) from e
     except ModuleNotFoundError as e:
         if not e.name or e.name.startswith("agentmap"):
             raise _unexpected(tool, e) from e
@@ -141,6 +156,10 @@ def run(tool: Tool, args: dict[str, Any]) -> Any:
         ) from e
     except Exception as e:
         raise _unexpected(tool, e) from e
+
+
+def _out_of_time(tool: Tool) -> str:
+    return f"the {tool.within_s:.0f} s for one call were used up; the same call again continues from here"
 
 
 def _unexpected(tool: Tool, e: Exception) -> AgentMapError:

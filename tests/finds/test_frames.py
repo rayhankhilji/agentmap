@@ -55,16 +55,24 @@ def found(walk, tmp_path_factory) -> list[frames.Frame]:
 
 def test_frames_are_chosen_by_movement(found):
     first = [f for f in found if f.segment == 0]
-    # Nothing while standing; then 900 pixels at 65 to 85 % of 640 make 4 to 9 more.
-    assert sum(f.t < 1 for f in found) == 1
-    assert 5 <= len(first) <= 10
+    # One for each half second of movement; a pause counts from a second after the camera stops.
+    assert sum(f.t < 0.8 for f in found) <= 2
+    assert 5 <= len(first) <= 9
     for a, b in zip(first, first[1:], strict=False):
-        moved = 300 * (min(b.t, 4) - max(a.t, 1))
-        assert 0.6 <= b.overlap <= 0.9 and b.overlap == pytest.approx(1 - moved / 640, abs=0.04)
+        moved = 300 * (max(b.t, 1) - max(a.t, 1))
+        assert b.overlap >= 0.5 and b.overlap == pytest.approx(1 - moved / 640, abs=0.04)
     assert {f.segment for f in found} == {0, 1}
     assert next(f for f in found if f.segment == 1).t == pytest.approx(4, abs=0.5)
     assert next(f for f in found if f.segment == 1).overlap is None
     assert all(f.path.exists() and Image.open(f.path).size == (640, 360) for f in found)
+
+
+def test_a_quick_turn_is_followed(walk):
+    scene = np.asarray(Image.open(walk.with_name("a.png")).convert("L"))
+    a, b = (frames._Look(scene[20:380, x : x + 640].tobytes(), (360, 640)) for x in (300, 460))
+    link = frames._link(a, b)
+    assert link == pytest.approx(np.array([[0, 0], [-0.25, 0]]), abs=0.005)
+    assert frames._link(a, frames._Look(scene[20:380, 2000:2640].tobytes(), (360, 640))) is None
 
 
 def test_each_file_shows_the_moment_it_claims(walk, found):
@@ -94,7 +102,7 @@ def test_variable_frame_rate_keeps_true_times(walk, tmp_path):
     offset = chosen[0].t if chosen[0].t > 5 else 0
     assert len(chosen) > 4
     for frame in chosen[1:]:
-        x = round(300 * (frame.t - (7 if offset else 0) - 1))
+        x = round(300 * max(0, frame.t - (7 if offset else 0) - 1))
         seen = np.asarray(Image.open(frame.path).convert("L"), float)
         assert np.abs(scene[20:380, x : x + 640] - seen).mean() < 8
 
@@ -137,23 +145,55 @@ def test_files_that_are_no_video(tmp_path):
         frames.probe(tmp_path / "missing.mp4")
 
 
-def pick(overlap: float | None, sharpness: float = 0.7, segment: int = 0) -> frames.Pick:
-    return frames.Pick(0, 0.0, sharpness, segment, overlap)
+def surveyed(shift, sharpness=None, segment=None) -> frames.Survey:
+    """Ten looks a second, with the picture moving sideways as given."""
+    n = len(shift)
+    return frames.Survey(
+        pts=np.arange(n),
+        t=np.arange(n) / 10,
+        sharpness=np.full(n, 0.7) if sharpness is None else sharpness,
+        segment=np.zeros(n, int) if segment is None else segment,
+        zoom=np.zeros((n, 2)),
+        shift=np.stack([shift, np.zeros(n)], 1),
+        size=np.array([1.0, 0.75]),
+        blank=0,
+    )
 
 
-def test_thinning_takes_the_most_redundant_first():
-    picks = [pick(None), pick(0.7), pick(0.95), pick(0.9), pick(0.65), pick(None, segment=1)]
-    left = frames.thin(picks, 5)
-    assert [p.overlap for p in left] == [None, 0.7, 0.855, 0.65, None]
-    assert len(frames.thin(picks, 1)) == 1
+def test_even_in_time_but_not_while_standing():
+    walk = np.concatenate([np.arange(50), np.full(100, 49), np.arange(49, 99)]) * 0.03
+    [picks] = frames.choose([surveyed(walk)])
+    times = np.array([p.t for p in picks])
+    assert ((times > 6) & (times < 14)).sum() <= 1
+    before = np.diff(times[times < 4])
+    assert before == pytest.approx(0.5, abs=0.11)
 
 
-def test_blurred_frames_go_unless_they_hold_the_segment_together():
-    sharp = [pick(None), pick(0.8), pick(0.8, 0.2), pick(0.8), pick(0.8)]
-    assert [p.overlap for p in frames._tidy(sharp)] == [None, 0.8, 0.64, 0.8]
-    needed = [pick(None), pick(0.8), pick(0.65, 0.2), pick(0.65), pick(0.8)]
-    assert frames._tidy(needed) == needed
-    assert frames._tidy([pick(None, 0.1), pick(0.8), pick(0.8)])[0].overlap is None
+def test_a_quick_turn_adds_frames():
+    turn = np.concatenate(
+        [np.arange(30) * 0.01, 0.3 + np.arange(10) * 0.3, np.full(30, 3.0) + np.arange(30) * 0.01]
+    )
+    [picks] = frames.choose([surveyed(turn)])
+    assert all(p.overlap >= 0.5 for p in picks[1:])
+    assert sum(3 <= p.t < 4 for p in picks) >= 5
+
+
+def test_a_limit_spreads_frames_over_all_videos():
+    walk = np.arange(300) * 0.02
+    a, b = frames.choose([surveyed(walk), surveyed(walk[:100])], 20)
+    assert 18 <= len(a) + len(b) <= 20 and len(a) == pytest.approx(3 * len(b), abs=2)
+    cuts = surveyed(walk, segment=np.arange(300) // 10)
+    [few] = frames.choose([cuts], 7)
+    assert len(few) == 7 and few[0].t < 1 and few[-1].t > 29
+
+
+def test_the_sharpest_near_by_is_taken_and_blurred_stretches_are_not():
+    sharpness = np.where(np.arange(100) % 3 == 1, 0.7, 0.4)
+    [picks] = frames.choose([surveyed(np.arange(100) * 0.02, sharpness)])
+    assert all(p.sharpness == 0.7 for p in picks)
+    sharpness = np.where((np.arange(100) > 40) & (np.arange(100) < 55), 0.2, 0.7)
+    [picks] = frames.choose([surveyed(np.arange(100) * 0.02, sharpness)])
+    assert all(p.sharpness == 0.7 for p in picks)
 
 
 def test_hdr_becomes_ordinary_brightness_and_colour():

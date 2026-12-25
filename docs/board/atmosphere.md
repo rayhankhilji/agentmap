@@ -17,9 +17,9 @@ From the lead's review: the pedestrians are far too bright against the road and 
 the crossing gives the picture away first; the left facade is warm although it lies in shade, so check that this
 light really comes from the sunlit side opposite. Night only once these are fixed.
 
-**Next, in order:** fix those; finish night and rainy dusk of the same view (lamps from the register, bulbs and neon
+**Next, in order:** move `weather.py` and `lamps.py` from httpx to `agentmap.core.http`; fix those faults; finish night and rainy dusk of the same view (lamps from the register, bulbs and neon
 already burning in the photo, lit windows); the same for whole panoramas so an agent can look around; recipe and
-"altered" mark; one tool, `views` in, altered views out with the same camera. Fetching moves to `agentmap.core.http`.
+"altered" mark; one tool, `views` in, altered views out with the same camera.
 
 ## Interface (Python)
 ```python

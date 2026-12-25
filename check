@@ -4,4 +4,6 @@ set -euo pipefail
 cd "$(dirname "$0")"
 uv sync -q --all-extras
 uv run ruff check src tests
+# One thread per test process: several each would only compete for the same cores.
+export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 NUMBA_NUM_THREADS=1
 uv run pytest -q -n auto

@@ -9,10 +9,12 @@ import fake
 import httpx
 import pytest
 from PIL import Image
+from pydantic import BaseModel
 from starlette.testclient import TestClient
 
 import agentmap
-from agentmap.core import AgentMapError, Camera, LatLon, License, Provenance, View, Workspace
+from agentmap.core import AgentMapError, Camera, Gap, LatLon, License, Provenance, Tool, View, Workspace
+from agentmap.core.deadline import check_time
 from agentmap.surface import catalog, cli, explore, pictures, present
 from agentmap.surface.http import app
 
@@ -210,3 +212,25 @@ def test_tools_fails_when_an_area_is_missing(monkeypatch, capsys):
     monkeypatch.setitem(broken, "finds", "ModuleNotFoundError: No module named 'fcntl'")
     monkeypatch.setattr("agentmap.surface.catalog.tools", dict)
     assert _tools([]) == 1 and "the finds tools could not be loaded" in capsys.readouterr().err
+
+
+def test_a_call_out_of_time_returns_what_it_has_and_says_how_to_go_on():
+    class Part(BaseModel):
+        count: int
+        gaps: list[Gap] = []
+
+    def ask(fail: bool = False) -> Part:
+        """Asks two sources; the second is out of reach."""
+        try:
+            check_time()
+        except AgentMapError as e:
+            if fail:
+                raise AgentMapError("x" * 5000 + f" {e}") from e
+        return Part(count=1)
+
+    tool = Tool("ask", "Asks.", ask, "surface", True, within_s=0)
+    part = catalog.run(tool, {})
+    assert part.count == 1 and "same call again continues" in part.gaps[0].why
+    with pytest.raises(AgentMapError, match="same call again continues") as e:
+        catalog.run(tool, {"fail": True})
+    assert len(str(e.value)) < 900 and str(e.value).endswith("in the time for one call")

@@ -72,6 +72,7 @@ class Found(BaseModel):
     source: str
     views: list[View] = Field(default_factory=list)
     complete: bool = Field(default=True, description="False if the source holds more than was returned")
+    left_out: int = Field(default=0, description="Listed, but not under a licence the request accepts")
     problem: str | None = Field(default=None, description="Why the source could not be asked, or not fully")
 
 

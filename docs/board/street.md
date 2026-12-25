@@ -1,16 +1,17 @@
 # street: Street View for agents
 
-**State:** the loop runs live in Paris: go, look, move, collect. At 25.3575,55.3880 in Sharjah there are 33 KartaView
-dashcam pictures within 340 m (November 2022, one pass along one road) and no Panoramax. They carry no recorded
-direction; it is measured from consecutive photos (`motion.py`), so `look`, walks and facades can use them.
+**State:** go, look, move and collect run live wherever Panoramax or KartaView has pictures. Checked by eye in Paris,
+Strasbourg, Lille, Lyon, Reims and one sparse place outside Europe with a single dashcam drive.
 Mapillary is written to its documentation and **has never been run against the real service**: it needs a token of
 our own in `MAPILLARY_TOKEN`. Without one the answers say it was not asked. Samples: `docs/board/street/`.
 
 ## Agent tools
 - `look(place, heading, pitch, hfov, toward, move_m, since, until)`: one picture, where it was taken, `ways` on,
   `other_dates` from the same spot, `gaps` where imagery ends. The picture faces the `heading` asked for, also after
-  a move; `moved_heading` says where the street led. `target_visible` tells whether a building hides `toward`. The returned `id` is the whole position.
-- `collect(place, what="sides"|"all"|"facade"|"building"|"nearby", to, street, length_m, every_m, heading, reach_m, limit, since, until)`:
+  a move; `moved_heading` says where the street led. `target_visible` tells whether a building hides `toward`,
+  `below_street` whether the camera seems to be in an underpass. Without a `pitch` the view is tilted up past the
+  camera car (`camera_car` says so); flat pictures stay whole and `usable` gives the part without it. The returned `id` is the whole position.
+- `collect(place, what="sides"|"all"|"facade"|"building"|"nearby", start, to, length_m, every_m, heading, reach_m, limit, since, until)`:
   hundreds of views as files with contact sheets.
 - `street_coverage(place, radius_m, since, until)`: what exists, before promising anything.
 
@@ -38,8 +39,18 @@ street.fetch(views, width=None)                           # untouched source pic
   `agentmap.street.quality.measure(image)` works on any picture.
 - Panoramas: the image centre looks along `camera.heading`; pitch and roll are given where the source has them.
 
+- `no_share_alike=True` everywhere: only pictures whose licence is known and has no share-alike condition, applied
+  before choosing. What was left out is counted in `gaps`.
+
+- `collect(place="Rue de l'Arbre-Sec, Paris", start="Rue de Rivoli", to="Rue Saint-Honoré")` needs no survey first.
+  Names may differ in case, accents, hyphens, apostrophes, short forms or one letter; the answer has `street` as mapped
+  and `route`. 12 views took 16 s from an empty cache, 44 views 34 s; the camera car is in none of them.
+
 ## Known limits
-- Headings measured from a drive (`extra["heading_from"]`, `heading_error_deg`) were checked by eye on the one Sharjah
+- `below_street` comes from mapped tunnels and an assumed ramp of 70 m. In one underpass 9 of 10 cameras were right.
+- The camera car is measured per drive from what stands still in 12 of its pictures (`car.py`); right in the 7 drives
+  looked at. A thumb, a sun visor or a drive with fewer than 8 pictures here goes unnoticed.
+- Headings measured from a drive (`extra["heading_from"]`, `heading_error_deg`) were checked by eye on one
   drive only, where 6 pairs agree on 9 degrees right of travel. They need opencv (`street` extra).
 - Position error is what the source says (2 to 4 m typical), so the scale of rectified views carries that error.
 - Facade views that disagree with the others are marked `clear: false` and come last (a tree or a bus, usually). It is
@@ -52,7 +63,7 @@ street.fetch(views, width=None)                           # untouched source pic
 ## Sources
 | source | licence | state |
 |---|---|---|
-| Panoramax | per picture: Etalab 2.0 or CC BY-SA 4.0 | live |
+| Panoramax | per picture: Etalab 2.0 or CC BY-SA 4.0 | listed by `atlas` once a region is loaded, live until then |
 | KartaView | CC BY-SA 4.0 | live; asked when the faster sources list fewer than 200 pictures |
 | Amsterdam | see `sources/amsterdam.py` | live; asked under the same condition, about 25 s |
 | Mapillary | CC BY-SA 4.0 | written, never run live: no token |

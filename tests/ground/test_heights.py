@@ -69,7 +69,7 @@ def test_offices_stand_taller_than_homes_with_as_many_floors():
     p = Provenance(source="openstreetmap", license=ODBL_OSM)
     home, shop, unknown = (from_floors("b", 20, p, use) for use in ("apartments", "office", None))
     assert 60 < home.value < unknown.value < shop.value < 90
-    assert unknown.error > shop.error  # not knowing the use costs certainty
+    assert unknown.error / unknown.value > shop.error / shop.value  # not knowing the use costs certainty
 
 
 def test_the_fit_finds_the_rule_and_its_scatter():

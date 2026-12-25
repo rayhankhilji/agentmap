@@ -12,7 +12,10 @@ from PIL import Image
 from agentmap import street
 from agentmap.core import AgentMapError, LatLon, Workspace, discover
 from agentmap.street import api, mvt
+from agentmap.street.car import Outline
 from agentmap.street.net import Net
+from agentmap.street.sources import amsterdam, kartaview, mapillary
+from agentmap.street.sources.base import license_for
 from agentmap.street.sources.panoramax import Panoramax
 
 HERE = LatLon(lat=48.86, lon=2.341)
@@ -259,6 +262,61 @@ def test_look_takes_the_next_picture_when_a_file_is_gone(ws, monkeypatch):
     monkeypatch.setattr(Panoramax, "detail", lambda self, views: [])
     r = street.look("48.86,2.341", heading=0, ws=ws)
     assert r.id is None and "no longer has the files" in r.gaps[0].why
+
+
+def test_the_view_is_tilted_past_the_camera_car_unless_a_pitch_is_asked(ws, monkeypatch):
+    roof = Outline(bottom=[0.62] * 48, top=[0] * 48)  # begins 21.6 degrees below the horizon
+    monkeypatch.setattr("agentmap.street.car.of_drive", lambda *_: roof)
+    r = street.look("48.86,2.341", heading=0, ws=ws)
+    assert r.pitch == pytest.approx(36.9 - 21.6 + 1, abs=1) and "tilted up" in r.camera_car
+    r = street.look("48.86,2.341", heading=0, pitch=0, ws=ws)
+    assert r.pitch == 0 and r.camera_car is None
+
+
+def test_only_pictures_without_share_alike(ws, monkeypatch):
+    tile = Panoramax._from_tile
+
+    def licensed(id):
+        def make(self, p, at):
+            view = tile(self, p, at)
+            licence = license_for(id, "someone")
+            return view.model_copy(
+                update={"provenance": view.provenance.model_copy(update={"license": licence})}
+            )
+
+        return make
+
+    monkeypatch.setattr(Panoramax, "_from_tile", licensed("etalab-2.0"))
+    r = street.look("48.86,2.341", no_share_alike=True, ws=ws)
+    assert r.preview and r.license == "etalab-2.0"
+    for refused in ("CC-BY-SA-4.0", "something else"):
+        monkeypatch.setattr(Panoramax, "_from_tile", licensed(refused))
+        r = street.look("48.86,2.341", no_share_alike=True, ws=ws)
+        assert r.id is None and any(f"{N} from panoramax" in g.what for g in r.gaps)
+        c = street.coverage(HERE, no_share_alike=True)
+        assert c.pictures == 0 and any("left out" in g.what for g in c.gaps)
+        assert street.look("48.86,2.341", ws=ws).preview  # any licence is the default
+
+
+def test_which_sources_are_share_alike():
+    assert kartaview.LICENSE.share_alike and mapillary._license("x").share_alike
+    assert not amsterdam.LICENSE.share_alike
+    assert license_for("CC-BY-SA-4.0", None).share_alike and not license_for("etalab-2.0", None).share_alike
+
+
+def test_a_street_by_name_says_which_one_was_meant(ws):
+    r = street.walk(HERE, street="test-st.", length_m=30, every_m=10, ws=ws)
+    assert r.street == "Test Street" and r.count and len(r.route) > 1
+
+
+def test_a_picture_from_above_is_a_place(ws):
+    assert api.locate("above:48.8605_2.3424_150_0") == (LatLon(lat=48.8605, lon=2.3424), None)
+
+
+def test_two_walks_on_one_street_do_not_share_a_folder(ws):
+    first = street.walk(HERE, street="Test Street", length_m=30, every_m=10, ws=ws)
+    second = street.walk(HERE, street="Test Street", length_m=30, every_m=6, ws=ws)
+    assert first.folder != second.folder and not set(first.preview) & set(second.preview)
 
 
 def test_look_where_nobody_took_a_picture(ws):
