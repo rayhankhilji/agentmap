@@ -43,7 +43,9 @@ class Grid:
 
         col = (np.asarray(x) - self.left) / self.step - 0.5
         row = (self.top - np.asarray(y)) / (self.step_y or self.step) - 0.5
-        return map_coordinates(self.z.astype(np.float64), [row, col], order=order, cval=np.nan, mode="constant")
+        return map_coordinates(
+            self.z.astype(np.float64), [row, col], order=order, cval=np.nan, mode="constant"
+        )
 
 
 @dataclass
