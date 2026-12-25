@@ -326,7 +326,10 @@ def _licenses(views: list[View]) -> dict[str, int]:
 def _failed(problems: list[str], where: LatLon) -> list[Gap]:
     if not problems:
         return []
-    return [Gap(what=f"{len(problems)} pictures", why="; ".join(problems[:3]), where=where)]
+    # The same reason for many pictures is said once.
+    reasons = Counter(p.split(": ", 1)[-1] for p in problems)
+    why = "; ".join(f"{r} ({n} of them)" if n > 1 else r for r, n in reasons.most_common(3))
+    return [Gap(what=f"{len(problems)} picture{'s' * (len(problems) > 1)}", why=why, where=where)]
 
 
 def _way(
