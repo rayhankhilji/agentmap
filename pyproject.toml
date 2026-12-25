@@ -31,13 +31,12 @@ forge = [
 ]
 atmosphere = ["numba>=0.61", "opencv-python-headless>=4.9"]
 surface = []
-proof = ["trimesh>=4.4", "scipy>=1.12"]  # scores models against surveys; only for testing
 
 [project.scripts]
 agentmap = "agentmap.surface.cli:main"
 
 [dependency-groups]
-dev = ["pytest>=8", "pytest-xdist>=3.6", "ruff>=0.6"]
+dev = ["pytest>=8", "pytest-xdist>=3.6", "ruff>=0.6", "trimesh>=4.4", "scipy>=1.12"]
 
 [build-system]
 requires = ["hatchling"]

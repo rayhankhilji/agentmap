@@ -218,6 +218,22 @@
    "arm": "with",
    "rules": 2,
    "tool": "af11b25",
+   "status": "done",
+   "tokens": 87260,
+   "tool_calls": 10,
+   "minutes": 2.5,
+   "walk": {
+    "pictures": 12,
+    "in_order": true,
+    "longest_gap_m": 11.5,
+    "covered": 1.0
+   },
+   "note": "The survey car's bonnet is in the lower part of all 12 pictures. Our tool did not find the street by name. Both reported to their owners."
+  },
+  {
+   "run": "walk-paris-3",
+   "arm": "without",
+   "rules": 2,
    "status": "running"
   }
  ]
