@@ -5,11 +5,12 @@ The name in the local language is what finds the good pictures, so names are the
 
 from __future__ import annotations
 
+import difflib
+import math
 import os
 import re
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
-from difflib import SequenceMatcher
 from statistics import median
 from typing import TYPE_CHECKING
 from urllib.parse import unquote
@@ -332,7 +333,7 @@ def _same(a: Place, b: Place) -> bool:
     ):
         return False
     left, right = ({fold(n) for n in p.all_names()} for p in (a, b))
-    return any(SequenceMatcher(None, x, y).ratio() > 0.87 for x in left for y in right)
+    return any(difflib.SequenceMatcher(None, x, y).ratio() > 0.87 for x in left for y in right)
 
 
 def merge(places: list[Place]) -> list[Place]:
@@ -397,6 +398,7 @@ class Resolved(Match):
     alternatives: list[Match] = Field(
         default_factory=list, description="Other places it may mean, best first"
     )
+    doubt: str | None = Field(default=None, description="Why this may be the wrong place")
 
 
 # The Wikipedia most likely to know a name written in this script.
@@ -455,7 +457,9 @@ def _by_landmark(http: Http, asked: str) -> list[tuple[float, Match]]:
             continue
         kind = next(iter(terms.get("description", [])), None)
         # Its own name counts for more than a description that mentions the words.
-        name = max(names, key=lambda n: SequenceMatcher(None, fold(n), fold(asked.split(",")[0])).ratio())
+        name = max(
+            names, key=lambda n: difflib.SequenceMatcher(None, fold(n), fold(asked.split(",")[0])).ratio()
+        )
         exact = fold(name) == fold(asked.split(",")[0]) or fold(name) == fold(asked)
         score = _agreement(asked, *names, kind) + 0.5 * exact - 0.02 * page["index"]
         found.append(
@@ -547,6 +551,84 @@ def _by_french_address(http: Http, asked: str) -> list[tuple[float, Match]]:
     ]
 
 
+def _apart(points: list[tuple[float, float]], town: LatLon) -> list[LatLon]:
+    """The middles of the streets these (lon, lat) belong to, long and central ones first; a large city has namesakes."""
+    left = [LatLon(lat=lat, lon=lon) for lon, lat in dict.fromkeys(points)]
+    streets = []
+    while left:
+        street, edge = [], [left.pop()]
+        while edge:
+            p = edge.pop()
+            street.append(p)
+            edge += [q for q in left if distance(p, q) < 500]
+            left = [q for q in left if q not in edge]
+        lat, lon = median(p.lat for p in street), median(p.lon for p in street)
+        middle = min(street, key=lambda p: distance(p, LatLon(lat=lat, lon=lon)))
+        length = max(distance(middle, p) for p in street)
+        streets.append((length / (2000 + distance(middle, town)), middle))
+    return [middle for _, middle in sorted(streets, key=lambda s: -s[0])]
+
+
+def _by_street_map(http: Http, asked: str) -> list[tuple[float, Match]]:
+    """A street named together with its city, "Moi Avenue, Nairobi", read from the tiles of the street map.
+
+    This works in every country, but knows no house numbers: then the middle of the street is a half answer.
+    """
+    from agentmap.street import mvt
+    from agentmap.street.net import Net
+    from agentmap.street.place import TILES, ZOOM, _plain
+
+    from . import gazetteer
+
+    wanted = _plain(re.sub(r"^\d+\s*(bis|ter|[a-z])?\b|\b\d+\s*[a-z]?$", "", asked.split(",")[0].strip()))
+    towns = gazetteer.cities(asked)[:1]
+    if not towns or not wanted:
+        return []
+    town, net, seen = towns[0].at, Net(), set()
+    template = net.json(TILES)["tiles"][0]
+    for reach in (2000, 6000):
+        up = reach / 111320
+        side = up / max(0.01, math.cos(math.radians(town.lat)))
+        w, s, e, n = town.lon - side, town.lat - up, town.lon + side, town.lat + up
+        (x0, y0), (x1, y1) = mvt.tile_of(n, w, ZOOM), mvt.tile_of(s, e, ZOOM)
+        tiles = [(x, y) for x in range(x0, x1 + 1) for y in range(y0, y1 + 1) if (x, y) not in seen]
+        seen |= set(tiles)
+        files = net.files(
+            [template.format(z=ZOOM, x=x, y=y) for x, y in tiles], suffix=".mvt", missing_ok=True
+        )
+        streets: dict[str, list[tuple[float, float]]] = {}
+        spelled: dict[str, str] = {}
+        for (x, y), file in zip(tiles, files, strict=True):
+            for f in mvt.decode(file.read_bytes(), ZOOM, x, y, {"transportation_name"}, (w, s, e, n)):
+                if name := f.properties.get("name"):
+                    spelled.setdefault(_plain(name), name)
+                    streets.setdefault(_plain(name), []).extend(p for line in f.lines for p in line)
+        near = (
+            wanted
+            if wanted in streets
+            else next(
+                iter(difflib.get_close_matches(wanted, [k for k in streets if streets[k]], 1, 0.88)), None
+            )
+        )
+        if near and streets[near]:
+            odbl = License(
+                id="ODbL-1.0",
+                attribution="OpenStreetMap contributors",
+                share_alike=True,
+                commercial=True,
+                derivatives=True,
+            )
+            about = Provenance(source="openfreemap", license=odbl, retrieved_at=datetime.now(UTC))
+            half = bool(re.search(r"\d", asked.split(",")[0]))
+            what = "street; the house number is not known" if half else "street"
+            score = 0.7 if half else 0.95 if near == wanted else 0.9
+            return [
+                (score - 0.01 * i, Match(name=spelled[near], position=at, kind=what, provenance=about))
+                for i, at in enumerate(_apart(streets[near], town)[:4])
+            ]
+    return []
+
+
 def _by_us_address(http: Http, asked: str) -> list[tuple[float, Match]]:
     url = "https://geocoding.geo.census.gov/geocoder/locations/onelineaddress"
     answer = http.json(url, {"address": asked, "benchmark": "Public_AR_Current", "format": "json"})
@@ -603,12 +685,30 @@ def _address(asked, label, lonlat, source, license, kind="address") -> tuple[flo
     )
 
 
+_IN_CITY = 40000  # metres from the middle of a city that still count as in it
+
+
+def _cities_named(asked: str, silent: list[str]) -> list:
+    from . import gazetteer
+
+    try:
+        return gazetteer.cities(asked)
+    except AgentMapError as e:
+        silent.append(str(e))
+        return []
+
+
+_resolved: dict[str, Resolved] = {}  # for the next call about the same place
+
+
 def resolve(place: str, http: Http | None = None) -> Resolved:
     """Coordinates for "48.8606,2.3376", a landmark in any language ("Louvre, Paris"), or a street address.
 
-    Landmarks come from GeoNames, when the city is named too, then from Wikidata and Wikipedia; addresses from the public services of France and the USA, or
-    anywhere from the Nominatim server named in AGENTMAP_GEOCODER. A name with several meanings gives the best
-    match and lists the others in `alternatives`. No good match raises AgentMapError with the nearest misses.
+    The best known landmarks come with the package, others from GeoNames when the city is named too, then from
+    Wikidata and Wikipedia; streets from OpenStreetMap when the city is named; house numbers from the public
+    services of France and the USA, or anywhere from the Nominatim server named in AGENTMAP_GEOCODER. A name with several meanings gives the best
+    match and lists the others in `alternatives`; `doubt` says why it may be the wrong one. No good match, or a
+    doubtful one while a source is silent, raises AgentMapError with what came nearest.
     """
     asked = place.strip()
     m = re.fullmatch(r"\(?\s*([-+]?\d+(?:\.\d+)?)\s*[,; ]\s*([-+]?\d+(?:\.\d+)?)\s*\)?", asked)
@@ -622,6 +722,9 @@ def resolve(place: str, http: Http | None = None) -> Resolved:
         return Resolved(name=asked, position=LatLon(lat=lat, lon=lon), provenance=given)
     if not fold(asked):
         raise AgentMapError("no place given; a place is 'lat,lon', a landmark name or a street address")
+    remember = http is None
+    if remember and asked in _resolved:
+        return _resolved[asked].model_copy(deep=True)
     if http is None:
         from .http import Http
 
@@ -629,7 +732,13 @@ def resolve(place: str, http: Http | None = None) -> Resolved:
 
     has_number = bool(re.search(r"\d", asked))
     # Files on this machine and address services first; the encyclopaedias allow only a few requests a minute.
-    steps = [[_by_gazetteer, _by_french_address], [_by_landmark], [_by_article], [_by_photos]]
+    steps = [
+        [_by_gazetteer, _by_french_address],
+        [_by_street_map],
+        [_by_landmark],
+        [_by_article],
+        [_by_photos],
+    ]
     if has_number:  # most likely a house, and the file of a large country takes a while to read
         steps = [[_by_french_address, _by_us_address], [_by_gazetteer], *steps[1:]]
     if os.environ.get("AGENTMAP_GEOCODER"):
@@ -647,9 +756,17 @@ def resolve(place: str, http: Http | None = None) -> Resolved:
     for step in steps:
         with ThreadPoolExecutor() as pool:
             found += [hit for hits in pool.map(ask, step) for hit in hits]
-        if any(score >= 0.9 for score, _ in found):
+        # The street without the house number is as good as it gets where no service knows the numbers.
+        enough = 0.7 if _by_street_map in step else 0.9
+        if any(score >= enough for score, _ in found):
             break
-    found.sort(key=lambda hit: -hit[0])
+    # "Al Hisn Fort, Sharjah" is the one in that city, not the one of the same name elsewhere in the emirate.
+    named = _cities_named(asked, silent)
+
+    def away(match: Match) -> float:
+        return min((distance(match.position, c.at) for c in named), default=0)
+
+    found.sort(key=lambda hit: (hit[0] < 0.6 or away(hit[1]) > _IN_CITY, -hit[0]))
     distinct: list[Match] = []
     for score, match in found:
         if score >= 0.6 and all(
@@ -659,12 +776,34 @@ def resolve(place: str, http: Http | None = None) -> Resolved:
             distinct.append(match)
     if distinct:
         best, *others = distinct
-        return Resolved(**dict(best), alternatives=others[:5])
+        score = max(s for s, m in found if m is best)
+        doubts = []
+        if away(best) > _IN_CITY:
+            nearest = min(named, key=lambda c: distance(best.position, c.at))
+            doubts.append(f"{best.name} is {away(best) / 1000:.0f} km from {nearest.name}")
+        if score < 0.75:
+            doubts.append(f"the name agrees only in part with {best.name!r}")
+        if not (doubts and silent):  # a source that is silent now may know the right one
+            rival = next((m for s, m in found if m in others and s > score - 0.05), None)
+            far = 1000 if rival and rival.name == best.name else 5000
+            if rival and distance(rival.position, best.position) > far and away(rival) <= _IN_CITY:
+                where = f"{rival.position.lat:.4f},{rival.position.lon:.4f}"
+                doubts.append(f"{rival.name} at {where} fits as well")
+            answer = Resolved(**dict(best), alternatives=others[:5], doubt="; ".join(doubts) or None)
+            if remember:
+                _resolved[asked] = answer.model_copy(deep=True)
+            return answer
     why = f"no place found for {asked!r}"
+    if distinct:
+        at = distinct[0].position
+        why = f"not sure what {asked!r} is: {'; '.join(doubts)}; it is at {at.lat:.5f},{at.lon:.5f}"
+        found = []
     if found:
         why += "; the nearest misses were " + ", ".join(repr(m.name) for _, m in found[:3])
     if silent:
         why += "; not every source answered: " + "; ".join(silent)
     if has_number and not os.environ.get("AGENTMAP_GEOCODER"):
-        why += ". Street addresses are known for France and the USA; AGENTMAP_GEOCODER can name a Nominatim server"
+        why += (
+            ". House numbers are known for France and the USA; AGENTMAP_GEOCODER can name a Nominatim server"
+        )
     raise AgentMapError(f"{why}. 'lat,lon' always works")

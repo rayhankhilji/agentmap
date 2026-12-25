@@ -16,7 +16,7 @@ import numpy as np
 
 from agentmap.core import AgentMapError, LatLon
 
-from . import solids
+from . import prisms, solids
 from .api import Picture, picture
 from .cities import Block, City
 from .model import Source
@@ -37,6 +37,7 @@ class Stage:
     problems: list[str] = field(default_factory=list)
     top: np.ndarray | None = None
     city: Block | None = None  # a published 3D model around the subject, standing on this ground
+    lost: str = ""  # why a published 3D model is missing here
 
     @property
     def main(self) -> Source | City:
@@ -86,6 +87,10 @@ def build(
         raise AgentMapError(f"no open picture from above here: {'; '.join(problems[:4])}")
     if city:
         stand(city, s)
+        s.prisms = prisms.without(s.prisms, city)
+        if city.city.kind == "mesh":
+            k = np.abs(solids.axis(s.half, s.step)) < city.half_m
+            s.side[np.ix_(k, k)] = 1e3
     return Stage(at, s, rings, problems, march.blocks(s.side, s.roof, s.ground), city)
 
 
@@ -105,7 +110,7 @@ def stand(city: Block, s: solids.Solids) -> None:
     x, y, low = x + 0.5 - city.half_m, y + 0.5 - city.half_m, low[np.isfinite(low)]
     i, j = (np.clip(((v + s.half) / s.step).astype(int), 0, len(s.ground) - 1) for v in (y, x))
     apart = low - s.ground[i, j]
-    street = s.side[i, j] > 1.5
+    street = s.street[i, j]
     if city.city.kind != "mesh" or street.sum() < 50:  # no ground of its own: feet of the walls
         street = np.ones(len(low), bool)
     shift = float(np.percentile(apart[street], 25))
@@ -151,6 +156,52 @@ def _model(city: Block, position, heading: float, pitch: float, hfov: float, wid
         if bare:
             plain |= buffer < before
     return buffer.ravel(), rgb.reshape(-1, 3), plain.ravel()
+
+
+def _towers(stage: Stage, position, heading: float, pitch: float, hfov: float, width: int, height: int):
+    """(depth, colour, wall) of the buildings that stand as prisms, for every pixel."""
+    from shapely import contains_xy
+
+    from . import raster
+
+    turn, f = np.stack(_axes(heading, pitch)), width / 2 / math.tan(math.radians(hfov) / 2)
+    buffer = np.full((height, width), np.inf, np.float32)
+    rgb, wall = np.zeros((height, width, 3), np.float32), np.zeros((height, width), bool)
+    x, y, z = position
+    # A camera inside a building would see nothing: that one is left out.
+    around = [q for q in stage.solids.prisms if z >= q.high or not contains_xy(q.outline, x, y)]
+    roofs, walls, way = prisms.triangles(around)
+    nothing = np.zeros((0, 0, 3), np.uint8)
+
+    def draw(corners, image, color, uv):
+        seen = np.concatenate([(corners - np.asarray(position)) @ turn.T, uv], -1)
+        flat = prisms.in_front(seen, 0.5).reshape(-1, 5)
+        d, right, up = flat[:, 0], flat[:, 1], flat[:, 2]
+        raster.draw(
+            width / 2 + f * right / d, height / 2 - f * up / d, d, np.arange(len(flat)).reshape(-1, 3),
+            flat[:, 3:].astype(np.float32), image, np.array(color, np.float32), 0.4, buffer, rgb,
+        )  # fmt: skip
+
+    # Soft light from the south-west, so that corners read as corners.
+    light = np.round((0.80 + 0.20 * (-0.5 * way[:, 0] - 0.86 * way[:, 1])) * 16) / 16
+    for one in np.unique(light):
+        mine = walls[light == one]
+        draw(mine, nothing, WALL_RGB * one, np.zeros((*mine.shape[:2], 2)))
+    before = buffer.copy()
+    ring_of = np.full(len(roofs), -1)
+    reach = np.abs(roofs[..., :2]).max((1, 2))
+    for k in reversed(range(len(stage.rings))):
+        ring_of[reach < stage.rings[k].window.width / 2] = k
+    for k in np.unique(ring_of):
+        mine = roofs[ring_of == k]
+        if k < 0:
+            draw(mine, nothing, WALL_RGB, np.zeros((*mine.shape[:2], 2)))
+            continue
+        w = stage.rings[k].window.width
+        uv = np.stack([mine[..., 0] / w + 0.5, 0.5 - mine[..., 1] / w], -1)
+        draw(mine, stage.rings[k].rgb, WALL_RGB, uv)
+    wall = np.isfinite(buffer) & (buffer == before)
+    return buffer.ravel(), rgb.reshape(-1, 3), wall.ravel()
 
 
 def camera_rays(heading: float, pitch: float, hfov: float, width: int, height: int) -> np.ndarray:
@@ -209,9 +260,16 @@ def render(
         plate[ok] = s.plates[i[ok].astype(np.int32), j[ok].astype(np.int32)] > 0
         rgb[plate] = 0.45 * rgb[plate] + 0.55 * WALL_RGB
         wall = wall | plate
+    along = rays @ _axes(heading, pitch)[0]
+    if s.prisms:
+        found, colour, plain = _towers(stage, position, heading, pitch, hfov, w, h)
+        found = found / along
+        ahead = found < t
+        rgb[ahead], t = colour[ahead], np.where(ahead, found, t)
+        land, wall, todo = land | ahead, (wall & ~ahead) | (ahead & plain), todo & ~ahead
     if stage.city:
         found, colour, plain = _model(stage.city, position, heading, pitch, hfov, w, h)
-        found = found / (rays @ _axes(heading, pitch)[0])
+        found = found / along
         own = land & (np.maximum(np.abs(x), np.abs(y)) < stage.city.half_m - 1)
         # Inside its square the model is the better witness, unless something stands well in front of it.
         ahead = np.isfinite(found) & (

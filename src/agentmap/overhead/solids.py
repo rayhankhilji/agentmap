@@ -9,7 +9,8 @@ import numpy as np
 
 from agentmap.core import AgentMapError, LatLon, License, Provenance
 
-from . import proj
+from . import prisms, proj
+from .prisms import Prism
 
 EARTH = 6_371_000.0
 CELL = 0.5
@@ -35,6 +36,8 @@ class Solids:
     count: int = 0  # buildings with an outline
     unknown: int = 0  # of these without any height
     assumed: int = 0  # of these with an assumed one
+    prisms: list[Prism] = field(default_factory=list)  # tall flat buildings; without a laser every building
+    street: np.ndarray | None = None  # true on ground that no building is near
 
 
 def axis(half: float, step: float) -> np.ndarray:
@@ -127,8 +130,9 @@ def measured(
     top, bare = sample(near.dsm, at, half, CELL), sample(near.dtm or near.dsm, at, half, CELL)
     level = np.nanmedian(bare)
     bare = np.where(np.isnan(bare), level, bare)
-    top = np.where(np.isnan(top), bare, top)
     shapes, used = outlines(at, half, problems)
+    towers, stands = prisms.from_laser(shapes, top, bare, half, CELL)
+    top = np.where(np.isnan(top) | stands, bare, top)
     # Drawn at half the cell and averaged, so that the outline is good to a few centimetres.
     fine = stamp(shapes, half, CELL / 2)
     n = top.shape[0]
@@ -157,13 +161,16 @@ def measured(
         roof = top
     # Eaves and balconies reach past the outline: strips narrower than 3 m along it are not trees.
     y, x = np.ogrid[-3:4, -3:4]
-    tree = binary_opening((side > 0.5) & (above > 1.8), x * x + y * y <= 10)
+    tree = binary_opening((side > 0.5) & (above > 1.8) & (above < 45), x * x + y * y <= 10)
     ground = np.where(tree, median_filter(top, 3), bare)
     zero = _zero(bare)
+    for p in towers:
+        p.low, p.high = p.low - zero, p.high - zero
     coarse = _far(far, at, far_half, far_step, half, float(np.median(bare)))
     return Solids(
         half, CELL, side, median_filter(roof, 3) - zero, ground - zero, far_half, far_step, coarse - zero, True,
         [near.provenance, *used, *([far.provenance] if far else [])], problems,
+        prisms=towers, street=(side > 1.5) & ~stands,
     )  # fmt: skip
 
 
@@ -176,7 +183,8 @@ def modelled(
 
     ground = sample(far.dtm, at, half, CELL) if far else np.zeros((round(2 * half / CELL),) * 2, np.float32)
     ground = np.nan_to_num(ground)
-    used, roof, plates, count, unknown, guessed = [], ground, None, 0, 0, 0
+    used, plates, count, unknown, guessed = [], None, 0, 0, 0
+    towers, zero = [], _zero(ground)
     inside = np.zeros(ground.shape, bool)
     try:
         scene = survey(at, min(2 * half, 1000), workspace=ws)
@@ -185,33 +193,32 @@ def modelled(
     else:
         from shapely import Polygon
 
-        shapes, tops, bare = [], [], []
+        shapes, bare = [], []
         for b in scene.buildings:
-            if b.has_parts or b.base >= 1:
+            count += b.part_of is None
+            if b.has_parts:
                 continue
-            count += 1
             outline = [Polygon(p.outer, p.holes) for p in b.polygons]
             if b.height is None:
-                unknown += 1
-                bare += outline
+                unknown += b.part_of is None
+                bare += outline if b.base < 1 else []
                 continue
             guessed += b.height.evidence == Evidence.ASSUMED
             shapes += outline
-            tops += [b.height.value] * len(outline)
+            for p in outline:
+                x, y = p.representative_point().coords[0]
+                i, j = (min(max(int((v + half) / CELL), 0), len(ground) - 1) for v in (y, x))
+                foot = float(ground[i, j]) - zero
+                low = foot + b.base if b.base >= 1 else foot - 3
+                towers += [Prism(q, low, foot + b.height.value) for q in prisms.polygons(p.buffer(0))]
         plates = stamp(bare, half, CELL)
-        high = stamp(shapes, half, CELL, tops)
-        inside = high > 0
-        if inside.any():
-            from scipy.ndimage import distance_transform_edt
-
-            i, j = distance_transform_edt(~inside, return_distances=False, return_indices=True)
-            roof = ground + high[i, j]
+        inside = stamp(shapes, half, CELL) > 0
         used = [Provenance(source="ground", source_id=scene.id, license=x) for x in scene.licenses]
-    zero = _zero(ground)
     return Solids(
-        half, CELL, signed_distance(inside, CELL), roof - zero, ground - zero, far_half, far_step,
+        half, CELL, np.full(ground.shape, 1e3, np.float32), ground - zero, ground - zero, far_half, far_step,
         _far(far, at, far_half, far_step, half, float(np.median(ground))) - zero, False,
         [*used, *([far.provenance] if far else [])], problems, plates, count, unknown, guessed,
+        towers, signed_distance(inside, CELL) > 1.5,
     )  # fmt: skip
 
 

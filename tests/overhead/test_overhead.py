@@ -7,7 +7,7 @@ import pytest
 from PIL import Image
 
 from agentmap.core import Frame, LatLon
-from agentmap.overhead import cities, cog, dates, gltf, proj, readers, sources
+from agentmap.overhead import cities, cog, dates, gltf, prisms, proj, readers, sources
 from agentmap.overhead.api import cost, editions, locate
 
 
@@ -251,3 +251,36 @@ def test_only_triangles_that_hang_apart_are_dropped():
     assert len(cities._without_strays([*town, ground(-140)], 0.0)) == 2000
     cliff = [ground(-z) for z in range(0, 140, 10)]
     assert len(cities._without_strays([*town, *cliff], 0.0)) == 2014
+
+
+def test_a_tower_with_holes_in_its_laser_roof_stands_as_clean_prisms():
+    from shapely.geometry import box
+
+    bare = np.zeros((200, 200), np.float32)  # half a metre a cell, 100 m across
+    top = bare.copy()
+    top[60:140, 60:140] = 60
+    top[80:120, 80:120] = 150
+    top[95:98, 95:98] = np.nan  # glass
+    top[70:73, 70:73] = 1
+    found, stands = prisms.from_laser([box(-20, -20, 20, 20)], top, bare, 50, 0.5)
+    assert [(round(p.high), round(p.outline.area, -2)) for p in found] == [(60, 1600), (150, 400)]
+    assert stands[100, 100] and not stands[10, 10]
+    roofs, walls, _ = prisms.triangles(found)
+    assert np.isfinite(roofs).all() and walls[..., 2].min() < 0
+    cut = prisms.in_front(np.array([[[-1.0, 0, 0], [3, 1, 0], [3, -1, 0]]]), 0.5)
+    assert len(cut) == 2 and cut[..., 0].min() == 0.5
+
+
+def test_files_come_out_of_a_zip_on_a_server_one_by_one(monkeypatch):
+    import zipfile
+
+    raw = io.BytesIO()
+    with zipfile.ZipFile(raw, "w") as z:
+        z.writestr("a/packed.txt", b"x" * 5000, zipfile.ZIP_DEFLATED)
+        z.writestr("a/stored.txt", b"as it is")
+    data = b"before" + raw.getvalue()
+    monkeypatch.setattr(cities, "ranged", lambda url, start, size: data[start : start + size])
+    read = cities._reader(cities._Far("http://zip", 6, len(data) - 6))
+    assert read("a/packed.txt") == b"x" * 5000 and read("a/stored.txt") == b"as it is"
+    with pytest.raises(cities.AgentMapError):
+        read("a/none.txt")

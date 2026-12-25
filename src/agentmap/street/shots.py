@@ -60,6 +60,11 @@ class Shot:
         )
         return f"street:{self.source.id}:{hashlib.sha256(text.encode()).hexdigest()[:10]}"
 
+    @property
+    def mark(self) -> str:
+        """Ends the file name. It stands for the source picture as well as the view, so no two shots share a file."""
+        return hashlib.sha256(self.id.encode()).hexdigest()[:10]
+
 
 def rendition(view: View, width: int | None) -> dict[str, Any]:
     """The smallest file of a picture that is at least `width` wide, or the largest there is."""
@@ -115,8 +120,11 @@ def take(
     """
     shots = list(shots)
     known = {v.id: v for v in ws.all(KIND, View)}
+    # Files named otherwise come from a version in which two pictures could overwrite each other.
     done: dict[str, View] = {
-        s.id: known[s.id] for s in shots if s.id in known and ws.path(known[s.id].path).exists()
+        s.id: known[s.id]
+        for s in shots
+        if s.id in known and s.mark in known[s.id].path and ws.path(known[s.id].path).exists()
     }
     by_source: dict[str, list[Shot]] = {}
     for s in shots:
@@ -206,7 +214,7 @@ def _take(net: Net, ws: Workspace, shot: Shot, folder: str, decoded: _Decoded) -
     when = src.provenance.captured_at
     stamp = when.strftime("%Y-%m") if when else "undated"
     toward = f"_h{round(camera.heading) % 360:03d}" if camera.heading is not None and not shot.wall else ""
-    file = f"{folder}/{shot.name}_{stamp}{toward}_{shot.id[-4:]}.jpg"
+    file = f"{folder}/{shot.name}_{stamp}{toward}_{shot.mark}.jpg"
     changed = "cropped and reprojected from the original" if rays is not None else "resized"
     lic = src.provenance.license
     path = ws.write(

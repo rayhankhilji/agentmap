@@ -11,6 +11,7 @@ from pathlib import Path
 
 import numpy as np
 import pyarrow as pa
+import pyarrow.compute as pc
 import pyarrow.parquet as pq
 
 from .layout import layers_in
@@ -28,7 +29,8 @@ class World:
     """People, streets and coverage, one entry per populated square."""
 
     def __init__(self, atlas: Path, people: Path, coverage: Path | None = None, public: bool = False):
-        """`public`: without the countries of `left_out`: their people, streets and pictures."""
+        """`public`: without the countries of `left_out`: their people, streets and pictures.
+        `elsewhere`: an older coverage file, used for these countries where the atlas no longer holds their pictures."""
         cells = pq.read_table(people / "cells.parquet", columns=["key", "population", "country", "city_id"])
         cells = cells.combine_chunks()
         square = cells["key"].to_numpy()
@@ -123,6 +125,26 @@ def summarise(w: World, people: Path) -> dict:
     }
 
 
+def everywhere(people: Path, coverage: Path, elsewhere: Path | None = None) -> dict[str, float]:
+    """Shares for all people on Earth. Where the atlas holds nothing any more because the country is left out, the
+    older file `elsewhere` tells what was there; without it those people count as having nothing."""
+    t = pq.read_table(coverage, columns=["square", "street", *SHARES])
+    if elsewhere:
+        old = pq.read_table(elsewhere, columns=t.column_names)
+        t = pa.concat_tables(
+            f.filter(pa.array((country_of_square(f["square"].to_numpy()) >= 0) == listed))
+            for f, listed in ((t, False), (old, True))
+        )
+    cells = pq.read_table(people / "cells.parquet", columns=["key", "population"])
+    total = float(pc.sum(cells["population"]).as_py())
+    cells = cells.filter(pc.is_in(cells["key"], t["square"].combine_chunks()))
+    order = np.argsort(t["square"].to_numpy())
+    at = order[np.searchsorted(t["square"].to_numpy(), cells["key"].to_numpy(), sorter=order)]
+    street, home = t["street"].to_numpy()[at].astype(float), cells["population"].to_numpy()
+    part = np.divide(home, street, out=np.zeros(len(at)), where=street > 0)
+    return {n: float(part @ t[n].to_numpy()[at].astype(float)) / total for n in SHARES}
+
+
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("atlas", type=Path)
@@ -130,12 +152,14 @@ def main() -> None:
     p.add_argument("--coverage", type=Path)
     p.add_argument("--layers", nargs="+", help="the sources in --coverage, if not all")
     p.add_argument("--out", type=Path)
+    p.add_argument("--elsewhere", type=Path, help="older coverage file for the countries left out")
     p.add_argument("--public", action="store_true", help="without the countries of left_out.py")
     a = p.parse_args()
     s = summarise(World(a.atlas, a.people, a.coverage, a.public), a.people) | {
         "left_out": [LEFT_OUT[c][0] for c in LEFT_OUT] if a.public else [],
         "layers": a.layers or [p.name for p in layers_in(a.atlas)],
     }
+    s["everywhere"] = everywhere(a.people, a.coverage or a.atlas / "coverage.parquet", a.elsewhere)
     (a.out or a.atlas / "report.json").write_text(json.dumps(s))
     r = s["world"]
     print(

@@ -4,6 +4,8 @@ import json
 from datetime import UTC, datetime, timedelta
 
 import httpx
+import pyarrow as pa
+import pyarrow.parquet as pq
 import pytest
 
 from agentmap.atlas import harvest
@@ -18,6 +20,7 @@ DAY = datetime(2026, 12, 25, 6, tzinfo=UTC)
 class Fake:
     def __init__(self, name="fake", every=1):
         self.now, self.built, self.asked, self.error = 100, 0, 0, None
+        self.first = 0
         self.source = harvest.Source(name, "CC0", every, (), self.version, self.build)
         self.name = name
 
@@ -30,8 +33,19 @@ class Fake:
     def build(self, atlas):
         self.built += 1
         (atlas / self.name).mkdir(exist_ok=True)
+        ids = pa.array([i.to_bytes(8, "big") for i in range(self.first, self.first + self.now)], pa.binary(8))
+        (atlas / self.name / "data").mkdir(exist_ok=True)
+        pq.write_table(pa.table({"id": ids}), atlas / self.name / "data" / f"{self.built}.parquet")
+        self.files = [{"name": f"{self.built}.parquet", "rows": self.now}]
         (atlas / self.name / "manifest.json").write_text(
-            json.dumps({"pictures": self.now, "copies": 10, "left_out": dict.fromkeys(LEFT_OUT, 0)})
+            json.dumps(
+                {
+                    "pictures": self.now,
+                    "copies": 10,
+                    "left_out": dict.fromkeys(LEFT_OUT, 0),
+                    "files": self.files,
+                }
+            )
         )
         return {}
 
@@ -54,6 +68,14 @@ def test_the_line_of_a_day(tmp_path):
     assert harvest.go(tmp_path, [a.source], DAY + timedelta(days=9), km).startswith(
         "Since 27 December 2026: +0"
     )
+
+
+def test_what_a_source_added_and_removed(tmp_path):
+    a = Fake()
+    harvest.go(tmp_path, [a.source], DAY, km)
+    a.first, a.now = 30, 90  # 30 deleted, 20 new
+    harvest.go(tmp_path, [a.source], DAY + timedelta(days=1), km)
+    assert harvest.State(tmp_path).of["fake"]["last_change"] == {"added": 20, "removed": 30}
 
 
 def test_nothing_new_is_not_read_again_nor_measured(tmp_path):

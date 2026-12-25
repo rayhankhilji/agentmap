@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import hashlib
 import re
+from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import Literal
 from urllib.parse import quote
@@ -150,12 +151,18 @@ def _view(meta: dict, file: dict, siblings: int, video: bool) -> View:
 
 
 def search(
-    http: Http, query: Query, *, media: Literal["photo", "video"] | None = None, open_only: bool = True
+    http: Http,
+    query: Query,
+    *,
+    media: Literal["photo", "video"] | None = None,
+    open_only: bool = True,
+    each: Callable[[list[View]], None] = lambda views: None,
 ) -> list[View]:
     """Items that name the place in their title, subject or description, of both media unless one is asked for.
 
     Most of the archive has no licence that allows adaptation. Those items are left out, or with
     `open_only=False` returned as links: a `provenance.url` to look at, and no `remote_url` to fetch.
+    `each` gets the views of every item as soon as they are read, which takes about a second per item.
     When the archive stops answering halfway, the views read so far are returned.
     """
     if not query.names:
@@ -170,7 +177,9 @@ def search(
     views: list[View] = []
     for doc in items[:_ITEMS]:
         try:
-            views += to_views(http.json(f"https://archive.org/metadata/{doc['identifier']}"), query.names)
+            new = to_views(http.json(f"https://archive.org/metadata/{doc['identifier']}"), query.names)
+            views += new
+            each(new)
         except AgentMapError:
             if not views:
                 raise

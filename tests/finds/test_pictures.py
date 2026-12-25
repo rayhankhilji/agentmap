@@ -72,6 +72,8 @@ def drawing(seed):
 def only_commons(monkeypatch):
     for source in (pictures.internet_archive, pictures.loc, pictures.openverse):
         monkeypatch.setattr(source, "search", lambda *a, **kw: [])
+    monkeypatch.setattr(pictures._Search, "from_street", lambda self, length_m: [])
+    monkeypatch.setattr(pictures._Search, "towards", lambda self, sources, fine=False: [])
 
 
 def test_a_search_keeps_open_distinct_pictures_and_reports_the_rest(tmp_path, monkeypatch):
@@ -161,6 +163,7 @@ def test_a_refusal_is_told_in_time_and_the_same_call_goes_on(tmp_path, monkeypat
         first.pictures == [] and "300 s left" in first.gaps[0].why and "more may exist" in first.gaps[0].why
     )
     refused.set()
+    assert first.again_in_s is None  # nothing waits for five minutes in the background
     assert [v.id for v in ask(2).pictures] == ["commons:1"]
 
 
@@ -176,6 +179,14 @@ def test_a_slow_source_does_not_hold_back_the_others(tmp_path, monkeypatch):
     got = ask(2)
     assert time.monotonic() - started < 3.5 and [v.id for v in got.pictures] == ["commons:1"]
     assert any("no answer within 2 s" in g.why and "Sharjah Fort" in g.what for g in got.gaps)
+
+
+def test_an_unexpected_error_in_a_source_is_told(tmp_path, monkeypatch):
+    def glance(*a, **kw):
+        raise KeyError("pages")
+
+    got = search(tmp_path, monkeypatch, glance)(2)
+    assert "KeyError" in got.gaps[0].why
 
 
 def test_what_was_asked_by_name_is_searched_first(tmp_path, monkeypatch):
