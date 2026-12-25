@@ -2,7 +2,8 @@
 
 Two small detectors run on an ordinary processor through onnxruntime: YuNet for faces, a YOLOv9-t for plates.
 With `careful=True` a third, RF-DETR, finds whole people, and the head end of everyone without a found face is
-covered too. The files (about 8 MB, careful 143 MB) are fetched once and checked against their sha256.
+covered too. The files (about 8 MB, careful 143 MB) are fetched once, checked against their sha256 and kept with
+their licence texts. Another model needs its entry in `_FILES` and its own `_yunet`, `_plates_in` or `_people_in`.
 
 The face weights (MIT) were trained on WIDER FACE, whose pictures are under CC BY-NC-ND 4.0.
 The plate weights come from open-image-models under MIT, but the file shows the marks of YOLOv9's own export code, which
@@ -39,23 +40,40 @@ from agentmap.core.http import cache_dir, download
 
 Picture = str | Path | Image.Image
 
-VERSION = "blur 1 (yunet-2026may, yolo-v9-t-640-plates)"
-VERSION_CAREFUL = "blur 1 careful (yunet-2026may, yolo-v9-t-640-plates, rf-detr-medium)"
+VERSION = "blur 2 (yunet-2026may, yolo-v9-t-640-plates)"
+VERSION_CAREFUL = "blur 2 careful (yunet-2026may, yolo-v9-t-640-plates, rf-detr-medium)"
 
-_ZOO = "https://media.githubusercontent.com/media/opencv/opencv_zoo/48b10fa505aeb51fbd127fc60a5c660040e823b7"
+_RAW = "https://raw.githubusercontent.com"
+_ZOO_AT = "opencv/opencv_zoo/48b10fa505aeb51fbd127fc60a5c660040e823b7"
+_ZOO, _ZOO_TEXT = f"https://media.githubusercontent.com/media/{_ZOO_AT}", f"{_RAW}/{_ZOO_AT}"
 _PLATES = "https://github.com/ankandrew/open-image-models/releases/download/assets"
-_FILES = {  # address, sha256
-    "faces": (
+
+
+class _File(NamedTuple):
+    url: str
+    sha256: str
+    licence: str  # address of the text its publisher gives
+    licence_sha256: str
+
+
+_FILES = {
+    "faces": _File(
         f"{_ZOO}/models/face_detection_yunet/face_detection_yunet_2026may.onnx",
         "ebafce4e3c118d6554634be5c27ab333b4c047a9a8c3faf1d7cf93101c22f0f0",
+        f"{_ZOO_TEXT}/models/face_detection_yunet/LICENSE",
+        "c83b8120c50ccbd4c4f96edf53141bdd566ebb8f8e9227e415326aa1b1aba958",
     ),
-    "plates": (
+    "plates": _File(
         f"{_PLATES}/yolo-v9-t-640-license-plates-end2end.onnx",
         "c3c1026ca7d0585dd88084d68182dd897113712fa734ae1557ca70174440c076",
+        f"{_RAW}/ankandrew/open-image-models/f22000e02b30642f317cdba7755c0631638b109e/LICENSE",
+        "a953e6268c89179c4a8f0cf5a49f57bc380a60e38078fe1f6361a0e45fd00363",
     ),
-    "people": (
+    "people": _File(
         f"{_PLATES}/rf-detr-medium-576-coco.onnx",
         "6a740726ea074cb8bcf0fab34c7b3e8e80a13939d8557d4fe50a59b35f2455ca",
+        f"{_RAW}/roboflow/rf-detr/f1c43b16346af081dad9b861e6dbb4ac2a2a09cc/LICENSE",
+        "8cabf52c61130fc97a7e5da5e3685ccf44841c0c53d6f881189369b136603cca",
     ),
 }
 
@@ -66,6 +84,7 @@ _FACE_SMALL, _FACE_LARGE, _FACE_HUGE = 0.25, 0.4, 0.5  # huge: over a quarter of
 _PLATE_SMALL, _PLATE_LARGE = 0.1, 0.25
 _LARGE = 48  # pixels of the picture, for both
 _LARGEST, _LARGEST_PLATE = 80, 160  # pixels at the scale searched
+_TALLEST_PLATE = 2.5  # times its width: 333 measured ones reach 2.25, single letters of a sign more
 _PERSON = 0.4
 _PAD_FACE, _PAD_PLATE = 0.3, 0.25  # share of the box added on each side
 _TILE, _OVERLAP = 640, 64
@@ -181,13 +200,16 @@ def _session(name: str):
         import onnxruntime
     except ImportError as e:
         raise AgentMapError("covering faces needs the extra: pip install 'agentmap[finds]'") from e
-    url, expected = _FILES[name]
-    path = cache_dir() / "models" / "blur" / f"{expected[:16]}.onnx"
+    file = _FILES[name]
+    path = cache_dir() / "models" / "blur" / f"{file.sha256[:16]}.onnx"
+    text = path.with_suffix(".LICENSE.txt")
     if not path.exists():
-        download(url, path, max_bytes=200_000_000)
-    if hashlib.sha256(path.read_bytes()).hexdigest() != expected:
-        path.unlink()
-        raise AgentMapError(f"the model for {name} is not the expected file; it was deleted")
+        _fetch(name, file.licence, text, file.licence_sha256)
+        _fetch(name, file.url, path, file.sha256)
+    _check(name, path, file.sha256)
+    if not text.exists():  # weights from an earlier version, which work without a network
+        with contextlib.suppress(AgentMapError):
+            _fetch(name, file.licence, text, file.licence_sha256)
     options = onnxruntime.SessionOptions()
     options.log_severity_level = 3
     # As many threads as processors this process may use; more, or threads that wait busily, take twice as long.
@@ -195,6 +217,17 @@ def _session(name: str):
     options.intra_op_num_threads = min(4, usable)
     options.add_session_config_entry("session.intra_op.allow_spinning", "0")
     return onnxruntime.InferenceSession(str(path), options, providers=["CPUExecutionProvider"])
+
+
+def _fetch(name: str, url: str, path: Path, expected: str) -> None:
+    download(url, path, max_bytes=200_000_000)
+    _check(name, path, expected)
+
+
+def _check(name: str, path: Path, expected: str) -> None:
+    if hashlib.sha256(path.read_bytes()).hexdigest() != expected:
+        path.unlink()
+        raise AgentMapError(f"the model for {name} is not the expected file; it was deleted")
 
 
 def _detect(image: np.ndarray, careful: bool) -> tuple[list[_Box], list[_Box]]:
@@ -257,29 +290,29 @@ def _plates(image: np.ndarray) -> list[_Box]:
     long = max(image.shape[:2])
     whole = _TILE / long
     scales = {whole, _tile_scale(*image.shape[:2])}
-    session, boxes = _session("plates"), []
+    boxes = []
     for scale in scales:
         size = [max(1, round(n * scale)) for n in image.shape[1::-1]]
         scaled = cv2.resize(image, size, interpolation=cv2.INTER_AREA if scale < 1 else cv2.INTER_LINEAR)
         for top in _starts(scaled.shape[0]):
             for left in _starts(scaled.shape[1]):
                 part = scaled[top : top + _TILE, left : left + _TILE]
-                pixels = np.full((_TILE, _TILE, 3), 114, np.uint8)
-                pixels[: part.shape[0], : part.shape[1]] = part
-                tensor = pixels.transpose(2, 0, 1)[None].astype(np.float32) / 255
-                for _, x0, y0, x1, y1, _, score in session.run(None, {"images": tensor})[0].tolist():
-                    box = _Box(
-                        (x0 + left) / scale,
-                        (y0 + top) / scale,
-                        (x1 + left) / scale,
-                        (y1 + top) / scale,
-                        score,
-                    )
-                    if scale > whole and x1 - x0 > _LARGEST_PLATE:
+                for x0, y0, x1, y1, score in _plates_in(part):
+                    if scale > whole and x1 - x0 > _LARGEST_PLATE or y1 - y0 > _TALLEST_PLATE * (x1 - x0):
                         continue
-                    if score >= (_PLATE_SMALL if box.right - box.left <= _LARGE else _PLATE_LARGE):
-                        boxes.append(box)
+                    if score >= (_PLATE_SMALL if (x1 - x0) / scale <= _LARGE else _PLATE_LARGE):
+                        places = (x0 + left, y0 + top, x1 + left, y1 + top)
+                        boxes.append(_Box(*(v / scale for v in places), score))
     return _distinct(boxes)
+
+
+def _plates_in(tile: np.ndarray) -> list[_Box]:
+    """Every plate the model sees in a tile of at most _TILE a side, whatever its score."""
+    pixels = np.full((_TILE, _TILE, 3), 114, np.uint8)
+    pixels[: tile.shape[0], : tile.shape[1]] = tile
+    tensor = pixels.transpose(2, 0, 1)[None].astype(np.float32) / 255
+    rows = _session("plates").run(None, {"images": tensor})[0].tolist()
+    return [_Box(*places, score) for _, *places, _, score in rows]
 
 
 def _tile_scale(height: int, width: int) -> float:
@@ -302,27 +335,29 @@ def _starts(length: int, tile: int = _TILE, overlap: int = _OVERLAP) -> list[int
 
 
 def _people(image: np.ndarray) -> list[_Box]:
-    import cv2
-
-    session, boxes = _session("people"), []
-    mean, spread = np.float32([0.485, 0.456, 0.406]), np.float32([0.229, 0.224, 0.225])
+    boxes = []
     height, width = image.shape[:2]
     for tile in {960, max(height, width)}:
         for top in _starts(height, tile, 160):
             for left in _starts(width, tile, 160):
-                part = image[top : top + tile, left : left + tile]
-                pixels = cv2.resize(part, (576, 576), interpolation=cv2.INTER_AREA)
-                tensor = ((pixels / np.float32(255) - mean) / spread).transpose(2, 0, 1)[None]
-                places, scores = session.run(None, {"input": tensor.astype(np.float32)})
-                score = 1 / (1 + np.exp(-scores[0, :, 1]))
-                h, w = part.shape[:2]
-                for (x, y, bw, bh), s in zip(places[0].tolist(), score.tolist(), strict=True):
-                    if s >= _PERSON:
-                        edges = (x - bw / 2) * w, (y - bh / 2) * h, (x + bw / 2) * w, (y + bh / 2) * h
-                        boxes.append(
-                            _Box(edges[0] + left, edges[1] + top, edges[2] + left, edges[3] + top, s)
-                        )
+                for x0, y0, x1, y1, score in _people_in(image[top : top + tile, left : left + tile]):
+                    if score >= _PERSON:
+                        boxes.append(_Box(x0 + left, y0 + top, x1 + left, y1 + top, score))
     return _distinct(boxes)
+
+
+def _people_in(part: np.ndarray) -> list[_Box]:
+    import cv2
+
+    mean, spread = np.float32([0.485, 0.456, 0.406]), np.float32([0.229, 0.224, 0.225])
+    pixels = cv2.resize(part, (576, 576), interpolation=cv2.INTER_AREA)
+    tensor = ((pixels / np.float32(255) - mean) / spread).transpose(2, 0, 1)[None]
+    places, scores = _session("people").run(None, {"input": tensor.astype(np.float32)})
+    score = 1 / (1 + np.exp(-scores[0, :, 1]))
+    height, width = part.shape[:2]
+    middle, half = places[0, :, :2], places[0, :, 2:] / 2
+    edges = np.concatenate([middle - half, middle + half], 1) * [width, height, width, height]
+    return [_Box(*e, s) for e, s in zip(edges.tolist(), score.tolist(), strict=True)]
 
 
 def _heads(people: list[_Box], faces: list[_Box]) -> list[_Box]:
