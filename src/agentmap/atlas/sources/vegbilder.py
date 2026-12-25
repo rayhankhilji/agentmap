@@ -122,10 +122,16 @@ def normalize(t: pa.Table, layer: str) -> tuple[pa.Table, pa.Table]:
 
     clock = column["TIDSPUNKT"]
     road = pc.binary_join_element_wise(column["VEGKATEGORI"], column["VEGSTATUS"], "")
-    start = pc.binary_join_element_wise(
-        layer, pc.replace_substring(clock, ":", "."), "."
-    )  # ids hold the time with dots
-    if not pc.all(pc.equal(pc.utf8_slice_codeunits(column["FID"], 0, len(layer) + 20), start)).as_py():
+    # Ids begin with the layer and the time, with dots in it. Where the column says midnight and the id another hour
+    # of that day (one picture of 2026), the time stays unknown.
+    said = pc.utf8_slice_codeunits(column["FID"], 0, len(layer) + 20)
+    start = pc.binary_join_element_wise(layer, pc.replace_substring(clock, ":", "."), ".")
+    same = pc.equal(said, start)
+    same_day = pc.equal(
+        pc.utf8_slice_codeunits(said, 0, len(layer) + 11), pc.utf8_slice_codeunits(start, 0, len(layer) + 11)
+    )
+    no_hour = pc.and_(pc.invert(same), pc.and_(same_day, pc.ends_with(clock, "T00:00:00")))
+    if not pc.all(pc.or_(same, no_hour)).as_py():
         raise AgentMapError(f"{layer}: an id does not begin with its layer and time; the source has changed")
     if pano:
         # One id of 2021 has a road number without its leading zeros.
@@ -157,7 +163,7 @@ def normalize(t: pa.Table, layer: str) -> tuple[pa.Table, pa.Table]:
         {
             "seq": text(sequence.to_pylist(), SEQUENCE_BYTES),
             **degrees(lon, lat, BOX, layer),
-            "t": utc(clock),
+            "t": np.where(no_hour.to_numpy(zero_copy_only=False), NO_TIME, utc(clock)),
             "heading": tenths(heading.to_numpy(zero_copy_only=False), layer),
             "accuracy": np.full(n, 65_535, np.uint16),
             "size": np.zeros(n, np.uint16),
@@ -270,7 +276,7 @@ def build(atlas: Path, years: list[int] = YEARS, planar: bool = False, name: str
     # These rows are twice as wide as Panoramax's: smaller files keep the second pass under 2 GB.
     manifest = builder.join(layer / "pieces", layer, about, 0, file_rows=1_500_000)
     lost = sum(upstream["layers"].values()) - manifest["pictures"]
-    print(f"{lost:,} pictures without a position left out")
+    print(f"{lost:,} pictures without a position or in a country left out")
     shutil.rmtree(layer / "pieces")
     return manifest
 

@@ -22,6 +22,9 @@ from agentmap.core import AgentMapError
         (37.56, 126.97, "KOR"),
         (50.45, 30.52, "UKR"),
         (44.60, 33.52, "UKR"),
+        (39.03, 125.75, "PRK"),
+        (35.69, 51.39, "IRN"),
+        (33.31, 44.37, None),  # Baghdad
         (22.28, 114.16, None),  # Hong Kong
         (22.19, 113.545, None),  # Macau
         (24.44, 118.33, None),  # Kinmen, 10 km from Xiamen
@@ -37,12 +40,12 @@ def test_places(lat, lon, country):
 
 
 def test_every_entry_has_a_name_a_date_and_a_reason():
-    for code, (name, since, reason) in left_out.LEFT_OUT.items():
+    for code, (name, since, reason, _) in left_out.LEFT_OUT.items():
         assert len(code) == 3 and name and reason and len(since) == 10
 
 
 def test_a_listed_country_needs_its_squares(monkeypatch):
-    monkeypatch.setitem(left_out.LEFT_OUT, "XXX", ("Nowhere", "2026-12-25", "a test"))
+    monkeypatch.setitem(left_out.LEFT_OUT, "XXX", ("Nowhere", "2026-12-25", "a test", ""))
     left_out._runs.cache_clear()
     with pytest.raises(AgentMapError, match="XXX"):
         left_out.country_of(np.array([0.0]), np.array([0.0]))

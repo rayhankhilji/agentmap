@@ -23,17 +23,70 @@ import pyarrow.parquet as pq
 from agentmap.core import AgentMapError
 
 FILE = Path(__file__).with_name("left_out.parquet")
-OPEN = "legal question open: collecting, storing or publishing geographic pictures or data may be restricted"
-LEFT_OUT = {  # ISO 3166-1 alpha-3: (name, since, reason)
-    "ARE": ("United Arab Emirates", "2026-12-25", OPEN),
-    "CHN": ("mainland China", "2026-12-25", OPEN),
-    "RUS": ("Russia", "2026-12-25", OPEN),
-    "IND": ("India", "2026-12-25", OPEN),
-    "SAU": ("Saudi Arabia", "2026-12-25", OPEN),
-    "PAK": ("Pakistan", "2026-12-25", OPEN),
-    "EGY": ("Egypt", "2026-12-25", OPEN),
-    "KOR": ("South Korea", "2026-12-25", OPEN),
-    "UKR": ("Ukraine", "2026-12-25", "out of care for the people there"),
+OPEN, CARE, UNREAD = "legal question open", "out of care for the people there", "rules not read"
+LEFT_OUT = {
+    # ISO 3166-1 alpha-3: (name, since, reason, what was read on 25 December 2026 and where)
+    # These are readings by people who are no lawyers. None settles whether a rule reaches an open tool abroad.
+    "ARE": (
+        "United Arab Emirates",
+        "2026-12-25",
+        OPEN,
+        "collecting geographic information by photography for publication needs approval (Federal Decree-Law 5 of 2019, "
+        "art. 14): https://fgic.gov.ae/media/About/FederalDecree_LawNo_5_Ar.pdf",
+    ),
+    "CHN": (
+        "mainland China",
+        "2026-12-25",
+        OPEN,
+        "foreigners need approval and a Chinese partner to survey (Surveying Law, art. 8); a notice of 2024 counts street "
+        "scenes with coordinates taken by connected cars as surveying: https://www.secrss.com/articles/68610 (a copy)",
+    ),
+    "RUS": (
+        "Russia",
+        "2026-12-25",
+        OPEN,
+        "geodetic and cartographic work needs a licence (Law 431-FZ, art. 21); whether street photography counts is not "
+        "said: https://rulaws.ru/laws/Federalnyy-zakon-ot-30.12.2015-N-431-FZ/ (a copy)",
+    ),
+    "IND": (
+        "India",
+        "2026-12-25",
+        OPEN,
+        "street-view surveys only by Indian entities (guidelines of 2021): "
+        "https://www.scconline.com/blog/post/2021/03/04/india-geospatial-data-guidelines-2021/ (legal news)",
+    ),
+    "SAU": (
+        "Saudi Arabia",
+        "2026-12-25",
+        OPEN,
+        "panoramic imaging needs a permit, outputs stay in the Kingdom (terms of June 2021, art. 23 and 27): "
+        "https://www.geosa.gov.sa/ar/controlAndcompliance/guidelines/permits-panoramic-tnc.pdf",
+    ),
+    "PAK": (
+        "Pakistan",
+        "2026-12-25",
+        OPEN,
+        "nobody may collect geospatial data without registration (Surveying and Mapping Act 2014, s. 11): "
+        "https://www.nasirlawsite.com/laws/sama.htm (a copy)",
+    ),
+    "EGY": (
+        "Egypt",
+        "2026-12-25",
+        OPEN,
+        "no pictures of citizens without written consent, none that may harm the country: "
+        "https://www.egypttoday.com/Article/4/117765/Locals-foreigners-now-able-to-take-pictures-outdoors-without-permits "
+        "(press only)",
+    ),
+    "KOR": (
+        "South Korea",
+        "2026-12-25",
+        OPEN,
+        "survey data may not leave the country without permission; nothing found on private street pictures, the weakest "
+        "entry: https://en.wikipedia.org/wiki/Restrictions_on_geographic_data_in_South_Korea",
+    ),
+    "UKR": ("Ukraine", "2026-12-25", CARE, "no rule read; because of the war"),
+    "PRK": ("North Korea", "2026-12-25", UNREAD, ""),
+    "IRN": ("Iran", "2026-12-25", UNREAD, ""),
 }
 KEPT = ("HKG", "MAC", "TWN")  # drawn as part of a listed country in some sources, and not left out
 OFF_COAST = 3  # squares
