@@ -7,6 +7,7 @@ import json
 import math
 import re
 from collections.abc import Callable
+from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime
 
@@ -140,10 +141,12 @@ def picture(
     h, w = window.shape
     out = Picture(window, np.zeros((h, w, 3), np.uint8), np.zeros((h, w), np.uint8), [], problems)
 
+    early: dict[str, Future] = {}
+
     def add(s: Source) -> bool:
         """Lay a picture under what is there. True when the rectangle is full."""
         try:
-            rgb, valid = read(s, window)
+            rgb, valid = early.pop(s.id).result() if s.id in early else read(s, window)
         except AgentMapError as e:
             problems.append(f"{s.name}: {e}")
             return False
@@ -170,9 +173,13 @@ def picture(
 
     # A dated picture of last week beats a yearly mosaic of the same sharpness.
     sharp = [s for s in candidates if source or (s.gsd_m < 9 and s.bands != "relief")]
-    for s in sharp[:12]:
+    for i, s in enumerate(sharp[:12]):
         if len(out.sources) >= 4:
             return out
+        if problems and not out.sources and not early:  # one was empty: open the next ones side by side
+            pool = ThreadPoolExecutor(4)
+            early.update({o.id: pool.submit(read, o, window) for o in sharp[i : i + 4]})
+            pool.shutdown(wait=False)
         # Finishing off a sharp picture with one of a tenth of its detail is work for the world-wide floor.
         if out.sources and s.gsd_m > 10 * max(out.sources[0].gsd_m, window.step):
             continue
@@ -238,7 +245,7 @@ def look(
     main = got.sources[0]
     captured, gsd = dates.lookup(main, at)
     captured, gsd = captured or main.captured, gsd or main.gsd_m
-    gaps = _gaps(got, at)
+    gaps = _blur(gsd, width, at) + _gaps(got, at)
     name = f"{at.lat:.5f}_{at.lon:.5f}_{height_m:.0f}m_h{heading % 360:03.0f}_{_file(main.id)}"
     camera = Camera(
         position=at, height_above_ground_m=height_m, heading=heading % 360, pitch=pitch, roll=0, hfov=hfov
@@ -291,6 +298,7 @@ def look(
         captured_at=when,
         source=main.id,
         license=main.license.id,
+        commercial=_commercial(s.license for s in got.sources),
         attribution="; ".join(dict.fromkeys(s.license.attribution or s.publisher for s in got.sources)),
         others=others,
         gaps=gaps,
@@ -323,6 +331,7 @@ def _slanting(at, height_m, heading, pitch, hfov, source, since, until, pixels, 
         captured_at=_moment(captured),
         source=main.id,
         license=main.license.id,
+        commercial=_commercial(_licenses(stage)),
         attribution="; ".join(_credits(stage)),
         others=[
             _offer(s)
@@ -384,6 +393,7 @@ def flight(
         source=main.id,
         captured=views[0].extra["captured"],
         gsd_m=views[0].extra["gsd_m"],
+        commercial=_commercial(_licenses(stage)),
         licenses=_credits(stage),
         gaps=_stage_gaps(stage, middle, views),
         views=views,
@@ -423,6 +433,7 @@ def city_block(
         captured=city.captured,
         source=city.id,
         license=city.license.id,
+        commercial=city.license.commercial,
         attribution=city.license.attribution,
         others=[c.id for c in cities.covering(at) if c.id != city.id],
         gaps=gaps,
@@ -442,6 +453,10 @@ def _made(stage) -> str:
         return base
     c = stage.city
     return f"{c.city.name} within {c.half_m:.0f} m of the place; beyond it, {base}"
+
+
+def _licenses(stage) -> list:
+    return [s.license for s in [stage.main, *stage.sources]] + [p.license for p in stage.solids.used]
 
 
 def _credits(stage) -> list[str]:
@@ -571,7 +586,10 @@ def _ground(level, x: float, y: float) -> float:
 def _stage_gaps(stage, at: LatLon, views: list[View]) -> list[Gap]:
     level = stage.solids
     walls = max(v.extra["painted_wall"] for v in views)
-    gaps = []
+    main, first = stage.main, views[0].camera
+    across = 2 * first.height_above_ground_m / math.sin(math.radians(-first.pitch))
+    across *= math.tan(math.radians(first.hfov) / 2)
+    gaps = _blur(views[0].extra["gsd_m"], across, at) if isinstance(main, Source) else []
     for v in views:
         if "hidden_by_something_at_m" in v.extra:
             why = f"something taller stands {v.extra['hidden_by_something_at_m']} m in front of the camera"
@@ -632,6 +650,20 @@ def _png(grey: np.ndarray) -> bytes:
     buffer = io.BytesIO()
     Image.fromarray(grey).save(buffer, "PNG")
     return buffer.getvalue()
+
+
+def _commercial(licenses) -> bool | None:
+    """One picture out of several sources is as free as the least free of them."""
+    said = [x.commercial for x in licenses]
+    return False if False in said else None if None in said else True
+
+
+def _blur(gsd: float | None, width: float, at: LatLon) -> list[Gap]:
+    """Say when the picture is a blur at the size it was asked for."""
+    if not gsd or width / gsd >= 150:
+        return []
+    why = f"the sharpest open picture found here has {gsd:g} m per pixel, {width / gsd:.0f} pixels across {width:.0f} m"
+    return [Gap(what="single buildings and streets" if gsd > 3 else "fine detail", why=why, where=at)]
 
 
 def _offer(s: Source) -> Offer:

@@ -170,6 +170,9 @@ class Above(BaseModel):
     captured_at: datetime | None = None
     source: str | None = None
     license: str | None = None
+    commercial: bool | None = Field(
+        default=None, description="may everything in it be used commercially; None: a licence does not say"
+    )
     attribution: str | None = None
     others: list[Offer] = Field(default_factory=list, description="other pictures of this place")
     gaps: list[Gap] = Field(default_factory=list)
@@ -184,6 +187,9 @@ class Flight(BaseModel):
     source: str | None = None
     captured: str | None = None
     gsd_m: float | None = None
+    commercial: bool | None = Field(
+        default=None, description="may everything in it be used commercially; None: a licence does not say"
+    )
     licenses: list[str] = Field(default_factory=list, description="everything that must be credited")
     gaps: list[Gap] = Field(default_factory=list)
     views: list[View] = Field(default_factory=list)
@@ -202,6 +208,9 @@ class CityBlock(BaseModel):
     captured: str | None = None
     source: str
     license: str
+    commercial: bool | None = Field(
+        default=None, description="may everything in it be used commercially; None: a licence does not say"
+    )
     attribution: str | None = None
     others: list[str] = Field(default_factory=list)
     gaps: list[Gap] = Field(default_factory=list)
