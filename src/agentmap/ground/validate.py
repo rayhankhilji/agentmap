@@ -33,6 +33,21 @@ SITES = {
     "nice": (43.7000, 7.2600),
     "village-alsace": (48.1660, 7.2980),
 }
+# The constants were never fitted on these.
+ABROAD = {
+    "us-chicago": (41.8827, -87.6400),
+    "us-philadelphia": (39.9500, -75.1700),
+    "us-houston": (29.7360, -95.4200),
+    "us-portland": (45.5300, -122.6900),
+    "us-denver": (39.7480, -104.9950),
+    "us-minneapolis": (44.9770, -93.2650),
+    "nz-wellington": (-41.2900, 174.7770),
+    "nz-auckland": (-36.8500, 174.7650),
+    "nz-christchurch": (-43.5300, 172.6200),
+    "jp-tokyo": (35.6830, 139.7650),
+    "jp-osaka": (34.6950, 135.5000),
+    "jp-sapporo": (43.0550, 141.3500),
+}
 
 
 def collect(folder: Path, names: list[str], size: float = 1000) -> None:
@@ -40,9 +55,12 @@ def collect(folder: Path, names: list[str], size: float = 1000) -> None:
     from .local import shape_of
 
     folder.mkdir(parents=True, exist_ok=True)
-    for name in names or SITES:
-        scene = survey(LatLon(lat=SITES[name][0], lon=SITES[name][1]), size)
+    places = SITES | ABROAD
+    for name in names or places:
+        scene = survey(LatLon(lat=places[name][0], lon=places[name][1]), size)
         laser = scene.surface.provenance.source if scene.surface and scene.surface.native_step <= 2 else None
+        if any(c.provenance.source == "plateau" for b in scene.buildings for c in b.height_claims):
+            laser = "plateau"
         if laser is None:
             print(f"{name}: no laser survey, skipped")
             continue
@@ -57,9 +75,13 @@ def collect(folder: Path, names: list[str], size: float = 1000) -> None:
                     "area": round(shape.area, 1),
                     "truth": truth.value,
                     "truth_error": truth.error,
+                    "truth_method": truth.method,
                     "roof": b.roof.shape,
+                    "use": b.use,
                     "floors": b.floors.value if b.floors else None,
-                    "national_floors": bool(b.floors and b.floors.provenance.source == "ign-bdtopo"),
+                    "national_floors": bool(
+                        b.floors and b.floors.provenance.source in ("ign-bdtopo", "plateau")
+                    ),
                     "recorded": {
                         c.provenance.source: c.raw
                         for c in b.height_claims

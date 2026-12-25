@@ -146,3 +146,18 @@ def test_renditions_come_in_standard_sizes_and_tiny_pictures_as_they_are():
     ]
     assert [w for _, w, _ in sizes(1200)] == [500, 960]
     assert sizes(400)[1] == ("https://upload.test/a.jpg", 400, 200)
+
+
+def test_details_are_asked_once_per_picture(tmp_path, monkeypatch):
+    monkeypatch.setattr(h.Http, "_lane", staticmethod(lambda host: (host, 10**6)))
+    asked = []
+
+    def answer(request):
+        asked.append(request.url.params["pageids"])
+        return httpx.Response(200, json={"query": {"pages": [page(int(i), i) for i in asked[-1].split("|")]}})
+
+    http = h.Http(tmp_path, transport=httpx.MockTransport(answer))
+    assert len(commons.details(http, {1: "near", 2: "near"})) == 2
+    again = commons.details(http, {2: "category", 3: "text"})
+    assert asked == ["1|2", "3"]
+    assert [v.extra["matched"] for v in again] == ["category", "text"]

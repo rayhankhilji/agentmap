@@ -36,6 +36,7 @@ import random
 import re
 import socket
 import ssl
+import sys
 import threading
 import time
 import urllib.request
@@ -50,11 +51,6 @@ import httpcore
 import httpx
 
 from .types import AgentMapError
-
-try:
-    import fcntl
-except ImportError:  # Windows: without it, processes do not wait for each other
-    fcntl = None
 
 INTERVAL_S = 0.1
 ATTEMPTS = 4
@@ -201,24 +197,24 @@ def download(
     dest = Path(dest_path)
     dest.parent.mkdir(parents=True, exist_ok=True)
     part, note = dest.with_name(f".{dest.name}.part"), dest.with_name(f".{dest.name}.part.json")
-    with contextlib.nullcontext(client) if client else _Client() as http, _open_locked(part) as f:
+    with contextlib.nullcontext(client) if client else _Client() as http, _alone(dest):
         try:
-            for attempt in range(1, ATTEMPTS + 1):
-                try:
-                    _fetch(http, url, f, note, max_bytes)
-                    break
-                except _BrokenBody as e:
-                    if attempt == ATTEMPTS:
-                        raise
-                    if isinstance(e, _CannotResume):
-                        f.truncate(0)
-                    _sleep(_backoff(attempt))
-            f.flush()
+            with part.open("a+b") as f:
+                for attempt in range(1, ATTEMPTS + 1):
+                    try:
+                        _fetch(http, url, f, note, max_bytes)
+                        break
+                    except _BrokenBody as e:
+                        if attempt == ATTEMPTS:
+                            raise
+                        if isinstance(e, _CannotResume):
+                            f.truncate(0)
+                        _sleep(_backoff(attempt))
             os.replace(part, dest)
             note.unlink(missing_ok=True)
         except BaseException:
-            if f.seek(0, os.SEEK_END) == 0:
-                part.unlink(missing_ok=True)
+            if part.exists() and part.stat().st_size == 0:
+                part.unlink()
                 note.unlink(missing_ok=True)
             raise
     return dest
@@ -266,23 +262,36 @@ def _fetch(http: httpx.Client, url: str, f, note: Path, max_bytes: int) -> None:
 
 
 def _lock(f) -> None:
-    if fcntl:
+    """Wait until no other process or thread holds this open file; closing it lets the next one in."""
+    if sys.platform == "win32":
+        import msvcrt
+
+        while True:
+            f.seek(0)
+            with contextlib.suppress(OSError):  # it is held: Windows does not wait by itself
+                msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
+                return
+            _sleep(0.05)
+    else:
+        import fcntl
+
         fcntl.flock(f, fcntl.LOCK_EX)
 
 
 @contextlib.contextmanager
-def _open_locked(part: Path):
-    """Open for appending, one user at a time. If the previous one renamed the file away, open a new one."""
-    while True:
-        with part.open("a+b") as f:
-            _lock(f)
-            try:
-                current = os.path.samestat(part.stat(), os.fstat(f.fileno()))
-            except FileNotFoundError:
-                current = False
-            if current:
-                yield f
-                return
+def _alone(path: Path):
+    """One download to a path at a time. The lock is a file of its own, as the part file is renamed and removed."""
+    # Few names, so that locks do not pile up. Two paths that share one only wait for each other.
+    name = hashlib.sha256(os.path.normcase(path.resolve()).encode()).hexdigest()[:3]
+    try:
+        locks = cache_dir() / "locks"
+        locks.mkdir(parents=True, exist_ok=True)
+        f = (locks / name).open("a+b")
+    except OSError:  # no cache to write to: beside the file, then
+        f = path.with_name(f".{path.name}.lock").open("a+b")
+    with f:
+        _lock(f)
+        yield
 
 
 def _refuse(host: str, why: str) -> AgentMapError:

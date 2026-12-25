@@ -1,0 +1,100 @@
+[
+ {
+  "id": "fr-ign-bdortho",
+  "name": "BD ORTHO 20 cm",
+  "publisher": "IGN",
+  "area": [
+   "FR"
+  ],
+  "gsd_m": 0.2,
+  "captured": "2021/2026",
+  "license": {
+   "id": "etalab-2.0",
+   "url": "https://www.etalab.gouv.fr/licence-ouverte-open-licence/",
+   "attribution": "IGN",
+   "share_alike": false,
+   "commercial": true,
+   "derivatives": true
+  },
+  "terms": {
+   "url": "https://cartes.gouv.fr/cgu/",
+   "quote": "A défaut, la Licence Ouverte / Open Licence – Etalab s’applique sur ce jeu de données.",
+   "read": "2026-12-25",
+   "store": true,
+   "service": "a limit of requests per second and address; beyond it 429 for 5 s"
+  },
+  "access": {
+   "kind": "wms",
+   "url": "https://data.geopf.fr/wms-r/wms",
+   "layer": "HR.ORTHOIMAGERY.ORTHOPHOTOS"
+  },
+  "dates": {
+   "kind": "wfs",
+   "url": "https://data.geopf.fr/wfs/ows",
+   "layer": "ORTHOIMAGERY.ORTHOPHOTOS.GRAPHE-MOSAIQUAGE:graphe_bdortho",
+   "field": "date_vol",
+   "gsd_field": "res",
+   "gsd_scale": 0.01
+  },
+  "editions": [
+   {
+    "captured": "1950/1965",
+    "layer": "ORTHOIMAGERY.ORTHOPHOTOS.1950-1965",
+    "gsd_m": 0.5,
+    "bands": "grey",
+     "params": {"STYLES": "BDORTHOHISTORIQUE", "FORMAT": "image/png"}
+   }
+  ],
+  "tests": [
+   [
+    48.86,
+    2.341
+   ],
+   [
+    45.764,
+    4.8357
+   ],
+   [
+    43.2965,
+    5.3698
+   ]
+  ]
+ },
+ {
+  "id": "fr-ign-thr",
+  "name": "Very high resolution orthophoto",
+  "publisher": "IGN and local authorities",
+  "area": [
+   "FR"
+  ],
+  "gsd_m": 0.05,
+  "captured": null,
+  "license": {
+   "id": "etalab-2.0",
+   "url": "https://www.etalab.gouv.fr/licence-ouverte-open-licence/",
+   "attribution": "IGN",
+   "share_alike": false,
+   "commercial": true,
+   "derivatives": true
+  },
+  "terms": {
+   "url": "https://cartes.gouv.fr/cgu/",
+   "quote": "A défaut, la Licence Ouverte / Open Licence – Etalab s’applique sur ce jeu de données.",
+   "read": "2026-12-25",
+   "store": true,
+   "service": "a limit of requests per second and address; beyond it 429 for 5 s"
+  },
+  "access": {
+   "kind": "wms",
+   "url": "https://data.geopf.fr/wms-r/wms",
+   "layer": "THR.ORTHOIMAGERY.ORTHOPHOTOS"
+  },
+  "tests": [
+   [
+    48.86,
+    2.341
+   ]
+  ],
+  "notes": "5 to 10 cm, only where a local authority has provided it. The service gives no date. In central Paris it predates the fire of Notre-Dame in April 2019."
+ }
+]
