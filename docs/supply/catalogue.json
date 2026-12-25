@@ -35,7 +35,7 @@
     "https://www.arcgis.com/home/item.html?id=87d55802288f42d9b528824dbf563198",
     "https://transportation.ky.gov/Maps/Pages/All-Maps.aspx"
    ],
-   "notes": "State roads only: expect few municipal residential streets. NOT blurred: a number plate is readable in the 2026 Louisville picture, so blur before showing. Every 2009 and 2011 picture tried was 404 (11 tries); 2012-2026 all loaded (one or more per year except 2010 and 2025, not tried). Point query returns at most 10,000 per box: use small boxes (a 1.2 km box in a city hits the cap). The API timed out once under repeated large queries: go slowly, one at a time. The bucket kytc-photolog-data also answers anonymous listing requests and shows internal files unrelated to the photolog, including a software licence file: that looks accidental. Listing was not used beyond the first 5 names and nothing internal was opened; use only the paths the viewer API returns. API is undocumented, built for the viewer.",
+   "notes": "State roads only: expect few municipal residential streets. NOT blurred: a number plate is readable in the 2026 Louisville picture, so blur before showing. Every 2009 and 2011 picture tried was 404 (11 tries); 2012-2026 all loaded (one or more per year except 2010 and 2025, not tried). Point query returns at most 10,000 per box: use small boxes (a 1.2 km box in a city hits the cap). The API timed out once under repeated large queries: go slowly, one at a time. Use only the paths the viewer API returns. API is undocumented, built for the viewer.",
    "id_field": "_id (index id); more robust: SESSION_NAME + COLL_DATE + LANE + DIR + FRAME",
    "bulk": "neither a file nor a paged service: box queries capped at 10,000 frames, so at least 9,725 requests for the positions (97,245,259 / 10,000), in practice several times more; then querySession for picture paths (26 records in the one tested reply)",
    "updated": "each year 2009-2026 appears; newest seen 7 April 2026; index extraction date 19 Dec 2026",
@@ -218,7 +218,7 @@
    "sources": [
     "https://www.arcgis.com/home/item.html?id=252e04fa170543efb2462d05db8d2cc9"
    ],
-   "notes": "No licence. Best posed large city set without one: ask the city (Florida public records law may help, not checked). Plain http on the contractor host.",
+   "notes": "No licence. Full pose is given. Plain http on the contractor host.",
    "id_field": "id (e.g. 250408_191839_48)",
    "bulk": "paged service, no single file; 209 requests at 2,000 records each for the full index",
    "updated": "not verified",
