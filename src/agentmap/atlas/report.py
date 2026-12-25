@@ -22,7 +22,10 @@ FEW_STREETS_KM = 100
 class World:
     """People, streets and coverage, one entry per populated square."""
 
-    def __init__(self, atlas: Path, people: Path, coverage: Path | None = None):
+    def __init__(
+        self, atlas: Path, people: Path, coverage: Path | None = None, without: tuple[str, ...] = ()
+    ):
+        """`without`: countries left out altogether, people, streets and pictures."""
         cells = pq.read_table(people / "cells.parquet", columns=["key", "population", "country", "city_id"])
         cells = cells.combine_chunks()
         square = cells["key"].to_numpy()
@@ -34,12 +37,19 @@ class World:
         self.countries = country.dictionary.to_pylist()
         self.country = country.indices.to_numpy(zero_copy_only=False)[order]
         self.city = cells["city_id"].fill_null(-1).to_numpy()[order]
+        gone = np.empty(0, np.int64)
+        if without:
+            out = np.isin(self.country, [i for i, c in enumerate(self.countries) if c in without])
+            gone = self.square[out]
+            for name in ("square", "people", "country", "city"):
+                setattr(self, name, getattr(self, name)[~out])
         lengths = pq.read_table(atlas / "streets" / "lengths.parquet")
-        walk = lengths["class"].to_numpy() < len(WALK)
+        walk = (lengths["class"].to_numpy() < len(WALK)) & ~np.isin(lengths["square"].to_numpy(), gone)
         at, metres = lengths["square"].to_numpy()[walk], lengths["metres"].to_numpy()[walk].astype(float)
         self.mapped_km = metres.sum() / 1000
         self.street = self._put(at, metres)
         t = pq.read_table(coverage or atlas / "coverage.parquet")
+        t = t.filter(pa.array(~np.isin(t["square"].to_numpy(), gone)))
         at, street = t["square"].to_numpy(), t["street"].to_numpy().astype(float)
         self.walk_km = {n: float(t[n].to_numpy().astype(float).sum()) / 1000 for n in SHARES}
         self.share = {
@@ -68,6 +78,8 @@ class World:
         out["street_km"] = np.bincount(g, street, size) / 1000
         out["missing_km"] = np.bincount(g, missing, size) / 1000
         out["worth"] = np.divide(gain, out["missing_km"], out=np.zeros(size), where=out["missing_km"] > 0)
+        none = self.pictures[ok] == 0
+        out["people_without_picture"] = np.bincount(g, np.where(none, p, 0), size)
         out["unmapped_people"] = np.bincount(g, np.where(street > 0, 0, p), size)
         return out
 
@@ -113,8 +125,9 @@ def main() -> None:
     p.add_argument("people", type=Path)
     p.add_argument("--coverage", type=Path)
     p.add_argument("--out", type=Path)
+    p.add_argument("--without", nargs="*", default=[], help="countries (ISO 3166-1 alpha-3) to leave out")
     a = p.parse_args()
-    s = summarise(World(a.atlas, a.people, a.coverage), a.people)
+    s = summarise(World(a.atlas, a.people, a.coverage, tuple(a.without)), a.people) | {"without": a.without}
     (a.out or a.atlas / "report.json").write_text(json.dumps(s))
     r = s["world"]
     print(
@@ -134,11 +147,20 @@ def main() -> None:
             print(
                 f"{name[:34]:34} {c['people'] / 1e6:8.2f} M  walk {100 * c['walk']:6.2f} %  sharp {100 * c['sharp']:6.2f} %"
                 f"  photo {100 * c['photo']:6.2f} %  missing {c['missing_km']:9,.0f} km  worth {c['worth']:7.0f}"
+                f"  no picture {c['people_without_picture'] / 1e6:6.2f} M"
             )
 
     show("countries, best covered (over 1 M people)", [c for c in s["countries"] if c["people"] > 1e6][:25])
     big = [c for c in s["cities"] if c["people"] > 5e5]
     show("cities, best covered (over 0.5 M people)", big[:25])
+    show(
+        "largest cities under 1 % walkable",
+        sorted((c for c in big if c["walk"] < 0.01), key=lambda c: -c["people"])[:20],
+    )
+    show(
+        "cities with most people in squares without any picture",
+        sorted(big, key=lambda c: -c["people_without_picture"])[:20],
+    )
     known = [c for c in big if c["street_km"] >= FEW_STREETS_KM]
     show("cities where a kilometre is worth most", sorted(known, key=lambda c: -c["worth"])[:25])
 

@@ -14,7 +14,7 @@ dependencies = [
 
 # Heavy dependencies go in an extra named after the area that needs them, so the base install stays small.
 [project.optional-dependencies]
-atlas = ["pyarrow>=16", "rasterio>=1.3", "scipy>=1.12", "shapely>=2"]
+atlas = ["pyarrow>=16"]
 overhead = []
 street = ["opencv-python-headless>=4.10"]
 finds = ["onnxruntime>=1.18", "tokenizers>=0.20"]
