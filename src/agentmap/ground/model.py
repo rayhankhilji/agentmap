@@ -18,6 +18,9 @@ from agentmap.core import Frame, Gap, LatLon, License, Measurement, Provenance
 Ring = list[list[float]]
 
 
+VAGUE = 4.0
+
+
 class Quantity(Measurement):
     """A Measurement that also says how it was reached."""
 
@@ -26,6 +29,12 @@ class Quantity(Measurement):
         default=None, description="95 % range, given where the error is lopsided and +- would mislead"
     )
     raw: float | None = Field(default=None, description="What the source itself says, before any correction")
+
+    @property
+    def vague(self) -> bool:
+        """Not known well enough to build from: the top of the 95 % range is over `VAGUE` times its bottom."""
+        low, high = self.range95 or (self.value - 2 * self.error, self.value + 2 * self.error)
+        return high > VAGUE * low
 
 
 class Polygon(BaseModel):
