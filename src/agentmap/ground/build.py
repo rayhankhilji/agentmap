@@ -363,6 +363,7 @@ class _Builder:
         extra = self._extra_claims(shapes)
         for b, shape, claims in zip(out, shapes, extra, strict=True):
             self._measure(b, shape, claims)
+        self._sample_neighbours(out, shapes)
         self._fill(out, shapes)
         unknown = sum(b.height is None for b in out)
         guessed = sum(b.height is not None and b.height.evidence == Evidence.ASSUMED for b in out)
@@ -370,7 +371,7 @@ class _Builder:
             self.gap(
                 "building heights",
                 f"{unknown + guessed} of {len(out)} buildings have no recorded or measured height: "
-                f"{unknown} are unknown, {guessed} carry an assumed value from comparable buildings",
+                f"{unknown} are unknown, {guessed} carry an assumed value with a range, from buildings nearby",
             )
         return out
 
@@ -575,6 +576,33 @@ class _Builder:
             method="median laser surface 0.5 to 1.75 m inside the outline",
         )
         b.roof = roof
+
+    def _sample_neighbours(self, buildings: list[Building], shapes) -> None:
+        """Satellite laser samples, where we hold some: a measurement if a line crossed the roof, else a range."""
+        import shapely
+
+        from . import neighbours
+
+        if self.laser or neighbours.samples_near(self.where) is None:
+            return
+        lon, lat = to_world(self.flat, *shapely.get_coordinates(shapely.centroid(shapes)).T)
+        degrees = [shapely.transform(g, lambda p: np.column_stack(to_world(self.flat, *p.T))) for g in shapes]
+        try:
+            model = neighbours.modelled(self.where, degrees)
+        except AgentMapError as e:
+            self.gap("source globfp", _error(e), ["globfp"])
+            model = np.full(len(shapes), np.nan)
+        ids = [b.id for b in buildings]
+        for b, claim in zip(
+            buildings, neighbours.claims(ids, lat, lon, shapely.area(shapes), model, self.where), strict=True
+        ):
+            if claim is None:
+                continue
+            b.height_claims.append(claim)
+            if claim.evidence == Evidence.MEASURED:
+                b.height, b.conflicts = heights.weigh(b.id, b.height_claims)
+            elif b.height is None:
+                b.height = claim
 
     def _fill(self, buildings: list[Building], shapes) -> None:
         """A few buildings nobody measured, among many that somebody did: what comparable ones are like.
@@ -1129,6 +1157,10 @@ def _licenses(scene: Scene) -> list[License]:
         walk(group)
     walk(scene.terrain)
     walk(scene.surface)
+    if any(c.provenance.source == "agentmap:neighbours" for b in scene.buildings for c in b.height_claims):
+        from .neighbours import PARENTS
+
+        walk(PARENTS)
     return list(seen.values())
 
 
