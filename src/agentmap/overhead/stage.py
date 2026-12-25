@@ -11,12 +11,13 @@ import math
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
+from functools import partial
 
 import numpy as np
 
 from agentmap.core import AgentMapError, LatLon
 
-from . import prisms, solids
+from . import prisms, proj, sight, solids
 from .api import Picture, picture
 from .cities import Block, City
 from .model import Source
@@ -28,12 +29,27 @@ WALL_RGB = np.array([201.0, 194.0, 182.0], np.float32)
 
 
 @dataclass
+class Ring:
+    """A picture and where it lies in local metres."""
+
+    picture: Picture
+    left: float
+    bottom: float
+    right: float
+    top: float
+
+    @property
+    def sources(self) -> list[Source]:
+        return self.picture.sources
+
+
+@dataclass
 class Stage:
     """Local metres: x east, y north, z up from the ground under the subject."""
 
     at: LatLon
     solids: solids.Solids
-    rings: list[Picture]  # squares around the subject, each three times as wide as the one before
+    rings: list[Ring]  # from the subject outwards, each reaching three times as far as the one before
     problems: list[str] = field(default_factory=list)
     top: np.ndarray | None = None
     city: Block | None = None  # a published 3D model around the subject, standing on this ground
@@ -51,39 +67,64 @@ class Stage:
 
 def build(
     at: LatLon,
+    eyes: list[sight.Eye],
     *,
     detail_m: float,
-    reach_m: float,
     near_m: float = 500,
     source=None,
     since=None,
     until=None,
     ws=None,
     model: Callable[[], Block | None] | None = None,
+    covers_m: float = 0,
+    has_ground: bool = False,
 ) -> Stage:
-    """`detail_m`: metres per pixel wanted at the subject. `reach_m`: how far one can see. `near_m`: how far
-    from the subject buildings stand up. `model`: gives the published 3D city, fetched beside the rest."""
+    """`detail_m`: metres per pixel wanted at the subject. `near_m`: how far from the subject buildings stand up.
+    `model`: gives the published 3D city `covers_m` around the subject, fetched beside the rest. If it brings its own
+    ground, the picture under it only has to fill what is left."""
     from . import march
 
-    far_half = max(2 * near_m, min(reach_m, 40_000))
-    halves = [detail_m * TEXELS / 2]
-    while halves[-1] < far_half:
-        halves.append(min(halves[-1] * 3, far_half))
+    reach = max(math.hypot(e.x, e.y) + e.far for e in eyes)
+    far_half = max(2 * near_m, min(reach, sight.FAR))
 
-    def ring(half: float) -> Picture:
-        return picture(
-            Window(at, 2 * half, 2 * half, 2 * half / TEXELS), source=source, since=since, until=until
-        )
+    def rings(detail: float) -> tuple[list[Ring], list[str]]:
+        halves = [detail * TEXELS / 2]
+        while halves[-1] < far_half:
+            halves.append(min(halves[-1] * 3, far_half))
+        wanted = []
+        for k, half in enumerate(halves):
+            box = sight.seen(eyes, half, halves[k - 1] if k else 0)
+            if box:
+                if not k:  # the subject is always in the first one
+                    box = (min(box[0], -40), min(box[1], -40), max(box[2], 40), max(box[3], 40))
+                wanted.append((box, 2 * half / TEXELS * (1.5 if k else 1)))
 
-    with ThreadPoolExecutor(len(halves) + 2) as pool:
-        made = pool.submit(solids.build, at, min(near_m, 980), far_half, ws)
+        def one(job) -> Ring:
+            (west, south, east, north), step = job
+            lat, lon = proj.from_local(at, (west + east) / 2, (south + north) / 2)
+            middle = LatLon(lat=float(lat), lon=float(lon))
+            window = Window(middle, east - west, north - south, step)
+            return Ring(picture(window, source=source, since=since, until=until), west, south, east, north)
+
+        with ThreadPoolExecutor(len(wanted)) as pool:
+            made = list(pool.map(one, wanted))
+        return [r for r in made if r.sources], [p for r in made for p in r.picture.problems]
+
+    buildings = partial(solids.build, at, min(near_m, 980), far_half, ws, seen=sight.seen(eyes, near_m))
+
+    with ThreadPoolExecutor(3) as pool:
+        complete = covers_m >= 0.95 * near_m
+        only_ground = partial(solids.build, at, 120, far_half, ws, True)
+        made = pool.submit(only_ground if complete else buildings)
         city = pool.submit(model) if model else None
-        rings = list(pool.map(ring, halves))
-        s = made.result()
+        pictures = pool.submit(rings, detail_m * (2.5 if has_ground else 1))
         city = city.result() if city else None
-    problems = s.problems + [p for r in rings for p in r.problems]
-    rings = [r for r in rings if r.sources]
-    if not rings:
+        if covers_m and not city:  # all of it is needed after all
+            pictures = pool.submit(rings, detail_m)
+            made = pool.submit(buildings) if complete else made
+        s, (found, problems) = made.result(), pictures.result()
+    problems = s.problems + problems
+    if not found:
         raise AgentMapError(f"no open picture from above here: {'; '.join(problems[:4])}")
     if city:
         stand(city, s)
@@ -91,7 +132,7 @@ def build(
         if city.city.kind == "mesh":
             k = np.abs(solids.axis(s.half, s.step)) < city.half_m
             s.side[np.ix_(k, k)] = 1e3
-    return Stage(at, s, rings, problems, march.blocks(s.side, s.roof, s.ground), city)
+    return Stage(at, s, found, problems, march.blocks(s.side, s.roof, s.ground), city)
 
 
 def stand(city: Block, s: solids.Solids) -> None:
@@ -103,7 +144,7 @@ def stand(city: Block, s: solids.Solids) -> None:
     mid = np.concatenate([p.xyz[p.faces].mean(1) for p in city.parts])
     cell = np.floor(mid[:, :2] + city.half_m).astype(int)
     n = math.ceil(2 * city.half_m)
-    inside = ((cell >= 0) & (cell < n)).all(1)
+    inside = ((cell >= 0) & (cell < n)).all(1) & (np.abs(mid[:, :2]).max(1) < s.half - 1)
     low = np.full(n * n, np.inf)
     np.minimum.at(low, cell[inside, 1] * n + cell[inside, 0], mid[inside, 2])
     y, x = np.divmod(np.flatnonzero(np.isfinite(low)), n)
@@ -189,17 +230,18 @@ def _towers(stage: Stage, position, heading: float, pitch: float, hfov: float, w
         draw(mine, nothing, WALL_RGB * one, np.zeros((*mine.shape[:2], 2)))
     before = buffer.copy()
     ring_of = np.full(len(roofs), -1)
-    reach = np.abs(roofs[..., :2]).max((1, 2))
-    for k in reversed(range(len(stage.rings))):
-        ring_of[reach < stage.rings[k].window.width / 2] = k
+    low, high = roofs[..., :2].min(1), roofs[..., :2].max(1)
+    for k, g in reversed(list(enumerate(stage.rings))):
+        within = (low >= (g.left, g.bottom)).all(1) & (high <= (g.right, g.top)).all(1)
+        ring_of[within] = k
     for k in np.unique(ring_of):
         mine = roofs[ring_of == k]
         if k < 0:
             draw(mine, nothing, WALL_RGB, np.zeros((*mine.shape[:2], 2)))
             continue
-        w = stage.rings[k].window.width
-        uv = np.stack([mine[..., 0] / w + 0.5, 0.5 - mine[..., 1] / w], -1)
-        draw(mine, stage.rings[k].rgb, WALL_RGB, uv)
+        g = stage.rings[k]
+        u, v = (mine[..., 0] - g.left) / (g.right - g.left), (g.top - mine[..., 1]) / (g.top - g.bottom)
+        draw(mine, g.picture.rgb, WALL_RGB, np.stack([u, v], -1))
     wall = np.isfinite(buffer) & (buffer == before)
     return buffer.ravel(), rgb.reshape(-1, 3), wall.ravel()
 
@@ -241,11 +283,10 @@ def render(
     # The side of a tree gets the colour of its crown one step further in.
     shift = np.where(land & (kind == 0) & (steep > 1.2), 0.8 / steep, 0)
     rgb, todo = np.zeros((len(rays), 3), np.float32), land & ~wall
-    for ring in stage.rings:
-        width_m = ring.window.width
-        march.texture(
-            ring.rgb, width_m / 2, width_m / ring.rgb.shape[0], x + shift * gx, y + shift * gy, rgb, todo
-        )
+    for g in stage.rings:
+        image = g.picture.rgb
+        step_x, step_y = (g.right - g.left) / image.shape[1], (g.top - g.bottom) / image.shape[0]
+        march.texture(image, g.left, g.top, step_x, step_y, x + shift * gx, y + shift * gy, rgb, todo)
     if todo.any():  # land that no picture reaches: pale, and said to be painted
         rgb[todo] = (188, 194, 198)
     if wall.any():

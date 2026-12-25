@@ -46,17 +46,30 @@ def axis(half: float, step: float) -> np.ndarray:
 
 def sample(grid, at: LatLon, half: float, step: float) -> np.ndarray:
     """A survey's height grid on a square of ours."""
-    x, y = np.meshgrid(axis(half, step), axis(half, step))
-    lat, lon = proj.from_local(at, x, y)
-    z = grid.sample(*proj.project(grid.epsg, lat, lon)).astype(np.float32)
+    a = axis(half, step)
+    x, y = np.meshgrid(a, a)
+    # Projections bend so little that 128 stretches with straight lines between them are good to millimetres.
+    k = np.linspace(a[0], a[-1], 129)
+    lat, lon = proj.from_local(at, *np.meshgrid(k, k))
+    place = np.interp(a, k, np.arange(129))
+    i = np.minimum(place.astype(int), 127)
+    f = place - i
+    px, py = (
+        (1 - f[:, None]) * ((1 - f) * c[i][:, i] + f * c[i][:, i + 1])
+        + f[:, None] * ((1 - f) * c[i + 1][:, i] + f * c[i + 1][:, i + 1])
+        for c in proj.project(grid.epsg, lat, lon)
+    )
+    z = grid.sample(px, py).astype(np.float32)
     return z - ((x**2 + y**2) / (2 * EARTH)).astype(np.float32)
 
 
-def bounds(at: LatLon, half: float):
+def bounds(at: LatLon, half: float, seen: tuple | None = None):
+    """A square around the place in degrees, or what `seen` (west, south, east, north in metres) leaves of it."""
     from agentmap.ground.grid import Bounds
 
-    c = np.array([-half, half])
-    lat, lon = proj.from_local(at, *np.meshgrid(c, c))
+    w, s, e, n = seen or (-half, -half, half, half)
+    x, y = np.clip([w - 20, e + 20], -half, half), np.clip([s - 20, n + 20], -half, half)
+    lat, lon = proj.from_local(at, *np.meshgrid(x, y))
     return Bounds(float(lat.min()), float(lon.min()), float(lat.max()), float(lon.max()))
 
 
@@ -125,7 +138,9 @@ def measured(
     near, far, at: LatLon, half: float, far_half: float, far_step: float, problems: list[str]
 ) -> Solids:
     """From a laser survey: its roofs inside the outlines, its trees outside, bare ground below."""
-    from scipy.ndimage import binary_opening, distance_transform_edt, gaussian_filter, label, median_filter
+    from scipy.ndimage import binary_opening, distance_transform_edt, gaussian_filter, label
+
+    from .march import median
 
     top, bare = sample(near.dsm, at, half, CELL), sample(near.dtm or near.dsm, at, half, CELL)
     level = np.nanmedian(bare)
@@ -140,7 +155,7 @@ def measured(
     above = top - bare
     inside &= gaussian_filter(above, 3) > 1.0  # outlines of what is no longer there
     # Large, flat and tall things without an outline are buildings the map does not know yet.
-    rough = np.abs(top - median_filter(top, 5)) > 0.4
+    rough = np.abs(top - median(top, 5)) > 0.4
     loose = (above > 2.5) & ~inside & (gaussian_filter(rough.astype(np.float32), 3) < 0.12)
     parts, count = label(loose)
     if count:
@@ -162,13 +177,13 @@ def measured(
     # Eaves and balconies reach past the outline: strips narrower than 3 m along it are not trees.
     y, x = np.ogrid[-3:4, -3:4]
     tree = binary_opening((side > 0.5) & (above > 1.8) & (above < 45), x * x + y * y <= 10)
-    ground = np.where(tree, median_filter(top, 3), bare)
+    ground = np.where(tree, median(top, 3), bare)
     zero = _zero(bare)
     for p in towers:
         p.low, p.high = p.low - zero, p.high - zero
     coarse = _far(far, at, far_half, far_step, half, float(np.median(bare)))
     return Solids(
-        half, CELL, side, median_filter(roof, 3) - zero, ground - zero, far_half, far_step, coarse - zero, True,
+        half, CELL, side, median(roof, 3) - zero, ground - zero, far_half, far_step, coarse - zero, True,
         [near.provenance, *used, *([far.provenance] if far else [])], problems,
         prisms=towers, street=(side > 1.5) & ~stands,
     )  # fmt: skip
@@ -237,7 +252,11 @@ def _far(far, at: LatLon, half: float, step: float, near_half: float, level: flo
     return z + np.float32(level - np.median(z[n // 2 - k : n // 2 + k, n // 2 - k : n // 2 + k]))
 
 
-def build(at: LatLon, half: float, far_half: float, ws=None) -> Solids:
+def build(
+    at: LatLon, half: float, far_half: float, ws=None, only_ground: bool = False, seen: tuple | None = None
+) -> Solids:
+    """`only_ground`: bare ground and where the streets are, for a published model that brings the rest.
+    `seen`: west, south, east, north in metres of what a laser survey is needed for."""
     from agentmap.ground.build import surface_sources
 
     problems: list[str] = []
@@ -245,7 +264,7 @@ def build(at: LatLon, half: float, far_half: float, ws=None) -> Solids:
     half = 8.0 * round(half / 8)  # whole blocks of cells
     sources = surface_sources()
     far_step = max(25.0, far_half / 800)
-    where = bounds(at, half * 1.02)
+    where = bounds(at, half * 1.02, None if only_ground else seen)
     for s in sources:
         if s.rank < 1000 and s.bounds.contains(where):
             try:
@@ -259,6 +278,22 @@ def build(at: LatLon, half: float, far_half: float, ws=None) -> Solids:
         far = world.fetch(bounds(at, far_half))
     except AgentMapError as e:
         problems.append(f"{world.id}: {e}")
+    if only_ground:
+        fine = near if near is not None and near.dtm is not None else None
+        z = (
+            sample((fine or far).dtm, at, half, CELL)
+            if fine or far
+            else np.zeros((round(2 * half / CELL),) * 2)
+        )
+        z = np.where(np.isnan(z), np.nanmedian(z) if np.isfinite(z).any() else 0, z).astype(np.float32)
+        shapes, used = outlines(at, half, problems)
+        zero, street = _zero(z), signed_distance(stamp(shapes, half, CELL) > 0, CELL) > 1.5
+        used += [s.provenance for s in (fine, far) if s]
+        coarse = _far(far, at, far_half, far_step, half, float(np.median(z))) - zero
+        return Solids(
+            half, CELL, np.full(z.shape, 1e3, np.float32), z - zero, z - zero, far_half, far_step, coarse,
+            fine is not None, used, problems, street=street,
+        )  # fmt: skip
     if near is not None and near.dsm is not None:
         return measured(near, far, at, half, far_half, far_step, problems)
     return modelled(far, at, half, far_half, far_step, problems, ws)

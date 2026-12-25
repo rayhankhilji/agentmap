@@ -9,6 +9,12 @@ from pydantic import BaseModel, Field
 
 from agentmap.core import AgentMapError, LatLon, Workspace, tool
 
+READING = (
+    "± is one sigma, 'a to b' a 95 % range. Kinds of evidence: measured by a laser survey; observed, recorded in a map; "
+    "derived, such as floors times storey height; assumed, nobody knows, judged from ground area and satellite maps "
+    "of the surroundings. Scene metres: x east, y north, z up, from the centre."
+)
+
 
 class SurveySummary(BaseModel):
     scene_id: str
@@ -23,6 +29,9 @@ class SurveySummary(BaseModel):
     here: list[str] = Field(description="The buildings at the place asked for, nearest first")
     counts: dict[str, int]
     building_heights: dict[str, int] = Field(description="Number of buildings by kind of evidence")
+    heights_not_known_well_enough: int = Field(
+        description="Buildings not to be built from their middle value"
+    )
     median_height_error_m: float | None
     tallest: list[str]
     named: list[str]
@@ -30,6 +39,7 @@ class SurveySummary(BaseModel):
     gaps: list[str]
     licenses: list[str]
     share_alike: bool
+    reading: str = READING
 
 
 class Answer(BaseModel):
@@ -55,25 +65,19 @@ def _say(q, digits: int = 1) -> str:
         return "unknown"
     if q.range95:
         low, high = q.range95
-        return f"{low:.0f} to {high:.0f} {q.unit}, middle {q.value:.0f} ({q.evidence})"
-    return f"{q.value:.{digits}f} ± {q.error:.{digits}f} {q.unit} ({q.evidence})"
+        said = f"{low:.0f} to {high:.0f} {q.unit}, middle {q.value:.0f} ({q.evidence})"
+    else:
+        said = f"{q.value:.{digits}f} ± {q.error:.{digits}f} {q.unit} ({q.evidence})"
+    return said + (", not known well enough to build from" if q.vague else "")
 
 
 @tool("survey_place", read_only=True, within_s=300)
 def survey_place(place: str, size_m: float = 500) -> SurveySummary:
-    """Measure a square of the real world around a place: buildings, streets, terrain, trees, street furniture.
+    """Heights of buildings, widths of streets, terrain and trees of a place, in metres, each with its error and source.
 
-    `place` is an address or name, 'lat,lon', or the id of a street view.
-
-    Every height and width carries a one-sigma error, a source and a kind of evidence: measured (laser survey),
-    observed (recorded in a map), derived (such as floors x storey height) or assumed (nobody knows; a 95 % range from
-    ground area and satellite maps of the surroundings, often tens of metres wide).
-    Returns a summary and writes to the workspace: scene.json with all geometry in metres (x east, y north, z up,
-    origin at the centre), buildings.geojson, a north-up plan and an oblique view as PNG, and terrain and surface height grids (.npy).
-
-    size_m is 20 to 2000. Takes 15 seconds to 2 minutes for new ground.
-    For streets and outlines alone, map_around answers in a few seconds. Laser surveys exist for some countries only;
-    elsewhere many heights are derived or assumed, and `gaps` says how many. Interiors and facades are not covered.
+    `place` is an address or name, 'lat,lon', or the id of a street view; the square around it is size_m wide, 20 to
+    2000. Returns a summary and writes the scene as JSON and GeoJSON, two pictures and height grids.
+    Takes 15 seconds to 2 minutes. No shops or interiors.
     """
     import shapely
 
@@ -108,6 +112,7 @@ def survey_place(place: str, size_m: float = 500) -> SurveySummary:
         building_heights=dict(
             Counter(str(b.height.evidence) if b.height else "unknown" for b in s.buildings)
         ),
+        heights_not_known_well_enough=sum(b.height is None or b.height.vague for b in s.buildings),
         median_height_error_m=errors[len(errors) // 2] if errors else None,
         tallest=[f"{b.name or b.use or 'building'} [{b.id}]: {_say(b.height)}" for b in tall],
         named=[f"{b.name} [{b.id}]: {_say(b.height)}" for b in s.buildings if b.name][:20],
@@ -146,11 +151,9 @@ class Around(BaseModel):
 
 @tool("map_around", read_only=True)
 def map_around(place: str, radius_m: float = 200, limit: int = 12) -> Around:
-    """The map around a place: which streets run where, and which buildings stand there. The quick look.
+    """Which streets and buildings are near a place, in seconds: lines, outlines, names and use, without measuring.
 
-    Centrelines, outlines, names, use and recorded heights, nearest first; all of them in a GeoJSON file. A few
-    seconds. For measured heights, street widths, terrain and trees use survey_place, which takes longer.
-    radius_m up to 1000.
+    Nearest first; all of them in a GeoJSON file. No shops. radius_m up to 1000.
     """
     import json
 
@@ -218,17 +221,15 @@ class HeightInView(BaseModel):
     all_views: str | None = Field(default=None, description="all pictures of this building taken together")
     source: str
     license: str
+    tested: str = "37 roofs in 7 French, Belgian and Dutch cities against airborne laser: 68 % within error_m, 97 % within range95_m"
 
 
 @tool("height_from_view")
 def height_from_view(view: str, top: list[float], foot: list[float]) -> HeightInView:
-    """Height of a building from one street picture, given two pixels on the same wall.
+    """Height of one building from a street picture, from two pixels you point at.
 
-    `view` is the id of a picture made by look or another street tool. `top` is [x, y] of the roof edge against the
-    sky, `foot` where that wall meets the ground straight below, both in pixels of the full-size picture from its top
-    left corner. The distance comes from the building map, the camera's tilt from vertical edges in the picture.
-    Median miss 2 m on 15 roofs against airborne laser, 100 % inside the 95 % range. Fails where the picture has
-    too few vertical edges or no mapped wall fits. The result is kept, and survey_place uses it. A few seconds.
+    `view` is the id of a street picture. `top` is [x, y] of the roof edge against the sky, `foot` where the same
+    wall meets the ground straight below, in pixels from the top left.
     """
     import math
 
@@ -278,13 +279,10 @@ def measure_place(
     building_id: str | None = None,
     geographic: bool = False,
 ) -> Answer:
-    """What is at a point of a surveyed scene, and how far it is to another point.
+    """What stands at a point of a surveyed scene, or how far it is to a second point.
 
-    Give `at` as [x, y] in scene metres, or as [lat, lon] with geographic=true, or give a building_id. Returns the
-    building there with its height, roof, floors, and every source's claim including those that disagree; the
-    nearest street with its carriageway and facade-to-facade width; trees within 10 m; ground and surface height.
-    With `to`, also the horizontal distance, terrain height difference and heading. Works on scenes made by
-    survey_place; it fetches nothing.
+    Works on a scene_id from survey_place. Give `at` as [x, y] in scene metres, or as [lat, lon] with
+    geographic=true, or a building_id; `to` adds distance, climb and heading.
     """
     import numpy as np
     import shapely
