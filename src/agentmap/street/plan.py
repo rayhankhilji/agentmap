@@ -26,7 +26,7 @@ class Viewpoints:
     """The pictures of a place as arrays, in the place's local metres."""
 
     def __init__(self, views: Sequence[View], place: Place):
-        # A picture without position or heading cannot be aimed.
+        # A picture without position or heading cannot be aimed at anything.
         views = [v for v in views if v.camera.position and v.camera.heading is not None]
         self.views = views
         at = [(v.camera.position.lat, v.camera.position.lon) for v in views]
@@ -317,7 +317,7 @@ def sights(vp: Viewpoints, place: Place, facade: Facade, reach: float) -> list[S
             framed = np.ones(len(grid), bool)
         else:
             framed = turn(heading_of(toward), vp.heading[i]) < vp.hfov[i] / 2
-        if framed.mean() < 0.3:
+        if framed.mean() < (0.3 if vp.pano[i] else 0.5):
             continue
         seen = float((place.clear(vp.xy[i], grid, EYE) & framed).mean())
         side = math.degrees(math.atan2(offset[i] @ facade.along, front[i]))
@@ -393,10 +393,16 @@ def facade_shot(vp: Viewpoints, facade: Facade, s: Sight, name: str) -> Shot:
     return _framed(view, name, aim, middle - vfov / 2, middle + vfov / 2, _facts(s))
 
 
-def square_on(vp: Viewpoints, facade: Facade, s: Sight, name: str, max_px: int = 4096) -> Shot:
+def survey_scale(facade: Facade) -> float:
+    """Metres per pixel at which a facade has about 27,000 pixels: enough to tell it from a hedge."""
+    return math.sqrt(facade.width * 1.08 * ((facade.height or 18.0) * 1.12 + 1.0) / 27_000)
+
+
+def square_on(vp: Viewpoints, facade: Facade, s: Sight, name: str, scale: float | None = None) -> Shot:
     """The facade as an elevation drawing: every metre on the wall has the same size in the picture.
 
     The scale follows from the mapped wall and the recorded camera position, so it is as good as those are.
+    `scale` in metres per pixel overrides the finest useful one.
     """
     eye = vp.xy[s.index]
     height = (facade.height or 18.0) * 1.12 + 1.0
@@ -404,7 +410,7 @@ def square_on(vp: Viewpoints, facade: Facade, s: Sight, name: str, max_px: int =
     width = facade.width * 1.08
     front = (eye - facade.middle) @ facade.outward
     native = front * math.radians(1) / vp.density[s.index]
-    px = max(native, width / max_px, height / max_px, 0.004)
+    px = scale or max(native, width / 4096, height / 4096, 0.004)
     top = height - 1.0 - EYE
     wall = Wall(
         (float(corner[0]), float(corner[1]), float(top)),
