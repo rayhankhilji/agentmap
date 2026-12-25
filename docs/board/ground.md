@@ -18,6 +18,14 @@ It works on the ground plan: trees and vehicles are unknown, the ground is taken
 
 **Agent tool:** `map_around(place, radius_m)`: nearest streets with centreline, nearest buildings, all as GeoJSON; 2 to 5 s.
 
+**Agent tool:** `height_from_view(view, top, foot)`: height of a building from two pixels in one street picture, 2 s. The foot tells
+which mapped wall it is, the map how far away, vertical edges how the camera was tilted. `survey_place` then uses the result.
+Checked against the airborne laser roof just behind the wall, pixels chosen before looking at the laser: Toulouse, Strasbourg and Nice,
+15 roofs, median miss 2.1 m, mean 3.6, 80 % within the stated error, all within the 95 % range. On the 23 roofs in Paris and Lyon it was
+built on: 17 answered, 53 % and 82 %. **Weak:** action cameras without vertical edges in view get no answer; walls demolished since
+the map was drawn mislead it; two of 38 had ranges too wide to use. In Python also `ground.photo`: distances, widths and facade
+heights in a picture from any known size.
+
 ## Full: the measured scene
 ```python
 from agentmap.ground import survey, load, raster
