@@ -28,6 +28,8 @@ from .model import Terms
 from .net import get, ranged
 from .sources import covers
 
+Need = Callable[[float, float, float], float | None]
+
 # Viewers swap a tile for finer ones once its error covers this many pixels, and publishers tune it for that.
 PIXELS = 16
 _A, _E2 = 6378137.0, 6.69437999014e-3
@@ -53,6 +55,8 @@ class City(BaseModel):
     heights: str = Field(default="ellipsoid", description="what heights count from: ellipsoid or sea")
     tests: list[tuple[float, float]] = Field(default_factory=list)
     block_access: bool = True
+    most: int = Field(default=400, description="tiles for one view; fewer where the server is slow")
+    reach_m: float = Field(default=1200, description="how far around a place a view fetches it")
     notes: str | None = None
 
 
@@ -106,11 +110,13 @@ def block(
     source: str | None = None,
     most: int = 400,
     even_m: float | None = None,
+    need: Need | None = None,
 ) -> Block:
     """The published 3D city `half_m` metres around a place.
 
     `detail_m`: metres per pixel of the view it is wanted for; finer takes more tiles. `most`: number of tiles
-    at which it stops getting finer. `even_m`: beyond this distance tiles may be coarser in proportion.
+    at which it stops getting finer. `even_m`: beyond this distance tiles may be coarser in proportion. `need`
+    replaces both: metres per pixel wanted inside a circle of the map (x, y, radius), None where nothing is.
     """
     problems: list[str] = []
     wanted = [c for c in covering(at) if source in (None, c.id)]
@@ -118,7 +124,7 @@ def block(
         raise AgentMapError("no open 3D city here" + (f" by the name of {source}" if source else ""))
     for city in wanted:
         try:
-            got = _block(city, at, half_m, detail_m, most, even_m or half_m)
+            got = _block(city, _Place(at, half_m, detail_m, even_m or half_m, need), most)
         except AgentMapError as e:
             problems.append(f"{city.name}: {e}")
             continue
@@ -136,13 +142,17 @@ class _Node:
     parts: Callable[[], list[tuple[np.ndarray, gltf.Part]]] | None  # triangles with earth-centred corners
     kids: Callable[[], list[_Node]] | None
     adds: bool = False  # finer tiles come on top of it, not in its place
-    away: float = 0.0  # metres from the place to its nearest edge
+    limit: float = 0.0  # metres per pixel that will do there
+    here: bool = False  # the place itself lies in it
 
 
 @dataclass
 class _Place:
     at: LatLon
     half: float
+    detail: float
+    even: float
+    need: Need | None = None
 
     def __post_init__(self):
         frame = Frame(origin=LatLon(lat=self.at.lat, lon=self.at.lon, alt=0))
@@ -151,10 +161,17 @@ class _Place:
     def local(self, xyz: np.ndarray) -> np.ndarray:
         return (np.asarray(xyz, float) - self.base) @ self.turn.T
 
-    def away(self, corners: np.ndarray, extra: float = 0) -> float:
-        """Metres along x or y from the place to what the corners enclose, 0 inside it."""
+    def wish(self, corners: np.ndarray, extra: float = 0) -> dict | None:
+        """How fine a tile with these corners has to be, None if it is not wanted at all."""
         p = self.local(corners)[:, :2]
-        return float(max((p.min(0) - extra).max(), (-p.max(0) - extra).max(), 0.0))
+        low, high = p.min(0) - extra, p.max(0) + extra
+        away = float(max(low.max(), (-high).max(), 0.0))
+        if away > self.half:
+            return None
+        if self.need is None:
+            return {"limit": self.detail * max(1.0, away / self.even), "here": away == 0}
+        limit = self.need(*((low + high) / 2), float(np.hypot(*(high - low))) / 2)
+        return None if limit is None else {"limit": limit, "here": away == 0}
 
 
 def ecef(lat, lon, alt) -> np.ndarray:
@@ -166,20 +183,21 @@ def ecef(lat, lon, alt) -> np.ndarray:
     )  # fmt: skip
 
 
-def _block(city: City, at: LatLon, half: float, detail: float, most: int, even: float) -> Block:
-    place, problems = _Place(at, half), []
+def _block(city: City, place: _Place, most: int) -> Block:
+    at, half, problems = place.at, place.half, []
 
     def coarse(n: _Node) -> bool:
-        return bool(n.kids) and (not n.parts or n.detail > detail * max(1.0, n.away / even))
+        return bool(n.kids) and (not n.parts or n.detail > n.limit)
 
     with ThreadPoolExecutor(12) as pool:
         front, done = _TREES[city.format](city, place), []
         while front:
             deeper = [n for n in front if coarse(n)]
             done += [n for n in front if not coarse(n)]
-            if len(done) + 2 * len(deeper) > most:
-                done += [n for n in deeper if n.parts]
-                deeper = [n for n in deeper if not n.parts]
+            # What is farthest from fine enough goes first; each step down makes about three of one.
+            deeper.sort(key=lambda n: bool(n.parts) and -n.detail / n.limit)
+            free = max((most - len(done) - len(deeper)) // 2, sum(not n.parts for n in deeper))
+            done, deeper = done + deeper[free:], deeper[:free]
             done += [n for n in deeper if n.adds and n.parts]
             front = []
             for node, kids in zip(deeper, pool.map(_try, [n.kids for n in deeper]), strict=True):
@@ -215,9 +233,8 @@ def _block(city: City, at: LatLon, half: float, detail: float, most: int, even: 
         p.xyz[:, 2] -= floor
         p.xyz = p.xyz.astype(np.float32)
     frame = Frame(origin=LatLon(lat=at.lat, lon=at.lon, alt=round(floor, 3)))
-    return Block(
-        city, frame, half, pieces, max(n.detail for n in done if n.away <= even), sorted(set(problems))
-    )
+    fine = [n.detail for n in done if n.here] or [n.detail for n in done]
+    return Block(city, frame, half, pieces, max(fine), sorted(set(problems)))
 
 
 def _try(job):
@@ -306,8 +323,8 @@ def _tileset(
         if "transform" in t:
             m = m @ np.array(t["transform"], float).reshape(4, 4).T
         corners = _corners(t.get("boundingVolume", {}), m)
-        away = 0.0 if corners is None else place.away(corners)
-        if away > place.half:
+        wish = {"limit": place.detail} if corners is None else place.wish(corners)
+        if wish is None:
             return []
         adds = t["refine"].upper() == "ADD" if "refine" in t else adds
         inside = t.get("contents") or ([t["content"]] if t.get("content") else [])
@@ -325,7 +342,11 @@ def _tileset(
 
             return [
                 _Node(
-                    t.get("geometricError", 0) / PIXELS, lambda: triangles(beside, m, up), finer, adds, away
+                    t.get("geometricError", 0) / PIXELS,
+                    lambda: triangles(beside, m, up),
+                    finer,
+                    adds,
+                    **wish,
                 )
             ]
 
@@ -340,7 +361,7 @@ def _tileset(
                 (lambda: [x for u in own for x in triangles(u, m, up)]) if own else None,
                 deeper if more or kids else None,
                 adds,
-                away,
+                **wish,
             )
         ]
 
@@ -541,8 +562,8 @@ def _scene(layer: str, place: _Place) -> list[_Node]:
         lon, lat = degrees.transform(x, y)
         return ecef(np.asarray(lat), np.asarray(lon), np.asarray(z, float))
 
-    def away(c, r) -> float:
-        return place.away(world(np.array([c[0]]), np.array([c[1]]), np.array([0.0])), r)
+    def wish(c, r) -> dict | None:
+        return place.wish(world(np.array([c[0]]), np.array([c[1]]), np.array([0.0])), r)
 
     def triangles(where: str, picture: str | None, c) -> list:
         raw, o, count = _bytes(where), 0, 0
@@ -574,7 +595,7 @@ def _scene(layer: str, place: _Place) -> list[_Node]:
         def document(i: str) -> _Node:
             n = json.loads(_bytes(f"{layer}/nodes/{i}?f=json"))
             c, r = n["mbs"][:3], n["mbs"][3]
-            kids = [k["id"] for k in n.get("children") or [] if away(k["mbs"], k["mbs"][3]) < place.half]
+            kids = [k["id"] for k in n.get("children") or [] if wish(k["mbs"], k["mbs"][3])]
             seen = {s["metricType"]: s["maxError"] for s in n.get("lodSelection") or []}
             across = seen.get("maxScreenThreshold") or math.sqrt(
                 seen.get("maxScreenThresholdSQ", 0) * 4 / math.pi
@@ -585,7 +606,7 @@ def _scene(layer: str, place: _Place) -> list[_Node]:
                 2 * r / across if across else math.inf,
                 (lambda: triangles(shape, picture, c)) if shape else None,
                 (lambda: [document(k) for k in kids]) if n.get("children") else None,
-                away=away(c, r),
+                **(wish(c, r) or {"limit": math.inf}),
             )
 
         return [document(root)]
@@ -616,7 +637,7 @@ def _scene(layer: str, place: _Place) -> list[_Node]:
     def paged(i: int) -> list[_Node]:
         n = page(i // per)[i % per]
         c, r = n["obb"]["center"], math.hypot(*n["obb"]["halfSize"])
-        if i and away(c, r) > place.half:
+        if i and not wish(c, r):
             return []
         limit, mesh, kids = n.get("lodThreshold") or 0, n.get("mesh"), n.get("children") or []
         across = math.sqrt(limit * 4 / math.pi) if square else limit
@@ -625,7 +646,7 @@ def _scene(layer: str, place: _Place) -> list[_Node]:
                 2 * r / across if across else math.inf,
                 (lambda: triangles(shape_of(mesh), picture_of(mesh), c)) if mesh else None,
                 (lambda: [x for k in kids for x in paged(k)]) if kids else None,
-                away=away(c, r),
+                **(wish(c, r) or {"limit": math.inf}),
             )
         ]
 

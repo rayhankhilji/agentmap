@@ -13,6 +13,28 @@ from numba import njit, prange
 BLOCK = 16
 
 
+@njit(cache=True, parallel=True)
+def median(z, size):
+    """The middle value of the `size` x `size` cells around each one, the edge repeated beyond it."""
+    h, w = z.shape
+    out, r = np.empty_like(z), size // 2
+    for i in prange(h):
+        near = np.empty(size * size, z.dtype)
+        for j in range(w):
+            k = 0
+            for a in range(i - r, i + r + 1):
+                for b in range(j - r, j + r + 1):
+                    v = z[min(max(a, 0), h - 1), min(max(b, 0), w - 1)]
+                    m = k  # sorted as they come: these windows are small and nearly flat
+                    while m > 0 and near[m - 1] > v:
+                        near[m] = near[m - 1]
+                        m -= 1
+                    near[m] = v
+                    k += 1
+            out[i, j] = near[k // 2]
+    return out
+
+
 @njit(cache=True, inline="always")
 def _bilinear(z, half, step, x, y):
     n = z.shape[0]
@@ -144,14 +166,14 @@ def describe(x, y, z, side, roof, ground, half, step):
 
 
 @njit(cache=True, parallel=True, fastmath=True)
-def texture(rgb, half, step, x, y, out, todo):
-    """Bilinear colours of a square picture (row 0 in the north) for the points in it that still need one."""
-    n = rgb.shape[0]
+def texture(rgb, left, top, step_x, step_y, x, y, out, todo):
+    """Bilinear colours of a picture (row 0 in the north) for the points in it that still need one."""
+    h, w = rgb.shape[0], rgb.shape[1]
     for k in prange(x.shape[0]):
         if not todo[k]:
             continue
-        u, v = (x[k] + half) / step - 0.5, (half - y[k]) / step - 0.5
-        if u < 0 or v < 0 or u >= n - 1 or v >= n - 1:
+        u, v = (x[k] - left) / step_x - 0.5, (top - y[k]) / step_y - 0.5
+        if u < 0 or v < 0 or u >= w - 1 or v >= h - 1:
             continue
         i, j = int(v), int(u)
         a, b = v - i, u - j

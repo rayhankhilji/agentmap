@@ -2,12 +2,23 @@
 
 **State:** `look` answers for any land on Earth: the sharpest open picture that really exists at the point, with
 Sentinel-2 (10 m, newest cloud-free day) as the floor. From any height and angle: the picture laid over laser heights
-(France) or outlines raised to known heights (elsewhere). Paris: 5 to 20 cm. Sharjah: 1 m, 3 December 2022.
+(France, US and others) or outlines raised to known heights (elsewhere). Paris: 5 to 20 cm. Sharjah: 1 m, 3 December 2022.
 Where a city published a textured 3D model, slanting views show its real walls (15 sources: Hong Kong, Hamburg,
 Brandenburg, Lyon, Strasbourg, Nancy, Cergy, Melbourne, Sunshine Coast, 246 Japanese towns; plain: NL, CH, HK).
-Being filled: the national and city programmes of every region.
+Catalogue in: US, France, Germany, Alps, Low Countries, Czechia, Slovakia, Slovenia, Africa. Being filled: the rest.
 
 `docs/board/pics/overhead/strasbourg_rise.jpg`: one heading from the street, from 100 m slanting and from straight above.
+
+## Times, first call with an empty cache, one run each (25 December 2026)
+| view | time | what takes it |
+|---|---|---|
+| straight down | 1 to 5 s for most of the fifty places, 15 s at worst | the picture service |
+| slanting, Sharjah / Strasbourg | 18 / 19 s | building survey / 13 s of model tiles |
+| slanting, Paris / Tokyo Tower | 23 / 28 s | laser and its sums / map tiles |
+| slanting, Hong Kong Central | 47 s (a second view near it is quicker) | 400 small reads from a slow server |
+| slanting, Midtown New York | 121 s | 500 laser files; asked ground for a coarser reading |
+
+Target 15 s. Four requests at a time to one host is the project's own rule and sets most of these.
 
 ## Agent tools
 `look_from_above(place, height_m, heading, pitch, hfov, source, since, until)`, `fly(place, to, height_m, pitch, count)`,
@@ -35,6 +46,11 @@ overhead.picture(overhead.Window(LatLon(...), width=400, height=400, step=0.2)) 
   flat outlines of buildings whose height nobody knows), 0 sky.
 - `cities.block(...).frame` is a core `Frame` whose origin height is above the ellipsoid. Heights that a publisher counts
   from the sea are lifted by EGM2008. `detail_m` picks the level of the tile tree; 100 m of Strasbourg at 0.1: 10 s.
+- Flat-roofed buildings are prisms (`prisms.py`): laser roofs cut into levels, or outlines with one height. Steep roofs
+  keep the laser surface. Inside a city's own model no outline is drawn, so a building never stands there twice.
+- A slanting view of which over 60% would be blank wall (Times Square from 220 m at -35) is answered from straight above,
+  and `gaps` says so. From 500 m at -55 it works. Roof pictures of towers are shifted where the orthophoto leans.
+- `sight.Eye` says what a camera sees and how fine it needs it; model tiles, pictures and lasers are fetched by it.
 - A view whose middle is blocked by something taller says so in `gaps`.
 - `commercial` on every answer: false as soon as one source in the picture is NC. `city_block` adds `share_alike` and
   `conditions`. All 15 published 3D cities allow commercial use without share-alike; each wants its credit shown.

@@ -10,13 +10,14 @@ from collections.abc import Callable
 from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime
+from functools import partial
 
 import numpy as np
 from PIL import Image
 
 from agentmap.core import AgentMapError, Camera, Gap, LatLon, Provenance, View, Workspace
 
-from . import cities, dates, dynamic, proj
+from . import cities, dates, dynamic, proj, sight
 from .model import Above, CityBlock, Flight, Offer, Source
 from .readers import Window, clouded, read
 from .sources import covering
@@ -482,30 +483,39 @@ def _shoot(at, shots, source, since, until, pixels, ws, folder, problems, progre
     from . import stage as stages
 
     farthest = nearest = None
-    reach = width = 0.0
-    for subject, height, _, pitch, hfov in shots:
+    width, eyes = 0.0, []
+    for subject, height, heading, pitch, hfov in shots:
         if not -90 <= pitch <= LOWEST:
             raise AgentMapError(
                 f"pitch is between -90 (straight down) and {LOWEST}; below that `look` at street level"
             )
         d = height / math.sin(math.radians(-pitch))
-        off = math.hypot(*(float(v) for v in proj.to_local(at, subject.lat, subject.lon)))
+        x, y = (float(v) for v in proj.to_local(at, subject.lat, subject.lon))
+        off, back, a = math.hypot(x, y), height / math.tan(math.radians(-pitch)), math.radians(heading)
         nearest, farthest = min(nearest or d, d), max(farthest or d, d + off)
         width = max(width, off + d * math.tan(math.radians(hfov) / 2))
-        upper = pitch + math.degrees(math.atan(0.75 * math.tan(math.radians(hfov) / 2)))
-        reach = max(reach, 40_000 if upper > -1 else height / math.tan(math.radians(-upper)) + off)
+        eyes.append(
+            sight.Eye.make(
+                x - back * math.sin(a), y - back * math.cos(a), height, heading, pitch, hfov, pixels
+            )
+        )
     detail = 2 * nearest * math.tan(math.radians(shots[0][4]) / 2) / pixels
     near = min(max(farthest * 1.3 + 150, 250), 980)
     made: list[str] = []
+    # The published 3D city, unless another source or time was asked for.
+    own = not (since or until or (source and source not in cities.names()))
+    known = [c for c in cities.covering(at) if source in (None, "", c.id)] if own else []
+    half = min(known[0].reach_m, max(math.hypot(e.x, e.y) + e.far for e in eyes)) if known else 0
 
     def model():
-        """The published 3D city, unless another source or time was asked for."""
-        if since or until or not cities.covering(at) or (source and source not in cities.names()):
-            return None
         try:
-            even = min(max(0.6 * width, 60), 250)
             return cities.block(
-                at, min(1.6 * even, 350), detail_m=detail, source=source or None, most=250, even_m=even
+                at,
+                half,
+                detail_m=detail,
+                source=source or None,
+                most=known[0].most,
+                need=partial(sight.need, eyes, slack=1.6),
             )
         except AgentMapError as e:
             made.append(str(e))
@@ -513,14 +523,16 @@ def _shoot(at, shots, source, since, until, pixels, ws, folder, problems, progre
 
     stage = stages.build(
         at,
+        eyes,
         detail_m=max(detail, 2 * width / 4096),
-        reach_m=reach * 1.1,
         near_m=near,
         source=None if source in cities.names() else source,
         since=since,
         until=until,
         ws=ws,
-        model=model,
+        model=model if known else None,
+        covers_m=half,
+        has_ground=bool(known) and known[0].kind == "mesh",
     )
     stage.problems[:0] = problems + made
     stage.lost = "; ".join(made)
@@ -620,7 +632,12 @@ def _stage_gaps(stage, at: LatLon, views: list[View]) -> list[Gap]:
             )
         )
     beyond = f" beyond {stage.city.half_m:.0f} m" if stage.city else ""
-    if not level.measured:
+    if stage.city and not level.count:  # nothing but the model stands there
+        if stage.city.city.kind != "mesh":
+            gaps.append(
+                Gap(what="trees", why="the city's model holds buildings only; trees lie flat", where=at)
+            )
+    elif not level.measured:
         why = "no open laser survey here: buildings are outlines raised to one height each, trees are flat"
         gaps.append(Gap(what="roof shapes and trees" + beyond, why=why, where=at))
     if level.unknown:
@@ -636,7 +653,7 @@ def _stage_gaps(stage, at: LatLon, views: list[View]) -> list[Gap]:
             )
         )
     if len(stage.rings[0].sources) > 1:
-        gaps += _gaps(stage.rings[0], at)
+        gaps += _gaps(stage.rings[0].picture, at)
     if level.problems:
         gaps.append(Gap(what="part of the heights", why="; ".join(level.problems[:3]), where=at))
     return gaps
