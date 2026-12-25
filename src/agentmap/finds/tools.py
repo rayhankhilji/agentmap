@@ -38,7 +38,7 @@ def place_pictures(
     """Openly licensed photos of a place, also historical; more landmarks than ordinary streets.
 
     Answers in about 15 s with the best so far; `gaps` name what is missing, and after `again_in_s` the
-    same call has more. Varied, no duplicates; `looking_for` ranks by a description. Views say which landmark they show and why:
+    same call has more. Varied, no duplicates, faces and plates covered where detected; `looking_for` ranks by a description. Views say which landmark they show and why:
     `stated` by the archive, `named` in the text, or `nearby`. `extra.original_url` is full size.
     """
     from agentmap.surface import jobs, pictures

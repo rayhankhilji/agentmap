@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import math
 import re
 import shutil
@@ -190,6 +191,8 @@ class _Search:
         self.http, self.here, self.radius_m, self.seconds = http, here, radius_m, seconds
         self.files_http = Http(patience=30)
         self.ws: Workspace = wanted["ws"]
+        self.cover: bool = wanted["cover"]
+        self.uncovered: str | None = None  # why faces were not covered
         self.about: Place | None = wanted["about"]
         self.context: list[str] = wanted["context"]
         self.years: tuple[int, int] | None = wanted["years"]
@@ -372,7 +375,7 @@ class _Search:
             raise AgentMapError(found.problem)
         sides: dict[int, tuple[View, float]] = {}
         loose: list[tuple[View, float]] = []
-        for v in sorted(found.views, key=lambda v: abs(distance(v.camera.position, self.here) - 60)):
+        for v in sorted(found.views, key=lambda v: abs(distance(v.camera.position, self.here) - 90)):
             at, camera = v.camera.position, v.camera
             east = (self.here.lon - at.lon) * math.cos(math.radians(at.lat))
             heading = math.degrees(math.atan2(east, self.here.lat - at.lat)) % 360
@@ -501,6 +504,29 @@ class _Search:
             self.taken.add(left[0].id)
             return left[0]
 
+    def covered(self, v: View, sink: Path) -> Path:
+        """The picture with faces and number plates covered. The untouched download is not kept."""
+        from . import blur
+
+        kept, note = sink.with_name(sink.name + "_covered.jpg"), sink.with_name(sink.name + "_covered.json")
+        if not (kept.exists() and note.exists()):
+            seen = year(v)
+            self.files_http.download(v.remote_url, sink, limit=40_000_000)
+            if seen and seen < NOBODY_ALIVE:
+                v.extra["privacy"] = f"not covered: taken in {seen}"
+                return sink
+            try:
+                done = blur.blur_file(sink, kept)
+                said = {"faces_covered": done.faces, "plates_covered": done.plates, "by": done.version}
+            except AgentMapError as e:
+                self.uncovered = str(e)
+                v.extra["privacy"] = "faces and number plates not looked for"
+                return sink
+            note.write_text(json.dumps(said))
+            sink.unlink(missing_ok=True)
+        v.extra["privacy"] = json.loads(note.read_text())
+        return kept
+
     def fetch(self, until: float) -> None:
         folder = cache_dir() / "pictures"
         while self.left() > until or (self.left() > -120 and len(self.taken) < self.ahead):
@@ -514,7 +540,13 @@ class _Search:
                 continue
             sink = folder / v.provenance.source / re.sub(r"\W+", "_", v.id)
             try:
-                self.files_http.download(v.remote_url, sink, limit=40_000_000)
+                if self.cover:
+                    sink = self.covered(v, sink)
+                else:
+                    self.files_http.download(v.remote_url, sink, limit=40_000_000)
+                if _cut_off(sink):
+                    sink.unlink(missing_ok=True)
+                    raise AgentMapError("the archive sent only the upper part of the picture")
                 _measured(sink)
                 with Image.open(sink) as im:
                     turned = im.getexif().get(274, 1) >= 5
@@ -525,6 +557,15 @@ class _Search:
             with self.lock:
                 self.files[v.id] = sink
                 self.fresh.append(v.id)
+
+
+def _cut_off(path: Path) -> bool:
+    """Whether the lower end is the flat grey that decoders fill in where the data of a JPEG stops."""
+    with Image.open(path) as im:
+        im.draft("RGB", (400, 400))
+        rows = np.asarray(im.convert("RGB"))
+    end = rows[-max(4, len(rows) // 20) :].astype(int)
+    return bool((abs(end - 128) <= 2).all())
 
 
 @lru_cache(maxsize=4096)
@@ -583,6 +624,10 @@ def _look(search: _Search, looking_for: str | None, until: float, progress) -> t
         threading.Thread(target=prepare, daemon=True).start()
     else:
         notes["failure"] = "that needs the extra agentmap[finds]"
+    if search.cover:
+        from . import blur
+
+        threading.Thread(target=blur.prepare, daemon=True).start()
     workers = [threading.Thread(target=search.fetch, args=(until + 1.5,), daemon=True) for _ in range(2)]
     for w in workers:
         w.start()
@@ -590,10 +635,19 @@ def _look(search: _Search, looking_for: str | None, until: float, progress) -> t
 
     def time_is_up() -> bool:
         # An empty answer helps nobody: with something still on its way, it may take a few seconds more.
-        empty = search.pending and not search.files
+        empty = not search.files and (search.pending or len(search.taken) > len(search.lost))
         return search.left() <= until - (MORE_IF_EMPTY_S if empty else 0)
 
-    while not time_is_up():
+    def nothing_in_time() -> bool:
+        """All that is still to come has asked for a pause that ends after this answer."""
+        end = time.monotonic() + search.left()
+        with search.lock:
+            idle = not search.fresh and len(search.files) + len(search.lost) >= len(search.taken)
+            return (
+                idle and bool(search.pending) and all(search.paused.get(p, 0) > end for p in search.pending)
+            )
+
+    while not time_is_up() and not nothing_in_time():
         busy = any(w.is_alive() for w in workers)
         batch = []
         if ready.is_set():
@@ -623,6 +677,7 @@ def _look(search: _Search, looking_for: str | None, until: float, progress) -> t
 
 
 MORE_IF_EMPTY_S = 7
+NOBODY_ALIVE = 1920  # nobody recognisable in a picture from before this year needs hiding
 
 _going: dict[tuple, _Search] = {}
 _going_lock = threading.Lock()
@@ -641,6 +696,7 @@ def find_pictures(
     years: tuple[int, int] | None = None,
     limit: int = 48,
     seconds: float | None = 15,
+    cover: bool = True,
     http: Http | None = None,
     progress: Callable[[float, float | None, str], None] = lambda *a: None,
 ) -> PictureSearch:
@@ -651,12 +707,13 @@ def find_pictures(
     200 pictures, or four times `limit`, and ties pictures of the same thing together; that takes minutes.
     `name` is the landmark or street asked about: searched for by name and preferred. `context` adds city or
     region names that tell this place from its namesakes. `looking_for` ranks by a description in words.
-    `shots` keeps only these kinds of `look.SHOTS`.
+    `cover` hides the faces and number plates that small detectors find; some are missed, and `extra.privacy` says
+    what was done. Pictures from before 1920 stay as they are. `shots` keeps only these kinds of `look.SHOTS`.
     """
     here, gaps = LatLon(lat=lat, lon=lon), []
     about = name and Place(id=f"name:{name}", name=name, names={"": [name]}, position=here, distance_m=0)
     http = http or Http(patience=5 if seconds else 120)
-    key = (str(ws.root), round(lat, 5), round(lon, 5), radius_m, name, years)
+    key = (cover, str(ws.root), round(lat, 5), round(lon, 5), radius_m, name, years)
     with _going_lock:
         for k in [k for k, old in _going.items() if old.left() < -600]:
             del _going[k]
@@ -670,6 +727,7 @@ def find_pictures(
                 radius_m,
                 seconds,
                 ws=ws,
+                cover=cover,
                 about=about or None,
                 context=context or [],
                 years=years,
@@ -775,6 +833,8 @@ def find_pictures(
         gaps.append(
             Gap(what=f"{waiting} more pictures", why=f"found but not looked at yet{again}", where=here)
         )
+    if search.uncovered and own:
+        gaps.append(Gap(what="covering faces and number plates", why=search.uncovered, where=here))
     if not search.offered and not failed and not pending:
         gaps.append(Gap(what="pictures", why="the archives asked have none of this place", where=here))
     return PictureSearch(
