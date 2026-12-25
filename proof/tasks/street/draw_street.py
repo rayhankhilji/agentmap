@@ -17,6 +17,7 @@ import urllib.parse
 import zipfile
 
 from agentmap.core import http
+from agentmap.core.types import AgentMapError
 
 number = int(sys.argv[1])
 drawn = http.get_json(f"https://api.drand.sh/public/{number}")["randomness"]
@@ -31,6 +32,17 @@ def lot(what) -> str:
 def panoramax(lat, lon, dx, dy) -> list:
     box = f"{lon - dx:.6f},{lat - dy:.6f},{lon + dx:.6f},{lat + dy:.6f}"
     return http.get_json(f"https://api.panoramax.xyz/api/search?bbox={box}&limit=1000")["features"]
+
+
+def overpass(query) -> list:
+    """The same OpenStreetMap data from the first server that answers."""
+    for host in ("overpass-api.de", "overpass.private.coffee", "maps.mail.ru/osm/tools/overpass"):
+        base = f"https://{host}/api/interpreter?data="
+        try:
+            return http.get_json(base + urllib.parse.quote(query))["elements"]
+        except AgentMapError as e:
+            print(host, "did not answer:", str(e)[:120], file=sys.stderr)
+    raise SystemExit("no OpenStreetMap server answered; run again, the lot stays the same")
 
 
 def along(line, step=10):
@@ -52,7 +64,7 @@ for tried, row in enumerate(cities, 1):
     box = f"{lat - 500 / ky:.6f},{lon - 500 / kx:.6f},{lat + 500 / ky:.6f},{lon + 500 / kx:.6f}"
     query = f"[out:json][timeout:60];way[highway~'^(residential|tertiary|secondary|living_street|unclassified)$'][name]({box});out geom;"
     ways = {}
-    for way in http.get_json("https://overpass-api.de/api/interpreter?data=" + urllib.parse.quote(query))["elements"]:
+    for way in overpass(query):
         ways.setdefault(way["tags"]["name"], []).append([((p["lon"] - lon) * kx, (p["lat"] - lat) * ky) for p in way["geometry"]])
     for name in sorted(ways, key=lot):
         points = [p for line in ways[name] for p in along(line)]

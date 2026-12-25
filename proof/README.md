@@ -136,3 +136,10 @@ A difference is only quoted with at least three runs on each side.
 - 25 December 2026: Québec is scored over street sides with a building within 15 m, since many there have none. Photos that
   a city gives per building count for that building's side on the named street. What exists on KartaView is taken from the
   lists both agents fetched, because the service limits requests. SHA-256 of that list: `4ef60c893d11da4cb15a2c911ea2c04abc2df3a7e4863a07a6fb6d9044be3122`.
+- 25 December 2026, before the Soacha pair: one more sentence for both sides, "No bulk requests to a public service, and
+  keep to the limits it states". Runs with it are "rules 3". Reason: in Québec the run without us read about 6,000 numbered
+  pages of the city's site to find 153 photos. Its score stays, with this said beside it.
+- 25 December 2026: runs cut off by the usage limit are void and run again from the start.
+- 25 December 2026: the second street, drawn with drand round 6757737, is Rue Bonbonnière in Mulhouse, 110 m
+  (47.747549, 7.335062), found in the 127th city of the lot. The first map server refused the connection, so the script
+  now asks others with the same data.
