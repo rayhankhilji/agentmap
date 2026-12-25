@@ -9,7 +9,8 @@ import inspect
 import json
 import re
 import traceback
-from typing import Annotated, Any, get_args, get_origin, get_type_hints
+import types
+from typing import Annotated, Any, Union, get_args, get_origin, get_type_hints
 
 from pydantic import BaseModel, ConfigDict, ValidationError, create_model
 
@@ -179,7 +180,8 @@ def remarks(tool: Tool) -> list[str]:
     result = hints.get("return")
     if get_origin(result) is Annotated:
         result = get_args(result)[0]
-    if not (inspect.isclass(result) and issubclass(result, BaseModel)):
+    kinds = get_args(result) if get_origin(result) in (types.UnionType, Union) else (result,)
+    if not all(inspect.isclass(k) and issubclass(k, BaseModel) for k in kinds):
         found.append("does not return a pydantic model")
     for name, field in arguments(tool).model_fields.items():
         if name.endswith(("_meters", "_metres", "_deg", "_km")) or name in (
