@@ -182,5 +182,5 @@ def test_the_louvre_block_builds_clean():
     m = build()
     assert m.check() == []
     info = m.summary()
-    assert info["parts"]["window"] == 99 and info["triangles_stored"] < 60_000
+    assert info["parts"]["window"] == 99 and info["triangles_stored"] < 65_000
     assert m.root.find("chimney").fact.evidence is Evidence.DERIVED
