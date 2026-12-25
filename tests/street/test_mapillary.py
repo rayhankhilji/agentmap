@@ -15,11 +15,11 @@ from agentmap.street.sources.base import Area
 from agentmap.street.sources.mapillary import HOUR, ZOOM, Mapillary, hfov, pose
 
 TOKEN = "MLY|not|real"
-AREA = Area(center=LatLon(lat=25.3575, lon=55.3880), radius_m=50)
+AREA = Area(center=LatLon(lat=48.8600, lon=2.3410), radius_m=50)
 ITEM = {
     "id": "101",
-    "geometry": {"type": "Point", "coordinates": [55.3881, 25.3576]},
-    "computed_geometry": {"type": "Point", "coordinates": [55.3880, 25.3575]},
+    "geometry": {"type": "Point", "coordinates": [2.3411, 48.8601]},
+    "computed_geometry": {"type": "Point", "coordinates": [2.3410, 48.8600]},
     "altitude": 9.0,
     "computed_altitude": 4.5,
     "compass_angle": 80.0,
@@ -165,7 +165,7 @@ def test_the_token_stays_in_the_header(tmp_path, token):
 
 def test_detail(tmp_path, token):
     v = detail(tmp_path, computed_rotation=rotation_vector(90, 5, -3))
-    assert (v.camera.position.lon, v.camera.position.lat) == (55.3880, 25.3575)
+    assert (v.camera.position.lon, v.camera.position.lat) == (2.3410, 48.8600)
     assert v.camera.position.alt is None and v.extra["altitude_msl"] == 4.5
     assert (v.camera.heading, v.camera.pitch, v.camera.roll) == pytest.approx((90, 5, -3))
     assert v.camera.hfov == pytest.approx(90)
@@ -177,7 +177,7 @@ def test_detail(tmp_path, token):
 def test_detail_without_reconstruction_knows_less(tmp_path, token):
     missing = dict.fromkeys(("computed_geometry", "computed_compass_angle", "camera_parameters", "creator"))
     v = detail(tmp_path, **missing)
-    assert v.camera.position.lat == 25.3576
+    assert v.camera.position.lat == 48.8601
     assert v.camera.heading == 80 and v.camera.pitch is None and v.camera.roll is None
     assert v.camera.hfov is None
 
