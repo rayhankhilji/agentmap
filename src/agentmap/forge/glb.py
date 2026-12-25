@@ -154,6 +154,11 @@ class _Writer:
             out["alphaMode"] = "BLEND"
         if m.two_sided:
             out["doubleSided"] = True
+        if abs(m.reflect - 0.04) > 1e-6:
+            root = min(max(m.reflect, 0.0), 0.9) ** 0.5
+            out["extensions"] = {"KHR_materials_ior": {"ior": round((1 + root) / (1 - root), 4)}}
+            if "KHR_materials_ior" not in self.doc.setdefault("extensionsUsed", []):
+                self.doc["extensionsUsed"].append("KHR_materials_ior")
         info = m.fact.as_dict() if m.fact else {}
         if m.pictures:
             info["pixels_copied_from"] = list(m.pictures)
