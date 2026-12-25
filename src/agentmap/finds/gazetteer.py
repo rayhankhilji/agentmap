@@ -165,6 +165,8 @@ def _split(asked: str) -> list[tuple[str, Entry]]:
     if comma:
         for part in tail.split(","):
             readings += [(head, c) for c in known.get(fold(part), [])[:2]]
+        if readings:  # the city is said, so no other word names one; there is a town called Of
+            return readings
     tokens = fold(asked).split()
     for size in (3, 2, 1):
         for i in range(len(tokens) - size + 1):
@@ -211,7 +213,8 @@ def search(asked: str) -> list[tuple[float, Entry]]:
             score -= away / 1_000_000
             if score > found.get(entry.id, (0, None))[0]:
                 found[entry.id] = (score, entry)
-        if any(score > 0.95 for score, _ in found.values()):
+        # A good match in the largest city of this name saves the file of another country.
+        if any(score > (0.74 if "," in asked else 0.95) for score, _ in found.values()):
             break
     return sorted(found.values(), key=lambda hit: -hit[0])
 
