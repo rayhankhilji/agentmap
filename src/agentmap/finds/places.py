@@ -322,6 +322,13 @@ def from_geonames(http: Http, lat: float, lon: float, radius_m: float) -> list[P
 # What a tile of the street map calls things worth a picture. Shops, bins and bus stops are most of the rest.
 _WORTH_SEEING = {"art_gallery", "attraction", "castle", "college", "library", "monument", "museum"}
 _WORTH_SEEING |= {"place_of_worship", "stadium", "theatre", "town_hall", "railway"}
+_FAITHS = {
+    "christian": "church",
+    "muslim": "mosque",
+    "jewish": "synagogue",
+    "hindu": "temple",
+    "buddhist": "temple",
+}
 _NOT_WORTH = {"tram_stop", "subway_entrance", "halt", "community_centre", "artwork", "bus_stop"}
 
 
@@ -371,7 +378,7 @@ def from_street_map(http: Http, lat: float, lon: float, radius_m: float, most: i
                 names=names,
                 position=at,
                 distance_m=round(away, 1),
-                kinds=[what.replace("_", " ")],
+                kinds=[_FAITHS.get(what, what.replace("_", " "))],
                 provenance=[about],
             )
             seen.setdefault(id, (said.get("rank") or 999, place))
@@ -528,18 +535,26 @@ def _without_kind(asked: str) -> str | None:
     return ",".join([" ".join(left), *rest]) if left and len(left) < len(words) else None
 
 
+def _only_named_after(kinds: set[str], m: Match) -> bool:
+    """Whether this is a street or a stop, and the words asked for something else."""
+    said = fold(m.kind or "")
+    if said.startswith(("street", "address")):
+        return bool(kinds - _kinds_in(m.name))
+    stop = said.startswith(("subway", "station", "mtro", "railway station", "metro"))
+    return stop and bool(kinds) and "station" not in kinds
+
+
 def _judged(asked: str, hits: list[tuple[float, Match]]) -> list[tuple[float, Match]]:
-    """Less for a street where none was asked for: it is often only named after what was."""
+    """Less for a street or a stop where none was asked for: it is often only named after what was."""
     head = fold(asked.split(",")[0])
     if _STREET.search(head) or re.search(r"\d", head):
         return hits
     judged, kinds = [], _kinds_in(head)
     for score, m in hits:
-        if (m.kind or "").startswith(("street", "address")):
-            if kinds - _kinds_in(m.name):
-                score = min(score, 0.65)
-            elif _STREET.search(fold(m.name)):
-                score = min(score, 0.85)
+        if _only_named_after(kinds, m):
+            score = min(score, 0.65)
+        elif (m.kind or "").startswith(("street", "address")) and _STREET.search(fold(m.name)):
+            score = min(score, 0.85)
         judged.append((score, m))
     return judged
 
@@ -948,15 +963,27 @@ def resolve(place: str, http: Http | None = None) -> Resolved:
             doubts.append(f"{best.name} is {away(best) / 1000:.0f} km from {nearest.name}")
         if score < 0.75:
             doubts.append(f"the name agrees only in part with {best.name!r}")
-        kinds = _kinds_in(asked.split(",")[0]) - _kinds_in(best.name)
-        if kinds and (best.kind or "").startswith(("street", "address")):
-            doubts.append(f"a {' or '.join(sorted(kinds))} was asked for and this is a street")
+        kinds = _kinds_in(asked.split(",")[0])
+        if _only_named_after(kinds, best):
+            what = best.kind.split(",")[0]
+            doubts.append(f"a {' or '.join(sorted(kinds))} was asked for and this is a {what}")
         if not (doubts and silent):  # a source that is silent now may know the right one
             rival = next((m for s, m in found if m in others and s > score - 0.05), None)
             far = 1000 if rival and rival.name == best.name else 5000
             if rival and distance(rival.position, best.position) > far and away(rival) <= _IN_CITY:
                 where = f"{rival.position.lat:.4f},{rival.position.lon:.4f}"
                 doubts.append(f"{rival.name} at {where} fits as well")
+            elif also := [
+                f"{m.name} ({(m.kind or 'place').split(',')[0]}) at {m.position.lat:.4f},{m.position.lon:.4f}"
+                for m in others
+                if max(s for s, x in found if x is m) >= score - 0.11
+                and distance(m.position, best.position) > 150
+                and away(m) <= _IN_CITY
+                and (not kinds or kinds & _kinds_in(f"{m.name} {m.kind}"))
+            ][:3]:
+                doubts.append(
+                    f"took {best.name} ({(best.kind or 'place').split(',')[0]}); also named so: {', '.join(also)}"
+                )
             answer = Resolved(**dict(best), alternatives=others[:5], doubt="; ".join(doubts) or None)
             if remember:
                 _resolved[asked] = answer.model_copy(deep=True)

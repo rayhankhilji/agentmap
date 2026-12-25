@@ -10,6 +10,16 @@ from collections.abc import Callable
 from agentmap.core import AgentMapError
 
 
+def _pause(e: AgentMapError) -> float | None:
+    """How long the service wants to be left alone, if it said so."""
+    if until := getattr(e, "again_at", None):
+        return max(0.0, until - time.time())
+    if "too-busy" in str(e):
+        return 20
+    asked = re.search(r"(\d+) s (left|\()", str(e))
+    return int(asked[1]) if asked else None
+
+
 class Errands:
     """Jobs in threads of their own, so that the slowest never decides.
 
@@ -37,13 +47,13 @@ class Errands:
                 try:
                     return job()
                 except AgentMapError as e:
-                    busy = "20 s (" if "too-busy" in str(e) else str(e)
-                    asked = re.search(r"(\d+) s (left|\()", busy)
-                    if not asked or int(asked[1]) > 90:
+                    wait = _pause(e)
+                    if wait:
+                        self.paused[name] = time.monotonic() + wait + 1
+                    if not wait or wait > 90:
                         raise
                     self.failed[name] = str(e)  # what to say if time runs out meanwhile
-                    self.paused[name] = time.monotonic() + int(asked[1]) + 1
-                    time.sleep(int(asked[1]) + 1)
+                    time.sleep(wait + 1)
             return job()
 
         def work() -> None:
@@ -72,9 +82,10 @@ class Errands:
                 self.begin(name, *self.jobs[name])
 
     def next_in(self) -> int | None:
-        """Seconds after which nothing waits for a pause any more; None if nothing more is on its way."""
+        """Seconds after which nothing waits for a pause any more; None if nothing more is to be expected."""
         now = time.monotonic()
         waits = [max(self.paused.get(name, 0) - now + 5, 15) for name in list(self.pending)]
+        waits += [end - now + 5 for name in list(self.failed) if (end := self.paused.get(name, 0)) > now]
         return round(max(waits)) if waits else None
 
     def all_paused(self) -> bool:

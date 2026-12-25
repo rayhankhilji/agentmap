@@ -199,10 +199,10 @@ def test_a_refusal_is_told_in_time_and_the_same_call_goes_on(tmp_path, monkeypat
     ask = search(tmp_path, monkeypatch, glance)
     first = ask(2)
     assert (
-        first.pictures == [] and "300 s left" in first.gaps[0].why and "more may exist" in first.gaps[0].why
+        first.pictures == [] and "300 s left" in first.gaps[1].why and "more may exist" in first.gaps[1].why
     )
     refused.set()
-    assert first.again_in_s is None  # nothing waits for five minutes in the background
+    assert first.again_in_s == pytest.approx(305, abs=5) and "asking again before" in first.gaps[0].why
     assert [v.id for v in ask(2).pictures] == ["commons:1"]
 
 
@@ -355,5 +355,7 @@ def test_the_wait_lasts_until_the_longest_pause_is_over():
     e = Errands(5)
     e.pending, e.paused = {"commons", "archive"}, {"commons": time.monotonic() + 36}
     assert e.next_in() == pytest.approx(41, abs=1)
-    e.pending = set()
+    e.pending, e.paused, e.failed = set(), {"commons": time.monotonic() + 600}, {"commons": "429"}
+    assert e.next_in() == pytest.approx(605, abs=1)
+    e.failed = {}
     assert e.next_in() is None
