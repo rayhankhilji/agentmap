@@ -26,9 +26,10 @@ from agentmap.core import (
     View,
     Workspace,
     distance,
+    time_left,
 )
 
-from . import agreement, car, district, facades, motion, plan, seen
+from . import agreement, car, district, facades, level, motion, plan, seen
 from .models import (
     Angles,
     Coverage,
@@ -545,30 +546,52 @@ def fronts(
         ]
         for k, (p, cams) in enumerate(zip(pieces, sights, strict=True)):
             options[n, k] = [
-                plan.square_on(vp, p, c, f"{n:03d}-{k}{'abc'[j]}", max(facades.FINEST, *natural))
+                plan.square_on(vp, p, c, f"{n:03d}-{k}{'abcd'[j]}", max(facades.FINEST, *natural))
                 for j, c in enumerate(cams)
             ]
     lost: list[str] = []
     best: dict[tuple[int, int], View] = {}
-    for attempt in range(2):
+    verdicts: dict[tuple[int, int], str] = {}
+    for attempt in range(4):
         wanted = {
             key: shots[attempt]
             for key, shots in options.items()
-            if len(shots) > attempt and (key not in best or facades.fault(best[key]) > facades.FAULT)
+            if len(shots) > attempt and (key not in best or facades.fault(best[key])[0] > facades.FAULT)
         }
-        if not wanted:
+        if not wanted or (attempt > 1 and time_left() < 60):
             break
         full, gone = _detailed(client, list(wanted.values()))
+        solved = level.apply(client, [s.source for s in full], place)
+        full = [replace(s, source=solved.get(s.source.id, s.source)) for s in full]
+        names = {s.id: s.name for s in full}
         views, problems = take(client, ws, full, name, progress)
         lost += gone + problems
-        progress(len(full), len(full), "looking for vehicles and trees in front")
+        progress(len(full), len(full), "judging the straightened pictures")
         facades.judge(ws, views)
+        key_of = {s.name: key for key, s in wanted.items()}
         for v in views:
-            key = next(k for k, s in wanted.items() if s.id == v.id)
-            if key not in best or facades.fault(v) < facades.fault(best[key]):
+            key = key_of[names[v.id]]
+            if key not in best or facades.fault(v)[0] < facades.fault(best[key])[0]:
                 best[key] = v
+    for key, v in list(best.items()):
+        grade, why = facades.fault(v)
+        if grade >= facades.WORST:
+            verdicts[key] = why
+            del best[key]
+
+    # Where nothing stands squarely before a front, or nothing good, a view from the side is better than none.
+    bare = [n for n, w in enumerate(stretches) if not any((n, k) in best for k in range(len(w.pieces)))]
+    asides = {n: s for n in bare if (s := facades.aside(vp, place, stretches[n].facade, f"{n:03d}-aside"))}
+    full, gone = _detailed(client, list(asides.values()))
+    solved = level.apply(client, [s.source for s in full], place)
+    full = [replace(s, source=solved.get(s.source.id, s.source)) for s in full]
+    names = {s.id: s.name for s in full}
+    side_views, problems = take(client, ws, full, name, progress)
+    lost += gone + problems
+    oblique = {int(names[v.id][:3]): v for v in side_views}
 
     out: list[Front] = []
+    notes: list[tuple[Front, str, str]] = []
     for n, w in enumerate(stretches):
         f = Front(
             number=n,
@@ -584,8 +607,14 @@ def fronts(
         all_parts = [best.get((n, k)) for k in range(f.pieces)]
         parts = [v for v in all_parts if v]
         if len(parts) < f.pieces:
-            part = f"{f.pieces - len(parts)} of {f.pieces} parts of " if parts else ""
-            gaps.append(facades.missing(f, "no panorama stands squarely enough before it", part))
+            part = f"{f.pieces - len(parts)} of {f.pieces} parts" if parts else ""
+            whys = dict.fromkeys(verdicts[n, k] for k in range(f.pieces) if (n, k) in verdicts)
+            why = "; ".join(whys) or facades.nearest(vp, w.facade)
+            if n in oblique:
+                f.oblique, f.oblique_part = oblique[n].path, oblique[n].extra.get("part")
+                f.captured, f.license = _month(oblique[n]), oblique[n].provenance.license.id
+                why += "; seen from the side instead"
+            notes.append((f, why, part))
         if parts:
             widths = [p.width for p in w.pieces]
             f.preview, f.roof_in_picture = facades.join(ws, all_parts, widths, f"{name}/{n:03d}_{w.side}")
@@ -596,17 +625,15 @@ def fronts(
             f.captured = ", ".join(dict.fromkeys(_month(v) for v in parts))
             f.license = ", ".join(dict.fromkeys(v.provenance.license.id for v in parts))
         out.append(f)
-    if leaning := [str(f.number) for f in out if abs(f.slant_deg or 0) > 3]:
-        why = "every camera there was tilted or its heading is off, so measures in them are too"
-        gaps.append(Gap(what=f"level pictures of fronts {', '.join(leaning)}", why=why))
+    gaps += facades.missing(notes)
     if cut := [str(f.number) for f in out if f.roof_in_picture is False]:
         gaps.append(Gap(what=f"perhaps the roof line of fronts {', '.join(cut)}", why="no sky above them"))
     sheets = []
     for side in ("left", "right"):
         if mine := [f for f in out if f.side == side]:
-            title = f"{street or 'Street'}, {side} side, {length:.0f} m, as one faces it"
+            title = f"{street or 'Street'}, {side} side, {length:.0f} m, as one faces it, brightness evened"
             sheets += facades.elevation(ws, mine, side, name, title)
-    used = list(best.values())
+    used = [*best.values(), *oblique.values()]
     return Fronts(
         count=sum(f.preview is not None for f in out),
         preview=sheets,

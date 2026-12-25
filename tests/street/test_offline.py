@@ -11,7 +11,7 @@ from PIL import Image
 
 from agentmap import street
 from agentmap.core import AgentMapError, LatLon, View, Workspace, discover
-from agentmap.street import api, mvt
+from agentmap.street import api, facades, mvt
 from agentmap.street.car import Outline
 from agentmap.street.net import Net
 from agentmap.street.sources import amsterdam, kartaview, mapillary
@@ -311,14 +311,20 @@ def test_a_street_by_name_says_which_one_was_meant(ws):
     assert r.street == "Test Street" and r.count and len(r.route) > 1
 
 
-def test_every_front_of_a_street_in_one_call(ws):
+def test_every_front_of_a_street_in_one_call(ws, monkeypatch):
+    doubtful = street.fronts(HERE, street="Test Street", length_m=40, ws=ws)
+    assert doubtful.count == 0 and any(
+        "confirm" in g.why for g in doubtful.gaps
+    )  # the drawn walls have no ledges
+    assert any(f.oblique for f in doubtful.fronts)
+    monkeypatch.setattr(facades, "WORST", 3.0)
     r = street.fronts(HERE, street="Test Street", length_m=40, ws=ws)
     assert r.fronts and r.count == sum(f.preview is not None for f in r.fronts) > 0
     f = next(f for f in r.fronts if f.preview)
     with Image.open(ws.path(f.preview)) as im:  # every metre has the same size
         assert im.width * f.metres_per_pixel == pytest.approx(f.width_m * (1 + 0.08 / f.pieces), rel=0.03)
     assert f.license and f.captured and ws.path(r.preview[0]).exists()
-    assert len(r.fronts) - r.count <= len(r.gaps)  # nothing is missing without a word
+    assert r.count == len(r.fronts) or r.gaps  # nothing is missing without a word
 
 
 def test_a_coach_in_front_makes_it_stand_elsewhere_or_say_so(ws, monkeypatch):
