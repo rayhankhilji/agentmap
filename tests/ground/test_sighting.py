@@ -51,7 +51,7 @@ def pixel(distance, z, lens=2.1):
 
 def test_the_height_and_the_building_come_back(around):
     q = sighting.height_in_view(view(), pixel(20, 12), pixel(20, 0), None, around)
-    assert q.id == "near/height/street:test:1" and abs(q.value - 12.5) < 1  # half of a possible setback
+    assert q.id == "near/height/street:test:1" and abs(q.value - 12) < 1
     assert q.range95[0] < 12 < q.range95[1] and 1 <= q.error < 3
     assert q.provenance.license.attribution == "somebody" and q.provenance.parents == ["street:test:1"]
     assert abs(around.frame.to_local(q.line[1])[1] - 20) < 1.5
@@ -59,14 +59,28 @@ def test_the_height_and_the_building_come_back(around):
 
 def test_the_foot_tells_the_near_wall_from_the_far_one(around):
     around.buildings[0] = square("near", -15, 200, 15, 210)
+    around.buildings[1] = square("far", -40, 40, 40, 50)
     around._edges = None
-    q = sighting.height_in_view(view(), pixel(80, 30), pixel(80, 0), None, around)
-    assert q.id.startswith("far/") and q.range95[0] < 30 < q.range95[1]
+    q = sighting.height_in_view(view(), pixel(40, 25), pixel(40, 0), None, around)
+    assert q.id.startswith("far/") and q.range95[0] < 25 < q.range95[1]
+
+
+def test_a_foot_too_far_off_to_place_is_refused(around):
+    around.buildings[0] = square("near", -15, 200, 15, 210)
+    around._edges = None
+    with pytest.raises(AgentMapError, match="cannot tell the height"):
+        sighting.height_in_view(view(), pixel(80, 30), pixel(80, 0), None, around)
 
 
 def test_a_wall_that_is_not_on_the_map_gives_no_height(around):
     with pytest.raises(AgentMapError, match="no wall on the map fits"):
         sighting.height_in_view(view(), pixel(7, 8), pixel(7, 0), None, around)
+
+
+def test_a_range_too_wide_to_use_is_refused(around, monkeypatch):
+    monkeypatch.setattr(sighting, "VAGUE", 1.2)
+    with pytest.raises(AgentMapError, match="cannot tell the height: anything from"):
+        sighting.height_in_view(view(), pixel(20, 12), pixel(20, 0), None, around)
 
 
 def test_pixels_in_the_wrong_order_are_refused(around):

@@ -14,7 +14,7 @@ import numpy as np
 from agentmap.core import AgentMapError, Evidence, Provenance, View
 
 from .locate import Surroundings, _crossings, around
-from .model import Quantity
+from .model import VAGUE, Quantity
 from .photo import Photo, _axes, _camera_rays
 
 KIND = "sightings"  # workspace records, read by `survey`
@@ -24,9 +24,6 @@ SLOPE = 0.015  # one-sigma gradient of the street between camera and wall
 AGREE = 0.12  # one-sigma relative difference between the distances to one wall from the foot and from the map
 UNMAPPED = 0.03  # weight of "this wall is not on the map" against a mapped wall that fits perfectly
 HIDDEN = 0.1  # weight of a wall for every other building on the map before it: its foot should not be visible
-SETBACK = (
-    3.0  # metres; the edge seen against the sky lies this far behind the wall at most: mansards, parapets
-)
 REACH = 300.0
 DRAWS = 4000
 
@@ -99,7 +96,7 @@ def height_in_view(
     which = int(weight.sum(axis=0).argmax())
     distance = np.column_stack([np.where(np.isfinite(away), away, 0), np.where(below, rough, 0)])
     # Measured from the foot, so that the slope of the street and the height of the lens count once.
-    h = distance * (up - down)[:, None] + (rng.uniform(0, SETBACK, DRAWS) * up)[:, None]
+    h = distance * (up - down)[:, None]
     keep = weight > 0
     order = np.argsort(h[keep])
     share = np.cumsum(weight[keep][order])
@@ -110,6 +107,11 @@ def height_in_view(
         raise AgentMapError(
             f"no wall on the map fits a foot {np.median(rough[below]):.0f} m away in this direction, so nothing "
             "gives a sound distance; try the same building from another picture"
+        )
+    if high > VAGUE * low:
+        raise AgentMapError(
+            f"this picture cannot tell the height: anything from {low:.0f} to {high:.0f} m fits. Take a picture from "
+            "nearer, or one where the foot of the wall is in plain sight"
         )
     far = np.average(distance[:, which], weights=weight[:, which])
     at = np.average(state[:, 4:6] + toward * distance[:, [which]], weights=weight[:, which], axis=0)

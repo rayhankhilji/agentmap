@@ -16,14 +16,19 @@ here.at(point); here.nearest_street(point)                      # -> Outline | N
 `Facade` gives the wall's ends, the direction it faces, distance and viewing angle: enough to rectify it.
 It works on the ground plan: trees and vehicles are unknown, the ground is taken as level. `radius_m` up to 1000.
 
+**In the results:** a value whose 95 % range spans more than four times its bottom says "not known well enough to build from"
+(`Quantity.vague`; `height_known_well_enough` in the GeoJSON; `heights_not_known_well_enough` counts them in the summary).
+
 **Agent tool:** `map_around(place, radius_m)`: nearest streets with centreline, nearest buildings, all as GeoJSON; 2 to 5 s.
 
 **Agent tool:** `height_from_view(view, top, foot)`: height of a building from two pixels in one street picture, 2 s. The foot tells
 which mapped wall it is, the map how far away, vertical edges how the camera was tilted. `survey_place` then uses the result.
-Checked against the airborne laser roof just behind the wall, pixels chosen before looking at the laser: Toulouse, Strasbourg and Nice,
-15 roofs, median miss 2.1 m, mean 3.6, 80 % within the stated error, all within the 95 % range. On the 23 roofs in Paris and Lyon it was
-built on: 17 answered, 53 % and 82 %. **Weak:** action cameras without vertical edges in view get no answer; walls demolished since
-the map was drawn mislead it; two of 38 had ranges too wide to use. In Python also `ground.photo`: distances, widths and facade
+Checked against the airborne laser roof just behind the wall, pixels chosen before looking at the laser: 37 answers in 7 cities (Ghent 10,
+Utrecht 8, Paris 6, Lyon 4, Strasbourg 4, Toulouse 3, Nice 2), median miss 2.5 m, mean 3.1, worst 12.1; 68 % within the stated error,
+97 % within the 95 % range. **It often refuses:** 55 of 97 sightings. 26 because heights over four times apart would fit (that limit was
+chosen on these same roofs; without it the worst miss was 30 m), the others for a foot at the horizon (13 in Zurich, from a low
+camera), no mapped wall, or too few vertical edges. Outside Europe untested: no usable pictures at the surveyed sites tried in
+Chicago, Portland, Wellington and Osaka; central Tokyo has no laser surface to compare with. In Python also `ground.photo`: distances, widths and facade
 heights in a picture from any known size.
 
 ## Full: the measured scene
