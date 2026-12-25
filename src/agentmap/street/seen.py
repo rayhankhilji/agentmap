@@ -51,8 +51,6 @@ def available() -> bool:
 
 def shares(paths: list[Path]) -> list[dict[str, float]]:
     """For each picture, the share of its tiles that show each kind."""
-    from agentmap.finds import look
-
     tiles = []
     for path in paths:
         with Image.open(path) as opened:
@@ -66,11 +64,20 @@ def shares(paths: list[Path]) -> list[dict[str, float]]:
         ]
     if not tiles:
         return []
-    fits = look.embed(tiles) @ np.load(_VECTORS)["vectors"].astype(np.float32).T
+    found = np.array(kinds(tiles)).reshape(len(paths), -1)
+    return [{name: round(float((row == name).mean()), 2) for name in KINDS} for row in found]
+
+
+def kinds(images: list[Image.Image], sure: float = 0.0) -> list[str]:
+    """Which of KINDS each picture shows. With `sure`, anything has to fit better than "wall" by that much."""
+    from agentmap.finds import look
+
+    fits = look.embed(images) @ np.load(_VECTORS)["vectors"].astype(np.float32).T
     kind = np.repeat(np.arange(len(KINDS)), [len(v) for v in KINDS.values()])
-    best = np.stack([fits[:, kind == k].max(1) for k in range(len(KINDS))], 1).argmax(1)
-    best = best.reshape(len(paths), -1)
-    return [{name: round(float((row == k).mean()), 2) for k, name in enumerate(KINDS)} for row in best]
+    best = np.stack([fits[:, kind == k].max(1) for k in range(len(KINDS))], 1)
+    best[:, 0] += sure
+    best = best.argmax(1)
+    return [list(KINDS)[k] for k in best]
 
 
 if __name__ == "__main__":

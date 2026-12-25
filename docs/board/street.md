@@ -11,7 +11,7 @@ our own in `MAPILLARY_TOKEN`. Without one the answers say it was not asked. Samp
   a move; `moved_heading` says where the street led. `target_visible` tells whether a building hides `toward`,
   `below_street` whether the camera seems to be in an underpass. Without a `pitch` the view is tilted up past the
   camera car (`camera_car` says so); flat pictures stay whole and `usable` gives the part without it. The returned `id` is the whole position.
-- `collect(place, what="sides"|"all"|"facade"|"building"|"nearby", start, to, length_m, every_m, heading, reach_m, limit, since, until)`:
+- `collect(place, what="sides"|"all"|"fronts"|"facade"|"building"|"nearby", start, to, length_m, every_m, heading, reach_m, limit, since, until)`:
   hundreds of views as files with contact sheets.
 - `street_coverage(place, radius_m, since, until)`: what exists, before promising anything.
 
@@ -46,7 +46,15 @@ street.fetch(views, width=None)                           # untouched source pic
   Names may differ in case, accents, hyphens, apostrophes, short forms or one letter; the answer has `street` as mapped
   and `route`. 12 views took 16 s from an empty cache, 44 views 34 s; the camera car is in none of them.
 
+- `collect(what="fronts")` / `street.fronts(...)`: every front on both sides of a street, straightened, with side, metres
+  along the way, width, height, what hides it (`hidden`), lean and roof line, plus one drawing per side at one scale.
+  Fronts over 16 m are joined from several cameras; missing parts stay grey and are gaps. Checked by eye: 109 m in Paris
+  (22 fronts, 34 s) and 150 m in Strasbourg (24 fronts, 43 s, two of them only in part).
+- `nearby` takes the pictures that differ most in place, direction and date.
+
 ## Known limits
+- `hidden` finds a lorry's side, not one half in the picture or scaffolding; on 99 tiles of a street it was not tuned on it
+  found one van, missed three and was wrong once. Fronts are told apart by the map: two houses mapped as one stay one.
 - `below_street` comes from mapped tunnels and an assumed ramp of 70 m. In one underpass 9 of 10 cameras were right.
 - The camera car is measured per drive from what stands still in 12 of its pictures (`car.py`); right in the 7 drives
   looked at. A thumb, a sun visor or a drive with fewer than 8 pictures here goes unnoticed.

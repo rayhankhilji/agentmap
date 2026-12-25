@@ -351,8 +351,11 @@ def test_every_client_by_name(machine):
 
 
 def test_nothing_found(machine, capsys):
-    assert install.main([]) == 1
-    assert "No known agent" in capsys.readouterr().out
+    assert install.main([]) == 0  # the program is there for the shell all the same
+    out = capsys.readouterr().out
+    assert "No agent found here" in out and "setup <name>" in out
+    assert "Look for yourself" in out and "ask your agent" not in out
+    assert install.main(["--remove"]) == 0
     assert not list(machine.home.iterdir())
 
 
