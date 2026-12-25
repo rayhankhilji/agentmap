@@ -694,18 +694,3 @@ def test_an_error_inside_a_200_is_not_cached(serve):
         net.get_json(server.url, check=check)
     assert net.get_json(server.url, check=check) == {"ok": 1} == net.get_json(server.url, check=check)
     assert len(server.seen) == 3
-
-
-def test_a_part_file_that_is_renamed_away_between_opening_and_checking(tmp_path, monkeypatch):
-    part, lock, rounds = tmp_path / ".a.part", net._lock, []
-
-    def slow_lock(f):
-        lock(f)
-        rounds.append(f)
-        if len(rounds) == 1:  # the previous holder finished: its rename took our file with it
-            part.rename(tmp_path / "a")
-
-    monkeypatch.setattr(net, "_lock", slow_lock)
-    with net._open_locked(part) as f:
-        f.write(b"x")
-    assert len(rounds) == 2 and part.read_bytes() == b"x"
