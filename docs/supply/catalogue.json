@@ -2,46 +2,6 @@
  "checked": "2026-12-25",
  "usable": [
   {
-   "name": "KYTC Photolog (Roadway Photo Viewer)",
-   "owner": "Kentucky Transportation Cabinet",
-   "country": "US",
-   "area": "Kentucky, state-maintained roads (interstate, US, KY routes)",
-   "kind": "planar",
-   "pictures": null,
-   "km": null,
-   "years": "2009-2026 indexed; pictures found for 2012-2026",
-   "spacing_m": 8,
-   "resolution": "2448x2050 (2014, 2019), 2160x2160 (2024), 4096x2168 (2026); each of front/left/right",
-   "pose": "latitude, longitude, HEADING, Z, direction, lane, frame number, date per frame. No pitch/roll or camera calibration found; left/right camera angles not given.",
-   "depth_or_lidar": "none seen; two pavement overlay pictures per frame",
-   "endpoint": "https://maps.kytc.ky.gov/PhotologData/elasticsearch/snapped/points?pTopLeft.x=-85.760&pTopLeft.y=38.256&pBottomRight.x=-85.754&pBottomRight.y=38.252&pInSR=4326&pOutSR=4326&pRequestId=1",
-   "access": "open",
-   "licence": "CC0 1.0",
-   "licence_quote": "KYTC publishes this data under the Creative Commons Zero (CC0) license. The data is public domain and KYTC does not warrant the data. It is the users' responsibility to determine if it is appropriate for their purposes.",
-   "licence_url": "https://www.arcgis.com/home/item.html?id=87d55802288f42d9b528824dbf563198",
-   "commercial": true,
-   "derivatives": true,
-   "share_alike": false,
-   "evidence": {
-    "count": "TESTED: 96,587,327 route-matched frames + 657,932 unmatched, summed from the statewide count grid. This counts frames (records), not unique pictures verified one by one",
-    "pictures": "GUESS: about 260 million = 96.6M x 0.90 (share dated 2012+, from 10 random boxes that contained points) x 3 views",
-    "spacing": "TESTED on one session, median 8.0 m",
-    "resolution": "TESTED",
-    "licence": "STATED on the ArcGIS item \"KYTC - Photolog Viewer\" and in the text of the viewer itself",
-    "population": "GUESS"
-   },
-   "sources": [
-    "https://maps.kytc.ky.gov/photologviewer/",
-    "https://www.arcgis.com/home/item.html?id=87d55802288f42d9b528824dbf563198",
-    "https://transportation.ky.gov/Maps/Pages/All-Maps.aspx"
-   ],
-   "notes": "State roads only: expect few municipal residential streets. NOT blurred: a number plate is readable in the 2026 Louisville picture, so blur before showing. Every 2009 and 2011 picture tried was 404 (11 tries); 2012-2026 all loaded (one or more per year except 2010 and 2025, not tried). Point query returns at most 10,000 per box: use small boxes (a 1.2 km box in a city hits the cap). The API timed out once under repeated large queries: go slowly, one at a time. Use only the paths the viewer API returns. API is undocumented, built for the viewer.",
-   "id_field": "_id (index id); more robust: SESSION_NAME + COLL_DATE + LANE + DIR + FRAME",
-   "bulk": "neither a file nor a paged service: box queries capped at 10,000 frames, so at least 9,725 requests for the positions (97,245,259 / 10,000), in practice several times more; then querySession for picture paths (26 records in the one tested reply)",
-   "updated": "each year 2009-2026 appears; newest seen 7 April 2026; index extraction date 19 Dec 2026",
-   "address": "https://storage.googleapis.com/kytc-photolog-data/ + ImagePathFront|Left|Right from querySession. No signature, no expiry seen. Not computable from _id. Older files: folder Dir_ = frame // 100 (seen on 3 files), so one path per session gives the rest. Replacing /F_ by /R_ gives the viewer's smaller version."
-  },
-  {
    "name": "Capturing land cover and land use with street level imagery",
    "owner": "LandSense Citizen Observatory, Joint Research Centre, InoSens",
    "country": "Serbia",
@@ -149,6 +109,48 @@
     "https://data.europa.eu/data/datasets/739469836863561728"
    ],
    "notes": "Mapillary subset, single frames, not walkable. No Mapillary token needed."
+  }
+ ],
+ "licence_to_confirm": [
+  {
+   "name": "KYTC Photolog (Roadway Photo Viewer)",
+   "owner": "Kentucky Transportation Cabinet",
+   "country": "US",
+   "area": "Kentucky, state-maintained roads (interstate, US, KY routes)",
+   "kind": "planar",
+   "pictures": null,
+   "km": null,
+   "years": "2009-2026 indexed; pictures found for 2012-2026",
+   "spacing_m": 8,
+   "resolution": "2448x2050 (2014, 2019), 2160x2160 (2024), 4096x2168 (2026); each of front/left/right",
+   "pose": "latitude, longitude, HEADING, Z, direction, lane, frame number, date per frame. No pitch/roll or camera calibration found; left/right camera angles not given.",
+   "depth_or_lidar": "none seen; two pavement overlay pictures per frame",
+   "endpoint": "https://maps.kytc.ky.gov/PhotologData/elasticsearch/snapped/points?pTopLeft.x=-85.760&pTopLeft.y=38.256&pBottomRight.x=-85.754&pBottomRight.y=38.252&pInSR=4326&pOutSR=4326&pRequestId=1",
+   "access": "open",
+   "licence": "CC0 stated for the data; whether it covers the pictures is not confirmed",
+   "licence_quote": "KYTC publishes this data under the Creative Commons Zero (CC0) license. The data is public domain and KYTC does not warrant the data. It is the users' responsibility to determine if it is appropriate for their purposes.",
+   "licence_url": "https://www.arcgis.com/home/item.html?id=87d55802288f42d9b528824dbf563198",
+   "commercial": null,
+   "derivatives": null,
+   "share_alike": false,
+   "evidence": {
+    "count": "TESTED: 96,587,327 route-matched frames + 657,932 unmatched, summed from the statewide count grid. This counts frames (records), not unique pictures verified one by one",
+    "pictures": "GUESS: about 260 million = 96.6M x 0.90 (share dated 2012+, from 10 random boxes that contained points) x 3 views",
+    "spacing": "TESTED on one session, median 8.0 m",
+    "resolution": "TESTED",
+    "licence": "STATED on the ArcGIS item \"KYTC - Photolog Viewer\" and in the text of the viewer itself",
+    "population": "GUESS"
+   },
+   "sources": [
+    "https://maps.kytc.ky.gov/photologviewer/",
+    "https://www.arcgis.com/home/item.html?id=87d55802288f42d9b528824dbf563198",
+    "https://transportation.ky.gov/Maps/Pages/All-Maps.aspx"
+   ],
+   "notes": "State roads only: expect few municipal residential streets. NOT blurred: a number plate is readable in the 2026 Louisville picture, so blur before showing. Every 2009 and 2011 picture tried was 404 (11 tries); 2012-2026 all loaded (one or more per year except 2010 and 2025, not tried). Point query returns at most 10,000 per box: use small boxes (a 1.2 km box in a city hits the cap). The API timed out once under repeated large queries: go slowly, one at a time. Use only the paths the viewer API returns. API is undocumented, built for the viewer.",
+   "id_field": "_id (index id); more robust: SESSION_NAME + COLL_DATE + LANE + DIR + FRAME",
+   "bulk": "neither a file nor a paged service: box queries capped at 10,000 frames, so at least 9,725 requests for the positions (97,245,259 / 10,000), in practice several times more; then querySession for picture paths (26 records in the one tested reply)",
+   "updated": "each year 2009-2026 appears; newest seen 7 April 2026; index extraction date 19 Dec 2026",
+   "address": "https://storage.googleapis.com/kytc-photolog-data/ + ImagePathFront|Left|Right from querySession. No signature, no expiry seen. Not computable from _id. Older files: folder Dir_ = frame // 100 (seen on 3 files), so one path per session gives the rest. Replacing /F_ by /R_ gives the viewer's smaller version."
   }
  ],
  "no_licence_stated": [
