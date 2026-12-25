@@ -1,16 +1,19 @@
-# Filming the streets nobody has pictured: equipment, cost, distance
+# Street capture: equipment, cost and distance
+
+> **The law comes first.** Costs say nothing about what is allowed. Several countries require approval or registration before
+> anyone collects street pictures for publication, private people included. In the United Arab Emirates, Federal Decree-Law
+> 5 of 2019, article 14, punishes collecting geographic information by photography in order to publish it without prior
+> approval, with prison, a fine or both ([Arabic text](https://fgic.gov.ae/media/About/FederalDecree_LawNo_5_Ar.pdf)).
+> Pakistan, Saudi Arabia, Egypt and India also restrict it. This is not legal advice: ask a local lawyer or authority first.
 
 25 December 2026. US dollars. Marks: TESTED (we made the call or the computation), STATED (owner's page read), REPORTED
 (third party; "search" = seen only in a search summary, page not opened), GUESS (our estimate).
-Exchange rates: https://open.er-api.com/v6/latest/USD, 25 Dec 2026 (AED 3.6725, INR 92.95, KES 129.96, BRL 5.648, EUR 0.934).
+Exchange rates: https://open.er-api.com/v6/latest/USD, 25 Dec 2026 (INR 92.95, KES 129.96, BRL 5.648, EUR 0.934).
 
 ## Short answer
 
-- A 360 camera at $415-600 on a motorbike or car films a street for about **$4-7 per street km** in the UAE, India, Kenya or
-  Brazil and **$8-16 in France**, everything counted for three years. Walking costs about $4-14, and $21-37 in France.
-- **Sharjah city has about 3,350 km of public streets** without motorways: about **$44,000-77,000**.
-- **UAE built-up areas have about 34,400 km**: about **$0.30-0.50 million**.
-- **The 100 largest urban areas have about 1.25 million km** (0.9-1.7): about **$13-22 million**.
+- A 360 camera at $415-600 on a motorbike or car films a street for about **$3-7 per street km** in India, Kenya or
+  Brazil and **$8-16 in France**, everything counted for three years. Walking costs about $4-13, and $21-37 in France.
 - These are modelled figures, not quotes. Half of the inputs are guesses and are named below. Software staff are not included.
 
 ## 1. Cameras
@@ -62,17 +65,13 @@ P10 / P50 / P90 of 40,000 random draws. "Street km" is one km of street finished
 
 | | walking | motorbike | car | ride-along |
 |---|---|---|---|---|
-| UAE | 8.2 / 10.5 / 13.6 | 3.9 / 5.0 / 6.4 | 4.5 / 5.8 / 7.4 | 4.2 / 5.7 / 8.0 |
 | India | 4.4 / 5.7 / 7.3 | 2.7 / 3.6 / 4.8 | 3.3 / 4.3 / 5.6 | 3.8 / 5.3 / 7.6 |
 | Kenya | 4.5 / 5.9 / 7.7 | 2.8 / 3.7 / 4.9 | 3.5 / 4.5 / 5.9 | 3.9 / 5.4 / 7.6 |
 | Brazil | 7.5 / 9.7 / 12.8 | 3.7 / 4.8 / 6.2 | 4.4 / 5.6 / 7.2 | 4.1 / 5.6 / 7.9 |
 | France | 21 / 28 / 37 | 8.0 / 10.3 / 13.4 | 9.4 / 12.1 / 15.8 | 5.5 / 7.2 / 9.6 |
 
 Bicycles and e-scooters were not modelled separately; expect a figure between walking and motorbike.
-The ranges treat errors as independent, so the true uncertainty is wider. City totals add a shared error of -25% to +70%.
-
-**Average split, UAE car, $5.86:** storage and egress for 3 years 2.00, labour 1.42, management 0.75, vehicle 0.55, blurring
-and pose 0.46, checking 0.27, camera wear 0.22, fuel 0.19. **In low-wage markets storage costs more than labour.**
+The ranges treat errors as independent, so the true uncertainty is wider.
 
 **Ride-along is not cheapest.** The driver's time is nearly free, but each camera finds few new streets. Hivemapper reports 22.6
 million unique km from 166,874 all-time contributors: **135 km each**. It reports 790 million km driven for them, **35 driven km per
@@ -80,13 +79,12 @@ unique km** (REPORTED [13]). Spreading a camera over so few km is the main cost.
 
 | input | low / likely / high | source |
 |---|---|---|
-| UAE pay per month | AED 2,500 / 2,904 / 4,000, over 208 h | REPORTED (search): Indeed; Gulf News advert. Hours GUESS |
 | India pay per day | INR 710 / 862, 8 h; high INR 140.63 per hour | Delhi minimum wage, REPORTED [14]; high from Jooble (search) |
 | Kenya motorbike-taxi income per day | KES 1,100 / 1,100 / 2,250, over 8-10 h | REPORTED [15]; high from The Standard (search). Hours GUESS |
 | Brazil per hour | BRL 14.40 / 16.20 / 27 | national statistics, REPORTED [16]; low and high from search, high is weak |
 | France per hour | EUR 12.51 / 14 / 18 | legal minimum 12.51, STATED [17]; rest GUESS |
 | employer costs on top | x1.0 to x1.8 by country | GUESS |
-| petrol per litre | UAE 0.86, India 1.17, Kenya 1.71, Brazil 1.14, France 2.00 | REPORTED [18], 21 Dec 2026 |
+| petrol per litre | India 1.17, Kenya 1.71, Brazil 1.14, France 2.00 | REPORTED [18], 21 Dec 2026 |
 | speed while filming, km/h | walk 3.5/4.3/5; motorbike 14/20/26; car 13/20/28 | GUESS |
 | paid hours per filming hour | 1.4 / 2.0 / 3.2 | GUESS, set against the checks below |
 | **driven km per street km** | walk 1.15/1.35/1.8; motorbike 1.3/1.6/2.3; car 1.4/1.8/2.6 | GUESS |
@@ -118,13 +116,9 @@ No French public tender we opened shows a price per km for 360 street pictures.
 Computed from OpenStreetMap extracts (openstreetmap.fr, bbbike.org; December 2026; (c) OpenStreetMap contributors, ODbL). TESTED.
 Counted: all public classes from trunk to residential, unclassified, living street, pedestrian and alley. Not counted: motorway,
 slip roads, parking aisles, other service roads, footpaths, tracks. One-way main roads count half, since OSM draws both carriageways.
-"Built-up" = cells of about 1 km2 with at least 5 km of street.
 
 | area | street km | note |
 |---|---|---|
-| **Sharjah city** (479 km2) | **3,347** | plus 1,969 km of other service roads and 628 km of footpaths |
-| **UAE built-up** | **34,358** | 24,032 at 8 km/km2; 42,853 at 3 km/km2 |
-| Dubai-Sharjah-Ajman built-up area | 11,446 | includes motorway |
 | Nairobi County (696 km2) | 4,783 | |
 | Delhi extract | 23,233 | extracts are boxes and can cut the edge of a city |
 | Istanbul extract | 13,513 | |
@@ -132,19 +126,9 @@ slip roads, parking aisles, other service roads, footpaths, tracks. One-way main
 | Johannesburg-Pretoria extract | 22,509 | |
 | Chicago extract | 19,192 | |
 
-**100 largest urban areas, GUESS.** 84 of them hold 1,037 million people on 193,851 km2 (Demographia figures in [26]). Adding 16
-of about 5 million gives 1,117 million on about 211,000 km2. The five extract cities average 1.16 m of street per person and 5.7 km per
-km2, which gives 1.29 and 1.20 million km. Range used: 0.9-1.7 million.
-
 **All urban areas in the world, GUESS.** Boeing [27] finds 178.6 m of street per intersection and 37 million nodes: 6.6 million km.
 His mean of 2.13 m per person times about 3.5 billion people gives 7.5 million km. So roughly **7 million km**.
 The authors' own totals are in Harvard Dataverse, which was closed for maintenance; check there.
-
-| | P10 / P50 / P90 | method |
-|---|---|---|
-| Sharjah city | $44,000 / $59,000 / $77,000 | 15% walk, 50% motorbike, 35% car, plus $10-60k set-up |
-| UAE built-up | $0.30M / $0.39M / $0.50M | same mix, plus $50-300k set-up |
-| 100 largest areas | $13M / $17M / $22M | wage mix of the five countries, plus $15-120k set-up per city |
 
 ## 4. Quality to ask for
 
@@ -189,7 +173,6 @@ Minimum rules: written permission or legal advice per city; an identity card and
 answered; no filming of military, police, border, prison or port sites; pairs in unknown areas; nobody touches the camera while
 moving; helmet and insurance paid by the programme; no pay for speed; no night work; stop in extreme heat; the right to refuse a
 street without losing pay; faces and plates blurred before publication; start and end points near homes removed.
-UAE rules on filming and mapping were not checked here and must be before any work.
 
 ## Not verified
 

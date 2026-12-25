@@ -8,7 +8,6 @@ Machine-readable records with licence quotes: [catalogue.json](catalogue.json). 
 | source | area | size | pictures | licence |
 |---|---|---|---|---|
 | Panoramax | 152 countries and territories, mostly France | 126.7 M, of which 56.8 M marked 360 (tested) | varies | per picture: Etalab 2.0, CC BY-SA 4.0 |
-| **Kentucky photolog** | state-maintained roads | 97.2 M frames, most with front, left and right pictures (tested) | flat, 2160 to 4096 px wide, about 8 m apart | CC0 (stated) |
 | Vegbilder | Norway, state and county roads | 21.6 M in 360, 2021-2025, more in flat (tested) | up to 8192x4096 | NLOD |
 | OpenStreetView-5M | world, sparse | 5.1 M | about 910x512 | CC BY-SA 4.0 |
 | KartaView | world | not established | varies | CC BY-SA 4.0 |
@@ -18,13 +17,16 @@ Machine-readable records with licence quotes: [catalogue.json](catalogue.json). 
 | Vienna, test drives | two drives | about 470 panoramas | cube faces up to 7130 px, laser scan | CC BY 4.0 |
 | Potsdam, one street | 3.2 km, 2015 | 637 panoramas | 8192x4096, laser scan | dl-de/zero 2.0 |
 
-**Kentucky is not blurred:** number plates are readable. Blur before showing or storing. The service behind the viewer
-is undocumented and slow: one request at a time.
+## Licence to confirm
+**Kentucky photolog** (state-maintained roads): 97.2 M frames dated 2009 to 2026, most with front, left and right pictures, 2160
+to 4096 px wide, about 8 m apart (tested). CC0 is stated for "this data"; whether it covers the pictures is not
+confirmed, so no picture may be stored or passed on yet. The pictures are not blurred and number plates are readable. The
+service behind the viewer is undocumented: a few small requests only, one at a time.
 
 ## Usable after a step by a person
 | source | size | step |
 |---|---|---|
-| Mapillary | "More than 3,000,000,000" pictures (stated) | free token; terms ask that an app not "substantially replicate" Mapillary, so ask for approval before indexing the planet |
+| Mapillary | "More than 3,000,000,000" pictures (stated) | free token; terms ask that an app not "substantially replicate" Mapillary, and forbid extraction methods it has not approved |
 | Hong Kong Streetscape 360 | 3,370,477 positions (tested) | free key; terms carry an indemnity clause |
 | Vienna, whole city, 2020 | every 3 m (stated) | order by area with e-mail confirmation; CC BY 4.0 |
 | Geograph, Britain and Ireland | 8.4 M photos | free key; CC BY-SA |

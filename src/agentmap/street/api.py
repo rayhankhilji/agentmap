@@ -615,6 +615,7 @@ def look(
     since: date | None = None,
     until: date | None = None,
     ws: Workspace | None = None,
+    _lost: frozenset[str] = frozenset(),
 ) -> Look:
     """Stand at a place, or `move_m` further along the street in the heading direction, and look."""
     ws, client = ws or Workspace(), net()
@@ -627,6 +628,8 @@ def look(
 
     radius = 340.0  # as far as `ways` are followed, plus a little
     found, ground = _around(client, where, radius, since, until, near_m=60)
+    for f in found:
+        f.views = [v for v in f.views if v.id not in _lost]
     if picture and all(v.id != picture for f in found for v in f.views):
         # The dates asked for exclude the picture one stands on; then its spot counts, not the picture.
         picture = None
@@ -701,7 +704,13 @@ def look(
         )
     shots, lost = _detailed(client, [shot])
     views, problems = take(client, ws, shots, "look")
+    if not views and len(_lost) < 8:  # listed, but its file is gone: the next best one, then
+        again = {"heading": asked, "pitch": pitch, "hfov": hfov, "toward": toward, "move_m": move_m}
+        again |= {"since": since, "until": until, "ws": ws}
+        return look(place, **again, _lost=_lost | {view.id})
     if not views:
+        why = f"{len(_lost) + 1} pictures are listed here, but their source no longer has the files"
+        gaps.insert(0, Gap(what="a street-level picture here", why=why, where=where, tried=tried))
         return Look(gaps=gaps + _failed(lost + problems, where))
     v = views[0]
     at = vp.xy[i]
