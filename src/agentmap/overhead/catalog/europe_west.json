@@ -4,21 +4,25 @@
   "name": "BD ORTHO 20 cm",
   "publisher": "IGN",
   "area": [
-   "FR"
+   "FR",
+   "MC",
+   "PM",
+   "BL",
+   "MF"
   ],
   "gsd_m": 0.2,
   "captured": "2021/2026",
   "license": {
    "id": "etalab-2.0",
    "url": "https://www.etalab.gouv.fr/licence-ouverte-open-licence/",
-   "attribution": "IGN",
+   "attribution": "IGN - BD ORTHO, année de prise de vue",
    "share_alike": false,
    "commercial": true,
    "derivatives": true
   },
   "terms": {
-   "url": "https://cartes.gouv.fr/cgu/",
-   "quote": "A défaut, la Licence Ouverte / Open Licence – Etalab s’applique sur ce jeu de données.",
+   "url": "https://data.geopf.fr/csw?REQUEST=GetRecordById&SERVICE=CSW&VERSION=2.0.2&OUTPUTSCHEMA=http://www.isotc211.org/2005/gmd&elementSetName=full&ID=IGNF_BD-ORTHO",
+   "quote": "Licence Ouverte / Open License (compatible ODC-BY, CC-BY 2.0)",
    "read": "2026-12-25",
    "store": true,
    "service": "a limit of requests per second and address; beyond it 429 for 5 s"
@@ -28,6 +32,28 @@
    "url": "https://data.geopf.fr/wms-r/wms",
    "layer": "HR.ORTHOIMAGERY.ORTHOPHOTOS"
   },
+  "tests": [
+   [
+    48.86,
+    2.341
+   ],
+   [
+    43.2965,
+    5.3698
+   ],
+   [
+    -20.8789,
+    55.4481
+   ],
+   [
+    16.2411,
+    -61.5331
+   ],
+   [
+    43.7396,
+    7.4275
+   ]
+  ],
   "dates": {
    "kind": "wfs",
    "url": "https://data.geopf.fr/wfs/ows",
@@ -38,35 +64,310 @@
   },
   "editions": [
    {
+    "captured": "2021/2023",
+    "layer": "ORTHOIMAGERY.ORTHOPHOTOS2021-2023",
+    "gsd_m": 0.2
+   },
+   {
+    "captured": "2016/2020",
+    "layer": "ORTHOIMAGERY.ORTHOPHOTOS2016-2020",
+    "gsd_m": 0.2
+   },
+   {
+    "captured": "2011/2015",
+    "layer": "ORTHOIMAGERY.ORTHOPHOTOS2011-2015",
+    "gsd_m": 0.5
+   },
+   {
+    "captured": "2006/2010",
+    "layer": "ORTHOIMAGERY.ORTHOPHOTOS2006-2010",
+    "gsd_m": 0.5
+   },
+   {
+    "captured": "2000/2005",
+    "layer": "ORTHOIMAGERY.ORTHOPHOTOS2000-2005",
+    "gsd_m": 0.5
+   },
+   {
+    "captured": "1965/1980",
+    "layer": "ORTHOIMAGERY.ORTHOPHOTOS.1965-1980",
+    "gsd_m": 0.5,
+    "bands": "grey",
+    "params": {
+     "FORMAT": "image/png",
+     "STYLES": "BDORTHOHISTORIQUE"
+    }
+   },
+   {
     "captured": "1950/1965",
     "layer": "ORTHOIMAGERY.ORTHOPHOTOS.1950-1965",
     "gsd_m": 0.5,
     "bands": "grey",
-     "params": {"STYLES": "BDORTHOHISTORIQUE", "FORMAT": "image/png"}
+    "params": {
+     "FORMAT": "image/png",
+     "STYLES": "BDORTHOHISTORIQUE"
+    }
    }
   ],
-  "tests": [
-   [
-    48.86,
-    2.341
-   ],
-   [
-    45.764,
-    4.8357
-   ],
-   [
-    43.2965,
-    5.3698
-   ]
-  ]
+  "notes": "Includes the overseas departments, Saint-Pierre-et-Miquelon, Saint-Barthelemy, Saint-Martin and Monaco. Military sites, prisons and the like (and the palace of Monaco) are pixelated."
  },
  {
   "id": "fr-ign-thr",
-  "name": "Very high resolution orthophoto",
+  "name": "Photographies aeriennes tres haute resolution (THR)",
   "publisher": "IGN and local authorities",
-  "area": [
-   "FR"
-  ],
+  "area": {
+   "type": "MultiPolygon",
+   "coordinates": [
+    [
+     [
+      [
+       5.1771,
+       43.4587
+      ],
+      [
+       5.2462,
+       43.4305
+      ],
+      [
+       5.566,
+       43.3865
+      ],
+      [
+       5.566,
+       43.3425
+      ],
+      [
+       5.7043,
+       43.3174
+      ],
+      [
+       5.6784,
+       43.267
+      ],
+      [
+       5.7129,
+       43.2482
+      ],
+      [
+       5.687,
+       43.223
+      ],
+      [
+       5.687,
+       43.1789
+      ],
+      [
+       5.6351,
+       43.1505
+      ],
+      [
+       5.566,
+       43.1505
+      ],
+      [
+       5.2116,
+       43.1978
+      ],
+      [
+       5.3154,
+       43.223
+      ],
+      [
+       5.2808,
+       43.2922
+      ],
+      [
+       5.3326,
+       43.3174
+      ],
+      [
+       5.082,
+       43.3425
+      ],
+      [
+       5.0906,
+       43.4117
+      ],
+      [
+       5.1684,
+       43.4305
+      ],
+      [
+       5.1771,
+       43.4587
+      ]
+     ]
+    ],
+    [
+     [
+      [
+       2.6361,
+       45.117
+      ],
+      [
+       2.7311,
+       45.117
+      ],
+      [
+       2.7311,
+       45.0896
+      ],
+      [
+       2.5842,
+       44.9796
+      ],
+      [
+       2.5842,
+       44.9245
+      ],
+      [
+       2.6274,
+       44.9001
+      ],
+      [
+       2.6101,
+       44.7897
+      ],
+      [
+       2.5496,
+       44.7621
+      ],
+      [
+       2.5496,
+       44.8204
+      ],
+      [
+       2.2299,
+       44.9001
+      ],
+      [
+       2.2471,
+       44.9796
+      ],
+      [
+       2.2817,
+       45.0041
+      ],
+      [
+       2.5496,
+       45.059
+      ],
+      [
+       2.6361,
+       45.117
+      ]
+     ]
+    ],
+    [
+     [
+      [
+       2.5583,
+       49.0411
+      ],
+      [
+       2.6188,
+       49.0099
+      ],
+      [
+       2.6015,
+       48.9759
+      ],
+      [
+       2.6188,
+       48.9475
+      ],
+      [
+       2.6101,
+       48.7313
+      ],
+      [
+       2.5929,
+       48.7028
+      ],
+      [
+       2.4027,
+       48.6685
+      ],
+      [
+       2.3509,
+       48.6371
+      ],
+      [
+       2.2731,
+       48.7028
+      ],
+      [
+       2.299,
+       48.794
+      ],
+      [
+       2.2039,
+       48.8566
+      ],
+      [
+       2.2644,
+       48.9134
+      ],
+      [
+       2.2731,
+       48.9759
+      ],
+      [
+       2.5583,
+       49.0411
+      ]
+     ]
+    ],
+    [
+     [
+      [
+       0.121,
+       49.6941
+      ],
+      [
+       0.1815,
+       49.6941
+      ],
+      [
+       0.1815,
+       49.6466
+      ],
+      [
+       0.3284,
+       49.6242
+      ],
+      [
+       0.3371,
+       49.5401
+      ],
+      [
+       0.5013,
+       49.5176
+      ],
+      [
+       0.5013,
+       49.4278
+      ],
+      [
+       0.0519,
+       49.4025
+      ],
+      [
+       0.0432,
+       49.6242
+      ],
+      [
+       0.0951,
+       49.6466
+      ],
+      [
+       0.121,
+       49.6941
+      ]
+     ]
+    ]
+   ]
+  },
   "gsd_m": 0.05,
   "captured": null,
   "license": {
@@ -78,8 +379,8 @@
    "derivatives": true
   },
   "terms": {
-   "url": "https://cartes.gouv.fr/cgu/",
-   "quote": "A défaut, la Licence Ouverte / Open Licence – Etalab s’applique sur ce jeu de données.",
+   "url": "https://data.geopf.fr/csw?REQUEST=GetRecordById&SERVICE=CSW&VERSION=2.0.2&OUTPUTSCHEMA=http://www.isotc211.org/2005/gmd&elementSetName=full&ID=IGNF_BD-ORTHO",
+   "quote": "Licence Ouverte / Open License (compatible ODC-BY, CC-BY 2.0)",
    "read": "2026-12-25",
    "store": true,
    "service": "a limit of requests per second and address; beyond it 429 for 5 s"
@@ -93,8 +394,3554 @@
    [
     48.86,
     2.341
+   ],
+   [
+    48.8448,
+    2.3735
+   ],
+   [
+    49.4939,
+    0.1077
+   ],
+   [
+    43.2965,
+    5.3698
+   ],
+   [
+    44.9264,
+    2.439
    ]
   ],
-  "notes": "5 to 10 cm, only where a local authority has provided it. The service gives no date. In central Paris it predates the fire of Notre-Dame in April 2019."
+  "notes": "5 to 10 cm, only Paris with its inner suburbs, Le Havre, Marseille and Aurillac. The publisher gives no date; the capabilities point to the BD ORTHO record for terms. In Paris the content is of a spring about 2017 (Halles canopy finished, Bourse de Commerce and Notre-Dame before their works and fire)."
+ },
+ {
+  "id": "fr-pcrs-ign",
+  "name": "PCRS image, open licence part",
+  "publisher": "IGN and local energy syndicates",
+  "area": {
+   "type": "MultiPolygon",
+   "coordinates": [
+    [
+     [
+      [
+       4.7329,
+       43.927
+      ],
+      [
+       5.0331,
+       43.8175
+      ],
+      [
+       4.8714,
+       43.495
+      ],
+      [
+       4.7329,
+       43.4393
+      ],
+      [
+       4.831,
+       43.3298
+      ],
+      [
+       4.2306,
+       43.495
+      ],
+      [
+       4.4615,
+       43.6025
+      ],
+      [
+       4.4384,
+       43.6543
+      ],
+      [
+       4.6174,
+       43.7618
+      ],
+      [
+       4.6347,
+       43.8693
+      ],
+      [
+       4.7329,
+       43.927
+      ]
+     ]
+    ],
+    [
+     [
+      [
+       1.5346,
+       43.927
+      ],
+      [
+       1.8405,
+       43.5786
+      ],
+      [
+       3.2203,
+       43.2282
+      ],
+      [
+       3.0529,
+       42.9973
+      ],
+      [
+       3.0471,
+       42.8818
+      ],
+      [
+       2.3543,
+       42.7664
+      ],
+      [
+       2.1754,
+       42.6489
+      ],
+      [
+       0.4608,
+       42.7664
+      ],
+      [
+       0.4723,
+       42.8818
+      ],
+      [
+       0.6224,
+       42.9973
+      ],
+      [
+       0.4896,
+       43.1128
+      ],
+      [
+       0.5705,
+       43.2282
+      ],
+      [
+       0.6801,
+       43.3477
+      ],
+      [
+       1.0381,
+       43.4631
+      ],
+      [
+       0.9284,
+       43.5786
+      ],
+      [
+       1.0554,
+       43.6941
+      ],
+      [
+       1.0612,
+       43.8095
+      ],
+      [
+       1.5346,
+       43.927
+      ]
+     ]
+    ],
+    [
+     [
+      [
+       1.523,
+       45.0498
+      ],
+      [
+       2.0657,
+       44.9722
+      ],
+      [
+       2.1638,
+       44.8169
+      ],
+      [
+       2.1927,
+       44.5899
+      ],
+      [
+       1.9329,
+       44.5143
+      ],
+      [
+       1.8521,
+       44.4386
+      ],
+      [
+       1.9098,
+       44.359
+      ],
+      [
+       1.3556,
+       44.2057
+      ],
+      [
+       1.0843,
+       44.359
+      ],
+      [
+       1.0092,
+       44.5143
+      ],
+      [
+       1.2921,
+       44.7412
+      ],
+      [
+       1.4191,
+       44.8965
+      ],
+      [
+       1.4133,
+       44.9722
+      ],
+      [
+       1.523,
+       45.0498
+      ]
+     ]
+    ],
+    [
+     [
+      [
+       0.0162,
+       47.176
+      ],
+      [
+       0.6975,
+       46.9709
+      ],
+      [
+       0.9111,
+       46.6644
+      ],
+      [
+       1.142,
+       46.4613
+      ],
+      [
+       1.1304,
+       46.3578
+      ],
+      [
+       0.8591,
+       46.2543
+      ],
+      [
+       0.836,
+       46.1547
+      ],
+      [
+       0.4492,
+       46.0492
+      ],
+      [
+       0.1663,
+       46.1547
+      ],
+      [
+       -0.0184,
+       46.4613
+      ],
+      [
+       -0.0069,
+       46.8674
+      ],
+      [
+       -0.105,
+       47.0705
+      ],
+      [
+       0.0162,
+       47.176
+      ]
+     ]
+    ]
+   ]
+  },
+  "gsd_m": 0.05,
+  "captured": "2019/2025",
+  "license": {
+   "id": "etalab-2.0",
+   "url": "https://www.etalab.gouv.fr/licence-ouverte-open-licence/",
+   "attribution": "IGN and the producers of the PCRS (SDEHG, SYADEN, Energies Vienne, TE46, Pays d'Arles)",
+   "share_alike": false,
+   "commercial": true,
+   "derivatives": true
+  },
+  "terms": {
+   "url": "https://data.geopf.fr/csw?REQUEST=GetRecordById&SERVICE=CSW&VERSION=2.0.2&OUTPUTSCHEMA=http://www.isotc211.org/2005/gmd&elementSetName=full&ID=IGNF_PCRS",
+   "quote": "Licence Ouverte / Open License (compatible ODC-BY, CC-BY 2.0)",
+   "read": "2026-12-25",
+   "store": true,
+   "service": "a limit of requests per second and address; beyond it 429 for 5 s"
+  },
+  "access": {
+   "kind": "wms",
+   "url": "https://data.geopf.fr/wms-r/wms",
+   "layer": "PCRS.LAMB93"
+  },
+  "tests": [
+   [
+    43.6043,
+    1.4437
+   ],
+   [
+    43.2122,
+    2.3537
+   ],
+   [
+    46.5802,
+    0.3404
+   ],
+   [
+    43.6767,
+    4.6278
+   ],
+   [
+    44.4475,
+    1.441
+   ]
+  ],
+  "notes": "Haute-Garonne with Toulouse, Aude, Vienne, Lot, Pays d'Arles. No dates in the service. Coverage and licence of each project: WFS layer GRAPHE.PCRS.ANCT:graphe_pcrs_anct at https://data.geopf.fr/wfs/ows."
+ },
+ {
+  "id": "fr-pcrs-morbihan",
+  "name": "PCRS image Morbihan",
+  "publisher": "Morbihan Energies, Lorient Agglomeration",
+  "area": {
+   "type": "MultiPolygon",
+   "coordinates": [
+    [
+     [
+      [
+       -3.0866,
+       48.2109
+      ],
+      [
+       -2.4043,
+       48.1591
+      ],
+      [
+       -2.2571,
+       48.1083
+      ],
+      [
+       -2.1835,
+       48.0575
+      ],
+      [
+       -2.2826,
+       48.0047
+      ],
+      [
+       -2.1127,
+       47.9539
+      ],
+      [
+       -2.0958,
+       47.9031
+      ],
+      [
+       -2.0561,
+       47.8522
+      ],
+      [
+       -2.0703,
+       47.8014
+      ],
+      [
+       -2.0646,
+       47.7506
+      ],
+      [
+       -2.1241,
+       47.6998
+      ],
+      [
+       -2.0986,
+       47.649
+      ],
+      [
+       -2.1014,
+       47.5454
+      ],
+      [
+       -2.1609,
+       47.4946
+      ],
+      [
+       -2.4808,
+       47.4428
+      ],
+      [
+       -3.1489,
+       47.4946
+      ],
+      [
+       -3.1376,
+       47.5454
+      ],
+      [
+       -3.1517,
+       47.5962
+      ],
+      [
+       -3.2225,
+       47.649
+      ],
+      [
+       -3.4603,
+       47.6998
+      ],
+      [
+       -3.5113,
+       47.7506
+      ],
+      [
+       -3.5226,
+       47.8014
+      ],
+      [
+       -3.4518,
+       47.8522
+      ],
+      [
+       -3.4065,
+       47.9031
+      ],
+      [
+       -3.4829,
+       47.9539
+      ],
+      [
+       -3.65,
+       48.0047
+      ],
+      [
+       -3.6754,
+       48.0575
+      ],
+      [
+       -3.7321,
+       48.1083
+      ],
+      [
+       -3.65,
+       48.1591
+      ],
+      [
+       -3.0866,
+       48.2109
+      ]
+     ]
+    ],
+    [
+     [
+      [
+       -2.9932,
+       47.4037
+      ],
+      [
+       -2.9422,
+       47.3968
+      ],
+      [
+       -2.9394,
+       47.3929
+      ],
+      [
+       -2.9535,
+       47.389
+      ],
+      [
+       -2.9507,
+       47.3763
+      ],
+      [
+       -2.9988,
+       47.3949
+      ],
+      [
+       -2.9932,
+       47.4037
+      ]
+     ]
+    ],
+    [
+     [
+      [
+       -3.248,
+       47.39
+      ],
+      [
+       -3.1574,
+       47.3597
+      ],
+      [
+       -3.1461,
+       47.3382
+      ],
+      [
+       -3.1121,
+       47.3226
+      ],
+      [
+       -3.0583,
+       47.3089
+      ],
+      [
+       -3.0923,
+       47.2786
+      ],
+      [
+       -3.2253,
+       47.3011
+      ],
+      [
+       -3.2508,
+       47.3167
+      ],
+      [
+       -3.2451,
+       47.3304
+      ],
+      [
+       -3.265,
+       47.3675
+      ],
+      [
+       -3.248,
+       47.39
+      ]
+     ]
+    ],
+    [
+     [
+      [
+       -3.5028,
+       47.6558
+      ],
+      [
+       -3.4348,
+       47.6451
+      ],
+      [
+       -3.415,
+       47.6333
+      ],
+      [
+       -3.4207,
+       47.6206
+      ],
+      [
+       -3.466,
+       47.6206
+      ],
+      [
+       -3.5169,
+       47.649
+      ],
+      [
+       -3.5028,
+       47.6558
+      ]
+     ]
+    ]
+   ]
+  },
+  "gsd_m": 0.05,
+  "captured": "2019/2024",
+  "license": {
+   "id": "ODbL-1.0",
+   "url": "https://opendatacommons.org/licenses/odbl/1-0/",
+   "attribution": "Morbihan Energies, Lorient Agglomeration",
+   "share_alike": true,
+   "commercial": true,
+   "derivatives": true
+  },
+  "terms": {
+   "url": "https://data.geopf.fr/wfs/ows?SERVICE=WFS&VERSION=2.0.0&REQUEST=GetFeature&TYPENAMES=GRAPHE.PCRS.ANCT:graphe_pcrs_anct&OUTPUTFORMAT=application/json",
+   "quote": "\"licence\": \"ouvert_odbl\", \"diffusion_url\": \"https://data.geopf.fr/wms-r\", \"diffusion_layer\": \"PCRS.LAMB93\"",
+   "read": "2026-12-25",
+   "store": true,
+   "service": "a limit of requests per second and address; beyond it 429 for 5 s"
+  },
+  "access": {
+   "kind": "wms",
+   "url": "https://data.geopf.fr/wms-r/wms",
+   "layer": "PCRS.LAMB93"
+  },
+  "tests": [
+   [
+    47.6586,
+    -2.7599
+   ],
+   [
+    47.7483,
+    -3.3667
+   ]
+  ]
+ },
+ {
+  "id": "fr-pcrs-herault",
+  "name": "PCRS image Herault",
+  "publisher": "Departement de l'Herault",
+  "area": {
+   "type": "Polygon",
+   "coordinates": [
+    [
+     [
+      3.7229,
+      43.9728
+     ],
+     [
+      3.6732,
+      43.9199
+     ],
+     [
+      3.2347,
+      43.8714
+     ],
+     [
+      3.0526,
+      43.8199
+     ],
+     [
+      3.0733,
+      43.7685
+     ],
+     [
+      3.0526,
+      43.7199
+     ],
+     [
+      2.9161,
+      43.6685
+     ],
+     [
+      2.6265,
+      43.6171
+     ],
+     [
+      2.6141,
+      43.5685
+     ],
+     [
+      2.6554,
+      43.5171
+     ],
+     [
+      2.6348,
+      43.4657
+     ],
+     [
+      2.5768,
+      43.4171
+     ],
+     [
+      2.552,
+      43.3657
+     ],
+     [
+      2.5975,
+      43.3142
+     ],
+     [
+      2.7423,
+      43.2657
+     ],
+     [
+      3.2347,
+      43.2128
+     ],
+     [
+      3.2388,
+      43.2128
+     ],
+     [
+      3.3298,
+      43.2657
+     ],
+     [
+      3.5491,
+      43.3142
+     ],
+     [
+      3.6111,
+      43.3657
+     ],
+     [
+      3.7229,
+      43.4171
+     ],
+     [
+      3.8221,
+      43.4657
+     ],
+     [
+      3.9008,
+      43.5171
+     ],
+     [
+      4.1076,
+      43.5685
+     ],
+     [
+      4.1697,
+      43.6171
+     ],
+     [
+      4.1821,
+      43.6685
+     ],
+     [
+      4.149,
+      43.7199
+     ],
+     [
+      4.0828,
+      43.7685
+     ],
+     [
+      3.9628,
+      43.8199
+     ],
+     [
+      3.9173,
+      43.8714
+     ],
+     [
+      3.8221,
+      43.9199
+     ],
+     [
+      3.7518,
+      43.9728
+     ],
+     [
+      3.7229,
+      43.9728
+     ]
+    ]
+   ]
+  },
+  "gsd_m": 0.05,
+  "captured": "2024",
+  "license": {
+   "id": "etalab-2.0",
+   "url": "https://www.etalab.gouv.fr/licence-ouverte-open-licence/",
+   "attribution": "Departement de l'Herault",
+   "share_alike": false,
+   "commercial": true,
+   "derivatives": true
+  },
+  "terms": {
+   "url": "https://cartes.gouv.fr/cgu/",
+   "quote": "A défaut, la Licence Ouverte / Open Licence – Etalab s’applique sur ce jeu de données.",
+   "read": "2026-12-25",
+   "store": true,
+   "service": "a limit of requests per second and address; beyond it 429 for 5 s"
+  },
+  "access": {
+   "kind": "wms",
+   "url": "https://data.geopf.fr/wms-r/wms",
+   "layer": "PCRS34"
+  },
+  "tests": [
+   [
+    43.6086,
+    3.8797
+   ],
+   [
+    43.3442,
+    3.2158
+   ]
+  ],
+  "notes": "Montpellier, Beziers, Sete. The national PCRS index also lists it as \"ouvert_lo\"."
+ },
+ {
+  "id": "fr-pcrs-deux-sevres",
+  "name": "PCRS image Deux-Sevres",
+  "publisher": "SIEDS",
+  "area": {
+   "type": "Polygon",
+   "coordinates": [
+    [
+     [
+      -0.1898,
+      47.1084
+     ],
+     [
+      -0.5579,
+      47.0318
+     ],
+     [
+      -0.881,
+      46.9561
+     ],
+     [
+      -0.8164,
+      46.8805
+     ],
+     [
+      -0.7152,
+      46.8048
+     ],
+     [
+      -0.69,
+      46.7292
+     ],
+     [
+      -0.6506,
+      46.6535
+     ],
+     [
+      -0.6281,
+      46.5778
+     ],
+     [
+      -0.631,
+      46.5003
+     ],
+     [
+      -0.6366,
+      46.4246
+     ],
+     [
+      -0.6085,
+      46.3489
+     ],
+     [
+      -0.7377,
+      46.2733
+     ],
+     [
+      -0.6956,
+      46.1976
+     ],
+     [
+      -0.5129,
+      46.122
+     ],
+     [
+      -0.2151,
+      46.0463
+     ],
+     [
+      -0.1055,
+      45.9697
+     ],
+     [
+      -0.1027,
+      45.9697
+     ],
+     [
+      -0.0381,
+      46.0463
+     ],
+     [
+      0.2007,
+      46.122
+     ],
+     [
+      0.1108,
+      46.1976
+     ],
+     [
+      0.167,
+      46.2733
+     ],
+     [
+      0.1417,
+      46.3489
+     ],
+     [
+      -0.0128,
+      46.4246
+     ],
+     [
+      -0.0381,
+      46.5003
+     ],
+     [
+      0.0069,
+      46.5778
+     ],
+     [
+      -0.0325,
+      46.6535
+     ],
+     [
+      0.035,
+      46.7292
+     ],
+     [
+      -0.0044,
+      46.8048
+     ],
+     [
+      -0.0269,
+      46.8805
+     ],
+     [
+      -0.0409,
+      46.9561
+     ],
+     [
+      -0.0915,
+      47.0318
+     ],
+     [
+      -0.1786,
+      47.1084
+     ],
+     [
+      -0.1898,
+      47.1084
+     ]
+    ]
+   ]
+  },
+  "gsd_m": 0.05,
+  "captured": "2025",
+  "license": {
+   "id": "etalab-2.0",
+   "url": "https://www.etalab.gouv.fr/licence-ouverte-open-licence/",
+   "attribution": "SIEDS",
+   "share_alike": false,
+   "commercial": true,
+   "derivatives": true
+  },
+  "terms": {
+   "url": "https://cartes.gouv.fr/cgu/",
+   "quote": "A défaut, la Licence Ouverte / Open Licence – Etalab s’applique sur ce jeu de données.",
+   "read": "2026-12-25",
+   "store": true,
+   "service": "a limit of requests per second and address; beyond it 429 for 5 s"
+  },
+  "access": {
+   "kind": "wms",
+   "url": "https://data.geopf.fr/wms-r/wms",
+   "layer": "PCRS79_2025"
+  },
+  "tests": [
+   [
+    46.3237,
+    -0.4588
+   ],
+   [
+    46.6475,
+    -0.2475
+   ],
+   [
+    46.8405,
+    -0.4885
+   ]
+  ],
+  "editions": [
+   {
+    "captured": "2020/2023",
+    "layer": "PCRS79_Initial"
+   }
+  ],
+  "notes": "The national PCRS index lists it as \"ouvert_lo\"."
+ },
+ {
+  "id": "fr-hdf-pcrs",
+  "name": "PCRS raster regional Hauts-de-France",
+  "publisher": "Geo2France",
+  "area": {
+   "type": "Polygon",
+   "coordinates": [
+    [
+     [
+      2.5307,
+      51.0888
+     ],
+     [
+      1.9197,
+      50.9871
+     ],
+     [
+      1.6609,
+      50.8929
+     ],
+     [
+      1.6034,
+      50.7937
+     ],
+     [
+      1.5603,
+      50.6946
+     ],
+     [
+      1.5747,
+      50.6003
+     ],
+     [
+      1.5747,
+      50.5012
+     ],
+     [
+      1.5531,
+      50.402
+     ],
+     [
+      1.5387,
+      50.3028
+     ],
+     [
+      1.51,
+      50.2086
+     ],
+     [
+      1.4525,
+      50.1094
+     ],
+     [
+      1.51,
+      50.0102
+     ],
+     [
+      1.6753,
+      49.916
+     ],
+     [
+      1.7256,
+      49.8168
+     ],
+     [
+      1.7112,
+      49.7176
+     ],
+     [
+      1.7112,
+      49.6234
+     ],
+     [
+      1.7328,
+      49.5242
+     ],
+     [
+      1.7184,
+      49.425
+     ],
+     [
+      1.7616,
+      49.3259
+     ],
+     [
+      1.7184,
+      49.2316
+     ],
+     [
+      2.466,
+      49.1325
+     ],
+     [
+      3.156,
+      49.0333
+     ],
+     [
+      3.307,
+      48.9391
+     ],
+     [
+      3.4507,
+      48.8374
+     ],
+     [
+      3.4579,
+      48.8374
+     ],
+     [
+      3.5729,
+      48.9391
+     ],
+     [
+      3.6664,
+      49.0333
+     ],
+     [
+      3.6089,
+      49.1325
+     ],
+     [
+      3.6664,
+      49.2316
+     ],
+     [
+      3.6664,
+      49.3259
+     ],
+     [
+      4.0402,
+      49.425
+     ],
+     [
+      4.0761,
+      49.5242
+     ],
+     [
+      4.0258,
+      49.6234
+     ],
+     [
+      4.1911,
+      49.7176
+     ],
+     [
+      4.2127,
+      49.8168
+     ],
+     [
+      4.2127,
+      49.916
+     ],
+     [
+      4.1408,
+      50.0102
+     ],
+     [
+      4.2055,
+      50.1094
+     ],
+     [
+      4.1552,
+      50.2086
+     ],
+     [
+      4.1192,
+      50.3028
+     ],
+     [
+      3.6736,
+      50.402
+     ],
+     [
+      3.5729,
+      50.5012
+     ],
+     [
+      3.2782,
+      50.6003
+     ],
+     [
+      3.2639,
+      50.6946
+     ],
+     [
+      3.1201,
+      50.7937
+     ],
+     [
+      2.6097,
+      50.8929
+     ],
+     [
+      2.6097,
+      50.9871
+     ],
+     [
+      2.5451,
+      51.0888
+     ],
+     [
+      2.5307,
+      51.0888
+     ]
+    ]
+   ]
+  },
+  "gsd_m": 0.05,
+  "captured": "2021/2023",
+  "license": {
+   "id": "etalab-2.0",
+   "url": "https://www.etalab.gouv.fr/licence-ouverte-open-licence/",
+   "attribution": "Geo2France, date of last update",
+   "share_alike": false,
+   "commercial": true,
+   "derivatives": true
+  },
+  "terms": {
+   "url": "https://www.geo2france.fr/geonetwork/srv/api/records/94a69703-572f-463a-9cfc-6bca075384b8",
+   "quote": "Utilisation libre sous réserve de mentionner la source (a minima le nom du producteur) et la date de sa dernière mise à jour",
+   "read": "2026-12-25",
+   "store": true
+  },
+  "access": {
+   "kind": "wms",
+   "url": "https://www.geo2france.fr/geoserver/geo2france/ows",
+   "layer": "assemblage_pcrs_raster_regional_hauts_de_france"
+  },
+  "tests": [
+   [
+    50.6366,
+    3.0635
+   ],
+   [
+    49.8941,
+    2.2958
+   ],
+   [
+    50.7264,
+    1.6147
+   ],
+   [
+    49.8489,
+    3.2876
+   ],
+   [
+    49.4295,
+    2.0807
+   ]
+  ],
+  "dates": {
+   "kind": "wms_info",
+   "url": "https://www.geo2france.fr/geoserver/geo2france/ows",
+   "layer": "date_PVA_pcrs_par_date",
+   "field": "DATE"
+  },
+  "notes": "All five departments, 32,000 km2. The national PCRS index gives the licence as Licence Ouverte (\"ouvert_lo\")."
+ },
+ {
+  "id": "fr-lyon",
+  "name": "Orthophotographie de la Metropole de Lyon",
+  "publisher": "Metropole de Lyon",
+  "area": {
+   "type": "Polygon",
+   "coordinates": [
+    [
+     [
+      4.7595,
+      45.9418
+     ],
+     [
+      4.7265,
+      45.912
+     ],
+     [
+      4.7385,
+      45.8817
+     ],
+     [
+      4.725,
+      45.8523
+     ],
+     [
+      4.686,
+      45.822
+     ],
+     [
+      4.6845,
+      45.7926
+     ],
+     [
+      4.7025,
+      45.7633
+     ],
+     [
+      4.7085,
+      45.7329
+     ],
+     [
+      4.7595,
+      45.7035
+     ],
+     [
+      4.77,
+      45.6741
+     ],
+     [
+      4.77,
+      45.6436
+     ],
+     [
+      4.7565,
+      45.6142
+     ],
+     [
+      4.698,
+      45.5837
+     ],
+     [
+      4.7655,
+      45.5537
+     ],
+     [
+      4.7805,
+      45.5537
+     ],
+     [
+      4.788,
+      45.5837
+     ],
+     [
+      4.809,
+      45.6142
+     ],
+     [
+      4.9635,
+      45.6436
+     ],
+     [
+      4.977,
+      45.6741
+     ],
+     [
+      5.004,
+      45.7035
+     ],
+     [
+      4.992,
+      45.7329
+     ],
+     [
+      5.058,
+      45.7633
+     ],
+     [
+      5.0655,
+      45.7926
+     ],
+     [
+      4.9305,
+      45.822
+     ],
+     [
+      4.92,
+      45.8523
+     ],
+     [
+      4.908,
+      45.8817
+     ],
+     [
+      4.8705,
+      45.912
+     ],
+     [
+      4.7805,
+      45.9418
+     ],
+     [
+      4.7595,
+      45.9418
+     ]
+    ]
+   ]
+  },
+  "gsd_m": 0.05,
+  "captured": "2023",
+  "license": {
+   "id": "etalab-2.0",
+   "url": "https://www.etalab.gouv.fr/licence-ouverte-open-licence/",
+   "attribution": "Metropole de Lyon",
+   "share_alike": false,
+   "commercial": true,
+   "derivatives": true
+  },
+  "terms": {
+   "url": "https://www.data.gouv.fr/api/1/datasets/orthophotographie-2023-de-la-metropole-de-lyon/",
+   "quote": "\"license\": \"lov2\" (record published by the Metropole de Lyon)",
+   "read": "2026-12-25",
+   "store": true
+  },
+  "access": {
+   "kind": "wms",
+   "url": "https://data.grandlyon.com/geoserver/grandlyon/ows",
+   "layer": "ortho_2023"
+  },
+  "tests": [
+   [
+    45.764,
+    4.8357
+   ],
+   [
+    45.7719,
+    4.8902
+   ]
+  ],
+  "editions": [
+   {
+    "captured": "2022",
+    "layer": "ortho_2022",
+    "gsd_m": 0.05
+   },
+   {
+    "captured": "2018",
+    "layer": "ortho_2018",
+    "gsd_m": 0.08
+   },
+   {
+    "captured": "2015",
+    "layer": "ortho_2015",
+    "gsd_m": 0.08
+   },
+   {
+    "captured": "2012",
+    "layer": "ortho_2012",
+    "gsd_m": 0.1
+   },
+   {
+    "captured": "2009",
+    "layer": "ortho_2009",
+    "gsd_m": 0.16
+   }
+  ]
+ },
+ {
+  "id": "fr-rennes",
+  "name": "Orthophotographie Rennes Metropole",
+  "publisher": "Rennes Metropole",
+  "area": {
+   "type": "Polygon",
+   "coordinates": [
+    [
+     [
+      -1.48,
+      48.3368
+     ],
+     [
+      -2.005,
+      48.3026
+     ],
+     [
+      -2.0025,
+      48.271
+     ],
+     [
+      -1.9975,
+      48.2376
+     ],
+     [
+      -1.995,
+      48.2059
+     ],
+     [
+      -1.9925,
+      48.1725
+     ],
+     [
+      -1.99,
+      48.1407
+     ],
+     [
+      -1.985,
+      48.1073
+     ],
+     [
+      -1.9825,
+      48.0755
+     ],
+     [
+      -1.98,
+      48.042
+     ],
+     [
+      -1.9775,
+      48.0102
+     ],
+     [
+      -1.9725,
+      47.9767
+     ],
+     [
+      -1.97,
+      47.9448
+     ],
+     [
+      -1.9675,
+      47.9104
+     ],
+     [
+      -1.9375,
+      47.9104
+     ],
+     [
+      -1.42,
+      47.9448
+     ],
+     [
+      -1.4225,
+      47.9767
+     ],
+     [
+      -1.425,
+      48.0102
+     ],
+     [
+      -1.4275,
+      48.042
+     ],
+     [
+      -1.43,
+      48.0755
+     ],
+     [
+      -1.435,
+      48.1073
+     ],
+     [
+      -1.4375,
+      48.1407
+     ],
+     [
+      -1.44,
+      48.1725
+     ],
+     [
+      -1.4425,
+      48.2059
+     ],
+     [
+      -1.445,
+      48.2376
+     ],
+     [
+      -1.4475,
+      48.271
+     ],
+     [
+      -1.45,
+      48.3026
+     ],
+     [
+      -1.4525,
+      48.3368
+     ],
+     [
+      -1.48,
+      48.3368
+     ]
+    ]
+   ]
+  },
+  "gsd_m": 0.05,
+  "captured": "2021-07/2021-09",
+  "license": {
+   "id": "etalab-2.0",
+   "url": "https://www.etalab.gouv.fr/licence-ouverte-open-licence/",
+   "attribution": "source : Orthophotographie 2021 - Rennes Ville et Métropole, IGN",
+   "share_alike": false,
+   "commercial": true,
+   "derivatives": true
+  },
+  "terms": {
+   "url": "https://public.sig.rennesmetropole.fr/geonetwork/srv/api/records/b5b958de-9407-4822-9ca5-abb1c57659b7",
+   "quote": "Licence Ouverte 2.0",
+   "read": "2026-12-25",
+   "store": true
+  },
+  "access": {
+   "kind": "wms",
+   "url": "https://public.sig.rennesmetropole.fr/geoserver/raster/ows",
+   "layer": "ortho2021"
+  },
+  "tests": [
+   [
+    48.1113,
+    -1.68
+   ],
+   [
+    48.124,
+    -1.69
+   ]
+  ],
+  "editions": [
+   {
+    "captured": "2020",
+    "layer": "ortho2020",
+    "gsd_m": 0.2
+   },
+   {
+    "captured": "2017/2018",
+    "layer": "ortho2017"
+   },
+   {
+    "captured": "2014",
+    "layer": "ortho2014"
+   }
+  ],
+  "notes": "A 2025 picture exists as layer \"ortho\" under ODbL 1.0, but the service drops tiles of it at random."
+ },
+ {
+  "id": "fr-strasbourg",
+  "name": "OrthoImage 2022 Eurometropole de Strasbourg",
+  "publisher": "Eurometropole de Strasbourg",
+  "area": {
+   "type": "Polygon",
+   "coordinates": [
+    [
+     [
+      7.71,
+      48.7038
+     ],
+     [
+      7.67,
+      48.6823
+     ],
+     [
+      7.6683,
+      48.6625
+     ],
+     [
+      7.6917,
+      48.6415
+     ],
+     [
+      7.6767,
+      48.6217
+     ],
+     [
+      7.5467,
+      48.6007
+     ],
+     [
+      7.58,
+      48.5797
+     ],
+     [
+      7.5683,
+      48.5598
+     ],
+     [
+      7.605,
+      48.5389
+     ],
+     [
+      7.6017,
+      48.5179
+     ],
+     [
+      7.5917,
+      48.498
+     ],
+     [
+      7.6033,
+      48.4769
+     ],
+     [
+      7.695,
+      48.457
+     ],
+     [
+      7.745,
+      48.4354
+     ],
+     [
+      7.7583,
+      48.4354
+     ],
+     [
+      7.7683,
+      48.457
+     ],
+     [
+      7.77,
+      48.4769
+     ],
+     [
+      7.7917,
+      48.498
+     ],
+     [
+      7.81,
+      48.5179
+     ],
+     [
+      7.8067,
+      48.5389
+     ],
+     [
+      7.8083,
+      48.5598
+     ],
+     [
+      7.8033,
+      48.5797
+     ],
+     [
+      7.8167,
+      48.6007
+     ],
+     [
+      7.835,
+      48.6217
+     ],
+     [
+      7.8433,
+      48.6415
+     ],
+     [
+      7.8933,
+      48.6625
+     ],
+     [
+      7.83,
+      48.6823
+     ],
+     [
+      7.7133,
+      48.7038
+     ],
+     [
+      7.71,
+      48.7038
+     ]
+    ]
+   ]
+  },
+  "gsd_m": 0.05,
+  "captured": "2022-06-16/2022-08-03",
+  "license": {
+   "id": "etalab-2.0",
+   "url": "https://www.etalab.gouv.fr/licence-ouverte-open-licence/",
+   "attribution": "Eurometropole de Strasbourg",
+   "share_alike": false,
+   "commercial": true,
+   "derivatives": true
+  },
+  "terms": {
+   "url": "https://www.datagrandest.fr/geonetwork/srv/api/records/orthoimage_2022",
+   "quote": "Licence Ouverte v2.0 (Etalab)",
+   "read": "2026-12-25",
+   "store": true
+  },
+  "access": {
+   "kind": "wms",
+   "url": "https://www.datagrandest.fr/geoserver/ems/ows",
+   "layer": "EMS_Ortho_2022"
+  },
+  "tests": [
+   [
+    48.5838,
+    7.747
+   ],
+   [
+    48.53,
+    7.71
+   ]
+  ],
+  "true_ortho": true,
+  "editions": [
+   {
+    "captured": "2020",
+    "layer": "EMS_Ortho_2020",
+    "gsd_m": 0.05
+   },
+   {
+    "captured": "2018",
+    "layer": "EMS_Ortho_2018",
+    "gsd_m": 0.05
+   },
+   {
+    "captured": "2013",
+    "layer": "EMS_Ortho_2013",
+    "gsd_m": 0.1
+   },
+   {
+    "captured": "2010",
+    "layer": "EMS_Ortho_2010",
+    "gsd_m": 0.15
+   },
+   {
+    "captured": "2007",
+    "layer": "EMS_Ortho_2007",
+    "gsd_m": 0.15
+   },
+   {
+    "captured": "2004",
+    "layer": "EMS_Ortho_2004",
+    "gsd_m": 0.15
+   },
+   {
+    "captured": "2001",
+    "layer": "EMS_Ortho_2001",
+    "gsd_m": 0.15
+   },
+   {
+    "captured": "1998",
+    "layer": "EMS_Ortho_1998",
+    "gsd_m": 0.2
+   },
+   {
+    "captured": "1978",
+    "layer": "EMS_Ortho_1978",
+    "gsd_m": 0.3,
+    "bands": "grey"
+   },
+   {
+    "captured": "1964",
+    "layer": "EMS_Ortho_1964",
+    "gsd_m": 0.2,
+    "bands": "grey"
+   },
+   {
+    "captured": "1932",
+    "layer": "EMS_Ortho_1932",
+    "gsd_m": 0.5,
+    "bands": "grey"
+   }
+  ]
+ },
+ {
+  "id": "fr-nancy",
+  "name": "Orthophoto Metropole du Grand Nancy",
+  "publisher": "Metropole du Grand Nancy",
+  "area": {
+   "type": "Polygon",
+   "coordinates": [
+    [
+     [
+      6.0707,
+      48.7489
+     ],
+     [
+      6.0693,
+      48.737
+     ],
+     [
+      6.0693,
+      48.7255
+     ],
+     [
+      6.068,
+      48.714
+     ],
+     [
+      6.068,
+      48.7016
+     ],
+     [
+      6.0667,
+      48.6902
+     ],
+     [
+      6.0667,
+      48.6787
+     ],
+     [
+      6.0653,
+      48.6672
+     ],
+     [
+      6.0653,
+      48.6557
+     ],
+     [
+      6.064,
+      48.6442
+     ],
+     [
+      6.064,
+      48.6319
+     ],
+     [
+      6.0627,
+      48.6204
+     ],
+     [
+      6.0627,
+      48.6089
+     ],
+     [
+      6.284,
+      48.5969
+     ],
+     [
+      6.296,
+      48.5969
+     ],
+     [
+      6.2973,
+      48.6089
+     ],
+     [
+      6.2973,
+      48.6204
+     ],
+     [
+      6.2987,
+      48.6319
+     ],
+     [
+      6.3,
+      48.6442
+     ],
+     [
+      6.3,
+      48.6557
+     ],
+     [
+      6.3013,
+      48.6672
+     ],
+     [
+      6.3013,
+      48.6787
+     ],
+     [
+      6.3027,
+      48.6902
+     ],
+     [
+      6.3027,
+      48.7016
+     ],
+     [
+      6.304,
+      48.714
+     ],
+     [
+      6.304,
+      48.7255
+     ],
+     [
+      6.3053,
+      48.737
+     ],
+     [
+      6.084,
+      48.7489
+     ],
+     [
+      6.0707,
+      48.7489
+     ]
+    ]
+   ]
+  },
+  "gsd_m": 0.05,
+  "captured": "2026",
+  "license": {
+   "id": "etalab-2.0",
+   "url": "https://www.etalab.gouv.fr/licence-ouverte-open-licence/",
+   "attribution": "Metropole du Grand Nancy",
+   "share_alike": false,
+   "commercial": true,
+   "derivatives": true
+  },
+  "terms": {
+   "url": "https://www.datagrandest.fr/geonetwork/srv/api/records/383cb6e5-9312-4f7b-825c-1d93bf5da1c1",
+   "quote": "etalab-v2",
+   "read": "2026-12-25",
+   "store": true
+  },
+  "access": {
+   "kind": "wms",
+   "url": "https://www.datagrandest.fr/geoserver/grand-nancy/ows",
+   "layer": "GrandNancy_2026_RVB_cog"
+  },
+  "tests": [
+   [
+    48.6936,
+    6.1832
+   ],
+   [
+    48.686,
+    6.152
+   ]
+  ],
+  "editions": [
+   {
+    "captured": "2025",
+    "layer": "GrandNancy_2024-MAJ_2025-RVB_cog"
+   },
+   {
+    "captured": "2024",
+    "layer": "GrandNancy_2024-RVB_5cm_L93"
+   },
+   {
+    "captured": "2022",
+    "layer": "grandnancy_ortho2022"
+   }
+  ]
+ },
+ {
+  "id": "fr-metz",
+  "name": "Orthophotoplan PCRS Eurometropole de Metz",
+  "publisher": "Eurometropole de Metz",
+  "area": {
+   "type": "Polygon",
+   "coordinates": [
+    [
+     [
+      6.0117,
+      49.214
+     ],
+     [
+      6.005,
+      49.1938
+     ],
+     [
+      5.9883,
+      49.1752
+     ],
+     [
+      5.97,
+      49.1555
+     ],
+     [
+      5.97,
+      49.1369
+     ],
+     [
+      5.9683,
+      49.1172
+     ],
+     [
+      5.98,
+      49.0975
+     ],
+     [
+      5.9867,
+      49.0789
+     ],
+     [
+      5.985,
+      49.0592
+     ],
+     [
+      6.055,
+      49.0394
+     ],
+     [
+      6.06,
+      49.0208
+     ],
+     [
+      6.0583,
+      49.001
+     ],
+     [
+      6.06,
+      48.9824
+     ],
+     [
+      6.1,
+      48.9621
+     ],
+     [
+      6.1233,
+      48.9621
+     ],
+     [
+      6.1583,
+      48.9824
+     ],
+     [
+      6.1933,
+      49.001
+     ],
+     [
+      6.3233,
+      49.0208
+     ],
+     [
+      6.3233,
+      49.0394
+     ],
+     [
+      6.36,
+      49.0592
+     ],
+     [
+      6.3617,
+      49.0789
+     ],
+     [
+      6.3617,
+      49.0975
+     ],
+     [
+      6.3,
+      49.1172
+     ],
+     [
+      6.3033,
+      49.1369
+     ],
+     [
+      6.3017,
+      49.1555
+     ],
+     [
+      6.2683,
+      49.1752
+     ],
+     [
+      6.2133,
+      49.1938
+     ],
+     [
+      6.0233,
+      49.214
+     ],
+     [
+      6.0117,
+      49.214
+     ]
+    ]
+   ]
+  },
+  "gsd_m": 0.05,
+  "captured": "2024",
+  "license": {
+   "id": "etalab-2.0",
+   "url": "https://www.etalab.gouv.fr/licence-ouverte-open-licence/",
+   "attribution": "Eurometropole de Metz",
+   "share_alike": false,
+   "commercial": true,
+   "derivatives": true
+  },
+  "terms": {
+   "url": "https://www.datagrandest.fr/geonetwork/srv/api/records/metzmetropole_fdp_ort_2024_5cm_f09dd7e42072c15718bf2fffabb4008a",
+   "quote": "Licence Ouverte / Open Licence Version 2.0",
+   "read": "2026-12-25",
+   "store": true
+  },
+  "access": {
+   "kind": "wms",
+   "url": "https://maps.eurometropolemetz.eu/wms",
+   "layer": "fdp_ort_2024_5cm"
+  },
+  "tests": [
+   [
+    49.1203,
+    6.1757
+   ],
+   [
+    49.101,
+    6.154
+   ]
+  ],
+  "editions": [
+   {
+    "captured": "2022",
+    "layer": "fdp_ort_2022_5cm"
+   },
+   {
+    "captured": "2019",
+    "layer": "fdp_ort_2019_5cm"
+   }
+  ]
+ },
+ {
+  "id": "nc-fond-imagerie",
+  "name": "Fond imagerie",
+  "publisher": "Gouvernement de la Nouvelle-Caledonie",
+  "area": [
+   "NC"
+  ],
+  "gsd_m": 0.5,
+  "captured": null,
+  "license": {
+   "id": "etalab-2.0",
+   "url": "https://www.etalab.gouv.fr/licence-ouverte-open-licence/",
+   "attribution": "GIE SERAIL / Province Nord / Gouvernement de la Nouvelle-Caledonie",
+   "share_alike": false,
+   "commercial": true,
+   "derivatives": true
+  },
+  "terms": {
+   "url": "https://www.arcgis.com/home/item.html?id=e8bfdef65c3c471486806cc822bd28ad",
+   "quote": "Licence Ouverte",
+   "read": "2026-12-25",
+   "store": true
+  },
+  "access": {
+   "kind": "tiles",
+   "url": "https://tiles.arcgis.com/tiles/TZcrgU6CIbqWt9Qv/arcgis/rest/services/fond_imagerie/MapServer/tile/{z}/{y}/{x}",
+   "max_zoom": 19
+  },
+  "tests": [
+   [
+    -22.2735,
+    166.4425
+   ],
+   [
+    -21.0595,
+    164.865
+   ],
+   [
+    -20.9167,
+    167.2667
+   ]
+  ],
+  "notes": "A mosaic: 0.5 m aerial over greater Noumea (September 2022), Kone and Pouembout (September 2020) and other parts, elsewhere satellite pictures of 0.6 m, 2.4 m and 10 m."
+ },
+ {
+  "id": "ch-swissimage",
+  "name": "SWISSIMAGE 10 cm",
+  "publisher": "swisstopo",
+  "area": [
+   "CH",
+   "LI"
+  ],
+  "gsd_m": 0.1,
+  "captured": "2022/2026",
+  "license": {
+   "id": "swisstopo-OGD",
+   "url": "https://www.swisstopo.admin.ch/en/terms-of-use-free-geodata-and-geoservices",
+   "attribution": "©swisstopo",
+   "share_alike": false,
+   "commercial": true,
+   "derivatives": true
+  },
+  "terms": {
+   "url": "https://www.swisstopo.admin.ch/en/terms-of-use-free-geodata-and-geoservices",
+   "quote": "The free geodata and geoservices of swisstopo may be used, distributed and made accessible. Furthermore, they may be enriched and processed and also used commercially. A reference to the source is mandatory.",
+   "read": "2026-12-25",
+   "store": true,
+   "service": "excessive use may be restricted by swisstopo"
+  },
+  "access": {
+   "kind": "wms",
+   "url": "https://wms.geo.admin.ch/",
+   "layer": "ch.swisstopo.swissimage-product"
+  },
+  "tests": [
+   [
+    47.3717,
+    8.5422
+   ],
+   [
+    46.948,
+    7.4474
+   ],
+   [
+    46.2044,
+    6.1432
+   ],
+   [
+    46.0037,
+    8.9511
+   ],
+   [
+    47.1393,
+    9.5228
+   ]
+  ],
+  "dates": {
+   "kind": "arcgis_identify",
+   "url": "https://api3.geo.admin.ch/rest/services/api/MapServer",
+   "field": "datenstand",
+   "gsd_field": "resolution",
+   "gsd_scale": 0.01,
+   "params": {
+    "layers": "all:ch.swisstopo.images-swissimage-dop10.metadata",
+    "imageDisplay": "1,1,96",
+    "mapExtent": "0,0,1,1",
+    "tolerance": "0",
+    "sr": "4326"
+   }
+  },
+  "editions": [
+   {
+    "captured": "2023",
+    "layer": "ch.swisstopo.swissimage-product",
+    "params": {
+     "TIME": "2023"
+    },
+    "gsd_m": 0.1
+   },
+   {
+    "captured": "2020",
+    "layer": "ch.swisstopo.swissimage-product",
+    "params": {
+     "TIME": "2020"
+    },
+    "gsd_m": 0.1
+   },
+   {
+    "captured": "2017",
+    "layer": "ch.swisstopo.swissimage-product",
+    "params": {
+     "TIME": "2017"
+    },
+    "gsd_m": 0.25
+   },
+   {
+    "captured": "2014",
+    "layer": "ch.swisstopo.swissimage-product",
+    "params": {
+     "TIME": "2014"
+    },
+    "gsd_m": 0.25
+   },
+   {
+    "captured": "2011",
+    "layer": "ch.swisstopo.swissimage-product",
+    "params": {
+     "TIME": "2011"
+    },
+    "gsd_m": 0.25
+   },
+   {
+    "captured": "2008",
+    "layer": "ch.swisstopo.swissimage-product",
+    "params": {
+     "TIME": "2008"
+    },
+    "gsd_m": 0.25
+   },
+   {
+    "captured": "2005",
+    "layer": "ch.swisstopo.swissimage-product",
+    "params": {
+     "TIME": "2005"
+    },
+    "gsd_m": 0.5
+   },
+   {
+    "captured": "2002",
+    "layer": "ch.swisstopo.swissimage-product",
+    "params": {
+     "TIME": "2002"
+    },
+    "gsd_m": 0.5
+   },
+   {
+    "captured": "1946",
+    "layer": "ch.swisstopo.swissimage-product_1946",
+    "gsd_m": 1.0,
+    "bands": "grey"
+   }
+  ],
+  "notes": "10 cm in the plains and main valleys, 20 to 25 cm over the Alps. Editions show the newest picture up to that year, often two or three years older; any year from 1946 can be asked with TIME."
+ },
+ {
+  "id": "ch-swissimage-history",
+  "name": "SWISSIMAGE journey through time, black and white",
+  "publisher": "swisstopo",
+  "area": [
+   "CH"
+  ],
+  "gsd_m": 1.0,
+  "captured": "1980/1990",
+  "license": {
+   "id": "swisstopo-OGD",
+   "url": "https://www.swisstopo.admin.ch/en/terms-of-use-free-geodata-and-geoservices",
+   "attribution": "©swisstopo",
+   "share_alike": false,
+   "commercial": true,
+   "derivatives": true
+  },
+  "terms": {
+   "url": "https://www.swisstopo.admin.ch/en/terms-of-use-free-geodata-and-geoservices",
+   "quote": "The free geodata and geoservices of swisstopo may be used, distributed and made accessible. Furthermore, they may be enriched and processed and also used commercially. A reference to the source is mandatory.",
+   "read": "2026-12-25",
+   "store": true,
+   "service": "excessive use may be restricted by swisstopo"
+  },
+  "access": {
+   "kind": "tiles",
+   "url": "https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.swissimage-product/default/1990/3857/{z}/{x}/{y}.jpeg",
+   "max_zoom": 17
+  },
+  "tests": [
+   [
+    47.3717,
+    8.5422
+   ],
+   [
+    46.948,
+    7.4474
+   ]
+  ],
+  "bands": "grey",
+  "editions": [
+   {
+    "captured": "1980",
+    "url": "https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.swissimage-product/default/1980/3857/{z}/{x}/{y}.jpeg"
+   },
+   {
+    "captured": "1970",
+    "url": "https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.swissimage-product/default/1970/3857/{z}/{x}/{y}.jpeg"
+   },
+   {
+    "captured": "1960",
+    "url": "https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.swissimage-product/default/1960/3857/{z}/{x}/{y}.jpeg"
+   },
+   {
+    "captured": "1950",
+    "url": "https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.swissimage-product/default/1950/3857/{z}/{x}/{y}.jpeg"
+   }
+  ],
+  "notes": "Each year shows the newest picture up to that year. The service refuses single tiles with an error 501 now and then."
+ },
+ {
+  "id": "be-vlg-winter",
+  "name": "Orthofotomozaiek, winteropnamen, kleur, meest recent, Vlaanderen",
+  "publisher": "Digitaal Vlaanderen",
+  "area": [
+   "BE-VWV",
+   "BE-VOV",
+   "BE-VAN",
+   "BE-VLI",
+   "BE-VBR",
+   "BE-BRU"
+  ],
+  "gsd_m": 0.15,
+  "captured": "2026",
+  "license": {
+   "id": "Modellicentie-Gratis-Hergebruik-1.0",
+   "url": "https://data.vlaanderen.be/id/licentie/modellicentie-gratis-hergebruik/v1.0",
+   "attribution": "Bron: Digitaal Vlaanderen",
+   "share_alike": false,
+   "commercial": true,
+   "derivatives": true
+  },
+  "terms": {
+   "url": "https://www.vlaanderen.be/digitaal-vlaanderen/onze-oplossingen/open-data/voorwaarden-voor-het-hergebruik-van-overheidsinformatie/modellicentie-gratis-hergebruik",
+   "quote": "De licentienemer krijgt het niet-exclusieve en wereldwijde recht om het product te hergebruiken voor elk rechtmatig doeleinde, met inbegrip van het reproduceren, doorgeven, publiceren, aanpassen en commercieel exploiteren van het product.",
+   "read": "2026-12-25",
+   "store": true
+  },
+  "access": {
+   "kind": "wms",
+   "url": "https://geo.api.vlaanderen.be/OMWRGBMRVL/wms",
+   "layer": "Ortho"
+  },
+  "tests": [
+   [
+    51.2213,
+    4.3997
+   ],
+   [
+    51.0543,
+    3.7174
+   ],
+   [
+    50.8798,
+    4.7005
+   ],
+   [
+    50.8467,
+    4.3525
+   ]
+  ],
+  "dates": {
+   "kind": "wms_info",
+   "url": "https://geo.api.vlaanderen.be/OMWRGBMRVL/wms",
+   "layer": "Vliegdagcontour",
+   "field": "OpnDatum",
+   "params": {
+    "INFO_FORMAT": "application/geo+json"
+   }
+  },
+  "editions": [
+   {
+    "captured": "2025",
+    "url": "https://geo.api.vlaanderen.be/OMW/wms",
+    "layer": "OMWRGB25VL",
+    "gsd_m": 0.15
+   },
+   {
+    "captured": "2024",
+    "url": "https://geo.api.vlaanderen.be/OMW/wms",
+    "layer": "OMWRGB24VL",
+    "gsd_m": 0.15
+   },
+   {
+    "captured": "2023",
+    "url": "https://geo.api.vlaanderen.be/OMW/wms",
+    "layer": "OMWRGB23VL",
+    "gsd_m": 0.25
+   },
+   {
+    "captured": "2022",
+    "url": "https://geo.api.vlaanderen.be/OMW/wms",
+    "layer": "OMWRGB22VL",
+    "gsd_m": 0.25
+   },
+   {
+    "captured": "2021",
+    "url": "https://geo.api.vlaanderen.be/OMW/wms",
+    "layer": "OMWRGB21VL",
+    "gsd_m": 0.25
+   },
+   {
+    "captured": "2020",
+    "url": "https://geo.api.vlaanderen.be/OMW/wms",
+    "layer": "OMWRGB20VL",
+    "gsd_m": 0.25
+   },
+   {
+    "captured": "2019",
+    "url": "https://geo.api.vlaanderen.be/OMW/wms",
+    "layer": "OMWRGB19VL",
+    "gsd_m": 0.25
+   },
+   {
+    "captured": "2018",
+    "url": "https://geo.api.vlaanderen.be/OMW/wms",
+    "layer": "OMWRGB18VL",
+    "gsd_m": 0.25
+   },
+   {
+    "captured": "2017",
+    "url": "https://geo.api.vlaanderen.be/OMW/wms",
+    "layer": "OMWRGB17VL",
+    "gsd_m": 0.25
+   },
+   {
+    "captured": "2016",
+    "url": "https://geo.api.vlaanderen.be/OMW/wms",
+    "layer": "OMWRGB16VL",
+    "gsd_m": 0.25
+   },
+   {
+    "captured": "2015",
+    "url": "https://geo.api.vlaanderen.be/OMW/wms",
+    "layer": "OMWRGB15VL",
+    "gsd_m": 0.25
+   },
+   {
+    "captured": "2014",
+    "url": "https://geo.api.vlaanderen.be/OMW/wms",
+    "layer": "OMWRGB14VL",
+    "gsd_m": 0.25
+   },
+   {
+    "captured": "2013",
+    "url": "https://geo.api.vlaanderen.be/OMW/wms",
+    "layer": "OMWRGB13VL",
+    "gsd_m": 0.25
+   },
+   {
+    "captured": "2012",
+    "url": "https://geo.api.vlaanderen.be/OMW/wms",
+    "layer": "OMWRGB12VL",
+    "gsd_m": 0.25
+   },
+   {
+    "captured": "2013/2015",
+    "url": "https://geo.api.vlaanderen.be/OGW/wms",
+    "layer": "OGWRGB13_15VL",
+    "gsd_m": 0.1
+   },
+   {
+    "captured": "2008/2011",
+    "url": "https://geo.api.vlaanderen.be/OMW/wms",
+    "layer": "OMWRGB08_11VL",
+    "gsd_m": 0.25
+   },
+   {
+    "captured": "2005/2007",
+    "url": "https://geo.api.vlaanderen.be/OMW/wms",
+    "layer": "OMWRGB05_07VL",
+    "gsd_m": 0.25
+   },
+   {
+    "captured": "2000/2003",
+    "url": "https://geo.api.vlaanderen.be/OMW/wms",
+    "layer": "OMWRGB00_03VL",
+    "gsd_m": 0.25
+   }
+  ],
+  "notes": "Covers Brussels too. The dataset record names the Modellicentie voor gratis hergebruik."
+ },
+ {
+  "id": "be-bru-urbis",
+  "name": "UrbIS orthophoto",
+  "publisher": "Paradigm Brussels",
+  "area": [
+   "BE-BRU"
+  ],
+  "gsd_m": 0.05,
+  "captured": "2024",
+  "license": {
+   "id": "CC0-1.0",
+   "url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "attribution": "Paradigm (UrbIS), not demanded",
+   "share_alike": false,
+   "commercial": true,
+   "derivatives": true
+  },
+  "terms": {
+   "url": "https://geoservices-grid.irisnet.be/geoserver/urbisgrid/ows?service=WMS&request=GetCapabilities",
+   "quote": "Creative Commons (CC-0) - no conditions for reuse, the data is in the public domain.",
+   "read": "2026-12-25",
+   "store": true
+  },
+  "access": {
+   "kind": "wms",
+   "url": "https://geoservices-grid.irisnet.be/geoserver/urbisgrid/ows",
+   "layer": "Ortho",
+   "epsg": 31370
+  },
+  "tests": [
+   [
+    50.8467,
+    4.3525
+   ],
+   [
+    50.8949,
+    4.3415
+   ]
+  ],
+  "editions": [
+   {
+    "captured": "2023",
+    "layer": "Ortho2023"
+   },
+   {
+    "captured": "2022",
+    "layer": "Ortho2022NS"
+   },
+   {
+    "captured": "2021",
+    "layer": "Ortho2021NS"
+   },
+   {
+    "captured": "2020",
+    "layer": "Ortho2020"
+   },
+   {
+    "captured": "2019",
+    "layer": "Ortho2019"
+   },
+   {
+    "captured": "2018",
+    "layer": "Ortho2018"
+   },
+   {
+    "captured": "2017",
+    "layer": "Ortho2017"
+   },
+   {
+    "captured": "2016",
+    "layer": "Ortho2016"
+   },
+   {
+    "captured": "2015",
+    "layer": "Ortho2015"
+   },
+   {
+    "captured": "2014",
+    "layer": "Ortho2014"
+   },
+   {
+    "captured": "2012",
+    "layer": "Ortho2012"
+   },
+   {
+    "captured": "2009",
+    "layer": "Ortho2009"
+   },
+   {
+    "captured": "2004",
+    "layer": "Ortho2004"
+   }
+  ],
+  "notes": "Ask in EPSG:31370: reprojected answers of the service lack tiles."
+ },
+ {
+  "id": "be-wal-ortho",
+  "name": "Orthophotos, derniere campagne, Wallonie",
+  "publisher": "Service public de Wallonie",
+  "area": [
+   "BE-WHT",
+   "BE-WNA",
+   "BE-WLX",
+   "BE-WLG",
+   "BE-WBR"
+  ],
+  "gsd_m": 0.25,
+  "captured": "2026",
+  "license": {
+   "id": "CC-BY-4.0",
+   "url": "https://creativecommons.org/licenses/by/4.0/",
+   "attribution": "Service public de Wallonie (SPW)",
+   "share_alike": false,
+   "commercial": true,
+   "derivatives": true
+  },
+  "terms": {
+   "url": "https://metawal.wallonie.be/geonetwork/srv/api/records/0757bc5d-d918-47f4-8e70-8600c9286be5",
+   "quote": "Licence CC-BY 4.0 : L’utilisateur peut utiliser et modifier les données pour en dériver une œuvre. Il peut publier les données et l’œuvre dérivée à condition de citer les sources.",
+   "read": "2026-12-25",
+   "store": true
+  },
+  "access": {
+   "kind": "arcgis_map",
+   "url": "https://geoservices.wallonie.be/arcgis/rest/services/IMAGERIE/ORTHO_LAST/MapServer"
+  },
+  "tests": [
+   [
+    50.6451,
+    5.5734
+   ],
+   [
+    50.4108,
+    4.4446
+   ],
+   [
+    50.4669,
+    4.8675
+   ]
+  ],
+  "editions": [
+   {
+    "captured": "2025",
+    "url": "https://geoservices.wallonie.be/arcgis/rest/services/IMAGERIE/ORTHO_2025_PRINTEMPS/MapServer",
+    "gsd_m": 0.25
+   },
+   {
+    "captured": "2024",
+    "url": "https://geoservices.wallonie.be/arcgis/rest/services/IMAGERIE/ORTHO_2024/MapServer",
+    "gsd_m": 0.25
+   },
+   {
+    "captured": "2023",
+    "url": "https://geoservices.wallonie.be/arcgis/rest/services/IMAGERIE/ORTHO_2023_ETE/MapServer",
+    "gsd_m": 0.25
+   },
+   {
+    "captured": "2022",
+    "url": "https://geoservices.wallonie.be/arcgis/rest/services/IMAGERIE/ORTHO_2022_ETE/MapServer",
+    "gsd_m": 0.25
+   },
+   {
+    "captured": "2021",
+    "url": "https://geoservices.wallonie.be/arcgis/rest/services/IMAGERIE/ORTHO_2021/MapServer",
+    "gsd_m": 0.25
+   },
+   {
+    "captured": "2018",
+    "url": "https://geoservices.wallonie.be/arcgis/rest/services/IMAGERIE/ORTHO_2018/MapServer",
+    "gsd_m": 0.25
+   },
+   {
+    "captured": "2015",
+    "url": "https://geoservices.wallonie.be/arcgis/rest/services/IMAGERIE/ORTHO_2015/MapServer",
+    "gsd_m": 0.25
+   },
+   {
+    "captured": "2012/2013",
+    "url": "https://geoservices.wallonie.be/arcgis/rest/services/IMAGERIE/ORTHO_2012_2013/MapServer",
+    "gsd_m": 0.25
+   },
+   {
+    "captured": "2009/2010",
+    "url": "https://geoservices.wallonie.be/arcgis/rest/services/IMAGERIE/ORTHO_2009_2010/MapServer",
+    "gsd_m": 0.25
+   },
+   {
+    "captured": "2006/2007",
+    "url": "https://geoservices.wallonie.be/arcgis/rest/services/IMAGERIE/ORTHO_2006_2007/MapServer",
+    "gsd_m": 0.5
+   },
+   {
+    "captured": "2001/2003",
+    "url": "https://geoservices.wallonie.be/arcgis/rest/services/IMAGERIE/ORTHO_2001_2003/MapServer",
+    "gsd_m": 0.5
+   },
+   {
+    "captured": "1994/2000",
+    "url": "https://geoservices.wallonie.be/arcgis/rest/services/IMAGERIE/ORTHO_1994_2000/MapServer",
+    "gsd_m": 0.4
+   },
+   {
+    "captured": "1978/1990",
+    "url": "https://geoservices.wallonie.be/arcgis/rest/services/IMAGERIE/ORTHO_1978_1990/MapServer",
+    "gsd_m": 0.5,
+    "bands": "grey"
+   },
+   {
+    "captured": "1971",
+    "url": "https://geoservices.wallonie.be/arcgis/rest/services/IMAGERIE/ORTHO_1971/MapServer",
+    "gsd_m": 1.0,
+    "bands": "grey"
+   }
+  ]
+ },
+ {
+  "id": "nl-pdok-hr",
+  "name": "Luchtfoto Actueel Ortho 8 cm (part 5 cm)",
+  "publisher": "Beeldmateriaal Nederland / PDOK",
+  "area": [
+   "NL"
+  ],
+  "gsd_m": 0.08,
+  "captured": "2026-02/2026-04",
+  "license": {
+   "id": "CC-BY-4.0",
+   "url": "https://creativecommons.org/licenses/by/4.0/",
+   "attribution": "Beeldmateriaal Nederland (PDOK)",
+   "share_alike": false,
+   "commercial": true,
+   "derivatives": true
+  },
+  "terms": {
+   "url": "https://www.pdok.nl/introductie/-/article/pdok-luchtfoto-rgb-open-",
+   "quote": "Deze luchtfotoservices zijn voor iedereen kosteloos en vrij beschikbaar voor alle toepassingen, onder een CC-BY licentie",
+   "read": "2026-12-25",
+   "store": true
+  },
+  "access": {
+   "kind": "wms",
+   "url": "https://service.pdok.nl/hwh/luchtfotorgb/wms/v1_0",
+   "layer": "Actueel_orthoHR"
+  },
+  "tests": [
+   [
+    52.3731,
+    4.8926
+   ],
+   [
+    51.9225,
+    4.4792
+   ],
+   [
+    52.0907,
+    5.1214
+   ],
+   [
+    50.8514,
+    5.691
+   ],
+   [
+    53.2194,
+    6.5665
+   ]
+  ],
+  "editions": [
+   {
+    "captured": "2025",
+    "layer": "2025_orthoHR",
+    "gsd_m": 0.08
+   },
+   {
+    "captured": "2024",
+    "layer": "2024_orthoHR",
+    "gsd_m": 0.08
+   },
+   {
+    "captured": "2023",
+    "layer": "2023_orthoHR",
+    "gsd_m": 0.08
+   },
+   {
+    "captured": "2022",
+    "layer": "2022_orthoHR",
+    "gsd_m": 0.08
+   },
+   {
+    "captured": "2021",
+    "layer": "2021_orthoHR",
+    "gsd_m": 0.08
+   },
+   {
+    "captured": "2020",
+    "layer": "2020_ortho25",
+    "gsd_m": 0.25
+   },
+   {
+    "captured": "2019",
+    "layer": "2019_ortho25",
+    "gsd_m": 0.25
+   },
+   {
+    "captured": "2018",
+    "layer": "2018_ortho25",
+    "gsd_m": 0.25
+   },
+   {
+    "captured": "2017",
+    "layer": "2017_ortho25",
+    "gsd_m": 0.25
+   },
+   {
+    "captured": "2016",
+    "layer": "2016_ortho25",
+    "gsd_m": 0.25
+   }
+  ],
+  "notes": "A third of the country, another one each year, is flown at 5 cm. Winter pictures of mid February to mid April. The 25 cm summer pictures of 2021 to 2025 are layers <year>_ortho25."
+ },
+ {
+  "id": "at-bev-dop",
+  "name": "Digitales Orthophoto (DOP)",
+  "publisher": "BEV",
+  "area": [
+   "AT"
+  ],
+  "gsd_m": 0.2,
+  "captured": "2021/2025",
+  "license": {
+   "id": "CC-BY-4.0",
+   "url": "https://creativecommons.org/licenses/by/4.0/",
+   "attribution": "© BEV",
+   "share_alike": false,
+   "commercial": true,
+   "derivatives": true
+  },
+  "terms": {
+   "url": "https://data.bev.gv.at/geonetwork/srv/api/records/f2e11a84-cdc7-4cfa-b048-da3675d58704",
+   "quote": "Für dieses Produkt gilt die Standardlizenz CC-BY-4.0",
+   "read": "2026-12-25",
+   "store": true
+  },
+  "access": {
+   "kind": "wms",
+   "url": "https://kataster.bev.gv.at/ortho/ows",
+   "layer": "bev:RGB"
+  },
+  "tests": [
+   [
+    48.2085,
+    16.3725
+   ],
+   [
+    47.0707,
+    15.4395
+   ],
+   [
+    48.3059,
+    14.2862
+   ],
+   [
+    47.2692,
+    11.4041
+   ],
+   [
+    47.8,
+    13.045
+   ]
+  ],
+  "notes": "Mosaic of about 30 operates flown within about three years; the service gives no date at a point."
+ },
+ {
+  "id": "at-wien",
+  "name": "Orthofoto Wien",
+  "publisher": "Stadt Wien (MA 41)",
+  "area": [
+   "AT-9"
+  ],
+  "gsd_m": 0.075,
+  "captured": "2025-03-20/2025-04-30",
+  "license": {
+   "id": "CC-BY-4.0",
+   "url": "https://creativecommons.org/licenses/by/4.0/",
+   "attribution": "Datenquelle: Stadt Wien - data.wien.gv.at",
+   "share_alike": false,
+   "commercial": true,
+   "derivatives": true
+  },
+  "terms": {
+   "url": "https://digitales.wien.gv.at/ogd-nutzungsbedingungen/",
+   "quote": "Open Government Data der Stadt Wien stehen unter einer „Creative Commons Namensnennung 4.0 Lizenz“ ( CC BY 4.0 ).",
+   "read": "2026-12-25",
+   "store": true
+  },
+  "access": {
+   "kind": "tiles",
+   "url": "https://mapsneu.wien.gv.at/wmts/lb/farbe/google3857/{z}/{y}/{x}.jpeg",
+   "max_zoom": 21
+  },
+  "tests": [
+   [
+    48.2085,
+    16.3725
+   ],
+   [
+    48.1756,
+    16.327
+   ],
+   [
+    48.2585,
+    16.446
+   ]
+  ],
+  "true_ortho": true,
+  "notes": "Flown 20 March and 30 April 2025 at about 7.5 cm; the years 2014 to 2024 carry the same figure, not checked year by year.",
+  "editions": [
+   {
+    "captured": "2024",
+    "url": "https://mapsneu.wien.gv.at/wmts/lb2024/farbe/google3857/{z}/{y}/{x}.jpeg"
+   },
+   {
+    "captured": "2023",
+    "url": "https://mapsneu.wien.gv.at/wmts/lb2023/farbe/google3857/{z}/{y}/{x}.jpeg"
+   },
+   {
+    "captured": "2022",
+    "url": "https://mapsneu.wien.gv.at/wmts/lb2022/farbe/google3857/{z}/{y}/{x}.jpeg"
+   },
+   {
+    "captured": "2021",
+    "url": "https://mapsneu.wien.gv.at/wmts/lb2021/farbe/google3857/{z}/{y}/{x}.jpeg"
+   },
+   {
+    "captured": "2020",
+    "url": "https://mapsneu.wien.gv.at/wmts/lb2020/farbe/google3857/{z}/{y}/{x}.jpeg"
+   },
+   {
+    "captured": "2019",
+    "url": "https://mapsneu.wien.gv.at/wmts/lb2019/farbe/google3857/{z}/{y}/{x}.jpeg"
+   },
+   {
+    "captured": "2018",
+    "url": "https://mapsneu.wien.gv.at/wmts/lb2018/farbe/google3857/{z}/{y}/{x}.jpeg"
+   },
+   {
+    "captured": "2017",
+    "url": "https://mapsneu.wien.gv.at/wmts/lb2017/farbe/google3857/{z}/{y}/{x}.jpeg"
+   },
+   {
+    "captured": "2016",
+    "url": "https://mapsneu.wien.gv.at/wmts/lb2016/farbe/google3857/{z}/{y}/{x}.jpeg"
+   },
+   {
+    "captured": "2015",
+    "url": "https://mapsneu.wien.gv.at/wmts/lb2015/farbe/google3857/{z}/{y}/{x}.jpeg"
+   },
+   {
+    "captured": "2014",
+    "url": "https://mapsneu.wien.gv.at/wmts/lb2014/farbe/google3857/{z}/{y}/{x}.jpeg"
+   },
+   {
+    "captured": "1992",
+    "url": "https://mapsneu.wien.gv.at/wmts/lb1992/grau/google3857/{z}/{y}/{x}.jpeg",
+    "bands": "grey",
+    "max_zoom": 19,
+    "gsd_m": 0.3
+   },
+   {
+    "captured": "1986",
+    "url": "https://mapsneu.wien.gv.at/wmts/lb1986/grau/google3857/{z}/{y}/{x}.jpeg",
+    "bands": "grey",
+    "max_zoom": 19,
+    "gsd_m": 0.3
+   },
+   {
+    "captured": "1981",
+    "url": "https://mapsneu.wien.gv.at/wmts/lb1981/grau/google3857/{z}/{y}/{x}.jpeg",
+    "bands": "grey",
+    "max_zoom": 19,
+    "gsd_m": 0.3
+   },
+   {
+    "captured": "1976",
+    "url": "https://mapsneu.wien.gv.at/wmts/lb1976/grau/google3857/{z}/{y}/{x}.jpeg",
+    "bands": "grey",
+    "max_zoom": 19,
+    "gsd_m": 0.3
+   },
+   {
+    "captured": "1971",
+    "url": "https://mapsneu.wien.gv.at/wmts/lb1971/grau/google3857/{z}/{y}/{x}.jpeg",
+    "bands": "grey",
+    "max_zoom": 19,
+    "gsd_m": 0.3
+   },
+   {
+    "captured": "1961",
+    "url": "https://mapsneu.wien.gv.at/wmts/lb1961/grau/google3857/{z}/{y}/{x}.jpeg",
+    "bands": "grey",
+    "max_zoom": 19,
+    "gsd_m": 0.3
+   },
+   {
+    "captured": "1956",
+    "url": "https://mapsneu.wien.gv.at/wmts/lb1956/grau/google3857/{z}/{y}/{x}.jpeg",
+    "bands": "grey",
+    "max_zoom": 19,
+    "gsd_m": 0.3
+   },
+   {
+    "captured": "1938",
+    "url": "https://mapsneu.wien.gv.at/wmts/lb1938/grau/google3857/{z}/{y}/{x}.jpeg",
+    "bands": "grey",
+    "max_zoom": 19,
+    "gsd_m": 0.3
+   }
+  ]
+ },
+ {
+  "id": "at-vorarlberg",
+  "name": "Echtfarben-Sommerluftbilder 2025 Vorarlberg",
+  "publisher": "Land Vorarlberg",
+  "area": [
+   "AT-8"
+  ],
+  "gsd_m": 0.1,
+  "captured": "2025",
+  "license": {
+   "id": "CC-BY-4.0",
+   "url": "https://creativecommons.org/licenses/by/4.0/",
+   "attribution": "Land Vorarlberg - data.vorarlberg.gv.at",
+   "share_alike": false,
+   "commercial": true,
+   "derivatives": true
+  },
+  "terms": {
+   "url": "https://www.data.gv.at/api/hub/search/datasets/e774c9a4-3a9b-4114-b33c-6afe3f4f4b34",
+   "quote": "\"license\": {\"resource\": \"https://creativecommons.org/licenses/by/4.0/\"}",
+   "read": "2026-12-25",
+   "store": true
+  },
+  "access": {
+   "kind": "wms",
+   "url": "https://vogis.cnv.at/mapserver/mapserv",
+   "layer": "ef2025_10cm",
+   "params": {
+    "map": "i_luftbilder_r_wms.map"
+   }
+  },
+  "tests": [
+   [
+    47.5031,
+    9.7471
+   ],
+   [
+    47.2372,
+    9.598
+   ],
+   [
+    47.4133,
+    9.743
+   ],
+   [
+    47.1546,
+    9.822
+   ]
+  ],
+  "editions": [
+   {
+    "captured": "2022",
+    "layer": "ef2022_10cm",
+    "gsd_m": 0.1
+   },
+   {
+    "captured": "2020",
+    "layer": "ef2020_10cm",
+    "gsd_m": 0.1
+   },
+   {
+    "captured": "2018",
+    "layer": "ef2018_10cm",
+    "gsd_m": 0.1
+   },
+   {
+    "captured": "2015",
+    "layer": "ef2015_10cm",
+    "gsd_m": 0.1
+   },
+   {
+    "captured": "2012",
+    "layer": "ef2012_12cm",
+    "gsd_m": 0.12
+   },
+   {
+    "captured": "2009",
+    "layer": "ef2009_25cm",
+    "gsd_m": 0.25
+   },
+   {
+    "captured": "2006",
+    "layer": "ef2006_25cm",
+    "gsd_m": 0.25
+   }
+  ],
+  "notes": "The licence is a field of the publisher record, there is no sentence to quote."
+ },
+ {
+  "id": "at-tirol",
+  "name": "Orthofoto Tirol (aktuell RGB)",
+  "publisher": "Land Tirol",
+  "area": [
+   "AT-7"
+  ],
+  "gsd_m": 0.2,
+  "captured": "2023/2025",
+  "license": {
+   "id": "CC-BY-4.0",
+   "url": "https://creativecommons.org/licenses/by/4.0/",
+   "attribution": "Land Tirol - data.tirol.gv.at",
+   "share_alike": false,
+   "commercial": true,
+   "derivatives": true
+  },
+  "terms": {
+   "url": "https://gis.tirol.gv.at/arcgis/services/Service_Public/orthofoto/MapServer/WMSServer?request=GetCapabilities&service=WMS",
+   "quote": "Es gelten die Nutzungsbedingungen für OGD Daten des Landes Tirol: https://www.tirol.gv.at/data/nutzungsbedingungen/ (Creative Commons Namensnennung 4.0)",
+   "read": "2026-12-25",
+   "store": true
+  },
+  "access": {
+   "kind": "wms",
+   "url": "https://gis.tirol.gv.at/arcgis/services/Service_Public/orthofoto/MapServer/WMSServer",
+   "layer": "Image_Aktuell_RGB"
+  },
+  "tests": [
+   [
+    47.2692,
+    11.3933
+   ],
+   [
+    47.583,
+    12.169
+   ],
+   [
+    46.829,
+    12.769
+   ],
+   [
+    47.1395,
+    10.566
+   ]
+  ],
+  "dates": {
+   "kind": "arcgis_query",
+   "url": "https://gis.tirol.gv.at/arcgis/rest/services/Service_Public/orthofoto/MapServer/1",
+   "field": "Flugjahr"
+  },
+  "editions": [
+   {
+    "captured": "2022",
+    "layer": "Image_2022",
+    "gsd_m": 0.2
+   },
+   {
+    "captured": "2019/2021",
+    "layer": "Image_2019_2021",
+    "gsd_m": 0.2
+   },
+   {
+    "captured": "2016/2018",
+    "layer": "Image_2016_2018",
+    "gsd_m": 0.2
+   },
+   {
+    "captured": "2013/2015",
+    "layer": "Image_2013_2015",
+    "gsd_m": 0.2
+   },
+   {
+    "captured": "2009/2012",
+    "layer": "Image_2009_2012",
+    "gsd_m": 0.2
+   },
+   {
+    "captured": "2004/2009",
+    "layer": "Image_2004_2009",
+    "gsd_m": 0.25
+   },
+   {
+    "captured": "1999/2004",
+    "layer": "Image_1999_2004",
+    "gsd_m": 0.25
+   },
+   {
+    "captured": "1970/1982",
+    "layer": "Image_1970_1982",
+    "gsd_m": 0.2,
+    "bands": "grey"
+   },
+   {
+    "captured": "1949/1954",
+    "layer": "Image_1949_1954",
+    "gsd_m": 0.2,
+    "bands": "grey"
+   },
+   {
+    "captured": "1940",
+    "layer": "Image_1940",
+    "gsd_m": 0.15,
+    "bands": "grey"
+   }
+  ],
+  "notes": "The 2022 edition covers the middle and east, 1949/1954 only the parts then flown, 1940 only Innsbruck. The ground resolution of 1949/1954 and 2004/2009 is not stated by the publisher and is estimated."
+ },
+ {
+  "id": "gb-nir-coast",
+  "name": "2021 NI 3D Coastal Survey, orthophotography natural colour",
+  "publisher": "DAERA",
+  "area": {
+   "type": "MultiPolygon",
+   "coordinates": [
+    [
+     [
+      [
+       -6.9934,
+       55.2142
+      ],
+      [
+       -6.7319,
+       55.1933
+      ],
+      [
+       -6.5693,
+       55.2506
+      ],
+      [
+       -6.3273,
+       55.2726
+      ],
+      [
+       -6.3245,
+       55.2722
+      ],
+      [
+       -6.3245,
+       55.31
+      ],
+      [
+       -6.17,
+       55.31
+      ],
+      [
+       -6.1355,
+       55.31
+      ],
+      [
+       -6.1355,
+       55.27
+      ],
+      [
+       -6.29,
+       55.27
+      ],
+      [
+       -6.3096,
+       55.27
+      ],
+      [
+       -6.0864,
+       55.2365
+      ],
+      [
+       -5.9991,
+       55.0729
+      ],
+      [
+       -5.8077,
+       54.8719
+      ],
+      [
+       -5.6267,
+       54.7995
+      ],
+      [
+       -5.7513,
+       54.6848
+      ],
+      [
+       -5.6844,
+       54.6979
+      ],
+      [
+       -5.4866,
+       54.6781
+      ],
+      [
+       -5.3812,
+       54.4673
+      ],
+      [
+       -5.4997,
+       54.3224
+      ],
+      [
+       -5.4688,
+       54.2967
+      ],
+      [
+       -5.6166,
+       54.208
+      ],
+      [
+       -5.8182,
+       54.208
+      ],
+      [
+       -5.8439,
+       54.1824
+      ],
+      [
+       -5.833,
+       54.0846
+      ],
+      [
+       -6.0256,
+       54.0021
+      ],
+      [
+       -6.2765,
+       54.0819
+      ],
+      [
+       -6.2984,
+       54.1254
+      ],
+      [
+       -6.2235,
+       54.1381
+      ],
+      [
+       -6.0344,
+       54.0779
+      ],
+      [
+       -5.947,
+       54.1154
+      ],
+      [
+       -5.9561,
+       54.1976
+      ],
+      [
+       -5.8818,
+       54.272
+      ],
+      [
+       -5.6634,
+       54.272
+      ],
+      [
+       -5.6112,
+       54.3033
+      ],
+      [
+       -5.7132,
+       54.3883
+      ],
+      [
+       -5.7574,
+       54.6094
+      ],
+      [
+       -5.5523,
+       54.541
+      ],
+      [
+       -5.5142,
+       54.454
+      ],
+      [
+       -5.4988,
+       54.4727
+      ],
+      [
+       -5.5734,
+       54.6219
+      ],
+      [
+       -5.6756,
+       54.6321
+      ],
+      [
+       -6.0687,
+       54.5552
+      ],
+      [
+       -5.8057,
+       54.748
+      ],
+      [
+       -5.7733,
+       54.7805
+      ],
+      [
+       -5.8923,
+       54.8281
+      ],
+      [
+       -6.1009,
+       55.0471
+      ],
+      [
+       -6.1736,
+       55.1835
+      ],
+      [
+       -6.3327,
+       55.2074
+      ],
+      [
+       -6.5307,
+       55.1894
+      ],
+      [
+       -6.7081,
+       55.1267
+      ],
+      [
+       -6.9466,
+       55.1458
+      ],
+      [
+       -7.1156,
+       55.0238
+      ],
+      [
+       -7.2882,
+       54.9806
+      ],
+      [
+       -7.3607,
+       54.9973
+      ],
+      [
+       -7.3318,
+       55.0394
+      ],
+      [
+       -7.1844,
+       55.0762
+      ],
+      [
+       -6.9934,
+       55.2142
+      ]
+     ]
+    ]
+   ]
+  },
+  "gsd_m": 0.1,
+  "captured": "2021",
+  "license": {
+   "id": "OGL-UK-3.0",
+   "url": "https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/",
+   "attribution": "Contains public sector information licensed under the Open Government Licence v3.0. DAERA, Bluesky",
+   "share_alike": false,
+   "commercial": true,
+   "derivatives": true
+  },
+  "terms": {
+   "url": "https://www.arcgis.com/home/item.html?id=9c0fd3d15cfd446a9678cd6ea4d54dc7",
+   "quote": "Contains public sector information licensed under the Open Government Licence v3.0",
+   "read": "2026-12-25",
+   "store": true
+  },
+  "access": {
+   "kind": "tiles",
+   "url": "https://tiles-eu1.arcgis.com/kswen6BYexuc1SUk/arcgis/rest/services/Lot1_Ortho_NI/MapServer/tile/{z}/{y}/{x}",
+   "max_zoom": 20
+  },
+  "tests": [
+   [
+    54.664,
+    -5.668
+   ],
+   [
+    55.205,
+    -6.654
+   ],
+   [
+    54.209,
+    -5.89
+   ]
+  ],
+  "notes": "A strip along the coast only, about 200 m inland of the high water mark. The area is drawn a few kilometres wide, so many places inside it have no picture. Tiles end at zoom 20 (about 9 cm on the ground)."
  }
 ]
