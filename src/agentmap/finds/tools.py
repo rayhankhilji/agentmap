@@ -11,9 +11,7 @@ from agentmap.core import Gap, View, Workspace, tool
 
 from .places import Place
 
-Shot = Literal[
-    "exterior", "street", "aerial", "courtyard", "interior", "detail", "object", "people", "graphic"
-]
+Shot = Literal["exterior", "street", "aerial", "courtyard", "interior", "detail"]
 
 
 class PlacePictures(BaseModel):
@@ -32,17 +30,18 @@ def place_pictures(
     lon: float,
     radius_m: Annotated[float, Field(gt=0, le=5000)] = 500,
     names: Annotated[list[str] | None, Field(description="only these landmarks")] = None,
-    looking_for: Annotated[str | None, Field(description="rank by this description")] = None,
+    looking_for: Annotated[str | None, Field(description="ranks by it")] = None,
     shots: list[Shot] | None = None,
     year_from: int | None = None,
     year_to: int | None = None,
-    limit: Annotated[int, Field(ge=1, le=300)] = 48,
+    limit: Annotated[int, Field(ge=1, le=300)] = 24,
+    thorough: bool = False,
 ) -> PlacePictures:
-    """Openly licensed photos of a place and its landmarks from public archives, historical ones included.
+    """Openly licensed photos of a place, historical ones included. Most show landmarks, few ordinary streets.
 
-    Searches by position, category and landmark names in local languages; drops duplicates; most useful first,
-    varied. Each view states which landmark it shows and why: `stated` by the archive, `named` in its text, or
-    taken `nearby`. At most 1920 px wide; `extra.original_url` is full size. A first search takes 1 to 4 minutes.
+    Most useful first, varied, no duplicates. Views state the landmark they show and why: `stated` by the
+    archive, `named` in the text, or taken `nearby`. `extra.original_url` is full size. Searches Wikimedia Commons
+    briefly; `thorough` asks all archives and takes minutes.
     """
     from agentmap.surface import jobs, pictures
 
@@ -60,6 +59,7 @@ def place_pictures(
         shots=shots,
         years=years,
         limit=limit,
+        quick=not thorough,
         progress=jobs.progress,
     )
     sheets = []

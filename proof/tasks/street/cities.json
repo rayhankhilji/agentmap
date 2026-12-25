@@ -1,0 +1,52 @@
+{
+ "drand_round": 6757647,
+ "randomness": "676b658014a6341b349b21f85343f480cd334afdf3b7f3b0c8d4d36734d41853",
+ "frame_sha256": "3f9e986b9cd9512d33b33f5a7b33c2503fa9f6ea6154e57543f7cf251e594476",
+ "cities": [
+  {
+   "continent": "AF",
+   "out_of": 154,
+   "city": "Abidjan",
+   "country": "CI",
+   "lat": 5.35444,
+   "lon": -4.00167,
+   "people": 6321017
+  },
+  {
+   "continent": "AS",
+   "out_of": 738,
+   "city": "Guilin",
+   "country": "CN",
+   "lat": 25.28022,
+   "lon": 110.29639,
+   "people": 1572300
+  },
+  {
+   "continent": "EU",
+   "out_of": 117,
+   "city": "Saint Petersburg",
+   "country": "RU",
+   "lat": 59.93863,
+   "lon": 30.31413,
+   "people": 5351935
+  },
+  {
+   "continent": "NA",
+   "out_of": 108,
+   "city": "Québec",
+   "country": "CA",
+   "lat": 46.81228,
+   "lon": -71.21454,
+   "people": 531902
+  },
+  {
+   "continent": "SA",
+   "out_of": 86,
+   "city": "Soacha",
+   "country": "CO",
+   "lat": 4.57937,
+   "lon": -74.21682,
+   "people": 655025
+  }
+ ]
+}
