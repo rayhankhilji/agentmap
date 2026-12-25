@@ -30,7 +30,7 @@ INSTRUCTIONS = (
 JOB = types.Tool(
     name="job",
     description=(
-        "State or result of a call that was still running after 40 seconds. Waits up to 40 seconds for it to "
+        "State or result of a call that was still running after 25 seconds. Waits up to 25 seconds for it to "
         "finish. Without `id`, lists the jobs of this workspace. A job interrupted by a restart continues "
         "when asked for."
     ),
