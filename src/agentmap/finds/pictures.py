@@ -6,6 +6,7 @@ import re
 from collections import Counter
 from collections.abc import Callable, Iterable
 from concurrent.futures import ThreadPoolExecutor
+from itertools import zip_longest
 from pathlib import Path
 
 import numpy as np
@@ -250,7 +251,12 @@ def find_pictures(
         else:
             views.append(v)
 
-    small = _first_look(http, views, out, progress)
+    on_record = {s["place"] for v in views for s in v.extra["shows"] if s["certainty"] != "nearby"}
+    views = _in_turn(views)
+    if len(views) > max(200, 4 * limit):
+        out["not looked at, beyond the most promising 200 or 4 x limit"] += len(views) - max(200, 4 * limit)
+        views = views[: max(200, 4 * limit)]
+    small = _first_look(http, views, gaps, progress)
     views = [v for v in views if v.id in small]
     vectors = None
     if views and look.available():
@@ -303,7 +309,11 @@ def find_pictures(
     covered = {s["place"] for v in best for s in v.extra["shows"] if s["certainty"] != "nearby"}
     for p in asked:
         if p.id not in covered:
-            why = "no open picture is filed under it or names it"
+            why = (
+                "open pictures exist but none could be fetched or passed"
+                if p.id in on_record
+                else ("no open picture was found that is filed under it or names it")
+            )
             gaps.append(Gap(what=f"pictures of {p.name}", why=why, where=p.position, tried=["commons"]))
     left_out = {k: n for k, n in out.items() if n}
     return PictureSearch(
@@ -311,9 +321,19 @@ def find_pictures(
     )
 
 
-def _first_look(http: Http, views: list[View], out: Counter, progress) -> dict[str, Path]:
+def _in_turn(views: list[View]) -> list[View]:
+    """One picture of each landmark after another, so that a large collection does not crowd out the rest."""
+    groups: dict[str, list[View]] = {}
+    for v in views:
+        top = next(iter(v.extra["shows"]), {"place": "", "certainty": "nearby"})
+        groups.setdefault(top["place"] + top["certainty"], []).append(v)
+    return [v for row in zip_longest(*groups.values()) for v in row if v]
+
+
+def _first_look(http: Http, views: list[View], gaps: list[Gap], progress) -> dict[str, Path]:
     """Small renditions of all candidates, kept in the cache."""
     folder, done = http.cache.parent / "small", 0
+    failures: Counter[str] = Counter()
 
     def get(v: View) -> tuple[str, Path | None]:
         nonlocal done
@@ -321,7 +341,8 @@ def _first_look(http: Http, views: list[View], out: Counter, progress) -> dict[s
         try:
             http.download(v.extra.get("small_url") or v.remote_url, sink, limit=40_000_000)
             quality.fingerprint(sink)  # a file that cannot be read is no picture
-        except (AgentMapError, OSError):
+        except (AgentMapError, OSError) as e:
+            failures[str(e) if isinstance(e, AgentMapError) else "not a readable picture"] += 1
             return v.id, None
         done += 1
         if done % 20 == 0:
@@ -330,7 +351,10 @@ def _first_look(http: Http, views: list[View], out: Counter, progress) -> dict[s
 
     with ThreadPoolExecutor(2) as pool:  # Wikimedia asks for at most two downloads at a time
         got = list(pool.map(get, views))
-    out["could not be fetched"] += sum(path is None for _, path in got)
+    if failures:
+        why = f"{failures.total()} of {len(views)} pictures could not be fetched, so they are missing here: "
+        why += failures.most_common(1)[0][0]
+        gaps.append(Gap(what="pictures found but not looked at", why=why))
     return {id: path for id, path in got if path}
 
 
