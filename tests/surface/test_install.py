@@ -26,7 +26,7 @@ def machine(tmp_path, monkeypatch) -> Machine:
     monkeypatch.setattr(Machine, "here", classmethod(lambda cls: m))
     monkeypatch.setattr(Machine, "program", lambda self, name: None)
     monkeypatch.setattr(Machine, "app", lambda self, name: False)
-    monkeypatch.setattr(install, "server_command", lambda m, install: (PROGRAM, None))
+    monkeypatch.setattr(install, "server_command", lambda m, install, small=False: (PROGRAM, None))
     monkeypatch.setattr(install, "check", lambda command: 0.1)
     return m
 
@@ -353,7 +353,9 @@ def test_unknown_name(machine):
 
 def test_print_changes_nothing(machine, capsys, monkeypatch):
     seen = []
-    monkeypatch.setattr(install, "server_command", lambda m, install: seen.append(install) or (PROGRAM, None))
+    monkeypatch.setattr(
+        install, "server_command", lambda m, install, small=False: seen.append(install) or (PROGRAM, None)
+    )
     assert install.main(["--print", "zed", "codex"]) == 0
     out = capsys.readouterr().out
     assert '"context_servers"' in out and "[mcp_servers.agentmap]" in out
@@ -445,6 +447,7 @@ def test_temporary_copy_installs_a_permanent_one(tmp_path, monkeypatch):
 
     monkeypatch.setattr(install, "_run", run)
     monkeypatch.setattr(install, "_source", lambda: install.SOURCE)
+    monkeypatch.setattr(install, "complete", lambda source: source)
     monkeypatch.setattr(sys, "prefix", str(tmp_path / "uv" / "archive-v0" / "abc"))
     m = Machine("linux", tmp_path, {"UV": "/x/uv", "PATH": ""}, tmp_path)
     program, command = install.server_command(m, install=False)
@@ -497,3 +500,9 @@ def test_source(monkeypatch, origin, source):
 
     monkeypatch.setattr(install.metadata, "distribution", lambda _: Distribution())
     assert install._source() == source
+
+
+def test_the_complete_install_names_every_area_but_reconstruction():
+    spec = install.complete("git+https://example.org/x")
+    assert spec.startswith("agentmap[") and spec.endswith("] @ git+https://example.org/x")
+    assert "ground" in spec and "recon" not in spec

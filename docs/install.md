@@ -4,7 +4,8 @@ Agent Map runs on your computer, as an MCP server inside the agent you already u
 
     uvx --from git+https://github.com/rayhankhilji/agentmap agentmap setup
 
-It installs the program for your user, looks for the agents on this machine and adds an entry named `agentmap` to
+It installs the program for your user (about 1.1 GB on disk with everything; `--small` is 110 MB, without surveying and
+3D), looks for the agents on this machine and adds an entry named `agentmap` to
 each one. It says which file it changed and what that agent needs to notice the change. Running the same line again
 updates the program.
 
@@ -28,6 +29,7 @@ PATH.
 |---|---|
 | `cursor codex` | only these agents, found or not |
 | `--print` | show the exact entries, change nothing |
+| `--small` | only the base program |
 | `--project` | write the files of the project in this folder instead of your own |
 | `--remove` | take the entries out; `uv tool uninstall agentmap` removes the program |
 
