@@ -57,6 +57,9 @@ street.fetch(views, width=None)                           # untouched source pic
   Ten streets drawn at random where 360 pictures exist, judged by eye: 4 fit to show someone, 1 half, 2 not (garden walls,
   hedges), 3 have no building mapped along the road.
   The thresholds were set on those ten. Ten others drawn afterwards: 3 fit to show, 4 half, 2 not, 1 without buildings.
+  A third ten with the same thresholds, five in France and five elsewhere (Norway, Belgium, Italy, two in the USA): 1 fit to
+  show, 4 half, 3 not, 2 without a front; none of the five outside France fit. So over the 20 streets the thresholds were not
+  set on, 4 fit: about 1 in 5. Most that fail are roads with hedges, gardens and houses set back. Rows of houses in towns do well.
   Dark overcast sky and a black zenith that ends in a slant are still taken for part of the house, so too much sky stays.
 - `collect(what="streets")` / `street.streets(center, radius_m=250, limit=200)`: every 10 m of both sides of every street in a circle,
   pictures chosen before downloading, and `index.csv` with street, side, building, picture, and a label
