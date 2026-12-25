@@ -85,7 +85,6 @@ overhead = [
     { name = "scipy", version = "1.17.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
     { name = "scipy", version = "1.18.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
     { name = "shapely" },
-    { name = "trimesh" },
 ]
 recon = [
     { name = "numba" },
@@ -147,7 +146,6 @@ requires-dist = [
     { name = "shapely", marker = "extra == 'ground'", specifier = ">=2.0" },
     { name = "shapely", marker = "extra == 'overhead'", specifier = ">=2.0" },
     { name = "tokenizers", marker = "extra == 'finds'", specifier = ">=0.20" },
-    { name = "trimesh", marker = "extra == 'overhead'", specifier = ">=4.5" },
 ]
 provides-extras = ["atlas", "overhead", "street", "finds", "ground", "recon", "forge", "atmosphere", "surface"]
 
