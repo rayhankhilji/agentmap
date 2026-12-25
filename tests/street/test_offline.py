@@ -2,6 +2,7 @@
 
 import io
 import json
+from types import SimpleNamespace
 
 import httpx
 import numpy as np
@@ -134,6 +135,7 @@ def city(request: httpx.Request) -> httpx.Response:
 
 @pytest.fixture
 def ws(tmp_path, monkeypatch):
+    monkeypatch.setattr("agentmap.street.seen.available", lambda: False)  # its model would be fetched
     monkeypatch.setattr(api, "net", lambda: Net(tmp_path / "cache", httpx.MockTransport(city)))
     return Workspace(tmp_path / "ws")
 
@@ -165,6 +167,28 @@ def test_all_angles_on_a_facade(ws):
     flat = r.rectified[0]
     # As wide as the facade plus its margins, at the stated scale.
     assert flat.width * flat.extra["metres_per_pixel"] == pytest.approx(60 * 1.08, rel=0.01)
+
+
+def test_every_side_of_a_building_is_shown_or_named_as_missing(ws):
+    r = street.around(LatLon(lat=HERE.lat, lon=HERE.lon + 14 / 73_250), limit=8, ws=ws)
+    facing = {round(v.extra["side_facing"] / 90) % 4 for v in r.views}
+    missing = [g.what for g in r.gaps if g.what.startswith("the side")]
+    # The wall is 8 m from the cameras, whichever point of the house was named.
+    assert min(v.extra["distance_m"] for v in r.views) == pytest.approx(8, abs=0.5)
+    assert 1 in facing and len(facing) + len(missing) == 4
+    assert any("facing 270" in m and "60 m wide" in m for m in missing)  # the back
+    for v in r.views:
+        if v.extra.get("rectified"):
+            assert v.camera.heading == pytest.approx(v.extra["side_facing"], abs=1) and v.camera.pitch == 0
+
+
+def test_a_picture_full_of_lorry_ranks_below_a_clear_one():
+    def view(**shows):
+        extra = {"quality": {"brightness": 0.5, "sharpness": 0.5, "foliage": 0}, "px_per_m": 40}
+        return SimpleNamespace(extra=extra | {"shows": {"vehicle": 0, "tree": 0, "wall": 0} | shows})
+
+    clear, half, full = view(wall=0.7), view(wall=0.6, vehicle=0.4), view(wall=0.2, vehicle=0.8)
+    assert api.usefulness(clear) > 2 * api.usefulness(half) > 4 * api.usefulness(full)
 
 
 def test_fetch_leads_from_a_cut_view_back_to_the_whole_panorama(ws):
