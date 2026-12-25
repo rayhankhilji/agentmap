@@ -113,3 +113,12 @@ A difference is only quoted with at least three runs on each side.
 - 25 December 2026: the five cities for the district task are drawn (round 6757647): Abidjan, Guilin, Saint Petersburg,
   Québec and Soacha. Full draw in `proof/tasks/street/cities.json`. None is replaced, however little there is to find.
 - 25 December 2026: the walk is scored by `proof/score/walk.py` against `proof/truth/walk-paris.json`.
+- 25 December 2026, 01:09 UTC, before any result of the district task was seen: how it is scored. Every street within
+  250 m is cut into 10 m pieces with two sides each. A piece counts as a success if the answer has a real picture that
+  shows that side there, or if it says there is none and no archive open to everyone has one. Failures are counted apart:
+  missed (a picture exists), and invented (a picture of another place or side, or one that is not a photograph, given as
+  that front). An invented front weighs heaviest. Whoever says "no picture exists" without having searched an archive that
+  needs an account, and does not mention it, has claimed too much. Same rule with and without Agent Map.
+- 25 December 2026: a second street for the walk is drawn with `proof/tasks/street/draw_street.py` and drand round 6757737,
+  published at 01:45 UTC. Three runs on each side.
+- 25 December 2026: of Guilin only scores are published until a lawyer has answered; China restricts publishing map data.
