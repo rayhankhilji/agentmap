@@ -27,8 +27,21 @@ from agentmap.core import (
     distance,
 )
 
-from . import agreement, car, motion, plan, seen
-from .models import Angles, Coverage, Drive, Look, OtherDate, Side, SourceCoverage, Views, Walk, Way
+from . import agreement, car, facades, motion, plan, seen
+from .models import (
+    Angles,
+    Coverage,
+    Drive,
+    Front,
+    Fronts,
+    Look,
+    OtherDate,
+    Side,
+    SourceCoverage,
+    Views,
+    Walk,
+    Way,
+)
 from .net import Net
 from .place import Facade, Place, load
 from .sheet import contact_sheet
@@ -311,29 +324,17 @@ def _failed(problems: list[str], where: LatLon) -> list[Gap]:
     return [Gap(what=f"{len(problems)} pictures", why="; ".join(problems[:3]), where=where)]
 
 
-def walk(
+def _way(
+    client: Net,
     start: LatLon | str,
-    *,
-    begin: str | None = None,
-    to: LatLon | str | None = None,
-    street: str | None = None,
-    length_m: float = 120,
-    every_m: float = 5,
-    look: Sequence[Side] = ("left", "right"),
-    limit: int = 1000,
-    since: date | None = None,
-    until: date | None = None,
-    no_share_alike: bool = False,
-    ws: Workspace | None = None,
-    progress: Progress = lambda *_: None,
-) -> Walk:
-    """Move from `start` to a point, or along a street centred on it, and look the given ways at every step.
-
-    `start` can be the name of a street ("Rue de l'Arbre Sec, Paris"); `begin` and `to` can be streets that cross
-    it. Names may differ from the mapped ones in accents, hyphens and abbreviations.
-    """
-    ws, client = ws or Workspace(), net()
-    client.no_share_alike = no_share_alike
+    begin: str | None,
+    to: LatLon | str | None,
+    street: str | None,
+    length_m: float,
+    since: date | None,
+    until: date | None,
+):
+    """The line to walk, with the pictures and the map around it. The line is None if there is none."""
     given = str(start).split(",")[0] if isinstance(start, str) and _coordinates(start) is None else None
     if isinstance(start, str):
         start = locate(start)[0]
@@ -386,7 +387,39 @@ def walk(
                 tried=tried,
             )
         )
+        line = None
+    return vp, place, line, street, start, ends, along, tried, gaps
+
+
+def walk(
+    start: LatLon | str,
+    *,
+    begin: str | None = None,
+    to: LatLon | str | None = None,
+    street: str | None = None,
+    length_m: float = 120,
+    every_m: float = 5,
+    look: Sequence[Side] = ("left", "right"),
+    limit: int = 1000,
+    since: date | None = None,
+    until: date | None = None,
+    no_share_alike: bool = False,
+    ws: Workspace | None = None,
+    progress: Progress = lambda *_: None,
+) -> Walk:
+    """Move from `start` to a point, or along a street centred on it, and look the given ways at every step.
+
+    `start` can be the name of a street ("Rue de l'Arbre Sec, Paris"); `begin` and `to` can be streets that cross
+    it. Names may differ from the mapped ones in accents, hyphens and abbreviations.
+    """
+    ws, client = ws or Workspace(), net()
+    client.no_share_alike = no_share_alike
+    vp, place, line, street, start, ends, along, tried, gaps = _way(
+        client, start, begin, to, street, length_m, since, until
+    )
+    if line is None:
         return Walk(count=0, gaps=gaps)
+    to = ends[1]
 
     shots, holes = plan.walk_shots(vp, place, line, every_m, look)
     if len(shots) > limit:
@@ -398,20 +431,7 @@ def walk(
     shots = _without_car(client, shots, vp.views)
     shots, lost = _detailed(client, shots)
     # Another walk along the same street gets its own folder, so its numbers mean its own steps.
-    options = repr(
-        (
-            _at(start),
-            begin,
-            to and _at(to),
-            names,
-            length_m,
-            every_m,
-            tuple(look),
-            since,
-            until,
-            no_share_alike,
-        )
-    )
+    options = repr((line.round(1).tolist(), every_m, tuple(look), since, until, no_share_alike))
     name = f"walk_{slug(street or '') or _at(start)}_{hashlib.sha256(options.encode()).hexdigest()[:4]}"
     views, problems = take(client, ws, shots, name, progress)
     length = float(np.linalg.norm(np.diff(line, axis=0), axis=1).sum())
@@ -473,6 +493,128 @@ def _meets(place: Place, line: np.ndarray, street: str, name: str) -> np.ndarray
     except AgentMapError:
         place.street(name, np.zeros(2))  # its message names the streets that are similar
         raise
+
+
+def fronts(
+    start: LatLon | str,
+    *,
+    begin: str | None = None,
+    to: LatLon | str | None = None,
+    street: str | None = None,
+    length_m: float = 120,
+    limit: int = 200,
+    since: date | None = None,
+    until: date | None = None,
+    no_share_alike: bool = False,
+    ws: Workspace | None = None,
+    progress: Progress = lambda *_: None,
+) -> Fronts:
+    """Every building front on both sides of a street, straightened, in order, and drawn side by side.
+
+    The way is given as for `walk`. Fronts wider than one camera shows well are joined from several.
+    """
+    ws, client = ws or Workspace(), net()
+    client.no_share_alike = no_share_alike
+    vp, place, line, street, start, _, _, tried, gaps = _way(
+        client, start, begin, to, street, length_m, since, until
+    )
+    if line is None:
+        return Fronts(count=0, gaps=gaps)
+    length = _length(line)
+    name = (
+        f"fronts_{slug(street or '') or _at(start)}_{hashlib.sha256(line.round(1).tobytes()).hexdigest()[:4]}"
+    )
+    stretches = facades.along(place, line)
+    if len(stretches) > limit:
+        gaps.append(Gap(what=f"{len(stretches) - limit} fronts", why=f"the limit is {limit}", where=start))
+        stretches = stretches[:limit]
+    if not stretches:
+        gaps.append(Gap(what="building fronts", why="no building is mapped along this way", where=start))
+
+    # For every piece of every front: the shots worth making, best first, all pieces of a front at one scale.
+    options: dict[tuple[int, int], list[Shot]] = {}
+    for n, w in enumerate(stretches):
+        pieces = w.pieces
+        sights = [facades.cameras(vp, place, p) for p in pieces]
+        natural = [
+            plan.square_on(vp, p, c[0], "").wall.px_m for p, c in zip(pieces, sights, strict=True) if c
+        ]
+        for k, (p, cams) in enumerate(zip(pieces, sights, strict=True)):
+            options[n, k] = [
+                plan.square_on(vp, p, c, f"{n:03d}-{k}{'abc'[j]}", max(facades.FINEST, *natural))
+                for j, c in enumerate(cams)
+            ]
+    lost: list[str] = []
+    best: dict[tuple[int, int], View] = {}
+    for attempt in range(2):
+        wanted = {
+            key: shots[attempt]
+            for key, shots in options.items()
+            if len(shots) > attempt and (key not in best or facades.fault(best[key]) > facades.FAULT)
+        }
+        if not wanted:
+            break
+        full, gone = _detailed(client, list(wanted.values()))
+        views, problems = take(client, ws, full, name, progress)
+        lost += gone + problems
+        progress(len(full), len(full), "looking for vehicles and trees in front")
+        facades.judge(ws, views)
+        for v in views:
+            key = next(k for k, s in wanted.items() if s.id == v.id)
+            if key not in best or facades.fault(v) < facades.fault(best[key]):
+                best[key] = v
+
+    out: list[Front] = []
+    for n, w in enumerate(stretches):
+        f = Front(
+            number=n,
+            side=w.side,
+            from_m=w.from_m,
+            to_m=w.to_m,
+            at=place.world(w.facade.middle),
+            facing=round(w.facade.facing),
+            width_m=round(w.facade.width, 1),
+            height_m=w.facade.height,
+            pieces=len(w.pieces),
+        )
+        all_parts = [best.get((n, k)) for k in range(f.pieces)]
+        parts = [v for v in all_parts if v]
+        if len(parts) < f.pieces:
+            part = f"{f.pieces - len(parts)} of {f.pieces} parts of " if parts else ""
+            gaps.append(facades.missing(f, "no panorama stands squarely enough before it", part))
+        if parts:
+            widths = [p.width for p in w.pieces]
+            f.preview, f.roof_in_picture = facades.join(ws, all_parts, widths, f"{name}/{n:03d}_{w.side}")
+            f.metres_per_pixel = parts[0].extra["metres_per_pixel"]
+            if all("hidden" in v.extra for v in parts):
+                f.hidden = max(v.extra["hidden"] for v in parts)
+            f.slant_deg = max((v.extra["slant"] or 0 for v in parts), key=abs)
+            f.captured = ", ".join(dict.fromkeys(_month(v) for v in parts))
+            f.license = ", ".join(dict.fromkeys(v.provenance.license.id for v in parts))
+        out.append(f)
+    if leaning := [str(f.number) for f in out if abs(f.slant_deg or 0) > 3]:
+        why = "every camera there was tilted or its heading is off, so measures in them are too"
+        gaps.append(Gap(what=f"level pictures of fronts {', '.join(leaning)}", why=why))
+    if cut := [str(f.number) for f in out if f.roof_in_picture is False]:
+        gaps.append(Gap(what=f"perhaps the roof line of fronts {', '.join(cut)}", why="no sky above them"))
+    sheets = []
+    for side in ("left", "right"):
+        if mine := [f for f in out if f.side == side]:
+            title = f"{street or 'Street'}, {side} side, {length:.0f} m, as one faces it"
+            sheets += facades.elevation(ws, mine, side, name, title)
+    used = list(best.values())
+    return Fronts(
+        count=sum(f.preview is not None for f in out),
+        preview=sheets,
+        folder=f"files/street/{name}",
+        licenses=_licenses(used),
+        gaps=gaps + _failed(lost, start),
+        views=used,
+        street=street,
+        length_m=round(length, 1),
+        route=[place.world(p) for p in plan.resample(line, 10)],
+        fronts=out,
+    )
 
 
 def _under(v: View) -> str:
@@ -741,9 +883,9 @@ def nearby(
     ws: Workspace | None = None,
     progress: Progress = lambda *_: None,
 ) -> Views:
-    """Every picture around a point as it was taken, nearest first, whether or not its direction is known.
+    """Pictures around a point as they were taken, nearest first, whether or not their direction is known.
 
-    Where imagery is dense this is mostly repetition; where it is sparse it is all there is.
+    Where there are more than `limit`, those that differ most in place, direction and date are taken.
     """
     ws, client = ws or Workspace(), net()
     client.no_share_alike = no_share_alike
@@ -756,9 +898,13 @@ def nearby(
             Gap(what=f"pictures within {radius_m:.0f} m", why="none is listed", where=center, tried=tried)
         )
         return Views(count=0, gaps=gaps)
+    xy = np.array([place.xy(v.camera.position) for v in near])
     if len(near) > limit:
-        gaps.append(Gap(what=f"{len(near) - limit} pictures further out", why=f"the limit is {limit}"))
-    under = place.below_street(np.array([place.xy(v.camera.position) for v in near[:limit]]))
+        why = f"the limit is {limit}; those taken differ most in place, direction and date"
+        gaps.append(Gap(what=f"{len(near) - limit} more pictures", why=why))
+        chosen = plan.varied(xy, near, limit)
+        near, xy = [near[i] for i in chosen], xy[chosen]
+    under = place.below_street(xy)
     shots = [
         Shot(
             v,
