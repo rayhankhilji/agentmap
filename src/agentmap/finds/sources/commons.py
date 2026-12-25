@@ -17,7 +17,7 @@ _QUERY = {"action": "query", "format": "json", "formatversion": 2}
 _PROPS = _QUERY | {
     "prop": "imageinfo|coordinates|categories",
     "iiprop": "url|size|mime|extmetadata|sha1|mediatype",
-    "iiurlwidth": 1920,
+    "iiurlwidth": 500,
     "iiextmetadatafilter": "DateTimeOriginal|DateTime|LicenseShortName|LicenseUrl|Artist|Credit"
     "|ImageDescription|GPSLatitude|GPSLongitude",
     "coprop": "type|name|dim|globe",
@@ -48,10 +48,16 @@ def _when(raw: str | None) -> tuple[datetime | None, str | None]:
     return None, text
 
 
-def _small(info: dict) -> str | None:
-    """A rendition for a first look, in one of the sizes Wikimedia keeps ready."""
-    thumb = info.get("thumburl") or ""
-    return thumb.replace("/1920px-", "/500px-") if "/1920px-" in thumb else None
+def _rendition(info: dict, width: int) -> tuple[str, int, int]:
+    """Address and size of a rendition at most `width` wide, in a size Wikimedia keeps ready.
+
+    Originals come from a host with a far smaller allowance, so they are the answer only for tiny pictures.
+    """
+    given, full, tall = info.get("thumburl") or "", info["width"], info["height"]
+    sizes = [s for s in (330, 500, 960, 1280, 1920) if s < full and s <= width]
+    if "/500px-" not in given or not sizes:
+        return info["url"], full, tall
+    return given.replace("/500px-", f"/{sizes[-1]}px-"), sizes[-1], round(tall * sizes[-1] / full)
 
 
 def to_view(page: dict, matched: str) -> View | None:
@@ -71,6 +77,7 @@ def to_view(page: dict, matched: str) -> View | None:
         else:
             extra["subject_position"] = [c["lat"], c["lon"]]
     video = info.get("mediatype") == "VIDEO"
+    address, width, height = (info["url"], info["width"], info["height"]) if video else _rendition(info, 1920)
     extra |= {
         "title": page["title"].removeprefix("File:"),
         "description": _text(meta.get("ImageDescription")),
@@ -83,14 +90,14 @@ def to_view(page: dict, matched: str) -> View | None:
         "sha1": info.get("sha1"),
         "media": "video" if video else "photo",
         "duration_s": info.get("duration") if video else None,
-        "small_url": _small(info),
+        "small_url": None if video else _rendition(info, 500)[0],
     }
     return View(
         id=f"commons:{page['pageid']}",
         camera=camera,
-        width=info["width"] if video else info.get("thumbwidth") or info["width"],
-        height=info["height"] if video else info.get("thumbheight") or info["height"],
-        remote_url=info["url"] if video else info.get("thumburl") or info["url"],
+        width=width,
+        height=height,
+        remote_url=address,
         provenance=Provenance(
             source="commons",
             source_id=page["title"],

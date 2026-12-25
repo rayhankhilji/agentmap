@@ -17,7 +17,7 @@ from agentmap.core import AgentMapError, Gap, LatLon, View, Workspace, distance
 from . import licenses, look, quality
 from .http import Http
 from .places import Place, fold, landmarks
-from .sources import commons
+from .sources import Query, commons, internet_archive, ksamsok, loc, openverse
 
 # How much a kind of shot helps someone who wants to rebuild a place.
 _WORTH = {
@@ -148,7 +148,13 @@ def _phrases(places: list[Place], longest: int = 280) -> list[str]:
 
 
 def gather(
-    http: Http, here: LatLon, radius_m: float, places: list[Place], gaps: list[Gap], progress=lambda *a: None
+    http: Http,
+    here: LatLon,
+    radius_m: float,
+    places: list[Place],
+    context: list[str],
+    gaps: list[Gap],
+    progress=lambda *a: None,
 ) -> tuple[list[View], dict[str, set[str]]]:
     """Everything the archives offer, and which pictures they file under which place."""
     jobs: dict[str, Callable[[], object]] = {
@@ -161,7 +167,19 @@ def gather(
             )
     for n, words in enumerate(_phrases(places), 1):
         jobs[f"commons: names in text, part {n}"] = lambda words=words: commons.text(http, words, 100)
+    # Other archives know nothing of position, so only landmarks with a distinctive name are worth asking for.
+    names = [n for p in places[:6] for n in p.all_names()[:2]]
+    query = Query(names=names, context=context[:2], lat=here.lat, lon=here.lon, radius_m=radius_m, limit=60)
+    others = http.hurried(30)
+    if names:
+        jobs["internet archive"] = lambda: internet_archive.search(others, query, media="photo")
+        jobs["library of congress"] = lambda: loc.search(others, query)
+        jobs["openverse"] = lambda: openverse.search(others, query)
+    if 55 < here.lat < 69.5 and 10.5 < here.lon < 24.5:
+        jobs["k-samsok (Sweden)"] = lambda: ksamsok.search(others, query)
     answers = _ask(jobs, gaps, here)
+    elsewhere = [v for found in answers.values() for v in found if isinstance(v, View)]
+    answers = {name: found for name, found in answers.items() if not any(isinstance(v, View) for v in found)}
     matched: dict[int, str] = {}
     filed: dict[str, set[str]] = {}
     for p in places:
@@ -181,7 +199,7 @@ def gather(
             gaps.append(Gap(what="commons: details", why=why, where=here, tried=["commons"]))
             break
         progress(0.1 + 0.2 * i / len(ids), 1, f"details of {len(ids)} pictures")
-    return views, filed
+    return views + elsewhere, filed
 
 
 def _namesake(view: View, context: set[str]) -> bool:
@@ -229,8 +247,9 @@ def find_pictures(
     # The best known, the nearest, and whatever has a category of its own.
     asked = sorted(places, key=lambda p: (p.commons_category is None, -p.notability, p.distance_m))[:12]
     progress(0.1, 1, f"archives, for {len(asked)} landmarks")
-    offered, filed = gather(http, here, radius_m, asked, gaps, progress)
-    around = {fold(c) for c in [*(context or []), *(a for p in asked for a in p.within)]}
+    cities = list(dict.fromkeys([*(context or []), *(a for p in asked for a in p.within)]))
+    offered, filed = gather(http, here, radius_m, asked, cities, gaps, progress)
+    around = {fold(c) for c in cities}
 
     out: Counter[str] = Counter()
     views: list[View] = []
@@ -240,6 +259,10 @@ def find_pictures(
         when = year(v)
         if v.extra.get("media") == "video":
             out["video"] += 1
+        elif not v.remote_url:
+            out["no file offered, only a page"] += 1
+        elif not v.extra["shows"] and not v.camera.position:
+            out["found by a word in its text, but names no landmark here"] += 1
         elif not licenses.is_open(v.provenance.license):
             out["licence does not clearly allow adaptation"] += 1
         elif _namesake(v, around):

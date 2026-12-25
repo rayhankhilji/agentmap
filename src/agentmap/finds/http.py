@@ -28,8 +28,13 @@ from agentmap.core import AgentMapError
 # Requests a minute. Wikimedia allows 10 to clients without contact details and 200 with them, for all its
 # APIs together; https://www.mediawiki.org/wiki/Wikimedia_APIs/Rate_limits
 _WIKIMEDIA = ("wikimedia.org", "wikipedia.org", "wikidata.org")
-_MEDIA = ("upload.wikimedia.org", "thumb.wikimedia.org")  # files, limited by bandwidth; two at a time
-_PACE = {"query.wikidata.org": 30, "www.loc.gov": 17, "archive.org": 60}
+_PACE = {
+    "upload.wikimedia.org": 20,
+    "thumb.wikimedia.org": 90,
+    "query.wikidata.org": 30,
+    "www.loc.gov": 17,
+    "archive.org": 60,
+}
 _DAY = 86400
 
 
@@ -91,8 +96,6 @@ class Http:
     @staticmethod
     def _lane(host: str) -> tuple[str, int]:
         """Which allowance a host draws on, and how many requests a minute that is."""
-        if host in _MEDIA:
-            return "wikimedia-media", 90
         if host in _PACE:
             return host, _PACE[host]
         if host.endswith(_WIKIMEDIA):
@@ -163,7 +166,10 @@ class Http:
                         after = r.headers.get("retry-after", "")
                         # A shared allowance is often gone again when the named second comes: back off as well.
                         named = float(after) if after.isdigit() else 5.0
-                        said = r.read()[:300].decode(errors="replace")
+                        page = r.read().decode(errors="replace")
+                        said = " ".join(re.sub(r"<style.*?</style>|<[^>]+>", " ", page, flags=re.S).split())[
+                            :300
+                        ]
                         self._hold(
                             host, max(named, min(20, 2**failures)), f"{r.status_code} for {url}: {said}"
                         )
