@@ -54,3 +54,6 @@ of a facade. Written on 25 December 2026, before the street tools were tested. S
   answer disagreed with it. What changed and why is in `truth/facts.json`. The scan decides, not the answer; the raw
   returns are listed there. Answers for that building are therefore not blind to the reference any more, and it is
   marked in the results.
+- 25 December 2026: two Strasbourg values corrected the same way (street width, lower eaves). Two first answers, two
+  corrections: a reference made by one method is not good enough. From now on a reference value needs two methods, and
+  the facts of the sealed places are fixed that way before any run there.

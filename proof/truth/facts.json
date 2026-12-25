@@ -39,8 +39,8 @@
     "building": "Maison des Tanneurs, OpenStreetMap way 40029889",
     "eaves_m": {
       "street, lower part by the corner": [
-        5.4,
-        6.1
+        4.9,
+        5.8
       ],
       "street, taller part": [
         7.5,
@@ -57,15 +57,24 @@
     ],
     "floors": "ground floor plus one upper floor to the street eaves, then attic floors with dormers in a steep roof",
     "street_m": {
-      "facade to the building opposite, north-east": [
-        10,
-        11.5
+      "wall to wall at the right end of the front, seen from the street": [
+        6.0,
+        6.8
+      ],
+      "middle": [
+        6.8,
+        7.8
+      ],
+      "left end, by the canal": [
+        8.0,
+        10.2
       ]
     },
     "walls": "ground floor rendered masonry with sandstone window frames; above, dark brown oak timber frame with white rendered panels, jettied",
     "roof": "steep, clay plain tiles",
     "from": "Strasbourg LiDAR 2025 and IGN LiDAR HD 2022-02-28, which agree within 0.2 m on every wall used; Panoramax 6bd2a013, cdbce93f, 8d805b18",
-    "weak": "eaves depend on the side; an answer matches if it falls in the range of the side it names"
+    "weak": "eaves depend on the side; an answer matches if it falls in the range of the side it names",
+    "corrected": "2026-12-25, after the first Strasbourg answer was read. The street width had been measured at the wide end only (10 to 11.5 m). Footprints give 6.3 m at one end, 10.0 m at the other. The low overhang starts at 5.0 m in both scans; the first version said 5.4. Ridge and main eaves unchanged."
   },
   "sharjah": {
     "building": "Joyalukkas corner, 25.3569, 55.3885",
