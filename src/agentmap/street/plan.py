@@ -137,6 +137,27 @@ def smooth(line: np.ndarray, reach: float = 12.0) -> np.ndarray:
     return np.stack([np.convolve(padded[:, k], kernel, "valid") for k in (0, 1)], axis=1)
 
 
+def varied(xy: np.ndarray, views: Sequence[View], limit: int) -> list[int]:
+    """Up to `limit` pictures that differ most in place, direction and date, starting with the first one.
+
+    Ten metres count as much as a quarter turn or two years.
+    """
+    turned = np.radians([v.camera.heading or 0 for v in views])
+    flat = np.array([v.camera.projection != Projection.EQUIRECTANGULAR for v in views], float)
+    times = [v.provenance.captured_at for v in views]
+    years = np.array([t.year + t.month / 12 if t else 2000 for t in times])
+    space = np.column_stack([xy / 10, 0.7 * np.sin(turned) * flat, 0.7 * np.cos(turned) * flat, years / 2])
+    chosen = [0]
+    away = np.linalg.norm(space - space[0], axis=1)
+    while len(chosen) < min(limit, len(views)):
+        k = int(np.argmax(away))
+        if away[k] <= 0:  # only copies are left
+            break
+        chosen.append(k)
+        away = np.minimum(away, np.linalg.norm(space - space[k], axis=1))
+    return sorted(chosen)
+
+
 def between(line: np.ndarray, a: np.ndarray, b: np.ndarray) -> np.ndarray:
     """The part of a line between the points on it nearest to `a` and `b`, in that direction."""
     fine = resample(line, 1.0)
@@ -321,8 +342,10 @@ class Sight:
     use: float
 
 
-def sights(vp: Viewpoints, place: Place, facade: Facade, reach: float) -> list[Sight]:
-    """Every picture that sees at least part of a facade, by geometry, most useful first."""
+def sights(
+    vp: Viewpoints, place: Place, facade: Facade, reach: float, only: np.ndarray | None = None
+) -> list[Sight]:
+    """Every picture (or `only` these) that sees at least part of a facade, by geometry, most useful first."""
     height = facade.height or 15.0
     ends = np.linspace(0.06, 0.94, 7)[:, None]
     base = facade.left + ends * (facade.right - facade.left)
@@ -331,7 +354,8 @@ def sights(vp: Viewpoints, place: Place, facade: Facade, reach: float) -> list[S
     front = offset @ facade.outward
     distance = np.linalg.norm(offset, axis=1)
     out = []
-    for i in np.flatnonzero((front > 1.0) & (distance <= reach) & vp.outside):
+    use = (front > 1.0) & (distance <= reach) & vp.outside
+    for i in np.flatnonzero(use) if only is None else only[use[only]]:
         toward = grid[:, :2] - vp.xy[i]
         if vp.pano[i]:
             framed = np.ones(len(grid), bool)

@@ -102,13 +102,12 @@ def world(tmp_path_factory):
     pieces = root / "panoramax" / "pieces"
     pieces.mkdir(parents=True)
     leaf, layout.LEAF_ROWS = layout.LEAF_ROWS, 700
-    planned, build.FILE_ROWS = build.FILE_ROWS, 4000
     try:
         for i, t in enumerate(tables):
             build.spool(*panoramax.normalize(t), pieces, str(i))
-        manifest = build.join(pieces, root / "panoramax", {"source": "panoramax"}, 0)
+        manifest = build.join(pieces, root / "panoramax", {"source": "panoramax"}, 0, file_rows=4000)
     finally:
-        layout.LEAF_ROWS, build.FILE_ROWS = leaf, planned
+        layout.LEAF_ROWS = leaf
     return root, pa.concat_tables(tables).to_pylist(), manifest, pieces
 
 
@@ -207,7 +206,9 @@ def test_sources_with_other_kinds_of_names_mix(world, tmp_path):
     rows = rows.drop_columns(["id", "seq"])
     rows = rows.append_column("id", layout.pack(names, "int"))
     rows = rows.append_column("seq", layout.pack([f"drive-{n % 7}" for n in names], "text"))
-    kinds = kinds.set_column(kinds.column_names.index("full"), "full", pa.array([HOST + "/{id}"] * len(kinds)))
+    kinds = kinds.set_column(
+        kinds.column_names.index("full"), "full", pa.array([HOST + "/{id}"] * len(kinds))
+    )
     build.spool(rows, kinds, pieces, "0")
     build.join(pieces, tmp_path / "other", {"source": "other", "names": ["int", "text"]}, 0)
     views = atlas.open(tmp_path).near(48.86, 2.34, 2000).views()
@@ -220,11 +221,10 @@ def test_sources_with_other_kinds_of_names_mix(world, tmp_path):
 def test_building_again_changes_nothing(world):
     root, _, first, pieces = world
     leaf, layout.LEAF_ROWS = layout.LEAF_ROWS, 700
-    planned, build.FILE_ROWS = build.FILE_ROWS, 4000
     try:
-        second = build.join(pieces, root / "panoramax", {"source": "panoramax"}, 0)
+        second = build.join(pieces, root / "panoramax", {"source": "panoramax"}, 0, file_rows=4000)
     finally:
-        layout.LEAF_ROWS, build.FILE_ROWS = leaf, planned
+        layout.LEAF_ROWS = leaf
     assert len(first["files"]) > 2 and first["files"] == second["files"]
 
 
@@ -285,7 +285,14 @@ def test_a_file_made_from_a_slice_is_ordered_by_its_own_sequences(tmp_path):
 
 @pytest.mark.parametrize(
     ("change", "copy"),
-    [({}, 1), ({"heading": 900}, 0), ({"t": 61_001}, 0), ({"seq": 1}, 0), ({"size": 300}, 0), ({"lon": 6}, 0)],
+    [
+        ({}, 1),
+        ({"heading": 900}, 0),
+        ({"t": 61_001}, 0),
+        ({"seq": 1}, 0),
+        ({"size": 300}, 0),
+        ({"lon": 6}, 0),
+    ],
 )
 def test_only_another_upload_of_the_same_exposure_is_a_copy(change, copy):
     first = {"lon": 5, "lat": 7, "t": 61_000, "heading": 0, "seq": 1, "size": 200}

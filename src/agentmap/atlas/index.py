@@ -30,7 +30,7 @@ import pyarrow.parquet as pq
 from agentmap.core import AgentMapError, Camera, LatLon, License, Projection, Provenance, View
 from agentmap.core.http import cache_dir
 
-from .layout import NO_ACCURACY, NO_HEADING, NO_TIME, SCALE, bytes_of, unpack
+from .layout import NO_ACCURACY, NO_HEADING, NO_TIME, SCALE, bytes_of, layers_in, unpack
 from .sources.panoramax import LOOK_UP
 
 METRE = 1 / 111_320  # degrees of latitude
@@ -42,6 +42,15 @@ LICENSES = {
         url="https://www.etalab.gouv.fr/licence-ouverte-open-licence/",
         commercial=True,
         derivatives=True,
+    ),
+    "CC-BY-4.0": License(
+        id="CC-BY-4.0",
+        url="https://creativecommons.org/licenses/by/4.0/",
+        commercial=True,
+        derivatives=True,
+    ),
+    "NLOD-2.0": License(
+        id="NLOD-2.0", url="https://data.norge.no/nlod/en/2.0", commercial=True, derivatives=True
     ),
     "CC-BY-SA-4.0": License(
         id="CC-BY-SA-4.0",
@@ -153,9 +162,7 @@ class Pictures:
                     "instance": kind["instance"],
                     "bytes": round(float(c["mb"][i]) * 1e6),
                     "renditions": [r for r in renditions if r["width"] and r["url"]] or None,
-                    "look_up": LOOK_UP.replace("{id}", name)
-                    if layer.source == "panoramax" and not full
-                    else None,
+                    "look_up": None if full else layer.look_up(name),
                     "hfov_unknown": True if known("hfov") is None else None,
                 }.items()
                 if v is not None
@@ -202,6 +209,11 @@ class Layer:
         if response.status_code != 200:
             raise AgentMapError(f"no index at {self.root} ({name}: status {response.status_code})")
         return response.content
+
+    def look_up(self, name: str) -> str | None:
+        """The call that gives the address of a picture whose address follows no pattern."""
+        call = LOOK_UP if self.source == "panoramax" else self.manifest.get("look_up")
+        return call and call.replace("{layer}", name.split(".")[0]).replace("{id}", name)
 
     def kind(self, i: int) -> dict:
         return {n: self.kinds[n][i].as_py() for n in self.kinds.column_names}
@@ -483,9 +495,15 @@ def open(root: str | Path | None = None) -> Atlas:  # noqa: A001 - atlas.open() 
     """The index at `root` (a folder or a web address), at AGENTMAP_ATLAS, or else one that grows on demand."""
     root = root or os.environ.get("AGENTMAP_ATLAS")
     if root and str(root).startswith(("http://", "https://")):
-        return Atlas([Layer(f"{str(root).rstrip('/')}/panoramax")])
+        from agentmap.core import http as web
+
+        root = str(root).rstrip("/")
+        response = web.client().get(f"{root}/layers.json")
+        if response.status_code != 200:
+            raise AgentMapError(f"no index at {root} (layers.json: status {response.status_code})")
+        return Atlas([Layer(f"{root}/{name}") for name in response.json()])
     if root:
-        found = sorted(p.parent for p in Path(root).glob("*/manifest.json"))
+        found = layers_in(Path(root))
         if not found:
             raise AgentMapError(f"no index in {root}")
         return Atlas([Layer(p) for p in found])
