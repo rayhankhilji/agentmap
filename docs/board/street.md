@@ -50,6 +50,9 @@ street.fetch(views, width=None)                           # untouched source pic
   along the way, width, height, what hides it (`hidden`), lean and roof line, plus one drawing per side at one scale.
   Fronts over 16 m are joined from several cameras; missing parts stay grey and are gaps. Checked by eye: 109 m in Paris
   (22 fronts, 34 s) and 150 m in Strasbourg (24 fronts, 43 s, two of them only in part).
+- `look` at a named building stands where the whole of it shows best and frames it (pitch and hfov by itself); `toward`
+  frames it from the place given; an address is seen from its door. A coach in front makes it try elsewhere, up to three
+  times, or say so. Of six looked at, five were as a person would choose; Strasbourg cathedral, mapped in parts, was not.
 - `nearby` takes the pictures that differ most in place, direction and date.
 
 ## Known limits
