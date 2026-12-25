@@ -1,9 +1,12 @@
 # proof
 
-**State (25 December, 22:12 UTC):** without Agent Map: 18 runs finished, 1 void. With it: 6. Running: Soacha,
+**State (25 December, 22:32 UTC):** without Agent Map: 18 runs finished, 1 void. With it: 6. Running: Soacha,
 both sides, rules 3. Runs cut off by the usage limit are void. Guilin and Saint Petersburg are not tested, legal question open. Next: the walk with Street's one call in Paris and in
-a street drawn by lot (Rue Bonbonnière, Mulhouse), three runs a side; then `compare_model` on two buildings drawn by lot.
+a street drawn by lot (Rue Bonbonnière, Mulhouse), three runs a side.
 Two runs at a time at most. Ledger: `proof/results/runs.json`. Nothing is blind-judged yet.
+
+**Does `compare_model` say a wrong model is right? Yes, sometimes.** Two houses by lot, nine wrong models each: 15 of 63 answers passed,
+9 named an error, 39 refused. A house with one floor too many passed in two of four pictures. `proof/compare_model/README.md`.
 
 **First comparison, walking a Paris street, 3 runs each: we are no better.** Every run covered the whole street in order.
 Without us 2.3 to 2.4 minutes and 92,000 to 106,000 tokens; with us 2.5 to 3.3 minutes and 87,000 to 105,000. Lost time:

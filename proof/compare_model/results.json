@@ -1,0 +1,1077 @@
+{
+ "tool": "1095f2a",
+ "results": [
+  {
+   "house": "A",
+   "model": 0,
+   "what": "right",
+   "pictures": [
+    {
+     "picture": "panoramax:5600f298-5d97-4d86-b8b8-2bb3ae5368d5",
+     "camera_found": true,
+     "miss_cm": 5.9,
+     "matched": 0.72,
+     "contradicted": 0.07,
+     "worst_cm_by_part": {
+      "wall": 6.5,
+      "window_frames": 5.6,
+      "eaves": 15.2,
+      "windows": 8.9,
+      "floor_lines": 4.4,
+      "ground_openings": 23.9
+     },
+     "contradicted_by_part": {
+      "wall": 0.02,
+      "window_frames": 0.24,
+      "eaves": 0.4,
+      "windows": 0.17,
+      "floor_lines": 0.01,
+      "ground_openings": 0.0
+     },
+     "notes": [],
+     "verdict": "pass"
+    },
+    {
+     "picture": "panoramax:ed8e73cd-f74b-4be2-9bc2-f0dce30e7585",
+     "camera_found": true,
+     "miss_cm": 6.0,
+     "matched": 0.86,
+     "contradicted": 0.06,
+     "worst_cm_by_part": {
+      "wall": 6.2,
+      "window_frames": 7.8,
+      "windows": 10.4,
+      "floor_lines": 4.2,
+      "ground_openings": 53.0
+     },
+     "contradicted_by_part": {
+      "wall": 0.02,
+      "window_frames": 0.19,
+      "windows": 0.2,
+      "floor_lines": 0.02,
+      "ground_openings": 0.01
+     },
+     "notes": [],
+     "verdict": "off"
+    },
+    {
+     "picture": "panoramax:04654492-0583-4f92-be9e-5dc6ee2f6352",
+     "camera_found": true,
+     "miss_cm": 6.3,
+     "matched": 0.86,
+     "contradicted": 0.05,
+     "worst_cm_by_part": {
+      "wall": 6.5,
+      "windows": 16.4,
+      "window_frames": 7.0,
+      "floor_lines": 3.9,
+      "ground_openings": 15.6,
+      "eaves": 3.1
+     },
+     "contradicted_by_part": {
+      "wall": 0.02,
+      "windows": 0.15,
+      "window_frames": 0.17,
+      "floor_lines": 0.01,
+      "ground_openings": 0.0,
+      "eaves": 0.53
+     },
+     "notes": [],
+     "verdict": "pass"
+    },
+    {
+     "picture": "panoramax:490887c1-8cbe-4813-9d1b-26a0b6d5a0e0",
+     "camera_found": true,
+     "miss_cm": 5.8,
+     "matched": 0.85,
+     "contradicted": 0.06,
+     "worst_cm_by_part": {
+      "wall": 5.9,
+      "windows": 14.0,
+      "window_frames": 9.7,
+      "ground_openings": 37.5,
+      "floor_lines": 3.3,
+      "eaves": 7.9
+     },
+     "contradicted_by_part": {
+      "wall": 0.02,
+      "windows": 0.12,
+      "window_frames": 0.19,
+      "ground_openings": 0.0,
+      "floor_lines": 0.02,
+      "eaves": 0.38
+     },
+     "notes": [],
+     "verdict": "off"
+    }
+   ]
+  },
+  {
+   "house": "A",
+   "model": 1,
+   "what": "windows one bay aside",
+   "pictures": [
+    {
+     "picture": "panoramax:5600f298-5d97-4d86-b8b8-2bb3ae5368d5",
+     "camera_found": true,
+     "miss_cm": 6.7,
+     "matched": 0.71,
+     "contradicted": 0.08,
+     "worst_cm_by_part": {
+      "wall": 6.6,
+      "window_frames": 8.7,
+      "windows": 13.8,
+      "eaves": 13.4,
+      "ground_openings": 26.0,
+      "floor_lines": 4.3
+     },
+     "contradicted_by_part": {
+      "wall": 0.02,
+      "window_frames": 0.25,
+      "windows": 0.17,
+      "eaves": 0.44,
+      "ground_openings": 0.0,
+      "floor_lines": 0.02
+     },
+     "notes": [],
+     "verdict": "pass"
+    },
+    {
+     "picture": "panoramax:ed8e73cd-f74b-4be2-9bc2-f0dce30e7585",
+     "camera_found": true,
+     "miss_cm": 7.0,
+     "matched": 0.84,
+     "contradicted": 0.08,
+     "worst_cm_by_part": {
+      "wall": 6.7,
+      "window_frames": 14.5,
+      "windows": 13.5,
+      "floor_lines": 4.5,
+      "ground_openings": 23.1
+     },
+     "contradicted_by_part": {
+      "wall": 0.03,
+      "window_frames": 0.27,
+      "windows": 0.2,
+      "floor_lines": 0.02,
+      "ground_openings": 0.12
+     },
+     "notes": [],
+     "verdict": "pass"
+    },
+    {
+     "picture": "panoramax:04654492-0583-4f92-be9e-5dc6ee2f6352",
+     "camera_found": true,
+     "miss_cm": 7.5,
+     "matched": 0.86,
+     "contradicted": 0.07,
+     "worst_cm_by_part": {
+      "wall": 7.6,
+      "window_frames": 19.9,
+      "windows": 17.6,
+      "floor_lines": 3.3,
+      "ground_openings": 18.8,
+      "eaves": 77.9
+     },
+     "contradicted_by_part": {
+      "wall": 0.02,
+      "window_frames": 0.23,
+      "windows": 0.16,
+      "floor_lines": 0.01,
+      "ground_openings": 0.0,
+      "eaves": 0.48
+     },
+     "notes": [],
+     "verdict": "off"
+    },
+    {
+     "picture": "panoramax:490887c1-8cbe-4813-9d1b-26a0b6d5a0e0",
+     "camera_found": true,
+     "miss_cm": 6.9,
+     "matched": 0.84,
+     "contradicted": 0.08,
+     "worst_cm_by_part": {
+      "wall": 6.8,
+      "window_frames": 9.4,
+      "windows": 10.8,
+      "eaves": 77.3,
+      "floor_lines": 5.2,
+      "ground_openings": 14.2
+     },
+     "contradicted_by_part": {
+      "wall": 0.02,
+      "window_frames": 0.27,
+      "windows": 0.17,
+      "eaves": 0.26,
+      "floor_lines": 0.02,
+      "ground_openings": 0.0
+     },
+     "notes": [],
+     "verdict": "off"
+    }
+   ]
+  },
+  {
+   "house": "A",
+   "model": 2,
+   "what": "windows half a bay aside",
+   "pictures": [
+    {
+     "picture": "panoramax:5600f298-5d97-4d86-b8b8-2bb3ae5368d5",
+     "camera_found": true,
+     "miss_cm": 6.5,
+     "matched": 0.67,
+     "contradicted": 0.11,
+     "worst_cm_by_part": {
+      "wall": 8.3,
+      "window_frames": 5.9,
+      "eaves": 13.8,
+      "windows": 8.5,
+      "floor_lines": 3.9,
+      "ground_openings": 18.1
+     },
+     "contradicted_by_part": {
+      "wall": 0.08,
+      "window_frames": 0.25,
+      "eaves": 0.35,
+      "windows": 0.19,
+      "floor_lines": 0.03,
+      "ground_openings": 0.39
+     },
+     "notes": [],
+     "verdict": "pass"
+    },
+    {
+     "picture": "panoramax:ed8e73cd-f74b-4be2-9bc2-f0dce30e7585",
+     "camera_found": false,
+     "verdict": "refused"
+    },
+    {
+     "picture": "panoramax:04654492-0583-4f92-be9e-5dc6ee2f6352",
+     "camera_found": true,
+     "miss_cm": 7.8,
+     "matched": 0.78,
+     "contradicted": 0.16,
+     "worst_cm_by_part": {
+      "windows": 56.0,
+      "window_frames": 16.0,
+      "wall": 6.8,
+      "floor_lines": 5.0,
+      "ground_openings": 10.2,
+      "eaves": 68.1
+     },
+     "contradicted_by_part": {
+      "windows": 0.26,
+      "window_frames": 0.34,
+      "wall": 0.14,
+      "floor_lines": 0.01,
+      "ground_openings": 0.0,
+      "eaves": 0.41
+     },
+     "notes": [],
+     "verdict": "off"
+    },
+    {
+     "picture": "panoramax:490887c1-8cbe-4813-9d1b-26a0b6d5a0e0",
+     "camera_found": true,
+     "miss_cm": 6.6,
+     "matched": 0.81,
+     "contradicted": 0.08,
+     "worst_cm_by_part": {
+      "wall": 6.5,
+      "windows": 13.4,
+      "window_frames": 9.5,
+      "eaves": 19.7,
+      "floor_lines": 3.8,
+      "ground_openings": 9.6,
+      "door": 0.4
+     },
+     "contradicted_by_part": {
+      "wall": 0.07,
+      "windows": 0.11,
+      "window_frames": 0.19,
+      "eaves": 0.29,
+      "floor_lines": 0.01,
+      "ground_openings": 0.01,
+      "door": 0.0
+     },
+     "notes": [],
+     "verdict": "pass"
+    }
+   ]
+  },
+  {
+   "house": "A",
+   "model": 3,
+   "what": "one floor added",
+   "pictures": [
+    {
+     "picture": "panoramax:5600f298-5d97-4d86-b8b8-2bb3ae5368d5",
+     "camera_found": true,
+     "miss_cm": 8.2,
+     "matched": 0.59,
+     "contradicted": 0.18,
+     "worst_cm_by_part": {
+      "wall": 7.7,
+      "floor_lines": 13.0,
+      "window_frames": 5.9,
+      "windows": 9.5,
+      "eaves": 14.7,
+      "ground_openings": 26.0
+     },
+     "contradicted_by_part": {
+      "wall": 0.12,
+      "floor_lines": 0.25,
+      "window_frames": 0.44,
+      "windows": 0.35,
+      "eaves": 0.08,
+      "ground_openings": 0.02
+     },
+     "notes": [],
+     "verdict": "pass"
+    },
+    {
+     "picture": "panoramax:ed8e73cd-f74b-4be2-9bc2-f0dce30e7585",
+     "camera_found": true,
+     "miss_cm": 7.9,
+     "matched": 0.67,
+     "contradicted": 0.23,
+     "worst_cm_by_part": {
+      "wall": 7.4,
+      "floor_lines": 8.6,
+      "windows": 14.0,
+      "window_frames": 7.3,
+      "ground_openings": 18.9
+     },
+     "contradicted_by_part": {
+      "wall": 0.17,
+      "floor_lines": 0.28,
+      "windows": 0.32,
+      "window_frames": 0.4,
+      "ground_openings": 0.01
+     },
+     "notes": [],
+     "verdict": "pass"
+    },
+    {
+     "picture": "panoramax:04654492-0583-4f92-be9e-5dc6ee2f6352",
+     "camera_found": true,
+     "miss_cm": 9.1,
+     "matched": 0.67,
+     "contradicted": 0.21,
+     "worst_cm_by_part": {
+      "floor_lines": 13.6,
+      "windows": 21.0,
+      "wall": 7.4,
+      "window_frames": 6.3,
+      "eaves": 106.6,
+      "ground_openings": 12.9
+     },
+     "contradicted_by_part": {
+      "floor_lines": 0.23,
+      "windows": 0.31,
+      "wall": 0.16,
+      "window_frames": 0.4,
+      "eaves": 0.5,
+      "ground_openings": 0.02
+     },
+     "notes": [],
+     "verdict": "off"
+    },
+    {
+     "picture": "panoramax:490887c1-8cbe-4813-9d1b-26a0b6d5a0e0",
+     "camera_found": false,
+     "verdict": "refused"
+    }
+   ]
+  },
+  {
+   "house": "A",
+   "model": 4,
+   "what": "one bay removed",
+   "pictures": [
+    {
+     "picture": "panoramax:5600f298-5d97-4d86-b8b8-2bb3ae5368d5",
+     "camera_found": false,
+     "verdict": "refused"
+    },
+    {
+     "picture": "panoramax:ed8e73cd-f74b-4be2-9bc2-f0dce30e7585",
+     "camera_found": false,
+     "verdict": "refused"
+    },
+    {
+     "picture": "panoramax:04654492-0583-4f92-be9e-5dc6ee2f6352",
+     "camera_found": false,
+     "verdict": "refused"
+    },
+    {
+     "picture": "panoramax:490887c1-8cbe-4813-9d1b-26a0b6d5a0e0",
+     "camera_found": false,
+     "verdict": "refused"
+    }
+   ]
+  },
+  {
+   "house": "A",
+   "model": 5,
+   "what": "mirrored",
+   "pictures": [
+    {
+     "picture": "panoramax:5600f298-5d97-4d86-b8b8-2bb3ae5368d5",
+     "camera_found": true,
+     "miss_cm": 7.1,
+     "matched": 0.71,
+     "contradicted": 0.08,
+     "worst_cm_by_part": {
+      "wall": 7.9,
+      "windows": 12.8,
+      "window_frames": 6.7,
+      "eaves": 14.5,
+      "floor_lines": 4.9,
+      "ground_openings": 50.6
+     },
+     "contradicted_by_part": {
+      "wall": 0.03,
+      "windows": 0.17,
+      "window_frames": 0.24,
+      "eaves": 0.46,
+      "floor_lines": 0.02,
+      "ground_openings": 0.04
+     },
+     "notes": [],
+     "verdict": "off"
+    },
+    {
+     "picture": "panoramax:ed8e73cd-f74b-4be2-9bc2-f0dce30e7585",
+     "camera_found": true,
+     "miss_cm": 7.6,
+     "matched": 0.85,
+     "contradicted": 0.06,
+     "worst_cm_by_part": {
+      "wall": 8.2,
+      "window_frames": 13.7,
+      "windows": 11.5,
+      "floor_lines": 3.9,
+      "ground_openings": 32.8
+     },
+     "contradicted_by_part": {
+      "wall": 0.02,
+      "window_frames": 0.18,
+      "windows": 0.19,
+      "floor_lines": 0.01,
+      "ground_openings": 0.01
+     },
+     "notes": [],
+     "verdict": "off"
+    },
+    {
+     "picture": "panoramax:04654492-0583-4f92-be9e-5dc6ee2f6352",
+     "camera_found": true,
+     "miss_cm": 7.8,
+     "matched": 0.85,
+     "contradicted": 0.06,
+     "worst_cm_by_part": {
+      "wall": 8.5,
+      "windows": 16.0,
+      "window_frames": 9.5,
+      "floor_lines": 4.2,
+      "ground_openings": 36.1,
+      "eaves": 9.9
+     },
+     "contradicted_by_part": {
+      "wall": 0.02,
+      "windows": 0.17,
+      "window_frames": 0.18,
+      "floor_lines": 0.01,
+      "ground_openings": 0.0,
+      "eaves": 0.29
+     },
+     "notes": [],
+     "verdict": "off"
+    },
+    {
+     "picture": "panoramax:490887c1-8cbe-4813-9d1b-26a0b6d5a0e0",
+     "camera_found": true,
+     "miss_cm": 6.9,
+     "matched": 0.84,
+     "contradicted": 0.08,
+     "worst_cm_by_part": {
+      "wall": 6.6,
+      "window_frames": 10.6,
+      "windows": 14.1,
+      "floor_lines": 5.3,
+      "ground_openings": 20.3,
+      "eaves": 7.8
+     },
+     "contradicted_by_part": {
+      "wall": 0.04,
+      "window_frames": 0.26,
+      "windows": 0.12,
+      "floor_lines": 0.02,
+      "ground_openings": 0.01,
+      "eaves": 0.34
+     },
+     "notes": [],
+     "verdict": "pass"
+    }
+   ]
+  },
+  {
+   "house": "A",
+   "model": 6,
+   "what": "heights 8 % larger",
+   "pictures": [
+    {
+     "picture": "panoramax:5600f298-5d97-4d86-b8b8-2bb3ae5368d5",
+     "camera_found": false,
+     "verdict": "refused"
+    },
+    {
+     "picture": "panoramax:ed8e73cd-f74b-4be2-9bc2-f0dce30e7585",
+     "camera_found": false,
+     "verdict": "refused"
+    },
+    {
+     "picture": "panoramax:04654492-0583-4f92-be9e-5dc6ee2f6352",
+     "camera_found": true,
+     "miss_cm": 9.1,
+     "matched": 0.75,
+     "contradicted": 0.15,
+     "worst_cm_by_part": {
+      "wall": 9.4,
+      "window_frames": 14.2,
+      "windows": 19.5,
+      "floor_lines": 3.0,
+      "ground_openings": 14.2,
+      "eaves": 1.2
+     },
+     "contradicted_by_part": {
+      "wall": 0.2,
+      "window_frames": 0.15,
+      "windows": 0.15,
+      "floor_lines": 0.01,
+      "ground_openings": 0.3,
+      "eaves": 0.57
+     },
+     "notes": [],
+     "verdict": "pass"
+    },
+    {
+     "picture": "panoramax:490887c1-8cbe-4813-9d1b-26a0b6d5a0e0",
+     "camera_found": false,
+     "verdict": "refused"
+    }
+   ]
+  },
+  {
+   "house": "A",
+   "model": 7,
+   "what": "whole model 8 % larger",
+   "pictures": [
+    {
+     "picture": "panoramax:5600f298-5d97-4d86-b8b8-2bb3ae5368d5",
+     "camera_found": true,
+     "miss_cm": 5.9,
+     "matched": 0.69,
+     "contradicted": 0.08,
+     "worst_cm_by_part": {
+      "wall": 6.2,
+      "window_frames": 5.7,
+      "windows": 9.8,
+      "eaves": 11.2,
+      "floor_lines": 4.7,
+      "ground_openings": 23.5
+     },
+     "contradicted_by_part": {
+      "wall": 0.03,
+      "window_frames": 0.25,
+      "windows": 0.21,
+      "eaves": 0.45,
+      "floor_lines": 0.02,
+      "ground_openings": 0.0
+     },
+     "notes": [],
+     "verdict": "pass"
+    },
+    {
+     "picture": "panoramax:ed8e73cd-f74b-4be2-9bc2-f0dce30e7585",
+     "camera_found": true,
+     "miss_cm": 6.1,
+     "matched": 0.85,
+     "contradicted": 0.07,
+     "worst_cm_by_part": {
+      "wall": 6.2,
+      "window_frames": 8.1,
+      "windows": 11.0,
+      "ground_openings": 26.1,
+      "floor_lines": 4.7
+     },
+     "contradicted_by_part": {
+      "wall": 0.02,
+      "window_frames": 0.2,
+      "windows": 0.2,
+      "ground_openings": 0.01,
+      "floor_lines": 0.02
+     },
+     "notes": [],
+     "verdict": "pass"
+    },
+    {
+     "picture": "panoramax:04654492-0583-4f92-be9e-5dc6ee2f6352",
+     "camera_found": true,
+     "miss_cm": 6.0,
+     "matched": 0.84,
+     "contradicted": 0.06,
+     "worst_cm_by_part": {
+      "wall": 6.4,
+      "windows": 15.1,
+      "window_frames": 6.6,
+      "floor_lines": 3.9,
+      "ground_openings": 17.1,
+      "eaves": 78.1
+     },
+     "contradicted_by_part": {
+      "wall": 0.02,
+      "windows": 0.17,
+      "window_frames": 0.19,
+      "floor_lines": 0.01,
+      "ground_openings": 0.0,
+      "eaves": 0.49
+     },
+     "notes": [],
+     "verdict": "off"
+    },
+    {
+     "picture": "panoramax:490887c1-8cbe-4813-9d1b-26a0b6d5a0e0",
+     "camera_found": true,
+     "miss_cm": 5.7,
+     "matched": 0.83,
+     "contradicted": 0.06,
+     "worst_cm_by_part": {
+      "wall": 6.0,
+      "window_frames": 9.5,
+      "windows": 11.8,
+      "eaves": 24.8,
+      "floor_lines": 3.7,
+      "ground_openings": 36.5
+     },
+     "contradicted_by_part": {
+      "wall": 0.02,
+      "window_frames": 0.21,
+      "windows": 0.13,
+      "eaves": 0.35,
+      "floor_lines": 0.02,
+      "ground_openings": 0.01
+     },
+     "notes": [],
+     "verdict": "off"
+    }
+   ]
+  },
+  {
+   "house": "A",
+   "model": 8,
+   "what": "the other house",
+   "pictures": [
+    {
+     "picture": "panoramax:5600f298-5d97-4d86-b8b8-2bb3ae5368d5",
+     "camera_found": false,
+     "verdict": "refused"
+    },
+    {
+     "picture": "panoramax:ed8e73cd-f74b-4be2-9bc2-f0dce30e7585",
+     "camera_found": false,
+     "verdict": "refused"
+    },
+    {
+     "picture": "panoramax:04654492-0583-4f92-be9e-5dc6ee2f6352",
+     "camera_found": false,
+     "verdict": "refused"
+    },
+    {
+     "picture": "panoramax:490887c1-8cbe-4813-9d1b-26a0b6d5a0e0",
+     "camera_found": false,
+     "verdict": "refused"
+    }
+   ]
+  },
+  {
+   "house": "A",
+   "model": 9,
+   "what": "moved 3 m along the street",
+   "pictures": [
+    {
+     "picture": "panoramax:5600f298-5d97-4d86-b8b8-2bb3ae5368d5",
+     "camera_found": false,
+     "verdict": "refused"
+    },
+    {
+     "picture": "panoramax:ed8e73cd-f74b-4be2-9bc2-f0dce30e7585",
+     "camera_found": true,
+     "miss_cm": 7.8,
+     "matched": 0.82,
+     "contradicted": 0.09,
+     "worst_cm_by_part": {
+      "wall": 8.5,
+      "window_frames": 11.5,
+      "windows": 20.0,
+      "floor_lines": 4.6,
+      "ground_openings": 9.3
+     },
+     "contradicted_by_part": {
+      "wall": 0.05,
+      "window_frames": 0.25,
+      "windows": 0.18,
+      "floor_lines": 0.02,
+      "ground_openings": 0.0
+     },
+     "notes": [],
+     "verdict": "pass"
+    },
+    {
+     "picture": "panoramax:04654492-0583-4f92-be9e-5dc6ee2f6352",
+     "camera_found": true,
+     "miss_cm": 8.1,
+     "matched": 0.82,
+     "contradicted": 0.08,
+     "worst_cm_by_part": {
+      "wall": 8.3,
+      "windows": 18.0,
+      "window_frames": 21.9,
+      "eaves": 29.4,
+      "floor_lines": 4.4,
+      "ground_openings": 3.8
+     },
+     "contradicted_by_part": {
+      "wall": 0.03,
+      "windows": 0.18,
+      "window_frames": 0.24,
+      "eaves": 0.26,
+      "floor_lines": 0.02,
+      "ground_openings": 0.0
+     },
+     "notes": [],
+     "verdict": "pass"
+    },
+    {
+     "picture": "panoramax:490887c1-8cbe-4813-9d1b-26a0b6d5a0e0",
+     "camera_found": true,
+     "miss_cm": 7.1,
+     "matched": 0.82,
+     "contradicted": 0.09,
+     "worst_cm_by_part": {
+      "wall": 7.6,
+      "window_frames": 9.7,
+      "eaves": 28.9,
+      "windows": 8.9,
+      "floor_lines": 3.0,
+      "ground_openings": 10.0
+     },
+     "contradicted_by_part": {
+      "wall": 0.04,
+      "window_frames": 0.27,
+      "eaves": 0.46,
+      "windows": 0.17,
+      "floor_lines": 0.02,
+      "ground_openings": 0.02
+     },
+     "notes": [],
+     "verdict": "pass"
+    }
+   ]
+  },
+  {
+   "house": "B",
+   "model": 0,
+   "what": "right",
+   "pictures": [
+    {
+     "picture": "amsterdam:TMX7316010203-001054_pano_0000_006587",
+     "camera_found": true,
+     "miss_cm": 6.3,
+     "matched": 0.96,
+     "contradicted": 0.01,
+     "worst_cm_by_part": {
+      "wall": 8.5,
+      "window_frames": 5.3,
+      "eaves": 11.3,
+      "floor_lines": 5.3,
+      "windows": 2.4
+     },
+     "contradicted_by_part": {
+      "wall": 0.01,
+      "window_frames": 0.02,
+      "eaves": 0.0,
+      "floor_lines": 0.02,
+      "windows": 0.01
+     },
+     "notes": [],
+     "verdict": "pass"
+    },
+    {
+     "picture": "amsterdam:TMX7316010203-001549_pano_0000_000369",
+     "camera_found": false,
+     "verdict": "refused"
+    },
+    {
+     "picture": "amsterdam:TMX7316010203-001549_pano_0000_000368",
+     "camera_found": true,
+     "miss_cm": 6.8,
+     "matched": 0.92,
+     "contradicted": 0.03,
+     "worst_cm_by_part": {
+      "wall": 8.4,
+      "window_frames": 5.6,
+      "windows": 5.1,
+      "floor_lines": 5.0,
+      "eaves": 3.8
+     },
+     "contradicted_by_part": {
+      "wall": 0.02,
+      "window_frames": 0.03,
+      "windows": 0.03,
+      "floor_lines": 0.07,
+      "eaves": 0.01
+     },
+     "notes": [],
+     "verdict": "pass"
+    }
+   ]
+  },
+  {
+   "house": "B",
+   "model": 1,
+   "what": "windows one bay aside",
+   "pictures": [
+    {
+     "picture": "amsterdam:TMX7316010203-001054_pano_0000_006587",
+     "camera_found": false,
+     "verdict": "refused"
+    },
+    {
+     "picture": "amsterdam:TMX7316010203-001549_pano_0000_000369",
+     "camera_found": false,
+     "verdict": "refused"
+    },
+    {
+     "picture": "amsterdam:TMX7316010203-001549_pano_0000_000368",
+     "camera_found": true,
+     "miss_cm": 5.7,
+     "matched": 0.94,
+     "contradicted": 0.03,
+     "worst_cm_by_part": {
+      "wall": 7.8,
+      "window_frames": 5.2,
+      "floor_lines": 4.3,
+      "windows": 5.3,
+      "eaves": 2.5
+     },
+     "contradicted_by_part": {
+      "wall": 0.03,
+      "window_frames": 0.03,
+      "floor_lines": 0.08,
+      "windows": 0.01,
+      "eaves": 0.0
+     },
+     "notes": [],
+     "verdict": "pass"
+    }
+   ]
+  },
+  {
+   "house": "B",
+   "model": 2,
+   "what": "windows half a bay aside",
+   "pictures": [
+    {
+     "picture": "amsterdam:TMX7316010203-001054_pano_0000_006587",
+     "camera_found": false,
+     "verdict": "refused"
+    },
+    {
+     "picture": "amsterdam:TMX7316010203-001549_pano_0000_000369",
+     "camera_found": false,
+     "verdict": "refused"
+    },
+    {
+     "picture": "amsterdam:TMX7316010203-001549_pano_0000_000368",
+     "camera_found": false,
+     "verdict": "refused"
+    }
+   ]
+  },
+  {
+   "house": "B",
+   "model": 3,
+   "what": "one floor added",
+   "pictures": [
+    {
+     "picture": "amsterdam:TMX7316010203-001054_pano_0000_006587",
+     "camera_found": false,
+     "verdict": "refused"
+    },
+    {
+     "picture": "amsterdam:TMX7316010203-001549_pano_0000_000369",
+     "camera_found": false,
+     "verdict": "refused"
+    },
+    {
+     "picture": "amsterdam:TMX7316010203-001549_pano_0000_000368",
+     "camera_found": false,
+     "verdict": "refused"
+    }
+   ]
+  },
+  {
+   "house": "B",
+   "model": 4,
+   "what": "one bay removed",
+   "pictures": [
+    {
+     "picture": "amsterdam:TMX7316010203-001054_pano_0000_006587",
+     "camera_found": false,
+     "verdict": "refused"
+    },
+    {
+     "picture": "amsterdam:TMX7316010203-001549_pano_0000_000369",
+     "camera_found": false,
+     "verdict": "refused"
+    },
+    {
+     "picture": "amsterdam:TMX7316010203-001549_pano_0000_000368",
+     "camera_found": false,
+     "verdict": "refused"
+    }
+   ]
+  },
+  {
+   "house": "B",
+   "model": 5,
+   "what": "mirrored",
+   "pictures": [
+    {
+     "picture": "amsterdam:TMX7316010203-001054_pano_0000_006587",
+     "camera_found": false,
+     "verdict": "refused"
+    },
+    {
+     "picture": "amsterdam:TMX7316010203-001549_pano_0000_000369",
+     "camera_found": false,
+     "verdict": "refused"
+    },
+    {
+     "picture": "amsterdam:TMX7316010203-001549_pano_0000_000368",
+     "camera_found": true,
+     "miss_cm": 7.3,
+     "matched": 0.93,
+     "contradicted": 0.02,
+     "worst_cm_by_part": {
+      "wall": 8.8,
+      "window_frames": 5.7,
+      "eaves": 7.0,
+      "windows": 4.9,
+      "floor_lines": 4.7
+     },
+     "contradicted_by_part": {
+      "wall": 0.02,
+      "window_frames": 0.03,
+      "eaves": 0.0,
+      "windows": 0.02,
+      "floor_lines": 0.07
+     },
+     "notes": [],
+     "verdict": "pass"
+    }
+   ]
+  },
+  {
+   "house": "B",
+   "model": 6,
+   "what": "heights 8 % larger",
+   "pictures": [
+    {
+     "picture": "amsterdam:TMX7316010203-001054_pano_0000_006587",
+     "camera_found": false,
+     "verdict": "refused"
+    },
+    {
+     "picture": "amsterdam:TMX7316010203-001549_pano_0000_000369",
+     "camera_found": false,
+     "verdict": "refused"
+    },
+    {
+     "picture": "amsterdam:TMX7316010203-001549_pano_0000_000368",
+     "camera_found": false,
+     "verdict": "refused"
+    }
+   ]
+  },
+  {
+   "house": "B",
+   "model": 7,
+   "what": "whole model 8 % larger",
+   "pictures": [
+    {
+     "picture": "amsterdam:TMX7316010203-001054_pano_0000_006587",
+     "camera_found": false,
+     "verdict": "refused"
+    },
+    {
+     "picture": "amsterdam:TMX7316010203-001549_pano_0000_000369",
+     "camera_found": false,
+     "verdict": "refused"
+    },
+    {
+     "picture": "amsterdam:TMX7316010203-001549_pano_0000_000368",
+     "camera_found": false,
+     "verdict": "refused"
+    }
+   ]
+  },
+  {
+   "house": "B",
+   "model": 8,
+   "what": "the other house",
+   "pictures": [
+    {
+     "picture": "amsterdam:TMX7316010203-001054_pano_0000_006587",
+     "camera_found": false,
+     "verdict": "refused"
+    },
+    {
+     "picture": "amsterdam:TMX7316010203-001549_pano_0000_000369",
+     "camera_found": false,
+     "verdict": "refused"
+    },
+    {
+     "picture": "amsterdam:TMX7316010203-001549_pano_0000_000368",
+     "camera_found": false,
+     "verdict": "refused"
+    }
+   ]
+  },
+  {
+   "house": "B",
+   "model": 9,
+   "what": "moved 3 m along the street",
+   "pictures": [
+    {
+     "picture": "amsterdam:TMX7316010203-001054_pano_0000_006587",
+     "camera_found": false,
+     "verdict": "refused"
+    },
+    {
+     "picture": "amsterdam:TMX7316010203-001549_pano_0000_000369",
+     "camera_found": false,
+     "verdict": "refused"
+    },
+    {
+     "picture": "amsterdam:TMX7316010203-001549_pano_0000_000368",
+     "camera_found": false,
+     "verdict": "refused"
+    }
+   ]
+  }
+ ]
+}
