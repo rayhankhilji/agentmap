@@ -1,6 +1,6 @@
 # Does compare_model ever say a wrong model is right?
 
-**Yes.** Two houses drawn by lot, for each one right model and nine wrong ones, compared once with the same street pictures
+**Yes.** This is a small test: two houses drawn by lot, for each one right model and nine wrong ones, compared once with the same street pictures
 (25 December 2026, version 1095f2a). Of 63 answers about wrong models, 15 passed, 9 named an error, 39 were refusals.
 The rule was written and sealed before the draw: `rule.md`, SHA-256 in `proof/README.md`. `picks.md` lists the houses passed over.
 

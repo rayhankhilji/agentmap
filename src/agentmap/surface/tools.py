@@ -26,20 +26,17 @@ class Showed(BaseModel):
 @tool("show", read_only=True)
 def show(
     paths: Annotated[
-        list[str], Field(description="files, folders or patterns such as files/street/**/*.jpg")
+        list[str], Field(description="files, folders or patterns like files/street/**/*.jpg")
     ] = [],  # noqa: B006
     views: Annotated[list[str], Field(description="View ids")] = [],  # noqa: B006
     region: Annotated[
         list[float] | None,
-        Field(description="left, top, right, bottom as fractions 0 to 1, cut from the full-size original"),
+        Field(description="left, top, right, bottom from 0 to 1, enlarged from the original"),
     ] = None,
-    start: Annotated[int, Field(ge=1, description="first picture to show, for more than fit")] = 1,
+    start: Annotated[int, Field(ge=1)] = 1,
     limit: Annotated[int, Field(ge=1, le=pictures.PER_SHEET)] = 12,
 ) -> Showed:
-    """Pictures from the workspace, as an image. One is shown at up to 1568 px; several as a numbered sheet.
-
-    `region` enlarges a part of each picture, for reading signs or counting windows.
-    """
+    """Pictures from the workspace, as an image: one large, several as a numbered sheet."""
     ws = Workspace()
     found: list[tuple[str, str]] = []  # what to call it, file
     if views:
@@ -123,18 +120,13 @@ class Listing(BaseModel):
 
 @tool("workspace", read_only=True)
 def workspace(
-    path: Annotated[
-        str, Field(description="a folder to list or a text file to read; empty for an overview")
-    ] = "",
-    start: Annotated[
-        int, Field(ge=0, description="first character of a text file, first entry of a folder")
-    ] = 0,
+    path: Annotated[str, Field(description="folder or text file; empty for an overview")] = "",
+    start: Annotated[int, Field(ge=0, description="first character or entry")] = 0,
 ) -> Listing:
     """The folder that holds every result: record counts, files, the text of one file.
 
-    records/<kind>.jsonl has one JSON object per line; files/<area>/ has pictures, models and data.
-    The same tools are a Python library for the interpreter `python`:
-    `import agentmap; agentmap.show(paths=[...])`.
+    records/<kind>.jsonl has one JSON object per line. Every tool is also a function for the interpreter
+    `python`: `import agentmap; agentmap.show(paths=[...])`.
     """
     ws = Workspace()
     if not path:

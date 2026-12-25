@@ -9,7 +9,6 @@ import sys
 import textwrap
 import threading
 import time
-from pathlib import Path
 from typing import Any
 
 from agentmap.core import AgentMapError, Workspace
@@ -84,14 +83,8 @@ def _main(argv: list[str]) -> int:
 
 
 def settle() -> None:
-    """Without AGENTMAP_HOME, use the nearest .agentmap at or above the working directory, as git does."""
-    if os.environ.get("AGENTMAP_HOME"):
-        return
-    here = Path.cwd()
-    for folder in (here, *here.parents):
-        if (folder / ".agentmap").is_dir():
-            os.environ["AGENTMAP_HOME"] = str(folder / ".agentmap")
-            return
+    """Choose the workspace once, so that every part of a call uses the same one."""
+    os.environ["AGENTMAP_HOME"] = str(Workspace().root)
 
 
 def _first(text: str) -> str:

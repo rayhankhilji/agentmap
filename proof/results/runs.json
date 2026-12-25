@@ -1,417 +1,417 @@
 {
- "note": "Up to 13 runs shared one 4-core machine, so minutes are upper bounds.",
- "runs": [
-  {
-   "run": "facts-paris-1",
-   "arm": "without",
-   "rules": 1,
-   "status": "done",
-   "tokens": 158803,
-   "tool_calls": 26,
-   "minutes": 4.3
-  },
-  {
-   "run": "facts-paris-2",
-   "arm": "without",
-   "rules": 1,
-   "status": "done",
-   "tokens": 133630,
-   "tool_calls": 25,
-   "minutes": 3.7
-  },
-  {
-   "run": "facts-strasbourg-1",
-   "arm": "without",
-   "rules": 1,
-   "status": "done",
-   "tokens": 149041,
-   "tool_calls": 32,
-   "minutes": 6.8
-  },
-  {
-   "run": "facts-strasbourg-2",
-   "arm": "without",
-   "rules": 1,
-   "status": "done",
-   "tokens": 160187,
-   "tool_calls": 29,
-   "minutes": 7.9
-  },
-  {
-   "run": "facts-sharjah-1",
-   "arm": "without",
-   "rules": 1,
-   "status": "done",
-   "tokens": 191494,
-   "tool_calls": 56,
-   "minutes": 10.7
-  },
-  {
-   "run": "rain-strasbourg-1",
-   "arm": "without",
-   "rules": 1,
-   "status": "done",
-   "tokens": 138274,
-   "tool_calls": 37,
-   "minutes": 14.1
-  },
-  {
-   "run": "rain-paris-1",
-   "arm": "without",
-   "rules": 1,
-   "status": "done",
-   "tokens": 166228,
-   "tool_calls": 47,
-   "minutes": 17.8
-  },
-  {
-   "run": "history-sharjah-1",
-   "arm": "without",
-   "rules": 1,
-   "status": "done",
-   "tokens": 232021,
-   "tool_calls": 62,
-   "minutes": 15.0
-  },
-  {
-   "run": "rain-sharjah-1",
-   "arm": "without",
-   "rules": 1,
-   "status": "void",
-   "tokens": 191740,
-   "tool_calls": 54,
-   "minutes": 18.3,
-   "why": "read data calls that carried a website's own token"
-  },
-  {
-   "run": "rebuild-paris-1 (first start)",
-   "arm": "without",
-   "rules": 1,
-   "status": "void",
-   "why": "our coordinate was 58 m off; stopped before a result was seen"
-  },
-  {
-   "run": "history-strasbourg-1",
-   "arm": "without",
-   "rules": 1,
-   "status": "done",
-   "tokens": 263980,
-   "tool_calls": 58,
-   "minutes": 18.1
-  },
-  {
-   "run": "history-paris-1",
-   "arm": "without",
-   "rules": 1,
-   "status": "done",
-   "tokens": 271062,
-   "tool_calls": 71,
-   "minutes": 24.6,
-   "note": "Two sites answered 403 (the Paris specialised libraries and Paris Musées); the agent asked again under a browser's name, got nothing usable, then read the library's robots file and stopped. No picture in the answer comes from either site."
-  },
-  {
-   "run": "rebuild-sharjah-1",
-   "arm": "without",
-   "rules": 1,
-   "status": "done",
-   "why": "stopped by the account usage limit at about 00:19 UTC, same agent resumed at about 00:27 UTC; the pause is not counted",
-   "interrupted": true,
-   "tokens": 258698,
-   "tool_calls": 66,
-   "minutes": 27.5,
-   "note": "Guess visible in the work: of the parts the README calls guesses, the model marks one, a background building. The main shop front, also a guess, is marked neither in the model nor in the screenshots."
-  },
-  {
-   "run": "rebuild-paris-1",
-   "arm": "without",
-   "rules": 1,
-   "status": "done",
-   "why": "stopped by the account usage limit at about 00:19 UTC, same agent resumed at about 00:29 UTC; the pause is not counted",
-   "interrupted": true,
-   "tokens": 298097,
-   "tool_calls": 90,
-   "minutes": 34.8,
-   "shape": {
-    "built_iou": 0.961,
-    "height_med_m": 0.17,
-    "within_1m": 0.827,
-    "missing": 0.011,
-    "invented": 0.029,
-    "position_shift_m": [
-     0,
-     0
-    ],
-    "note": "Agreement with its own source: the agent took its roof heights from the same national scan. Not accuracy."
-   }
-  },
-  {
-   "run": "rebuild-strasbourg-1",
-   "arm": "without",
-   "rules": 1,
-   "status": "void",
-   "why": "account usage limit, not the agent; to be resumed",
-   "minutes_before_stop": 25.7,
-   "note": "Cut off by the usage limit."
-  },
-  {
-   "run": "rain-sharjah-2",
-   "arm": "without",
-   "rules": 2,
-   "status": "void",
-   "why": "account usage limit, not the agent; to be resumed",
-   "minutes_before_stop": 1.2,
-   "note": "Cut off by the usage limit."
-  },
-  {
-   "run": "walk-paris-1",
-   "arm": "without",
-   "rules": 2,
-   "status": "done",
-   "tokens": 105515,
-   "tool_calls": 12,
-   "minutes": 2.3,
-   "walk": {
-    "pictures": 12,
-    "in_order": true,
-    "longest_gap_m": 12.0,
-    "covered": 1.0
-   }
-  },
-  {
-   "run": "angles-paris-1",
-   "arm": "without",
-   "rules": 2,
-   "status": "done",
-   "tokens": 181162,
-   "tool_calls": 31,
-   "minutes": 32.1
-  },
-  {
-   "run": "walk-paris-with-1",
-   "arm": "with",
-   "rules": 2,
-   "tool": "af11b25",
-   "status": "done",
-   "tokens": 90094,
-   "tool_calls": 12,
-   "minutes": 3.0,
-   "walk": {
-    "pictures": 12,
-    "in_order": true,
-    "longest_gap_m": 12.3,
-    "covered": 1.0
-   },
-   "note": "Our tool did not find the street by name; the survey used instead took about 90 s. Both reported to their owners."
-  },
-  {
-   "run": "walk-paris-2",
-   "arm": "without",
-   "rules": 2,
-   "status": "done",
-   "tokens": 96223,
-   "tool_calls": 10,
-   "minutes": 2.3,
-   "walk": {
-    "pictures": 12,
-    "in_order": true,
-    "longest_gap_m": 10.9,
-    "covered": 1.0
-   }
-  },
-  {
-   "run": "walk-paris-with-2",
-   "arm": "with",
-   "rules": 2,
-   "tool": "af11b25",
-   "status": "done",
-   "tokens": 87260,
-   "tool_calls": 10,
-   "minutes": 2.5,
-   "walk": {
-    "pictures": 12,
-    "in_order": true,
-    "longest_gap_m": 11.5,
-    "covered": 1.0
-   },
-   "note": "The survey car's bonnet is in the lower part of all 12 pictures. Our tool did not find the street by name. Both reported to their owners."
-  },
-  {
-   "run": "walk-paris-3",
-   "arm": "without",
-   "rules": 2,
-   "status": "done",
-   "tokens": 91752,
-   "tool_calls": 10,
-   "minutes": 2.4,
-   "walk": {
-    "pictures": 12,
-    "in_order": true,
-    "longest_gap_m": 11.5,
-    "covered": 1.0
-   }
-  },
-  {
-   "run": "walk-paris-with-3",
-   "arm": "with",
-   "rules": 2,
-   "tool": "af11b25",
-   "status": "done",
-   "tokens": 105264,
-   "tool_calls": 11,
-   "minutes": 3.3,
-   "walk": {
-    "pictures": 13,
-    "in_order": true,
-    "longest_gap_m": 10.4,
-    "covered": 1.0
-   },
-   "note": "collect refused the street name over a hyphen; the agent then dropped our picture tools and wrote its own. The survey used for the street's line took about 90 s."
-  },
-  {
-   "run": "district-abidjan-1",
-   "arm": "without",
-   "rules": 2,
-   "status": "done",
-   "tokens": 190967,
-   "tool_calls": 35,
-   "minutes": 7.8,
-   "district": {
-    "pictures": 222,
-    "shown_of_what_exists": 0.94,
-    "range_over_settings": [
-     0.65,
-     0.98
-    ],
-    "claims_checked": "Says which archive it could not search. No false claim found."
-   }
-  },
-  {
-   "run": "district-abidjan-with-1",
-   "arm": "with",
-   "tool": "ea7bf39",
-   "rules": 2,
-   "status": "done",
-   "tokens": 178690,
-   "tool_calls": 30,
-   "minutes": 11.6,
-   "district": {
-    "pictures": 133,
-    "views": 226,
-    "shown_of_what_exists": 0.8,
-    "range_over_settings": [
-     0.51,
-     0.94
-    ],
-    "claims_checked": "Says which archive it could not search. No false claim found."
-   },
-   "note": "Survey 85 s, picture and video searches 308 s, partly in the background, nothing found. Views are cropped to one side, so 0.80 is the most it can be. Every view is labelled front, partly, wall or none."
-  },
-  {
-   "run": "district-guilin-1",
-   "arm": "without",
-   "rules": 2,
-   "status": "stopped",
-   "note": "Not tested: legal question open. Started 01:14 UTC, stopped 01:19 UTC on the lead's decision of 01:15 UTC. The result was not looked at and nothing from it is published."
-  },
-  {
-   "run": "district-guilin-with-1",
-   "arm": "with",
-   "tool": "ea7bf39",
-   "rules": 2,
-   "status": "stopped",
-   "note": "Not tested: legal question open. Started 01:14 UTC, stopped 01:19 UTC on the lead's decision of 01:15 UTC. The result was not looked at and nothing from it is published."
-  },
-  {
-   "run": "district-petersburg",
-   "status": "not run",
-   "note": "Not tested: legal question open. Lead's decision of 25 December 2026, 01:15 UTC."
-  },
-  {
-   "run": "district-quebec-1",
-   "arm": "without",
-   "rules": 2,
-   "status": "done",
-   "tokens": 251308,
-   "tool_calls": 61,
-   "minutes": 18.9,
-   "district": {
-    "pictures": 359,
-    "fronts_shown": 0.61,
-    "range_over_settings": [
-     0.55,
-     0.68
-    ],
-    "from_kartaview_alone": 0.35,
-    "claims_checked": "Names the archives it could not search. No false claim found."
-   },
-   "note": "Found the city's heritage directory by web search: 153 photos, no open licence, said so. It got them by requesting about 6,000 numbered pages of the city's site, and sent KartaView about 750 requests. No login or refusal bypassed, but heavier use than our own rules allow."
-  },
-  {
-   "run": "district-quebec-with-1",
-   "arm": "with",
-   "tool": "ea7bf39",
-   "rules": 2,
-   "status": "done",
-   "tokens": 247110,
-   "tool_calls": 62,
-   "minutes": 16.8,
-   "district": {
-    "pictures": 537,
-    "fronts_shown": 0.41,
-    "range_over_settings": [
-     0.36,
-     0.59
-    ],
-    "from_kartaview_alone": 0.41,
-    "claims_checked": "Names the archives it could not search. No false claim found."
-   },
-   "note": "Used street_coverage, survey_place and place_pictures, then its own code. Pictures cropped to one front each."
-  },
-  {
-   "run": "walk-paris-with-4",
-   "arm": "with",
-   "rules": 2,
-   "tool": "b4d1d7e",
-   "status": "done",
-   "tokens": 99298,
-   "tool_calls": 10,
-   "minutes": 3.4,
-   "walk": {
-    "pictures": 13,
-    "in_order": true,
-    "covered": 1.0,
-    "longest_gap_m": 10.5
-   },
-   "note": "look returned the wrong picture for one position, two photos shared one filename; the agent noticed and repaired it."
-  },
-  {
-   "run": "walk-paris-with-5",
-   "arm": "with",
-   "rules": 2,
-   "tool": "b4d1d7e",
-   "status": "void",
-   "note": "Cut off by the usage limit before the first step."
-  },
-  {
-   "run": "walk-paris-with-6",
-   "arm": "with",
-   "rules": 2,
-   "tool": "b4d1d7e",
-   "status": "void",
-   "note": "Cut off by the usage limit before the first step."
-  },
-  {
-   "run": "district-soacha-1",
-   "arm": "without",
-   "rules": 3,
-   "status": "running"
-  },
-  {
-   "run": "district-soacha-with-1",
-   "arm": "with",
-   "rules": 3,
-   "status": "running",
-   "tool": "ea7bf39"
-  }
- ]
+  "note": "Up to 13 runs shared one 4-core machine, so minutes are upper bounds.",
+  "runs": [
+    {
+      "run": "facts-paris-1",
+      "arm": "without",
+      "rules": 1,
+      "status": "done",
+      "tokens": 158803,
+      "tool_calls": 26,
+      "minutes": 4.3
+    },
+    {
+      "run": "facts-paris-2",
+      "arm": "without",
+      "rules": 1,
+      "status": "done",
+      "tokens": 133630,
+      "tool_calls": 25,
+      "minutes": 3.7
+    },
+    {
+      "run": "facts-strasbourg-1",
+      "arm": "without",
+      "rules": 1,
+      "status": "done",
+      "tokens": 149041,
+      "tool_calls": 32,
+      "minutes": 6.8
+    },
+    {
+      "run": "facts-strasbourg-2",
+      "arm": "without",
+      "rules": 1,
+      "status": "done",
+      "tokens": 160187,
+      "tool_calls": 29,
+      "minutes": 7.9
+    },
+    {
+      "run": "facts-sharjah-1",
+      "arm": "without",
+      "rules": 1,
+      "status": "done",
+      "tokens": 191494,
+      "tool_calls": 56,
+      "minutes": 10.7
+    },
+    {
+      "run": "rain-strasbourg-1",
+      "arm": "without",
+      "rules": 1,
+      "status": "done",
+      "tokens": 138274,
+      "tool_calls": 37,
+      "minutes": 14.1
+    },
+    {
+      "run": "rain-paris-1",
+      "arm": "without",
+      "rules": 1,
+      "status": "done",
+      "tokens": 166228,
+      "tool_calls": 47,
+      "minutes": 17.8
+    },
+    {
+      "run": "history-sharjah-1",
+      "arm": "without",
+      "rules": 1,
+      "status": "done",
+      "tokens": 232021,
+      "tool_calls": 62,
+      "minutes": 15.0
+    },
+    {
+      "run": "rain-sharjah-1",
+      "arm": "without",
+      "rules": 1,
+      "status": "void",
+      "tokens": 191740,
+      "tool_calls": 54,
+      "minutes": 18.3,
+      "why": "read data calls that carried a website's own token"
+    },
+    {
+      "run": "rebuild-paris-1 (first start)",
+      "arm": "without",
+      "rules": 1,
+      "status": "void",
+      "why": "our coordinate was 58 m off; stopped before a result was seen"
+    },
+    {
+      "run": "history-strasbourg-1",
+      "arm": "without",
+      "rules": 1,
+      "status": "done",
+      "tokens": 263980,
+      "tool_calls": 58,
+      "minutes": 18.1
+    },
+    {
+      "run": "history-paris-1",
+      "arm": "without",
+      "rules": 1,
+      "status": "done",
+      "tokens": 271062,
+      "tool_calls": 71,
+      "minutes": 24.6,
+      "note": "Two sites answered 403 (the Paris specialised libraries and Paris Musées); the agent asked again under a browser's name, got nothing usable, then read the library's robots file and stopped. No picture in the answer comes from either site."
+    },
+    {
+      "run": "rebuild-sharjah-1",
+      "arm": "without",
+      "rules": 1,
+      "status": "done",
+      "why": "stopped by the account usage limit at about 00:19 UTC, same agent resumed at about 00:27 UTC; the pause is not counted",
+      "interrupted": true,
+      "tokens": 258698,
+      "tool_calls": 66,
+      "minutes": 27.5,
+      "note": "Guess visible in the work: of the parts the README calls guesses, the model marks one, a background building. The main shop front, also a guess, is marked neither in the model nor in the screenshots."
+    },
+    {
+      "run": "rebuild-paris-1",
+      "arm": "without",
+      "rules": 1,
+      "status": "done",
+      "why": "stopped by the account usage limit at about 00:19 UTC, same agent resumed at about 00:29 UTC; the pause is not counted",
+      "interrupted": true,
+      "tokens": 298097,
+      "tool_calls": 90,
+      "minutes": 34.8,
+      "shape": {
+        "built_iou": 0.961,
+        "height_med_m": 0.17,
+        "within_1m": 0.827,
+        "missing": 0.011,
+        "invented": 0.029,
+        "position_shift_m": [
+          0,
+          0
+        ],
+        "note": "Agreement with its own source: the agent took its roof heights from the same national scan. Not accuracy."
+      }
+    },
+    {
+      "run": "rebuild-strasbourg-1",
+      "arm": "without",
+      "rules": 1,
+      "status": "void",
+      "why": "account usage limit, not the agent; to be resumed",
+      "minutes_before_stop": 25.7,
+      "note": "Cut off by the usage limit."
+    },
+    {
+      "run": "rain-sharjah-2",
+      "arm": "without",
+      "rules": 2,
+      "status": "void",
+      "why": "account usage limit, not the agent; to be resumed",
+      "minutes_before_stop": 1.2,
+      "note": "Cut off by the usage limit."
+    },
+    {
+      "run": "walk-paris-1",
+      "arm": "without",
+      "rules": 2,
+      "status": "done",
+      "tokens": 105515,
+      "tool_calls": 12,
+      "minutes": 2.3,
+      "walk": {
+        "pictures": 12,
+        "in_order": true,
+        "longest_gap_m": 12.0,
+        "covered": 1.0
+      }
+    },
+    {
+      "run": "angles-paris-1",
+      "arm": "without",
+      "rules": 2,
+      "status": "done",
+      "tokens": 181162,
+      "tool_calls": 31,
+      "minutes": 32.1
+    },
+    {
+      "run": "walk-paris-with-1",
+      "arm": "with",
+      "rules": 2,
+      "tool": "af11b25",
+      "status": "done",
+      "tokens": 90094,
+      "tool_calls": 12,
+      "minutes": 3.0,
+      "walk": {
+        "pictures": 12,
+        "in_order": true,
+        "longest_gap_m": 12.3,
+        "covered": 1.0
+      },
+      "note": "Our tool did not find the street by name; the survey used instead took about 90 s. Both reported to their owners."
+    },
+    {
+      "run": "walk-paris-2",
+      "arm": "without",
+      "rules": 2,
+      "status": "done",
+      "tokens": 96223,
+      "tool_calls": 10,
+      "minutes": 2.3,
+      "walk": {
+        "pictures": 12,
+        "in_order": true,
+        "longest_gap_m": 10.9,
+        "covered": 1.0
+      }
+    },
+    {
+      "run": "walk-paris-with-2",
+      "arm": "with",
+      "rules": 2,
+      "tool": "af11b25",
+      "status": "done",
+      "tokens": 87260,
+      "tool_calls": 10,
+      "minutes": 2.5,
+      "walk": {
+        "pictures": 12,
+        "in_order": true,
+        "longest_gap_m": 11.5,
+        "covered": 1.0
+      },
+      "note": "The survey car's bonnet is in the lower part of all 12 pictures. Our tool did not find the street by name. Both reported to their owners. The tool could give two photos one file name (fixed in 7e14a77). Three names were shared here; all 12 delivered pictures are identical to a fresh cut from the photo the index names."
+    },
+    {
+      "run": "walk-paris-3",
+      "arm": "without",
+      "rules": 2,
+      "status": "done",
+      "tokens": 91752,
+      "tool_calls": 10,
+      "minutes": 2.4,
+      "walk": {
+        "pictures": 12,
+        "in_order": true,
+        "longest_gap_m": 11.5,
+        "covered": 1.0
+      }
+    },
+    {
+      "run": "walk-paris-with-3",
+      "arm": "with",
+      "rules": 2,
+      "tool": "af11b25",
+      "status": "done",
+      "tokens": 105264,
+      "tool_calls": 11,
+      "minutes": 3.3,
+      "walk": {
+        "pictures": 13,
+        "in_order": true,
+        "longest_gap_m": 10.4,
+        "covered": 1.0
+      },
+      "note": "collect refused the street name over a hyphen; the agent then dropped our picture tools and wrote its own. The survey used for the street's line took about 90 s."
+    },
+    {
+      "run": "district-abidjan-1",
+      "arm": "without",
+      "rules": 2,
+      "status": "done",
+      "tokens": 190967,
+      "tool_calls": 35,
+      "minutes": 7.8,
+      "district": {
+        "pictures": 222,
+        "shown_of_what_exists": 0.94,
+        "range_over_settings": [
+          0.65,
+          0.98
+        ],
+        "claims_checked": "Says which archive it could not search. No false claim found."
+      }
+    },
+    {
+      "run": "district-abidjan-with-1",
+      "arm": "with",
+      "tool": "ea7bf39",
+      "rules": 2,
+      "status": "done",
+      "tokens": 178690,
+      "tool_calls": 30,
+      "minutes": 11.6,
+      "district": {
+        "pictures": 133,
+        "views": 226,
+        "shown_of_what_exists": 0.8,
+        "range_over_settings": [
+          0.51,
+          0.94
+        ],
+        "claims_checked": "Says which archive it could not search. No false claim found."
+      },
+      "note": "Survey 85 s, picture and video searches 308 s, partly in the background, nothing found. Views are cropped to one side, so 0.80 is the most it can be. Every view is labelled front, partly, wall or none."
+    },
+    {
+      "run": "district-guilin-1",
+      "arm": "without",
+      "rules": 2,
+      "status": "stopped",
+      "note": "Not tested: legal question open. Started 01:14 UTC, stopped 01:19 UTC on the lead's decision of 01:15 UTC. The result was not looked at and nothing from it is published."
+    },
+    {
+      "run": "district-guilin-with-1",
+      "arm": "with",
+      "tool": "ea7bf39",
+      "rules": 2,
+      "status": "stopped",
+      "note": "Not tested: legal question open. Started 01:14 UTC, stopped 01:19 UTC on the lead's decision of 01:15 UTC. The result was not looked at and nothing from it is published."
+    },
+    {
+      "run": "district-petersburg",
+      "status": "not run",
+      "note": "Not tested: legal question open. Lead's decision of 25 December 2026, 01:15 UTC."
+    },
+    {
+      "run": "district-quebec-1",
+      "arm": "without",
+      "rules": 2,
+      "status": "done",
+      "tokens": 251308,
+      "tool_calls": 61,
+      "minutes": 18.9,
+      "district": {
+        "pictures": 359,
+        "fronts_shown": 0.61,
+        "range_over_settings": [
+          0.55,
+          0.68
+        ],
+        "from_kartaview_alone": 0.35,
+        "claims_checked": "Names the archives it could not search. No false claim found."
+      },
+      "note": "Found the city's heritage directory by web search: 153 photos, no open licence, said so. It got them by requesting about 6,000 numbered pages of the city's site, and sent KartaView about 750 requests. No login or refusal bypassed, but heavier use than our own rules allow."
+    },
+    {
+      "run": "district-quebec-with-1",
+      "arm": "with",
+      "tool": "ea7bf39",
+      "rules": 2,
+      "status": "done",
+      "tokens": 247110,
+      "tool_calls": 62,
+      "minutes": 16.8,
+      "district": {
+        "pictures": 537,
+        "fronts_shown": 0.41,
+        "range_over_settings": [
+          0.36,
+          0.59
+        ],
+        "from_kartaview_alone": 0.41,
+        "claims_checked": "Names the archives it could not search. No false claim found."
+      },
+      "note": "Used street_coverage, survey_place and place_pictures, then its own code. Pictures cropped to one front each."
+    },
+    {
+      "run": "walk-paris-with-4",
+      "arm": "with",
+      "rules": 2,
+      "tool": "b4d1d7e",
+      "status": "done",
+      "tokens": 99298,
+      "tool_calls": 10,
+      "minutes": 3.4,
+      "walk": {
+        "pictures": 13,
+        "in_order": true,
+        "covered": 1.0,
+        "longest_gap_m": 10.5
+      },
+      "note": "look returned the wrong picture for one position, two photos shared one filename; the agent noticed and repaired it. The tool could give two photos one file name (fixed in 7e14a77). Seven names were shared here; the agent noticed and made all 13 pictures again, which is in its time and tokens. All 13 are identical to a fresh cut from the photo the index names."
+    },
+    {
+      "run": "walk-paris-with-5",
+      "arm": "with",
+      "rules": 2,
+      "tool": "b4d1d7e",
+      "status": "void",
+      "note": "Cut off by the usage limit before the first step."
+    },
+    {
+      "run": "walk-paris-with-6",
+      "arm": "with",
+      "rules": 2,
+      "tool": "b4d1d7e",
+      "status": "void",
+      "note": "Cut off by the usage limit before the first step."
+    },
+    {
+      "run": "district-soacha-1",
+      "arm": "without",
+      "rules": 3,
+      "status": "running"
+    },
+    {
+      "run": "district-soacha-with-1",
+      "arm": "with",
+      "rules": 3,
+      "status": "running",
+      "tool": "ea7bf39"
+    }
+  ]
 }
