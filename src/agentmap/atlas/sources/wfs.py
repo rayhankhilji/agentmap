@@ -40,7 +40,7 @@ class Service:
                 response = self.client.get(self.url, params=asked | more)
                 break
             except AgentMapError as e:
-                if attempt == ATTEMPTS - 1 or not worth_repeating(e):
+                if attempt == ATTEMPTS - 1 or not worth_repeating(e, attempt):
                     raise
                 time.sleep(10 * 2**attempt)
         self.received += response.num_bytes_downloaded

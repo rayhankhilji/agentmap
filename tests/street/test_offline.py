@@ -323,6 +323,11 @@ def test_a_street_by_name_says_which_one_was_meant(ws):
 
 
 def test_every_front_of_a_street_in_one_call(ws, monkeypatch):
+    # The pictures here are noise, which looks like leaves.
+    assert any(
+        facades.GREEN in g.why for g in street.fronts(HERE, street="Test Street", length_m=40, ws=ws).gaps
+    )
+    monkeypatch.setattr(facades, "leafy", lambda *_: 0.0)
     doubtful = street.fronts(HERE, street="Test Street", length_m=40, ws=ws)
     assert doubtful.count == 0 and any(
         "confirm" in g.why for g in doubtful.gaps
