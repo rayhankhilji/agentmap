@@ -121,15 +121,15 @@ class Mapillary:
         x0, y0 = mvt.tile_of(n, w, ZOOM)
         x1, y1 = mvt.tile_of(s, e, ZOOM)
         views: dict[str, View] = {}
-        for x in range(x0, x1 + 1):
-            for y in range(y0, y1 + 1):
-                url = f"{TILES}/{ZOOM}/{x}/{y}"
-                file = self.net.file(url, headers=headers, max_age=WEEK, suffix=".mvt", missing_ok=True)
-                for f in mvt.decode(file.read_bytes(), ZOOM, x, y, {"image"}, (w, s, e, n)):
-                    lon, lat = f.lines[0][0]
-                    if area.contains(lat, lon):
-                        view = self._from_tile(f.properties, LatLon(lat=lat, lon=lon))
-                        views[view.id] = view
+        tiles = [(x, y) for x in range(x0, x1 + 1) for y in range(y0, y1 + 1)]
+        urls = [f"{TILES}/{ZOOM}/{x}/{y}" for x, y in tiles]
+        files = self.net.files(urls, headers=headers, max_age=WEEK, suffix=".mvt", missing_ok=True)
+        for (x, y), file in zip(tiles, files, strict=True):
+            for f in mvt.decode(file.read_bytes(), ZOOM, x, y, {"image"}, (w, s, e, n)):
+                lon, lat = f.lines[0][0]
+                if area.contains(lat, lon):
+                    view = self._from_tile(f.properties, LatLon(lat=lat, lon=lon))
+                    views[view.id] = view
         return Found(source=self.name, views=list(views.values()))
 
     def _provenance(self, id: str, who: str, captured_at: int | None) -> Provenance:
