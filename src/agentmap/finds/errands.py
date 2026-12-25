@@ -1,0 +1,84 @@
+"""Questions to several services at once, answered in time with what there is; the rest goes on behind the answer."""
+
+from __future__ import annotations
+
+import re
+import threading
+import time
+from collections.abc import Callable
+
+from agentmap.core import AgentMapError
+
+
+class Errands:
+    """Jobs in threads of their own, so that the slowest never decides.
+
+    Whoever is late is left behind but goes on for a while, also waiting out a pause that a service asked for.
+    `resume` joins in again with what there is by then and repeats what failed.
+    """
+
+    def __init__(self, seconds: float | None) -> None:
+        self.seconds = seconds
+        self.started = time.monotonic()
+        self.lock = threading.RLock()
+        self.jobs: dict[str, tuple[Callable, Callable]] = {}
+        self.pending: set[str] = set()
+        self.failed: dict[str, str] = {}
+        self.paused: dict[str, float] = {}  # until when a source asked us to wait
+
+    def left(self) -> float:
+        return self.started + self.seconds - time.monotonic() if self.seconds else float("inf")
+
+    # sources
+
+    def begin(self, name: str, job: Callable[[], object], done: Callable[[object], None]) -> None:
+        def patiently() -> object:
+            for _ in range(3):
+                try:
+                    return job()
+                except AgentMapError as e:
+                    busy = "20 s (" if "too-busy" in str(e) else str(e)
+                    asked = re.search(r"(\d+) s (left|\()", busy)
+                    if not asked or int(asked[1]) > 90:
+                        raise
+                    self.failed[name] = str(e)  # what to say if time runs out meanwhile
+                    self.paused[name] = time.monotonic() + int(asked[1]) + 1
+                    time.sleep(int(asked[1]) + 1)
+            return job()
+
+        def work() -> None:
+            try:
+                answer = patiently()
+                with self.lock:
+                    self.failed.pop(name, None)
+                    done(answer)
+            except AgentMapError as e:
+                self.failed[name] = str(e)
+            except Exception as e:  # nobody else sees what happens in this thread
+                self.failed[name] = f"an error in agentmap: {type(e).__name__}: {e}"[:200]
+            finally:
+                self.pending.discard(name)
+
+        self.jobs[name] = (job, done)
+        self.pending.add(name)
+        threading.Thread(target=work, daemon=True, name=name).start()
+
+    def resume(self, seconds: float) -> None:
+        with self.lock:
+            self.started, self.seconds = time.monotonic(), seconds
+            again = [name for name in self.failed if name not in self.pending]
+            for name in again:
+                del self.failed[name]
+                self.begin(name, *self.jobs[name])
+
+    def next_in(self) -> int | None:
+        """Seconds after which there will probably be more; None if nothing more is on its way."""
+        now = time.monotonic()
+        waits = [max(self.paused.get(name, 0) - now + 5, 15) for name in self.pending]
+        return round(min(waits)) if waits else None
+
+    def all_paused(self) -> bool:
+        """Whether everything still to come has asked for a pause that ends too late for this answer."""
+        end = time.monotonic() + self.left()
+        with self.lock:
+            return bool(self.pending) and all(self.paused.get(p, 0) > end for p in self.pending)
