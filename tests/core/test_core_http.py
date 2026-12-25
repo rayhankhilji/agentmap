@@ -354,7 +354,7 @@ def test_user_agent(serve, monkeypatch):
     assert (first["X-Mine"], second["User-Agent"]) == ("1", "mine/1")
 
 
-@pytest.mark.parametrize("status", [429, 502, 503, 504])
+@pytest.mark.parametrize("status", [502, 503, 504])
 def test_retries(status, serve, slept):
     answers = [status, status, 200]
     server = serve(lambda h: reply(h, answers.pop(0)))
@@ -404,6 +404,32 @@ def test_retry_after(serve, slept):
             assert c.get(server.url).text == "ok"
         assert low <= max(slept) <= high
     assert net._retry_after("soon") == net._retry_after("") == net._retry_after("-5") == 0
+
+
+def test_too_many_requests_means_stop(serve, slept):
+    server = serve(lambda h: reply(h, 429))
+    with net.client() as c:
+        with pytest.raises(net.HttpError, match=r"429 .*no request goes there before .* UTC \(attempts made: 1") as e:
+            c.get(server.url)
+        assert e.value.status == 429 and 58 < e.value.again_at - time.time() <= 60
+        with pytest.raises(net.HttpError, match="no request sent: 127.0.0.1 asked for a pause") as e:
+            net.get(server.url, client=c, patience_s=5)
+        assert e.value.status is None and 58 < e.value.again_at - time.time() <= 60
+    assert len(server.seen) == 1
+
+
+def test_after_the_wait_there_is_one_more_try(serve, slept):
+    server = serve(lambda h: reply(h, 429, Retry_After="7"))
+    with net.client() as c, pytest.raises(net.HttpError, match="asks to wait 7 s.*attempts made: 2") as e:
+        c.get(server.url)
+    assert len(server.seen) == 2 and max(slept) > 6.9 and e.value.status == 429
+
+
+def test_errors_know_their_status(serve, slept):
+    server = serve(lambda h: reply(h, 404))
+    with pytest.raises(net.HttpError) as e:
+        net.get(server.url)
+    assert (e.value.status, e.value.again_at) == (404, None)
 
 
 def test_long_retry_after_is_an_error_and_is_respected(serve, slept):

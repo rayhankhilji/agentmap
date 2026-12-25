@@ -20,7 +20,15 @@ from .types import AgentMapError
 @dataclass(eq=False)
 class Allotted:
     end: float
+    outer: Allotted | None = None
     ran_out: bool = False  # something was left undone for lack of time
+
+    def until(self) -> float:
+        return min(self.end, self.outer.until()) if self.outer else self.end
+
+    def stop(self) -> None:
+        """Whoever waited no longer does: nothing more is fetched, here and in everything inside."""
+        self.end = 0.0
 
 
 _mine: contextvars.ContextVar[Allotted | None] = contextvars.ContextVar("agentmap_deadline", default=None)
@@ -35,8 +43,7 @@ class TimeUp(AgentMapError):
 @contextlib.contextmanager
 def within(seconds: float) -> Iterator[Allotted]:
     """Everything fetched inside ends within `seconds`, in threads started inside as well."""
-    outer = _mine.get()
-    call = Allotted(min(time.monotonic() + seconds, outer.end if outer else math.inf))
+    call = Allotted(time.monotonic() + seconds, _mine.get())
     token = _mine.set(call)
     with _guard:
         _open.append(call)
@@ -52,13 +59,13 @@ def _call() -> Allotted | None:
     if call := _mine.get():
         return call
     with _guard:  # a thread of a pool does not know its call: then the one that ends last counts
-        return max(_open, key=lambda c: c.end, default=None)
+        return max(_open, key=lambda c: c.until(), default=None)
 
 
 def time_left() -> float:
     """Seconds this call still has; infinite outside a tool call, never below 0."""
     call = _call()
-    return max(0.0, call.end - time.monotonic()) if call else math.inf
+    return max(0.0, call.until() - time.monotonic()) if call else math.inf
 
 
 def check_time() -> float:
