@@ -8,8 +8,8 @@ import pytest
 from PIL import Image, ImageDraw
 
 from agentmap.core import AgentMapError, Camera, LatLon, License, Provenance, View, Workspace
+from agentmap.finds import blur, look, pictures
 from agentmap.finds import http as h
-from agentmap.finds import look, pictures
 from agentmap.finds.places import Place
 from agentmap.finds.sources import commons
 
@@ -109,6 +109,8 @@ def test_a_search_keeps_open_distinct_pictures_and_reports_the_rest(tmp_path, mo
     )
     monkeypatch.setattr(pictures, "landmarks", lambda *a, **kw: ([FORT], ["openstreetmap: no answer"]))
     monkeypatch.setattr(look, "available", lambda: False)
+    monkeypatch.setattr(pictures._Search, "covered", untouched)
+    monkeypatch.setattr(blur, "prepare", lambda: None)
     http = h.Http(client=web)
     ws = Workspace(tmp_path / "ws")
     got = pictures.find_pictures(ws, HERE.lat, HERE.lon, http=http)
@@ -132,11 +134,34 @@ def test_commons_text_is_cleaned_and_positions_keep_their_meaning():
     assert v.camera.position is None and v.extra["subject_position"] == [1, 2]
 
 
+def test_faces_are_covered_and_the_download_is_not_kept(tmp_path, monkeypatch):
+    def cover(source, target):
+        Image.open(source).save(target)
+        return blur.Blurred(picture=Image.new("RGB", (1, 1)), faces=2, plates=0, version="blur 1", seconds=0)
+
+    real = pictures._Search.covered
+    ask = search(tmp_path, monkeypatch, lambda *a, **k: [commons.to_view(page(1, "Sharjah Fort"), "near")])
+    monkeypatch.setattr(pictures._Search, "covered", real)
+    monkeypatch.setattr(blur, "blur_file", cover)
+    (view,) = ask(2).pictures
+    assert view.extra["privacy"] == {"faces_covered": 2, "plates_covered": 0, "by": "blur 1"}
+    assert [p.name for p in (tmp_path / "cache" / "pictures").rglob("commons_1*.jpg")] == [
+        "commons_1_covered.jpg"
+    ]
+    assert not list((tmp_path / "cache" / "pictures").rglob("commons_1"))
+
+
+def untouched(self, view, sink):
+    return self.files_http.download(view.remote_url, sink) or sink
+
+
 def search(tmp_path, monkeypatch, glance, **kw):
     monkeypatch.setenv("AGENTMAP_CACHE", str(tmp_path / "cache"))
     monkeypatch.setattr(commons, "glance", glance)
     monkeypatch.setattr(pictures, "landmarks", lambda *a, **k: ([FORT], []))
     monkeypatch.setattr(look, "available", lambda: False)
+    monkeypatch.setattr(pictures._Search, "covered", untouched)
+    monkeypatch.setattr(blur, "prepare", lambda: None)
     monkeypatch.setattr(pictures, "_going", {})
 
     def download(self, url, sink, limit=0):
@@ -234,3 +259,12 @@ def test_a_numbered_series_does_not_crowd_out_other_pictures():
     for v in [*many, other := view("other", "Church seen from the lane.jpg")]:
         v.extra["shows"] = [{"place": "church", "certainty": "named"}]
     assert other in pictures._in_turn([*many, other])[:2]
+
+
+def test_a_picture_that_ends_in_grey_was_cut_off(tmp_path):
+    whole = drawing(3).convert("RGB")
+    whole.save(tmp_path / "whole.jpg")
+    cut = whole.copy()
+    cut.paste((128, 128, 128), (0, whole.height // 3, whole.width, whole.height))
+    cut.save(tmp_path / "cut.jpg")
+    assert pictures._cut_off(tmp_path / "cut.jpg") and not pictures._cut_off(tmp_path / "whole.jpg")
