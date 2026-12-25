@@ -401,3 +401,8 @@ def test_a_place_that_is_neither_id_nor_coordinates(ws, monkeypatch):
 
 def test_tools_are_registered():
     assert {"look", "collect", "street_coverage"} <= {t.name for t in discover()}
+
+
+def test_many_pictures_lost_for_one_reason_are_one_sentence():
+    gap = api._failed(["panoramax:a: no answer", "panoramax:b: no answer", "kartaview:c: gone"], HERE)[0]
+    assert (gap.what, gap.why) == ("3 pictures", "no answer (2 of them); gone")
