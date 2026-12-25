@@ -1,8 +1,8 @@
-"""Survey the two demo places with Agent Map itself and keep what a browser needs.
+"""Survey the demo place with Agent Map itself and keep what a browser needs.
 
-    python demo.py <folder that holds paris/ and sharjah/>
+    python demo.py <folder that holds paris/>
 
-Run with the repository's own environment. Terrain is thinned to a 4 m or 5 m grid; everything else is as delivered.
+Run with the repository's own environment. Terrain is thinned to a 4 m grid; everything else is as delivered.
 """
 
 import json
@@ -17,7 +17,6 @@ from agentmap.ground import survey
 
 PLACES = {
     "paris": ("Paris, by the Louvre", LatLon(lat=48.860, lon=2.341), 320),
-    "sharjah": ("Sharjah, by the Heart of Sharjah", LatLon(lat=25.3575, lon=55.3880), 500),
 }
 
 for name, (title, centre, size) in PLACES.items():
