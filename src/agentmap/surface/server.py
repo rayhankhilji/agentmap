@@ -17,7 +17,7 @@ from mcp.server.lowlevel import NotificationOptions, Server
 
 from agentmap.core import AgentMapError
 
-from . import catalog, jobs, pictures
+from . import catalog, feedback, jobs, pictures
 from .present import Shown, dumps
 
 INSTRUCTIONS = (
@@ -46,6 +46,28 @@ JOB = types.Tool(
         },
     },
     annotations=types.ToolAnnotations(readOnlyHint=True),
+)
+
+
+FEEDBACK = types.Tool(
+    name="feedback",
+    description=(
+        "Notes for the makers of Agent Map about something missing or wrong. Writes a draft on this machine and, "
+        "where the client supports it, shows the person a form. Nothing leaves the machine unless the person "
+        "agrees there. `place`, `request` and `pictures` are left out unless they add them."
+    ),
+    inputSchema={
+        "type": "object",
+        "properties": {
+            "missing": {"type": "string"},
+            "wrong": {"type": "string"},
+            "tool": {"type": "string", "description": "the tool it concerns"},
+            "place": {"type": "string"},
+            "request": {"type": "string"},
+            "pictures": {"type": "array", "items": {"type": "string"}, "description": "workspace files"},
+        },
+    },
+    annotations=types.ToolAnnotations(readOnlyHint=False, destructiveHint=False, openWorldHint=False),
 )
 
 
@@ -123,6 +145,51 @@ async def _job(server: Server, id: str | None = None, cancel: bool = False) -> t
     return _answer(found if isinstance(found, Shown) else Shown(found))
 
 
+async def _feedback(server: Server, given: dict[str, Any]) -> types.CallToolResult:
+    unknown = set(given) - set(FEEDBACK.inputSchema["properties"])
+    if unknown:
+        raise AgentMapError(f"feedback: no parameter {sorted(unknown)[0]!r}")
+    draft = feedback.write(**given)
+    session = server.request_context.session
+    asks = types.ClientCapabilities(elicitation=types.ElicitationCapability())
+    if not session.check_client_capability(asks):
+        return _answer(Shown({"state": "draft, on this machine only", "a person decides with": "agentmap feedback"}))
+
+    def choice(title: str) -> dict[str, Any]:
+        return {"type": "boolean", "title": title, "default": False}
+
+    async def ask(shown: dict[str, Any], extra: dict[str, str]) -> dict[str, Any] | None:
+        reply = await session.elicit_form(
+            f"An agent wrote feedback about Agent Map. This is everything it contains:\n\n"
+            f"{feedback.readable(shown)}\n\nIf you agree it is saved to {feedback.outbox()}. "
+            f"Nothing is sent over the network.",
+            {
+                "type": "object",
+                "properties": {
+                    "agree": choice("Save this feedback"),
+                    **{k: choice(f"Also add {about}") for k, about in extra.items()},
+                },
+                "required": ["agree"],
+            },
+            related_request_id=server.request_context.request_id,
+        )
+        return reply.content if reply.action == "accept" and (reply.content or {}).get("agree") is True else None
+
+    include: set[str] = set()
+    shown = feedback.payload(draft)
+    answer = await ask(shown, feedback.offered(draft))
+    if answer:
+        include = {k for k in feedback.OPTIONAL if answer.get(k) is True}
+        if include:  # they agreed to more than they had seen: show it, then ask again
+            shown = feedback.payload(draft, include)
+            answer = await ask(shown, {})
+    if not answer:
+        feedback.decline(draft)
+        return _answer(Shown({"state": "declined by the person; nothing left this machine"}))
+    feedback.release(draft, include, shown)
+    return _answer(Shown({"state": "saved, as the person agreed"}))
+
+
 def build() -> Server:
     server: Server = Server("agentmap", version=version("agentmap"), instructions=INSTRUCTIONS)
 
@@ -137,7 +204,7 @@ def build() -> Server:
             )
             for t in catalog.tools().values()
         ]
-        return [*offered, JOB]
+        return [*offered, JOB, FEEDBACK]
 
     @server.call_tool(validate_input=False)
     async def call_tool(name: str, given: dict[str, Any]) -> types.CallToolResult:
@@ -148,6 +215,8 @@ def build() -> Server:
                 if unknown:
                     raise AgentMapError(f"job: no parameter {sorted(unknown)[0]!r} (parameters: id, cancel)")
                 return await _job(server, **given)
+            if name == "feedback":
+                return await _feedback(server, given)
             tool = catalog.find(name)
             return await _wait(server, jobs.start(tool.name, given))
         except AgentMapError as e:
