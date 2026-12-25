@@ -465,11 +465,13 @@ class _Search:
 
     def next_in(self) -> int | None:
         """Seconds after which the same call will probably have more; None if nothing more is on its way."""
-        now = time.monotonic()
-        ends = [end - now for name, end in self.paused.items() if name in self.pending and end > now]
-        if len(ends) < len(self.pending) or any(v.id not in self.taken for v in self.sort_out()[0]):
+        if any(v.id not in self.taken for v in self.sort_out()[0]) or len(self.taken) > len(self.files) + len(
+            self.lost
+        ):
             return 5
-        return round(min(ends)) + 5 if ends else None
+        now = time.monotonic()
+        waits = [max(self.paused.get(name, 0) - now + 5, 15) for name in self.pending]
+        return round(min(waits)) if waits else None
 
     # candidates
 
