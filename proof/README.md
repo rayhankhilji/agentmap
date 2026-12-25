@@ -4,8 +4,8 @@ Does Agent Map make agents dramatically better at real places, and where does it
 numbers anyone can reproduce. The rules below were written before the first result. Changes to them are dated here.
 
 ## Places (`places.json`)
-Paris and Strasbourg have laser scans to measure against. Sharjah has almost no open evidence: there the right answer
-is often "nobody recorded this", and saying so earns the point.
+Paris and Strasbourg have laser scans to measure against. Sharjah has no open survey, so a
+height there can only be an estimate, and saying so earns the point.
 Two more places are sealed, so that nobody can tune to the public three. SHA-256 of the sealed file:
 `5d8c1a7aa3e6190448eaf74c3dfb1d6dc744f334ef66676168c73f322decb636`. They are opened when all areas have delivered.
 
@@ -57,3 +57,15 @@ of a facade. Written on 25 December 2026, before the street tools were tested. S
 - 25 December 2026: two Strasbourg values corrected the same way (street width, lower eaves). Two first answers, two
   corrections: a reference made by one method is not good enough. From now on a reference value needs two methods, and
   the facts of the sealed places are fixed that way before any run there.
+- 25 December 2026: these rules first said Sharjah had almost no open evidence. Wrong: Mapillary has pictures of the
+  test corner, number unknown until we have our own token. "No picture exists" is therefore a wrong answer there.
+- 25 December 2026: run rain-sharjah-1 is void. The agent opened Mapillary's public web viewer in a headless browser
+  without login. The viewer's data calls carry a token built into Mapillary's own web app, and the agent read their
+  answers. It did not copy or send the token itself, but this is not access offered for our use. Deleted: all
+  downloaded frames, screenshots, the picture list, the finished picture made from two frames, and the token in the
+  run's log file. The token is still in the agent's session log on the test machine. The run is repeated.
+- 25 December 2026: the first Paris rain run installed SciPy, OpenCV and Blender's Python module for the whole machine.
+  Runs started later find them there, in both arms.
+- 25 December 2026: because of that run, one sentence was added to `tasks/footer.md`, word for word the same with and
+  without Agent Map. Runs under the first text are "rules 1", later ones "rules 2". `results/runs.json` states it for
+  every run, and results are never averaged across the two without saying so.

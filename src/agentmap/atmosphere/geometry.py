@@ -33,8 +33,8 @@ def _slant(camera: Camera, dirs: np.ndarray) -> np.ndarray:
 
 
 def fuse(tiles: list[DepthTile], camera: Camera, width: int, height: int, camera_height: float) -> np.ndarray:
-    """Distance from the camera in metres for every pixel of `camera`; `FAR` for the sky, NaN where no tile
-    looks."""
+    """Distances in metres from the camera, first for every pixel of `camera` (NaN where no tile looks), then for
+    each tile's own pixels. The sky is `FAR`."""
     # Compare the tiles on a coarse grid of directions.
     probe = Camera(projection=Projection.EQUIRECTANGULAR)
     dirs = rays(probe, 360, 180).reshape(-1, 3)
@@ -56,15 +56,19 @@ def fuse(tiles: list[DepthTile], camera: Camera, width: int, height: int, camera
     level = camera_height / np.maximum(-dirs[:, 2], 1e-3)
     if not any(f.sum() > 20 for f in floor):
         raise AgentMapError("no ground is visible in this picture, so the scale of its depth is unknown")
-    solution = np.tile([camera_height, 0.0], n)
-    for _ in range(12):
-        rows, right = [], []
+    # Start from the scale at which each view's own ground is where it should be; then let go of what disagrees.
+    start = [np.median(level[f] / values[i][f, 0]) if f.sum() > 20 else np.nan for i, f in enumerate(floor)]
+    start = np.where(np.isfinite(start), start, np.nanmedian(start))
+    solution = np.stack([start, np.zeros(n)], -1).ravel()
+    for doubt in np.geomspace(0.5, 0.05, 12):
+        rows, right = [np.diag(np.tile([1e-3, 0.5], n))], [np.zeros(2 * n)]
+        right[0][::2] = 1e-3 * start
         for i in range(n):
             f = floor[i]
             if f.any():
                 weight = 1 / level[f]
                 miss = (values[i][f] @ solution[2 * i : 2 * i + 2]) * weight - 1
-                weight = weight / (1 + (miss / 0.05) ** 2)
+                weight = weight / (1 + (miss / doubt) ** 2)
                 block = np.zeros((f.sum(), 2 * n))
                 block[:, 2 * i : 2 * i + 2] = values[i][f] * weight[:, None]
                 rows.append(block)
@@ -76,7 +80,7 @@ def fuse(tiles: list[DepthTile], camera: Camera, width: int, height: int, camera
                 a, b = values[i][both], values[j][both]
                 da, db = a @ solution[2 * i : 2 * i + 2], b @ solution[2 * j : 2 * j + 2]
                 mean = np.maximum((np.abs(da) + np.abs(db)) / 2, 0.3)
-                weight = 0.5 / mean / (1 + ((da - db) / mean / 0.05) ** 2)
+                weight = 0.5 / mean / (1 + ((da - db) / mean / doubt) ** 2)
                 block = np.zeros((both.sum(), 2 * n))
                 block[:, 2 * i : 2 * i + 2] = a * weight[:, None]
                 block[:, 2 * j : 2 * j + 2] = -b * weight[:, None]
@@ -106,7 +110,12 @@ def fuse(tiles: list[DepthTile], camera: Camera, width: int, height: int, camera
     with np.errstate(divide="ignore", invalid="ignore"):
         dist = np.exp(total / weights)
     dist[skies > weights] = FAR
-    return dist.astype(np.float32)
+    own = []
+    for tile, (a, b) in zip(tiles, solution.reshape(-1, 2), strict=True):
+        slant = _slant(tile.camera, rays(tile.camera, tile.depth.shape[1], tile.depth.shape[0]))
+        d = np.maximum(a * tile.depth + b, 0.2) / slant
+        own.append(np.where(tile.sky, FAR, d).astype(np.float32))
+    return dist.astype(np.float32), own
 
 
 def normals(points: np.ndarray, views: np.ndarray, blur: float = 0.8) -> np.ndarray:
