@@ -109,7 +109,7 @@ def test_a_refusal_stops_the_source_until_a_person_lifts_it(tmp_path, monkeypatc
 def test_a_server_that_is_down_is_asked_again(tmp_path):
     a = Fake()
     a.error = AgentMapError("timeout")
-    assert "fake could not be read this time." in harvest.go(tmp_path, [a.source], DAY, km)
+    assert "fake could not be read this time (timeout)." in harvest.go(tmp_path, [a.source], DAY, km)
     a.error = None
     line = harvest.go(tmp_path, [a.source], DAY + timedelta(hours=2), km)
     assert a.built == 1 and "could not" not in line
