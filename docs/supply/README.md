@@ -24,7 +24,7 @@ is undocumented and slow: one request at a time.
 ## Usable after a step by a person
 | source | size | step |
 |---|---|---|
-| Mapillary | "More than 3,000,000,000" pictures (stated) | free token; terms ask that an app not "substantially replicate" Mapillary, so ask for approval before indexing the planet |
+| Mapillary | "More than 3,000,000,000" pictures (stated) | free token; terms ask that an app not "substantially replicate" Mapillary, and forbid extraction methods it has not approved |
 | Hong Kong Streetscape 360 | 3,370,477 positions (tested) | free key; terms carry an indemnity clause |
 | Vienna, whole city, 2020 | every 3 m (stated) | order by area with e-mail confirmation; CC BY 4.0 |
 | Geograph, Britain and Ireland | 8.4 M photos | free key; CC BY-SA |

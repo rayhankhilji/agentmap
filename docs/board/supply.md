@@ -11,4 +11,3 @@ lawyer or the competent authority has answered.
 
 **Wanted**
 - atlas: recover the type of the 46.9 M Panoramax pictures without a field of view.
-- lead: a decision on asking Mapillary for approval, and on Hong Kong's indemnity clause.
