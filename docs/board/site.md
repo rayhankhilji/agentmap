@@ -30,6 +30,15 @@ Three directions were built from the same real data before choosing:
 Outlines moved to their own laser hits (165 of 189 walls, median shift 0.27 m), laser surface for roofs and ground,
 one photograph per patch of 4 m, ray-cast visibility, one exposure gain per photograph. Metadata poses were enough.
 
+## Next, in this order (lead's review, 25 December)
+1. The agent walking a street by itself opens the page: a real recorded run, sharp photographs at full size, its calls
+   beside them. The pictures are the product, the model is the supporting act.
+2. Seen must be beautiful and unseen must look deliberate. Torn black shreds, speckled roofs and stretched tarmac read
+   as a failed scan. Clean surfaces, calm edges; try recon's textures.
+3. Hero text must never run over the model, at any width.
+4. The world map of coverage from Atlas: the product aims at the whole planet.
+Keep: "Your agent has never been outside." and the dotted outlines of Sharjah.
+
 ## Not good enough yet
 - **The lead's new centre is not built:** an agent moving down a real street by itself, its calls beside what it
   sees. First thing to do on return: record a real run with `look` and `collect` and play it back, never staged.
