@@ -6,7 +6,7 @@ import html
 import re
 from datetime import UTC, datetime
 
-from agentmap.core import Camera, LatLon, Provenance, View
+from agentmap.core import AgentMapError, Camera, LatLon, Provenance, View
 from agentmap.finds import licenses
 from agentmap.finds.http import Http
 
@@ -48,6 +48,12 @@ def _when(raw: str | None) -> tuple[datetime | None, str | None]:
     return None, text
 
 
+def _small(info: dict) -> str | None:
+    """A rendition for a first look, in one of the sizes Wikimedia keeps ready."""
+    thumb = info.get("thumburl") or ""
+    return thumb.replace("/1920px-", "/500px-") if "/1920px-" in thumb else None
+
+
 def to_view(page: dict, matched: str) -> View | None:
     info = (page.get("imageinfo") or [None])[0]
     if not info or info.get("mime", "").startswith(("application/", "audio/", "image/svg")):
@@ -77,6 +83,7 @@ def to_view(page: dict, matched: str) -> View | None:
         "sha1": info.get("sha1"),
         "media": "video" if video else "photo",
         "duration_s": info.get("duration") if video else None,
+        "small_url": _small(info),
     }
     return View(
         id=f"commons:{page['pageid']}",
@@ -109,9 +116,9 @@ def _list(http: Http, what: str, limit: int, params: dict) -> list[int]:
     return ids[:limit]
 
 
-def details(http: Http, ids: list[int], matched: str) -> list[View]:
-    """Everything about the given pages, 50 a request, which is the most the API gives strangers."""
-    views = []
+def details(http: Http, matched: dict[int, str]) -> list[View]:
+    """Everything about pages by id and how each was found, 50 a request, which is the most the API gives strangers."""
+    ids, views = list(matched), []
     for i in range(0, len(ids), 50):
         pages: dict[int, dict] = {}
         more: dict = {}
@@ -123,38 +130,44 @@ def details(http: Http, ids: list[int], matched: str) -> list[View]:
                     for key in ("imageinfo", "coordinates", "categories"):
                         known[key] = known.get(key, []) + page.get(key, [])
             more = answer.get("continue")
-        views += [to_view(pages[id], matched) for id in ids[i : i + 50] if id in pages]
+        views += [to_view(pages[id], matched[id]) for id in ids[i : i + 50] if id in pages]
     return [v for v in views if v]
 
 
-def near(http: Http, lat: float, lon: float, radius_m: float, limit: int = 200) -> list[View]:
-    """Pictures with coordinates in the radius, nearest first."""
+def near(http: Http, lat: float, lon: float, radius_m: float, limit: int = 500) -> list[int]:
+    """Pictures and videos with coordinates in the radius, nearest first."""
     where = {"gscoord": f"{lat}|{lon}", "gsradius": int(min(max(radius_m, 10), 10000)), "gsnamespace": 6}
     # A list of coordinates has no continuation, so one request asks for all of it.
-    ids = _list(http, "geosearch", limit, where | {"gsprimary": "all", "gslimit": min(limit, 500)})
-    return details(http, list(dict.fromkeys(ids)), "near")
+    found = _list(http, "geosearch", limit, where | {"gsprimary": "all", "gslimit": min(limit, 500)})
+    return list(dict.fromkeys(found))
 
 
-def category(http: Http, name: str, limit: int = 200) -> list[View]:
-    params = {"cmtitle": f"Category:{name}", "cmtype": "file", "cmprop": "ids", "cmlimit": 500}
-    return details(http, _list(http, "categorymembers", limit, params), "category")
+def category(http: Http, name: str, limit: int = 200) -> list[int]:
+    """Files in a category and its subcategories."""
+    try:
+        return text(http, f'deepcat:"{name}"', limit)
+    except AgentMapError:  # refused for categories with too many branches
+        params = {
+            "cmtitle": f"Category:{name}",
+            "cmtype": "file",
+            "cmprop": "ids",
+            "cmlimit": min(limit, 500),
+        }
+        return _list(http, "categorymembers", limit, params)
 
 
-def text(http: Http, words: str, limit: int = 50, matched: str = "text") -> list[View]:
-    params = {"srsearch": words, "srnamespace": 6, "srlimit": 50, "srprop": "", "srinfo": ""}
-    return details(http, _list(http, "search", limit, params), matched)
+def text(http: Http, words: str, limit: int = 50) -> list[int]:
+    """Commons search, best match first. Takes its syntax: deepcat:, haswbstatement:, filetype:, "phrase"."""
+    params = {"srsearch": words, "srnamespace": 6, "srlimit": min(limit, 500), "srprop": "", "srinfo": ""}
+    return _list(http, "search", limit, params)
 
 
 def search(http: Http, query: Query) -> list[View]:
-    found: dict[str, View] = {}
+    matched: dict[int, str] = {}
     if query.category:
-        for v in category(http, query.category, query.limit):
-            found.setdefault(v.id, v)
-    if query.qid:
-        for v in text(http, f"haswbstatement:P180={query.qid}", query.limit, "depicts"):
-            found.setdefault(v.id, v)
+        matched |= dict.fromkeys(category(http, query.category, query.limit), "category")
     if query.names:
         words = " OR ".join(f'"{n}"' for n in query.names)
-        for v in text(http, words, query.limit):
-            found.setdefault(v.id, v)
-    return list(found.values())
+        for id in text(http, words, query.limit):
+            matched.setdefault(id, "text")
+    return details(http, matched)
