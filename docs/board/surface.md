@@ -71,6 +71,9 @@ redirects, limit size, honour Retry-After, keep a pace per host across processes
 **11. Import heavy packages inside the function.** The base install must start in under a second, with every tool
 listed, on a machine without your extra.
 
+**12. Windows counts.** No `fcntl` at the top of a module, `encoding="utf-8"` whenever text is read or written, and close
+a file before renaming or deleting it.
+
     class StreetViews(BaseModel):
         count: int
         preview: str | None = None
@@ -96,12 +99,15 @@ the directions one can go on from there. An id plus a heading is the whole posit
 
 ## State
 Everything above is in place and tested. `docs/install.md` has the installer and what each client does with results.
-- Clean machine, 25 December: one line to installed in 8.5 s (fast connection, 1.1 GB on disk), server ready in 0.4 s,
-  first picture 4.5 s after asking, next step 3.1 s.
-- All tools together cost about 2,200 context tokens, plus about 300 for `job` and `feedback`.
+- Installing has two stages: 110 MB, registered and usable after 4 s on a fast connection; then the packages of the
+  areas that have tools (675 MB in all). First picture 4.5 s after asking, next step 3.1 s. Python 3.13 is chosen, as
+  onnxruntime had no build for 3.15. CI repeats install, registration and a first look on macOS and Windows.
+- `agentmap explore` opens web/ on the current workspace; `records/calls.jsonl` logs finished calls for it.
+- All tools together cost about 2,600 context tokens (`agentmap tools --cost`), plus about 300 for `job` and `feedback`.
 - Fresh agents without hints: Paris church by MCP only (toured it; names, height and "walk around" missing), Sharjah
   by shell (usable block-out; wrong heights, a missing landmark), Paris street (cut off by a usage limit).
-- Next: names as places, then the same three requests again.
+- Names as places: a church 3.6 s with its picture; a street without a number is not found yet.
+- Next: the same three requests again.
 
 ## Known facts for others
 - The name `agentmap` on PyPI belongs to an unrelated project. `uvx agentmap` and `pip install agentmap` install that
