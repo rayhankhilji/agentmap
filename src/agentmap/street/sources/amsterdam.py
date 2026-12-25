@@ -16,9 +16,10 @@ Some of the listed pictures, mostly from April 2023, have no files (HTTP 404); `
 
 from __future__ import annotations
 
+import json
 import math
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime
+from datetime import date, datetime, timedelta
 from typing import Any
 
 from agentmap.core import Camera, LatLon, Projection, Provenance, View
@@ -43,15 +44,21 @@ class Amsterdam:
     def __init__(self, net: Net):
         self.net = net
 
-    def index(self, area: Area) -> Found:
+    def index(self, area: Area, since: date | None = None, until: date | None = None) -> Found:
         w, s, e, n = area.bbox()
         if e < BBOX[0] or w > BBOX[2] or n < BBOX[1] or s > BBOX[3]:
             return Found(source=self.name)
-        first = self._page(area, 1)
+        # Local days against times in UTC: a day more on both sides, and the caller compares exactly.
+        days = {}
+        if since:
+            days["timestamp_after"] = str(since - timedelta(days=1))
+        if until and until < date.max - timedelta(days=2):
+            days["timestamp_before"] = str(until + timedelta(days=2))
+        first = self._page(area, 1, **days)
         total, problem = first["count"], None
         pages = [first]
         if total <= MAX_ALL_YEARS:
-            pages += [self._page(area, page) for page in range(2, math.ceil(total / _PAGE) + 1)]
+            pages += [self._page(area, page, **days) for page in range(2, math.ceil(total / _PAGE) + 1)]
         else:
             # A city block holds thousands, so the nearest ones of all years would leave most of the area empty.
             problem = f"Amsterdam has {total} panoramas here; only the newest at each spot are listed"
@@ -59,7 +66,7 @@ class Amsterdam:
             pages = []
             while todo and len(pages) < MAX_REQUESTS:
                 disc, page = todo.pop(0)
-                pages.append(self._page(disc, page, newest_in_range="true"))
+                pages.append(self._page(disc, page, newest_in_range="true", **days))
                 if pages[-1]["count"] > page * _PAGE:
                     todo.insert(0, (disc, page + 1))
             problem += ", and only near the centre." if todo else "."
@@ -130,8 +137,14 @@ class Amsterdam:
 
     def detail(self, views: list[View]) -> list[View]:
         """The index already holds every field; what is left to find out is whether the files exist."""
+        views = [v if "preview" in v.extra else self._by_id(v.provenance.source_id) for v in views]
+        views = [v for v in views if v]
         with ThreadPoolExecutor(4) as pool:
             return [v for v, there in zip(views, pool.map(self._available, views), strict=True) if there]
+
+    def _by_id(self, id: str) -> View | None:
+        body = self.net.file(f"{API}{id}/", max_age=WEEK, missing_ok=True).read_bytes()
+        return self._view(json.loads(body)) if body else None
 
     def _available(self, view: View) -> bool:
         # The preview is the smallest file and was missing exactly where the panorama was.
