@@ -126,6 +126,10 @@ def test_show(tmp_path):
     assert agentmap.show(paths=["files/street"], start=13).next_start is None
     cut = agentmap.show(paths=[str(tmp_path / "files/street/a/03.jpg")], region=[0, 0, 0.5, 1])
     assert Image.open(ws.path(cut.preview)).size == (1000, 1000)
+    assert agentmap.show(paths=[str(tmp_path / "files/street/**/*.jpg")]).count == 15
+    for outside in ("../*.jpg", str(tmp_path.parent / "*.jpg"), str(tmp_path.parent / "x.jpg")):
+        with pytest.raises(AgentMapError, match="outside the workspace"):
+            agentmap.show(paths=[outside])
     (tmp_path / "bad.jpg").write_text("no")
     with pytest.raises(AgentMapError, match="cannot be read"):
         agentmap.show(paths=["bad.jpg"])

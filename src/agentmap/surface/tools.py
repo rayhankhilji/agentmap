@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import sys
+from pathlib import Path
 from typing import Annotated
 
 from pydantic import BaseModel, Field
@@ -75,9 +76,10 @@ def show(
 
 def _expand(ws: Workspace, given: str) -> list[str]:
     root = ws.root
-    relative = given.removeprefix(str(root)).lstrip("/") if given.startswith(str(root)) else given
+    asked = Path(given)
+    relative = (asked.relative_to(root) if asked.is_relative_to(root) else asked).as_posix()
     if any(c in relative for c in "*?["):
-        if relative.startswith("/") or ".." in relative.split("/"):
+        if asked.is_absolute() and relative == asked.as_posix() or ".." in relative.split("/"):
             raise AgentMapError(f"path is outside the workspace {root}: {given}")
         hits = [p for p in root.glob(relative) if p.resolve().is_relative_to(root)]
     else:
