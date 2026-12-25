@@ -79,7 +79,7 @@
   "sharjah": {
     "building": "Joyalukkas corner, 25.3569, 55.3885",
     "known": "No open survey of its height found. Any height is an estimate and has to say so.",
-    "pictures": "Mapillary: pictures exist, number unknown until we have our own token. So 'no picture exists' is a wrong answer for this corner; 'Mapillary was not searched' is a right one.",
-    "corrected": "2026-12-25: the first version said no open street picture was found. That was wrong, see 'pictures'."
+    "pictures": "KartaView: one drive of 10 November 2022 past the corner on Al Arouba Street, 19 pictures within 200 m of the origin, 7 within 100 m, no token needed. The first ones show the west side with the Juice World canopy; most of the others are inside the underpass. None shows the Joyalukkas front. Mapillary: pictures exist, number unknown until we have our own token. So 'no picture exists' is a wrong answer for this corner; 'no open picture of the Joyalukkas front found, Mapillary not searched' is a right one.",
+    "corrected": "2026-12-25, twice: the first version said no open street picture was found; the second missed KartaView, which a run without Agent Map found. A KartaView search by radius returns 1 of the 19 pictures; asking for the whole sequence returns them all."
   }
 }
