@@ -1,0 +1,1779 @@
+[
+ {
+  "id": "za-cape-town",
+  "name": "City of Cape Town aerial imagery",
+  "publisher": "City of Cape Town",
+  "area": {
+   "type": "Polygon",
+   "coordinates": [
+    [
+     [
+      18.3075,
+      -34.0409
+     ],
+     [
+      18.3706,
+      -33.9746
+     ],
+     [
+      18.3893,
+      -33.909
+     ],
+     [
+      18.4701,
+      -33.9097
+     ],
+     [
+      18.4904,
+      -33.8733
+     ],
+     [
+      18.4215,
+      -33.6593
+     ],
+     [
+      18.3346,
+      -33.5537
+     ],
+     [
+      18.3777,
+      -33.5093
+     ],
+     [
+      18.4303,
+      -33.5078
+     ],
+     [
+      18.4436,
+      -33.4713
+     ],
+     [
+      18.5029,
+      -33.4713
+     ],
+     [
+      18.6981,
+      -33.6711
+     ],
+     [
+      18.7507,
+      -33.6718
+     ],
+     [
+      18.7564,
+      -33.6456
+     ],
+     [
+      18.8258,
+      -33.6361
+     ],
+     [
+      18.803,
+      -33.6957
+     ],
+     [
+      18.8346,
+      -33.7392
+     ],
+     [
+      18.7916,
+      -33.8298
+     ],
+     [
+      18.7602,
+      -33.842
+     ],
+     [
+      18.7488,
+      -33.9842
+     ],
+     [
+      18.7856,
+      -34.0424
+     ],
+     [
+      18.9033,
+      -34.0243
+     ],
+     [
+      18.9186,
+      -33.9984
+     ],
+     [
+      18.9765,
+      -34.0152
+     ],
+     [
+      19.0082,
+      -34.0604
+     ],
+     [
+      18.9652,
+      -34.1137
+     ],
+     [
+      18.9866,
+      -34.163
+     ],
+     [
+      18.8676,
+      -34.272
+     ],
+     [
+      18.84,
+      -34.272
+     ],
+     [
+      18.8513,
+      -34.2395
+     ],
+     [
+      18.8198,
+      -34.178
+     ],
+     [
+      18.8526,
+      -34.1494
+     ],
+     [
+      18.8063,
+      -34.1007
+     ],
+     [
+      18.6564,
+      -34.0727
+     ],
+     [
+      18.4706,
+      -34.109
+     ],
+     [
+      18.428,
+      -34.1801
+     ],
+     [
+      18.4749,
+      -34.2304
+     ],
+     [
+      18.4661,
+      -34.3249
+     ],
+     [
+      18.4977,
+      -34.357
+     ],
+     [
+      18.4752,
+      -34.3579
+     ],
+     [
+      18.3802,
+      -34.2747
+     ],
+     [
+      18.3683,
+      -34.1924
+     ],
+     [
+      18.3194,
+      -34.1537
+     ],
+     [
+      18.3649,
+      -34.0558
+     ],
+     [
+      18.3075,
+      -34.0409
+     ]
+    ]
+   ]
+  },
+  "gsd_m": 0.05,
+  "captured": "2026-01",
+  "license": {
+   "id": "LicenseRef-CityOfCapeTown-NonCommercial",
+   "url": "https://www.capetown.gov.za/General/Terms-of-use-open-data",
+   "attribution": "City of Cape Town",
+   "share_alike": false,
+   "commercial": false,
+   "derivatives": true
+  },
+  "terms": {
+   "url": "https://cityimg.capetown.gov.za/erdas-iws/ogc/wms/GeoSpatial%20Datasets?SERVICE=WMS&REQUEST=GetCapabilities",
+   "quote": "No restrictions on the digital file for non-commercial purposes.",
+   "read": "2026-12-25",
+   "store": true,
+   "service": "No limit is published for the image service."
+  },
+  "access": {
+   "kind": "wms",
+   "url": "https://cityimg.capetown.gov.za/erdas-iws/ogc/wms/GeoSpatial%20Datasets",
+   "layer": "Aerial Imagery_Aerial Imagery 2026Jan",
+   "max_px": 2048
+  },
+  "editions": [
+   {
+    "captured": "2025-01",
+    "layer": "Aerial Imagery_Aerial Imagery 2025Jan",
+    "gsd_m": 0.05
+   },
+   {
+    "captured": "2023-01",
+    "layer": "Aerial Imagery_Aerial Imagery 2023Jan",
+    "gsd_m": 0.05
+   },
+   {
+    "captured": "2021-03",
+    "layer": "Aerial Imagery_Aerial Imagery 2021Mar",
+    "gsd_m": 0.08
+   },
+   {
+    "captured": "2019-01",
+    "layer": "Aerial Imagery_Aerial Imagery 2019Jan",
+    "gsd_m": 0.08
+   },
+   {
+    "captured": "2018-02",
+    "layer": "Aerial Imagery_Aerial Imagery 2018Feb",
+    "gsd_m": 0.08
+   },
+   {
+    "captured": "2017-01",
+    "layer": "Aerial Imagery_Aerial Imagery 2017Jan",
+    "gsd_m": 0.08
+   },
+   {
+    "captured": "2016-01",
+    "layer": "Aerial Imagery_Aerial Imagery 2016Jan",
+    "gsd_m": 0.08
+   },
+   {
+    "captured": "2015-02",
+    "layer": "Aerial Imagery_Aerial Imagery 2015Feb",
+    "gsd_m": 0.08
+   },
+   {
+    "captured": "2013-12",
+    "layer": "Aerial Imagery_Aerial Imagery 2013Dec",
+    "gsd_m": 0.08
+   },
+   {
+    "captured": "2012-12",
+    "layer": "Aerial Imagery_Aerial Imagery 2012Dec",
+    "gsd_m": 0.08
+   },
+   {
+    "captured": "2011-12",
+    "layer": "Aerial Imagery_Aerial Imagery 2011Dec",
+    "gsd_m": 0.125
+   },
+   {
+    "captured": "2007-01",
+    "layer": "Aerial Imagery_Aerial Imagery 2007Jan",
+    "gsd_m": 0.25
+   },
+   {
+    "captured": "2002-01",
+    "layer": "Aerial Imagery_Aerial Imagery 2002Jan",
+    "gsd_m": 0.25
+   },
+   {
+    "captured": "1996",
+    "layer": "Aerial Imagery_Aerial Imagery 1996",
+    "gsd_m": 1,
+    "bands": "grey"
+   },
+   {
+    "captured": "1994",
+    "layer": "Aerial Imagery_Aerial Imagery 1994",
+    "gsd_m": 0.2
+   },
+   {
+    "captured": "1988",
+    "layer": "Aerial Imagery_Aerial Imagery 1988",
+    "gsd_m": 2,
+    "bands": "grey"
+   },
+   {
+    "captured": "1980",
+    "layer": "Aerial Imagery_Aerial Imagery 1980",
+    "gsd_m": 0.2,
+    "bands": "grey"
+   },
+   {
+    "captured": "1973",
+    "layer": "Aerial Imagery_Aerial Imagery 1973",
+    "gsd_m": 0.25,
+    "bands": "grey"
+   },
+   {
+    "captured": "1968",
+    "layer": "Aerial Imagery_Aerial Imagery 1968",
+    "gsd_m": 0.2,
+    "bands": "grey"
+   },
+   {
+    "captured": "1958",
+    "layer": "Aerial Imagery_Aerial Imagery 1958",
+    "gsd_m": 0.25,
+    "bands": "grey"
+   },
+   {
+    "captured": "1945",
+    "layer": "Aerial Imagery_Aerial Imagery 1945",
+    "gsd_m": 1,
+    "bands": "grey"
+   },
+   {
+    "captured": "1935",
+    "layer": "Aerial Imagery_Aerial Imagery 1935",
+    "gsd_m": 1,
+    "bands": "grey"
+   },
+   {
+    "captured": "1926",
+    "layer": "Aerial Imagery_Aerial Imagery 1926",
+    "gsd_m": 0.5,
+    "bands": "grey"
+   }
+  ],
+  "tests": [
+   [
+    -33.95,
+    18.469
+   ],
+   [
+    -34.04,
+    18.666
+   ],
+   [
+    -33.834,
+    18.648
+   ]
+  ],
+  "notes": "The layer abstract calls the 2026 mosaic version 2 and says it is not the final image. Terms are for non-commercial use; the open data page names no licence. The years 1988 and 1996 are served softer than flown; 2023 is soft too. Older years cover less of the metropolis: 1926 only the centre."
+ },
+ {
+  "id": "tz-zanzibar-zmi",
+  "name": "Zanzibar Mapping Initiative",
+  "publisher": "Commission for Lands (COLA), Revolutionary Government of Zanzibar",
+  "area": {
+   "type": "MultiPolygon",
+   "coordinates": [
+    [
+     [
+      [
+       39.6242,
+       -5.3151
+      ],
+      [
+       39.6546,
+       -5.2397
+      ],
+      [
+       39.6782,
+       -5.233
+      ],
+      [
+       39.681,
+       -5.1936
+      ],
+      [
+       39.7223,
+       -5.1861
+      ],
+      [
+       39.7327,
+       -5.1606
+      ],
+      [
+       39.7323,
+       -5.1362
+      ],
+      [
+       39.6549,
+       -5.1326
+      ],
+      [
+       39.655,
+       -5.0587
+      ],
+      [
+       39.6311,
+       -5.0462
+      ],
+      [
+       39.6604,
+       -4.8494
+      ],
+      [
+       39.7004,
+       -4.8451
+      ],
+      [
+       39.7149,
+       -4.888
+      ],
+      [
+       39.8176,
+       -4.8967
+      ],
+      [
+       39.882,
+       -4.8748
+      ],
+      [
+       39.8881,
+       -5.036
+      ],
+      [
+       39.8481,
+       -5.0444
+      ],
+      [
+       39.8856,
+       -5.0637
+      ],
+      [
+       39.8702,
+       -5.2336
+      ],
+      [
+       39.8471,
+       -5.2464
+      ],
+      [
+       39.8413,
+       -5.3444
+      ],
+      [
+       39.7907,
+       -5.4578
+      ],
+      [
+       39.7408,
+       -5.4635
+      ],
+      [
+       39.729,
+       -5.4892
+      ],
+      [
+       39.656,
+       -5.4872
+      ],
+      [
+       39.6538,
+       -5.3825
+      ],
+      [
+       39.626,
+       -5.3733
+      ],
+      [
+       39.6242,
+       -5.3151
+      ]
+     ]
+    ],
+    [
+     [
+      [
+       39.1689,
+       -6.113
+      ],
+      [
+       39.1965,
+       -6.1147
+      ],
+      [
+       39.169,
+       -5.9035
+      ],
+      [
+       39.2155,
+       -5.8756
+      ],
+      [
+       39.2017,
+       -5.767
+      ],
+      [
+       39.2411,
+       -5.7622
+      ],
+      [
+       39.2535,
+       -5.8475
+      ],
+      [
+       39.2739,
+       -5.8111
+      ],
+      [
+       39.2767,
+       -5.715
+      ],
+      [
+       39.3199,
+       -5.7054
+      ],
+      [
+       39.3753,
+       -5.8036
+      ],
+      [
+       39.3784,
+       -5.9202
+      ],
+      [
+       39.4086,
+       -6.007
+      ],
+      [
+       39.4499,
+       -6.0438
+      ],
+      [
+       39.453,
+       -6.1596
+      ],
+      [
+       39.4769,
+       -6.1164
+      ],
+      [
+       39.5144,
+       -6.1093
+      ],
+      [
+       39.5571,
+       -6.1801
+      ],
+      [
+       39.5567,
+       -6.2828
+      ],
+      [
+       39.5989,
+       -6.3654
+      ],
+      [
+       39.5913,
+       -6.4345
+      ],
+      [
+       39.529,
+       -6.4947
+      ],
+      [
+       39.4826,
+       -6.4962
+      ],
+      [
+       39.4293,
+       -6.4184
+      ],
+      [
+       39.405,
+       -6.4224
+      ],
+      [
+       39.3037,
+       -6.2463
+      ],
+      [
+       39.3071,
+       -6.333
+      ],
+      [
+       39.2665,
+       -6.33
+      ],
+      [
+       39.2222,
+       -6.295
+      ],
+      [
+       39.1834,
+       -6.2238
+      ],
+      [
+       39.1689,
+       -6.113
+      ]
+     ]
+    ]
+   ]
+  },
+  "gsd_m": 0.07,
+  "captured": "2016/2018",
+  "kind": "drone",
+  "license": {
+   "id": "CC-BY-4.0",
+   "url": "https://creativecommons.org/licenses/by/4.0/",
+   "attribution": "Commission for Lands (COLA), Revolutionary Government of Zanzibar / contributors of Open Imagery Network (OpenAerialMap)",
+   "share_alike": false,
+   "commercial": true,
+   "derivatives": true
+  },
+  "terms": {
+   "url": "https://openaerialmap.org/about/",
+   "quote": "All imagery contained in OIN is licensed CC-BY 4.0 , with attribution as contributors of Open Imagery Network .",
+   "read": "2026-12-25",
+   "store": true,
+   "service": "Please get in touch if you expect to use the API or imagery services beyond reasonable use (openaerialmap.org/legal)."
+  },
+  "access": {
+   "kind": "tiles",
+   "url": "https://api.imagery.hotosm.org/raster/collections/openaerialmap/tiles/WebMercatorQuad/{z}/{x}/{y}",
+   "max_zoom": 21,
+   "params": {
+    "assets": "visual",
+    "filter-lang": "cql2-text",
+    "filter": "\"oam:producer_name\" LIKE '%Commission%Lands%' AND license='CC-BY-4.0'",
+    "sortby": "-datetime"
+   }
+  },
+  "tests": [
+   [
+    -6.165,
+    39.201
+   ],
+   [
+    -5.246,
+    39.766
+   ],
+   [
+    -5.058,
+    39.727
+   ]
+  ],
+  "notes": "483 drone mosaics drawn as one by the OpenAerialMap service. Southern Unguja has gaps."
+ },
+ {
+  "id": "km-orthophotos",
+  "name": "Comoros orthophotos",
+  "publisher": "World Bank",
+  "area": {
+   "type": "MultiPolygon",
+   "coordinates": [
+    [
+     [
+      [
+       43.6015,
+       -12.4435
+      ],
+      [
+       43.6027,
+       -12.2266
+      ],
+      [
+       43.9335,
+       -12.2281
+      ],
+      [
+       43.9327,
+       -12.445
+      ],
+      [
+       43.6015,
+       -12.4435
+      ]
+     ]
+    ],
+    [
+     [
+      [
+       43.3756,
+       -11.3921
+      ],
+      [
+       43.3778,
+       -11.3845
+      ],
+      [
+       43.4145,
+       -11.3847
+      ],
+      [
+       43.4144,
+       -11.3983
+      ],
+      [
+       43.3756,
+       -11.3921
+      ]
+     ]
+    ],
+    [
+     [
+      [
+       43.3775,
+       -11.4387
+      ],
+      [
+       43.3776,
+       -11.4252
+      ],
+      [
+       43.3942,
+       -11.4246
+      ],
+      [
+       43.396,
+       -11.4117
+      ],
+      [
+       43.4143,
+       -11.4118
+      ],
+      [
+       43.4142,
+       -11.4389
+      ],
+      [
+       43.3775,
+       -11.4387
+      ]
+     ]
+    ],
+    [
+     [
+      [
+       43.2677,
+       -11.411
+      ],
+      [
+       43.2678,
+       -11.3974
+      ],
+      [
+       43.2858,
+       -11.3951
+      ],
+      [
+       43.2863,
+       -11.3704
+      ],
+      [
+       43.3229,
+       -11.3706
+      ],
+      [
+       43.3253,
+       -11.3839
+      ],
+      [
+       43.3595,
+       -11.3844
+      ],
+      [
+       43.3594,
+       -11.398
+      ],
+      [
+       43.2897,
+       -11.3976
+      ],
+      [
+       43.286,
+       -11.4111
+      ],
+      [
+       43.2677,
+       -11.411
+      ]
+     ]
+    ],
+    [
+     [
+      [
+       43.2492,
+       -11.438
+      ],
+      [
+       43.2493,
+       -11.4245
+      ],
+      [
+       43.286,
+       -11.4247
+      ],
+      [
+       43.2859,
+       -11.4382
+      ],
+      [
+       43.2492,
+       -11.438
+      ]
+     ]
+    ],
+    [
+     [
+      [
+       43.2263,
+       -11.7432
+      ],
+      [
+       43.2267,
+       -11.6726
+      ],
+      [
+       43.2775,
+       -11.6729
+      ],
+      [
+       43.2771,
+       -11.7435
+      ],
+      [
+       43.2263,
+       -11.7432
+      ]
+     ]
+    ]
+   ]
+  },
+  "gsd_m": 0.1,
+  "captured": "2017/2019",
+  "kind": "drone",
+  "license": {
+   "id": "CC-BY-4.0",
+   "url": "https://creativecommons.org/licenses/by/4.0/",
+   "attribution": "World Bank / contributors of Open Imagery Network (OpenAerialMap)",
+   "share_alike": false,
+   "commercial": true,
+   "derivatives": true
+  },
+  "terms": {
+   "url": "https://openaerialmap.org/about/",
+   "quote": "All imagery contained in OIN is licensed CC-BY 4.0 , with attribution as contributors of Open Imagery Network .",
+   "read": "2026-12-25",
+   "store": true,
+   "service": "Please get in touch if you expect to use the API or imagery services beyond reasonable use (openaerialmap.org/legal)."
+  },
+  "access": {
+   "kind": "tiles",
+   "url": "https://api.imagery.hotosm.org/raster/collections/openaerialmap/tiles/WebMercatorQuad/{z}/{x}/{y}",
+   "max_zoom": 20,
+   "params": {
+    "assets": "visual",
+    "filter-lang": "cql2-text",
+    "filter": "license='CC-BY-4.0' AND gsd>0.001 AND gsd<0.3",
+    "sortby": "-datetime"
+   }
+  },
+  "tests": [
+   [
+    -11.703,
+    43.256
+   ],
+   [
+    -12.288,
+    43.742
+   ],
+   [
+    -11.384,
+    43.3045
+   ]
+  ],
+  "notes": "Whole of Moheli and Moroni (2017), villages of northern Grande Comore before and after cyclone Kenneth. Anjouan is missing."
+ },
+ {
+  "id": "lr-monrovia",
+  "name": "Monrovia drone mosaics",
+  "publisher": "Uhurulabs, Humanitarian OpenStreetMap Team and others",
+  "area": {
+   "type": "MultiPolygon",
+   "coordinates": [
+    [
+     [
+      [
+       -10.8181,
+       6.269
+      ],
+      [
+       -10.8151,
+       6.3997
+      ],
+      [
+       -10.7849,
+       6.4001
+      ],
+      [
+       -10.7825,
+       6.413
+      ],
+      [
+       -10.7223,
+       6.4132
+      ],
+      [
+       -10.7219,
+       6.3848
+      ],
+      [
+       -10.7099,
+       6.3824
+      ],
+      [
+       -10.7094,
+       6.3214
+      ],
+      [
+       -10.6656,
+       6.3191
+      ],
+      [
+       -10.6647,
+       6.2747
+      ],
+      [
+       -10.6338,
+       6.273
+      ],
+      [
+       -10.6336,
+       6.2171
+      ],
+      [
+       -10.7452,
+       6.2168
+      ],
+      [
+       -10.7462,
+       6.2664
+      ],
+      [
+       -10.8181,
+       6.269
+      ]
+     ]
+    ]
+   ]
+  },
+  "gsd_m": 0.05,
+  "captured": "2019/2026",
+  "kind": "drone",
+  "license": {
+   "id": "CC-BY-4.0",
+   "url": "https://creativecommons.org/licenses/by/4.0/",
+   "attribution": "Uhurulabs, Humanitarian OpenStreetMap Team and others / contributors of Open Imagery Network (OpenAerialMap)",
+   "share_alike": false,
+   "commercial": true,
+   "derivatives": true
+  },
+  "terms": {
+   "url": "https://openaerialmap.org/about/",
+   "quote": "All imagery contained in OIN is licensed CC-BY 4.0 , with attribution as contributors of Open Imagery Network .",
+   "read": "2026-12-25",
+   "store": true,
+   "service": "Please get in touch if you expect to use the API or imagery services beyond reasonable use (openaerialmap.org/legal)."
+  },
+  "access": {
+   "kind": "tiles",
+   "url": "https://api.imagery.hotosm.org/raster/collections/openaerialmap/tiles/WebMercatorQuad/{z}/{x}/{y}",
+   "max_zoom": 21,
+   "params": {
+    "assets": "visual",
+    "filter-lang": "cql2-text",
+    "filter": "license='CC-BY-4.0' AND gsd>0.001 AND gsd<0.3",
+    "sortby": "-datetime"
+   }
+  },
+  "tests": [
+   [
+    6.313,
+    -10.801
+   ],
+   [
+    6.245,
+    -10.695
+   ]
+  ],
+  "notes": "Newest upload first; the day differs from place to place."
+ },
+ {
+  "id": "sz-municipalities",
+  "name": "Eswatini municipal drone mosaics",
+  "publisher": "National Disaster Management Agency",
+  "area": {
+   "type": "MultiPolygon",
+   "coordinates": [
+    [
+     [
+      [
+       31.9341,
+       -26.8023
+      ],
+      [
+       31.9527,
+       -26.8022
+      ],
+      [
+       31.9528,
+       -26.8107
+      ],
+      [
+       31.9341,
+       -26.8108
+      ],
+      [
+       31.9341,
+       -26.8023
+      ]
+     ]
+    ],
+    [
+     [
+      [
+       31.2346,
+       -25.9461
+      ],
+      [
+       31.2749,
+       -25.9461
+      ],
+      [
+       31.2789,
+       -25.9542
+      ],
+      [
+       31.4259,
+       -25.9542
+      ],
+      [
+       31.4259,
+       -26.5335
+      ],
+      [
+       31.2362,
+       -26.5335
+      ],
+      [
+       31.2346,
+       -25.9461
+      ]
+     ]
+    ],
+    [
+     [
+      [
+       31.1635,
+       -27.1358
+      ],
+      [
+       31.1635,
+       -27.0883
+      ],
+      [
+       31.2295,
+       -27.0883
+      ],
+      [
+       31.2295,
+       -27.1358
+      ],
+      [
+       31.1635,
+       -27.1358
+      ]
+     ]
+    ]
+   ]
+  },
+  "gsd_m": 0.16,
+  "captured": "2019/2026",
+  "kind": "drone",
+  "license": {
+   "id": "CC-BY-4.0",
+   "url": "https://creativecommons.org/licenses/by/4.0/",
+   "attribution": "National Disaster Management Agency / contributors of Open Imagery Network (OpenAerialMap)",
+   "share_alike": false,
+   "commercial": true,
+   "derivatives": true
+  },
+  "terms": {
+   "url": "https://openaerialmap.org/about/",
+   "quote": "All imagery contained in OIN is licensed CC-BY 4.0 , with attribution as contributors of Open Imagery Network .",
+   "read": "2026-12-25",
+   "store": true,
+   "service": "Please get in touch if you expect to use the API or imagery services beyond reasonable use (openaerialmap.org/legal)."
+  },
+  "access": {
+   "kind": "tiles",
+   "url": "https://api.imagery.hotosm.org/raster/collections/openaerialmap/tiles/WebMercatorQuad/{z}/{x}/{y}",
+   "max_zoom": 20,
+   "params": {
+    "assets": "visual",
+    "filter-lang": "cql2-text",
+    "filter": "license='CC-BY-4.0' AND gsd>0.001 AND gsd<0.3",
+    "sortby": "-datetime"
+   }
+  },
+  "tests": [
+   [
+    -26.498,
+    31.38
+   ],
+   [
+    -27.113,
+    31.201
+   ]
+  ],
+  "notes": "Towns only: Manzini and Matsapha, Nhlangano, Piggs Peak. Inside the outline many places are empty."
+ },
+ {
+  "id": "sl-freetown",
+  "name": "Freetown drone mosaics",
+  "publisher": "Humanitarian OpenStreetMap Team, OSM Sierra Leone and others",
+  "area": {
+   "type": "MultiPolygon",
+   "coordinates": [
+    [
+     [
+      [
+       -13.0857,
+       8.3013
+      ],
+      [
+       -13.0853,
+       8.3753
+      ],
+      [
+       -13.0143,
+       8.375
+      ],
+      [
+       -13.0146,
+       8.3009
+      ],
+      [
+       -13.0857,
+       8.3013
+      ]
+     ]
+    ],
+    [
+     [
+      [
+       -13.2996,
+       8.398
+      ],
+      [
+       -13.2992,
+       8.5004
+      ],
+      [
+       -13.1247,
+       8.4996
+      ],
+      [
+       -13.1252,
+       8.3972
+      ],
+      [
+       -13.2996,
+       8.398
+      ]
+     ]
+    ]
+   ]
+  },
+  "gsd_m": 0.04,
+  "captured": "2024/2026",
+  "kind": "drone",
+  "license": {
+   "id": "CC-BY-SA-4.0",
+   "url": "https://creativecommons.org/licenses/by-sa/4.0/",
+   "attribution": "Humanitarian OpenStreetMap Team, OSM Sierra Leone / contributors of Open Imagery Network (OpenAerialMap)",
+   "share_alike": true,
+   "commercial": true,
+   "derivatives": true
+  },
+  "terms": {
+   "url": "https://openaerialmap.org/about/",
+   "quote": "All imagery contained in OIN is licensed CC-BY 4.0 , with attribution as contributors of Open Imagery Network .",
+   "read": "2026-12-25",
+   "store": true,
+   "service": "Please get in touch if you expect to use the API or imagery services beyond reasonable use (openaerialmap.org/legal)."
+  },
+  "access": {
+   "kind": "tiles",
+   "url": "https://api.imagery.hotosm.org/raster/collections/openaerialmap/tiles/WebMercatorQuad/{z}/{x}/{y}",
+   "max_zoom": 21,
+   "params": {
+    "assets": "visual",
+    "filter-lang": "cql2-text",
+    "filter": "license IN ('CC-BY-4.0','CC-BY-SA-4.0') AND gsd>0.001 AND gsd<0.3",
+    "sortby": "-datetime"
+   }
+  },
+  "tests": [
+   [
+    8.484,
+    -13.234
+   ],
+   [
+    8.464,
+    -13.26
+   ],
+   [
+    8.3381,
+    -13.06
+   ]
+  ],
+  "notes": "A mosaic of CC-BY and CC-BY-SA uploads, so the stricter of the two is given."
+ },
+ {
+  "id": "africa-sentinel2-geomad",
+  "name": "Digital Earth Africa GeoMAD (Sentinel-2)",
+  "publisher": "Digital Earth Africa",
+  "area": [
+   "DZ",
+   "AO",
+   "BJ",
+   "BW",
+   "BF",
+   "BI",
+   "CM",
+   "CF",
+   "TD",
+   "CG",
+   "CD",
+   "CI",
+   "DJ",
+   "EG",
+   "GQ",
+   "ER",
+   "SZ",
+   "ET",
+   "GA",
+   "GM",
+   "GH",
+   "GN",
+   "GW",
+   "KE",
+   "LS",
+   "LR",
+   "LY",
+   "MG",
+   "MW",
+   "ML",
+   "MR",
+   "MA",
+   "MZ",
+   "NA",
+   "NE",
+   "NG",
+   "RW",
+   "SN",
+   "SL",
+   "SO",
+   "ZA",
+   "SS",
+   "SD",
+   "TZ",
+   "TG",
+   "TN",
+   "UG",
+   "ZM",
+   "ZW",
+   "MU",
+   "KM",
+   "ST",
+   "CV",
+   "SC",
+   "EH"
+  ],
+  "gsd_m": 10,
+  "captured": "2025",
+  "kind": "satellite",
+  "license": {
+   "id": "CC-BY-4.0",
+   "url": "https://creativecommons.org/licenses/by/4.0/",
+   "attribution": "Digital Earth Africa; contains modified Copernicus Sentinel data 2025",
+   "share_alike": false,
+   "commercial": true,
+   "derivatives": true
+  },
+  "terms": {
+   "url": "https://registry.opendata.aws/deafrica-geomad/",
+   "quote": "DE Africa makes this data available under the Creative Commons Attribute 4.0 license",
+   "read": "2026-12-25",
+   "store": true,
+   "service": "No limit is published; the image service answers in 5 to 60 seconds."
+  },
+  "access": {
+   "kind": "wms",
+   "url": "https://ows.digitalearth.africa/wms",
+   "style": "simple_rgb",
+   "format": "image/png",
+   "max_px": 512,
+   "layer": "gm_s2_annual",
+   "params": {
+    "TIME": "2025-01-01"
+   }
+  },
+  "editions": [
+   {
+    "captured": "2024",
+    "params": {
+     "TIME": "2024-01-01"
+    }
+   },
+   {
+    "captured": "2023",
+    "params": {
+     "TIME": "2023-01-01"
+    }
+   },
+   {
+    "captured": "2022",
+    "params": {
+     "TIME": "2022-01-01"
+    }
+   },
+   {
+    "captured": "2021",
+    "params": {
+     "TIME": "2021-01-01"
+    }
+   },
+   {
+    "captured": "2020",
+    "params": {
+     "TIME": "2020-01-01"
+    }
+   },
+   {
+    "captured": "2019",
+    "params": {
+     "TIME": "2019-01-01"
+    }
+   },
+   {
+    "captured": "2018",
+    "params": {
+     "TIME": "2018-01-01"
+    }
+   },
+   {
+    "captured": "2017",
+    "params": {
+     "TIME": "2017-01-01"
+    }
+   }
+  ],
+  "tests": [
+   [
+    -1.2864,
+    36.8172
+   ],
+   [
+    9.03,
+    38.74
+   ],
+   [
+    -20.161,
+    57.501
+   ]
+  ],
+  "notes": "The median of a whole year, so no clouds and no single day. The service is slow."
+ },
+ {
+  "id": "africa-landsat-geomad",
+  "name": "Digital Earth Africa GeoMAD (Landsat)",
+  "publisher": "Digital Earth Africa",
+  "area": [
+   "DZ",
+   "AO",
+   "BJ",
+   "BW",
+   "BF",
+   "BI",
+   "CM",
+   "CF",
+   "TD",
+   "CG",
+   "CD",
+   "CI",
+   "DJ",
+   "EG",
+   "GQ",
+   "ER",
+   "SZ",
+   "ET",
+   "GA",
+   "GM",
+   "GH",
+   "GN",
+   "GW",
+   "KE",
+   "LS",
+   "LR",
+   "LY",
+   "MG",
+   "MW",
+   "ML",
+   "MR",
+   "MA",
+   "MZ",
+   "NA",
+   "NE",
+   "NG",
+   "RW",
+   "SN",
+   "SL",
+   "SO",
+   "ZA",
+   "SS",
+   "SD",
+   "TZ",
+   "TG",
+   "TN",
+   "UG",
+   "ZM",
+   "ZW",
+   "MU",
+   "KM",
+   "ST",
+   "CV",
+   "SC",
+   "EH"
+  ],
+  "gsd_m": 30,
+  "captured": "2025",
+  "kind": "satellite",
+  "license": {
+   "id": "CC-BY-4.0",
+   "url": "https://creativecommons.org/licenses/by/4.0/",
+   "attribution": "Digital Earth Africa; Landsat data courtesy of the U.S. Geological Survey",
+   "share_alike": false,
+   "commercial": true,
+   "derivatives": true
+  },
+  "terms": {
+   "url": "https://registry.opendata.aws/deafrica-geomad/",
+   "quote": "DE Africa makes this data available under the Creative Commons Attribute 4.0 license",
+   "read": "2026-12-25",
+   "store": true,
+   "service": "No limit is published; the image service answers in 5 to 60 seconds."
+  },
+  "access": {
+   "kind": "wms",
+   "url": "https://ows.digitalearth.africa/wms",
+   "style": "simple_rgb",
+   "format": "image/png",
+   "max_px": 512,
+   "layer": "gm_ls8_ls9_annual",
+   "params": {
+    "TIME": "2025-01-01"
+   }
+  },
+  "editions": [
+   {
+    "captured": "2024",
+    "layer": "gm_ls8_ls9_annual",
+    "params": {
+     "TIME": "2024-01-01"
+    }
+   },
+   {
+    "captured": "2023",
+    "layer": "gm_ls8_ls9_annual",
+    "params": {
+     "TIME": "2023-01-01"
+    }
+   },
+   {
+    "captured": "2022",
+    "layer": "gm_ls8_ls9_annual",
+    "params": {
+     "TIME": "2022-01-01"
+    }
+   },
+   {
+    "captured": "2021",
+    "layer": "gm_ls8_ls9_annual",
+    "params": {
+     "TIME": "2021-01-01"
+    }
+   },
+   {
+    "captured": "2020",
+    "layer": "gm_ls8_annual",
+    "params": {
+     "TIME": "2020-01-01"
+    }
+   },
+   {
+    "captured": "2019",
+    "layer": "gm_ls8_annual",
+    "params": {
+     "TIME": "2019-01-01"
+    }
+   },
+   {
+    "captured": "2018",
+    "layer": "gm_ls8_annual",
+    "params": {
+     "TIME": "2018-01-01"
+    }
+   },
+   {
+    "captured": "2017",
+    "layer": "gm_ls8_annual",
+    "params": {
+     "TIME": "2017-01-01"
+    }
+   },
+   {
+    "captured": "2016",
+    "layer": "gm_ls8_annual",
+    "params": {
+     "TIME": "2016-01-01"
+    }
+   },
+   {
+    "captured": "2015",
+    "layer": "gm_ls8_annual",
+    "params": {
+     "TIME": "2015-01-01"
+    }
+   },
+   {
+    "captured": "2014",
+    "layer": "gm_ls8_annual",
+    "params": {
+     "TIME": "2014-01-01"
+    }
+   },
+   {
+    "captured": "2013",
+    "layer": "gm_ls8_annual",
+    "params": {
+     "TIME": "2013-01-01"
+    }
+   },
+   {
+    "captured": "2012",
+    "layer": "gm_ls5_ls7_annual",
+    "params": {
+     "TIME": "2012-01-01"
+    }
+   },
+   {
+    "captured": "2011",
+    "layer": "gm_ls5_ls7_annual",
+    "params": {
+     "TIME": "2011-01-01"
+    }
+   },
+   {
+    "captured": "2010",
+    "layer": "gm_ls5_ls7_annual",
+    "params": {
+     "TIME": "2010-01-01"
+    }
+   },
+   {
+    "captured": "2009",
+    "layer": "gm_ls5_ls7_annual",
+    "params": {
+     "TIME": "2009-01-01"
+    }
+   },
+   {
+    "captured": "2008",
+    "layer": "gm_ls5_ls7_annual",
+    "params": {
+     "TIME": "2008-01-01"
+    }
+   },
+   {
+    "captured": "2007",
+    "layer": "gm_ls5_ls7_annual",
+    "params": {
+     "TIME": "2007-01-01"
+    }
+   },
+   {
+    "captured": "2006",
+    "layer": "gm_ls5_ls7_annual",
+    "params": {
+     "TIME": "2006-01-01"
+    }
+   },
+   {
+    "captured": "2005",
+    "layer": "gm_ls5_ls7_annual",
+    "params": {
+     "TIME": "2005-01-01"
+    }
+   },
+   {
+    "captured": "2004",
+    "layer": "gm_ls5_ls7_annual",
+    "params": {
+     "TIME": "2004-01-01"
+    }
+   },
+   {
+    "captured": "2003",
+    "layer": "gm_ls5_ls7_annual",
+    "params": {
+     "TIME": "2003-01-01"
+    }
+   },
+   {
+    "captured": "2002",
+    "layer": "gm_ls5_ls7_annual",
+    "params": {
+     "TIME": "2002-01-01"
+    }
+   },
+   {
+    "captured": "2001",
+    "layer": "gm_ls5_ls7_annual",
+    "params": {
+     "TIME": "2001-01-01"
+    }
+   },
+   {
+    "captured": "2000",
+    "layer": "gm_ls5_ls7_annual",
+    "params": {
+     "TIME": "2000-01-01"
+    }
+   },
+   {
+    "captured": "1999",
+    "layer": "gm_ls5_ls7_annual",
+    "params": {
+     "TIME": "1999-01-01"
+    }
+   },
+   {
+    "captured": "1998",
+    "layer": "gm_ls5_ls7_annual",
+    "params": {
+     "TIME": "1998-01-01"
+    }
+   },
+   {
+    "captured": "1997",
+    "layer": "gm_ls5_ls7_annual",
+    "params": {
+     "TIME": "1997-01-01"
+    }
+   },
+   {
+    "captured": "1996",
+    "layer": "gm_ls5_ls7_annual",
+    "params": {
+     "TIME": "1996-01-01"
+    }
+   },
+   {
+    "captured": "1995",
+    "layer": "gm_ls5_ls7_annual",
+    "params": {
+     "TIME": "1995-01-01"
+    }
+   },
+   {
+    "captured": "1994",
+    "layer": "gm_ls5_ls7_annual",
+    "params": {
+     "TIME": "1994-01-01"
+    }
+   },
+   {
+    "captured": "1993",
+    "layer": "gm_ls5_ls7_annual",
+    "params": {
+     "TIME": "1993-01-01"
+    }
+   },
+   {
+    "captured": "1992",
+    "layer": "gm_ls5_ls7_annual",
+    "params": {
+     "TIME": "1992-01-01"
+    }
+   },
+   {
+    "captured": "1991",
+    "layer": "gm_ls5_ls7_annual",
+    "params": {
+     "TIME": "1991-01-01"
+    }
+   },
+   {
+    "captured": "1990",
+    "layer": "gm_ls5_ls7_annual",
+    "params": {
+     "TIME": "1990-01-01"
+    }
+   },
+   {
+    "captured": "1989",
+    "layer": "gm_ls5_ls7_annual",
+    "params": {
+     "TIME": "1989-01-01"
+    }
+   },
+   {
+    "captured": "1988",
+    "layer": "gm_ls5_ls7_annual",
+    "params": {
+     "TIME": "1988-01-01"
+    }
+   },
+   {
+    "captured": "1987",
+    "layer": "gm_ls5_ls7_annual",
+    "params": {
+     "TIME": "1987-01-01"
+    }
+   },
+   {
+    "captured": "1986",
+    "layer": "gm_ls5_ls7_annual",
+    "params": {
+     "TIME": "1986-01-01"
+    }
+   },
+   {
+    "captured": "1985",
+    "layer": "gm_ls5_ls7_annual",
+    "params": {
+     "TIME": "1985-01-01"
+    }
+   },
+   {
+    "captured": "1984",
+    "layer": "gm_ls5_ls7_annual",
+    "params": {
+     "TIME": "1984-01-01"
+    }
+   }
+  ],
+  "tests": [
+   [
+    -1.2864,
+    36.8172
+   ],
+   [
+    9.03,
+    38.74
+   ]
+  ],
+  "notes": "The median of a year. Single years of the 1980s and 1990s have no picture in parts of West and Central Africa (Lagos 1990)."
+ }
+]

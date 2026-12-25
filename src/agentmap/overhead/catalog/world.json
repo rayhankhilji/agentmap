@@ -1,0 +1,783 @@
+[
+ {
+  "id": "eox-s2cloudless-2025",
+  "name": "EOxCloudless",
+  "publisher": "EOX IT Services GmbH",
+  "area": {
+   "type": "Polygon",
+   "coordinates": [
+    [
+     [
+      -180,
+      -80
+     ],
+     [
+      180,
+      -80
+     ],
+     [
+      180,
+      84
+     ],
+     [
+      -180,
+      84
+     ],
+     [
+      -180,
+      -80
+     ]
+    ]
+   ]
+  },
+  "gsd_m": 10,
+  "captured": "2025",
+  "kind": "satellite",
+  "license": {
+   "id": "CC-BY-NC-SA-4.0",
+   "url": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+   "attribution": "EOxCloudless https://cloudless.eox.at by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2025)",
+   "share_alike": true,
+   "commercial": false,
+   "derivatives": true
+  },
+  "terms": {
+   "url": "https://cloudless.eox.at/license-non-commercial",
+   "quote": "For the years 2018 to 2025 , EOxCloudless WM(T)S layers is licensed under the Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International License.",
+   "read": "2026-12-25",
+   "store": true,
+   "service": "The maximum request size is limited to 4096px."
+  },
+  "access": {
+   "kind": "wms",
+   "url": "https://tiles.maps.eox.at/wms",
+   "layer": "s2cloudless-2025_3857",
+   "max_px": 4096
+  },
+  "editions": [
+   {
+    "captured": "2024",
+    "layer": "s2cloudless-2024_3857"
+   },
+   {
+    "captured": "2023",
+    "layer": "s2cloudless-2023_3857"
+   },
+   {
+    "captured": "2022",
+    "layer": "s2cloudless-2022_3857"
+   },
+   {
+    "captured": "2021",
+    "layer": "s2cloudless-2021_3857"
+   },
+   {
+    "captured": "2020",
+    "layer": "s2cloudless-2020_3857"
+   },
+   {
+    "captured": "2019",
+    "layer": "s2cloudless-2019_3857"
+   },
+   {
+    "captured": "2017/2018",
+    "layer": "s2cloudless-2018_3857"
+   }
+  ],
+  "tests": [
+   [
+    25.3575,
+    55.388
+   ],
+   [
+    -1.2864,
+    36.8172
+   ],
+   [
+    51.5074,
+    -0.1278
+   ],
+   [
+    -33.45,
+    -70.66
+   ]
+  ],
+  "notes": "Free of clouds, merged from a whole year. The credit names the year of the edition shown."
+ },
+ {
+  "id": "eox-s2cloudless-2016",
+  "name": "EOxCloudless",
+  "publisher": "EOX IT Services GmbH",
+  "area": {
+   "type": "Polygon",
+   "coordinates": [
+    [
+     [
+      -180,
+      -80
+     ],
+     [
+      180,
+      -80
+     ],
+     [
+      180,
+      84
+     ],
+     [
+      -180,
+      84
+     ],
+     [
+      -180,
+      -80
+     ]
+    ]
+   ]
+  },
+  "gsd_m": 10,
+  "captured": "2016/2017",
+  "kind": "satellite",
+  "license": {
+   "id": "CC-BY-4.0",
+   "url": "https://creativecommons.org/licenses/by/4.0/",
+   "attribution": "EOxCloudless https://cloudless.eox.at by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2016 & 2017)",
+   "share_alike": false,
+   "commercial": true,
+   "derivatives": true
+  },
+  "terms": {
+   "url": "https://cloudless.eox.at/license-non-commercial",
+   "quote": "For the year 2016 , EOxCloudless is licensed under the Creative Commons Attribution 4.0 International License.",
+   "read": "2026-12-25",
+   "store": true,
+   "service": "The maximum request size is limited to 4096px."
+  },
+  "access": {
+   "kind": "wms",
+   "url": "https://tiles.maps.eox.at/wms",
+   "layer": "s2cloudless_3857",
+   "max_px": 4096
+  },
+  "editions": [],
+  "tests": [
+   [
+    25.3575,
+    55.388
+   ],
+   [
+    -1.2864,
+    36.8172
+   ],
+   [
+    51.5074,
+    -0.1278
+   ],
+   [
+    -33.45,
+    -70.66
+   ]
+  ],
+  "notes": "The one worldwide year of EOxCloudless that allows commercial use. Softer than the later years."
+ },
+ {
+  "id": "esa-worldcover-s2",
+  "name": "ESA WorldCover Sentinel-2 composite",
+  "publisher": "European Space Agency, VITO",
+  "area": {
+   "type": "Polygon",
+   "coordinates": [
+    [
+     [
+      -180,
+      -60
+     ],
+     [
+      180,
+      -60
+     ],
+     [
+      180,
+      82.75
+     ],
+     [
+      -180,
+      82.75
+     ],
+     [
+      -180,
+      -60
+     ]
+    ]
+   ]
+  },
+  "gsd_m": 10,
+  "captured": "2021",
+  "kind": "satellite",
+  "license": {
+   "id": "CC-BY-4.0",
+   "url": "https://creativecommons.org/licenses/by/4.0/",
+   "attribution": "© ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium",
+   "share_alike": false,
+   "commercial": true,
+   "derivatives": true
+  },
+  "terms": {
+   "url": "https://esa-worldcover.org/en/data-access",
+   "quote": "The ESA WorldCover product is provided free of charge, without restriction of use. For the full license information see the Creative Commons Attribution 4.0 International License .",
+   "read": "2026-12-25",
+   "store": true
+  },
+  "access": {
+   "kind": "tiles",
+   "url": "https://wmts.terrascope.be/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=esa-worldcover-s2rgbnir-10m-2021-v2_tcc&STYLE=default&TILEMATRIXSET=EPSG:3857&FORMAT=image/png&TIME=2021-01-01&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}",
+   "max_zoom": 14
+  },
+  "editions": [
+   {
+    "captured": "2020",
+    "url": "https://wmts.terrascope.be/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=esa-worldcover-s2rgbnir-10m-2020-v1_tcc&STYLE=default&TILEMATRIXSET=EPSG:3857&FORMAT=image/png&TIME=2020-01-01&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}"
+   }
+  ],
+  "tests": [
+   [
+    25.3575,
+    55.388
+   ],
+   [
+    -1.2864,
+    36.8172
+   ],
+   [
+    51.5074,
+    -0.1278
+   ],
+   [
+    -33.45,
+    -70.66
+   ]
+  ],
+  "notes": "The median of a year over land. Small black holes where the year had no clear view; bright deserts and roofs are overexposed."
+ },
+ {
+  "id": "nasa-weld-landsat",
+  "name": "Landsat WELD global annual mosaic",
+  "publisher": "NASA GIBS",
+  "area": {
+   "type": "Polygon",
+   "coordinates": [
+    [
+     [
+      -180,
+      -60
+     ],
+     [
+      180,
+      -60
+     ],
+     [
+      180,
+      84
+     ],
+     [
+      -180,
+      84
+     ],
+     [
+      -180,
+      -60
+     ]
+    ]
+   ]
+  },
+  "gsd_m": 30,
+  "captured": "2001",
+  "kind": "satellite",
+  "license": {
+   "id": "CC0-1.0",
+   "url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "attribution": "NASA's Global Imagery Browse Services (GIBS), part of NASA's Earth Science Data and Information System (ESDIS)",
+   "share_alike": false,
+   "commercial": true,
+   "derivatives": true
+  },
+  "terms": {
+   "url": "https://science.data.nasa.gov/about/license",
+   "quote": "data that is provided from a NASA-led mission including observations, engineering, calibration, and auxiliary data are licensed as Creative Commons Zero . There are no restrictions on the usage of these data.",
+   "read": "2026-12-25",
+   "store": true
+  },
+  "access": {
+   "kind": "wms",
+   "url": "https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi",
+   "layer": "Landsat_WELD_CorrectedReflectance_TrueColor_Global_Annual",
+   "epsg": 4326,
+   "params": {
+    "TIME": "2000-12-01"
+   }
+  },
+  "editions": [
+   {
+    "captured": "2000",
+    "params": {
+     "TIME": "1999-12-01"
+    }
+   },
+   {
+    "captured": "1999",
+    "params": {
+     "TIME": "1998-12-01"
+    }
+   },
+   {
+    "captured": "1991",
+    "params": {
+     "TIME": "1990-12-01"
+    }
+   },
+   {
+    "captured": "1990",
+    "params": {
+     "TIME": "1989-12-01"
+    }
+   },
+   {
+    "captured": "1989",
+    "params": {
+     "TIME": "1988-12-01"
+    }
+   },
+   {
+    "captured": "1986",
+    "params": {
+     "TIME": "1985-12-01"
+    }
+   },
+   {
+    "captured": "1985",
+    "params": {
+     "TIME": "1984-12-01"
+    }
+   },
+   {
+    "captured": "1984",
+    "params": {
+     "TIME": "1983-12-01"
+    }
+   }
+  ],
+  "tests": [
+   [
+    25.3575,
+    55.388
+   ],
+   [
+    -1.2864,
+    36.8172
+   ],
+   [
+    51.5074,
+    -0.1278
+   ]
+  ],
+  "notes": "Years run from December to November. The early years have wide gaps outside North America and Europe."
+ },
+ {
+  "id": "nasa-blue-marble",
+  "name": "Blue Marble with ocean floor",
+  "publisher": "NASA Earth Observatory, NASA GIBS",
+  "area": {
+   "type": "Polygon",
+   "coordinates": [
+    [
+     [
+      -180,
+      -85
+     ],
+     [
+      180,
+      -85
+     ],
+     [
+      180,
+      85
+     ],
+     [
+      -180,
+      85
+     ],
+     [
+      -180,
+      -85
+     ]
+    ]
+   ]
+  },
+  "gsd_m": 500,
+  "captured": "2004",
+  "kind": "satellite",
+  "license": {
+   "id": "CC0-1.0",
+   "url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "attribution": "NASA's Global Imagery Browse Services (GIBS), part of NASA's Earth Science Data and Information System (ESDIS)",
+   "share_alike": false,
+   "commercial": true,
+   "derivatives": true
+  },
+  "terms": {
+   "url": "https://science.data.nasa.gov/about/license",
+   "quote": "data that is provided from a NASA-led mission including observations, engineering, calibration, and auxiliary data are licensed as Creative Commons Zero . There are no restrictions on the usage of these data.",
+   "read": "2026-12-25",
+   "store": true
+  },
+  "access": {
+   "kind": "wms",
+   "url": "https://gibs.earthdata.nasa.gov/wms/epsg3857/best/wms.cgi",
+   "layer": "BlueMarble_ShadedRelief_Bathymetry",
+   "epsg": 3857,
+   "max_px": 2048
+  },
+  "tests": [
+   [
+    0,
+    -30
+   ],
+   [
+    25.3575,
+    55.388
+   ],
+   [
+    -20,
+    -140
+   ]
+  ],
+  "notes": "The floor under everything: land from MODIS, the sea floor drawn from soundings, not photographed."
+ },
+ {
+  "id": "nasa-blue-marble-arctic",
+  "name": "Blue Marble with ocean floor",
+  "publisher": "NASA Earth Observatory, NASA GIBS",
+  "area": {
+   "type": "Polygon",
+   "coordinates": [
+    [
+     [
+      -180,
+      60
+     ],
+     [
+      180,
+      60
+     ],
+     [
+      180,
+      90
+     ],
+     [
+      -180,
+      90
+     ],
+     [
+      -180,
+      60
+     ]
+    ]
+   ]
+  },
+  "gsd_m": 500,
+  "captured": "2004",
+  "kind": "satellite",
+  "license": {
+   "id": "CC0-1.0",
+   "url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "attribution": "NASA's Global Imagery Browse Services (GIBS), part of NASA's Earth Science Data and Information System (ESDIS)",
+   "share_alike": false,
+   "commercial": true,
+   "derivatives": true
+  },
+  "terms": {
+   "url": "https://science.data.nasa.gov/about/license",
+   "quote": "data that is provided from a NASA-led mission including observations, engineering, calibration, and auxiliary data are licensed as Creative Commons Zero . There are no restrictions on the usage of these data.",
+   "read": "2026-12-25",
+   "store": true
+  },
+  "access": {
+   "kind": "wms",
+   "url": "https://gibs.earthdata.nasa.gov/wms/epsg3413/best/wms.cgi",
+   "layer": "BlueMarble_ShadedRelief_Bathymetry",
+   "epsg": 3413,
+   "max_px": 2048
+  },
+  "tests": [
+   [
+    89.99,
+    0
+   ],
+   [
+    78.22,
+    15.65
+   ],
+   [
+    84,
+    -150
+   ]
+  ],
+  "notes": "The floor under everything: land from MODIS, the sea floor drawn from soundings, not photographed."
+ },
+ {
+  "id": "nasa-blue-marble-antarctic",
+  "name": "Blue Marble with ocean floor",
+  "publisher": "NASA Earth Observatory, NASA GIBS",
+  "area": {
+   "type": "Polygon",
+   "coordinates": [
+    [
+     [
+      -180,
+      -90
+     ],
+     [
+      180,
+      -90
+     ],
+     [
+      180,
+      -60
+     ],
+     [
+      -180,
+      -60
+     ],
+     [
+      -180,
+      -90
+     ]
+    ]
+   ]
+  },
+  "gsd_m": 500,
+  "captured": "2004",
+  "kind": "satellite",
+  "license": {
+   "id": "CC0-1.0",
+   "url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "attribution": "NASA's Global Imagery Browse Services (GIBS), part of NASA's Earth Science Data and Information System (ESDIS)",
+   "share_alike": false,
+   "commercial": true,
+   "derivatives": true
+  },
+  "terms": {
+   "url": "https://science.data.nasa.gov/about/license",
+   "quote": "data that is provided from a NASA-led mission including observations, engineering, calibration, and auxiliary data are licensed as Creative Commons Zero . There are no restrictions on the usage of these data.",
+   "read": "2026-12-25",
+   "store": true
+  },
+  "access": {
+   "kind": "wms",
+   "url": "https://gibs.earthdata.nasa.gov/wms/epsg3031/best/wms.cgi",
+   "layer": "BlueMarble_ShadedRelief_Bathymetry",
+   "epsg": 3031,
+   "max_px": 2048
+  },
+  "tests": [
+   [
+    -89.99,
+    0
+   ],
+   [
+    -83.5,
+    170
+   ],
+   [
+    -65,
+    -120
+   ]
+  ],
+  "notes": "The floor under everything: land from MODIS, the sea floor drawn from soundings, not photographed."
+ },
+ {
+  "id": "usgs-lima-antarctica",
+  "name": "Landsat Image Mosaic of Antarctica (LIMA)",
+  "publisher": "U.S. Geological Survey, British Antarctic Survey, NASA",
+  "area": {
+   "type": "Polygon",
+   "coordinates": [
+    [
+     [
+      -180,
+      -82.5
+     ],
+     [
+      180,
+      -82.5
+     ],
+     [
+      180,
+      -60
+     ],
+     [
+      -180,
+      -60
+     ],
+     [
+      -180,
+      -82.5
+     ]
+    ]
+   ]
+  },
+  "gsd_m": 15,
+  "captured": "1999/2003",
+  "kind": "satellite",
+  "license": {
+   "id": "LicenseRef-US-Public-Domain",
+   "url": "https://www.usgs.gov/information-policies-and-instructions/copyrights-and-credits",
+   "attribution": "Landsat Image Mosaic of Antarctica (LIMA) Project",
+   "share_alike": false,
+   "commercial": true,
+   "derivatives": true
+  },
+  "terms": {
+   "url": "https://lima.usgs.gov/access.php",
+   "quote": "These images are in the 'public domain' and can be used freely and without acknowledgement. However, credit to the Landsat Image Mosaic of Antarctica (LIMA) Project is greatly appreciated.",
+   "read": "2026-12-25",
+   "store": true
+  },
+  "access": {
+   "kind": "arcgis_map",
+   "url": "https://nimbus.cr.usgs.gov/arcgis/rest/services/Antarctica/USGS_EROS_Antarctica_LANDSAT/MapServer",
+   "layer": "show:62,63,64,65,66,67",
+   "epsg": 3031,
+   "max_px": 2048
+  },
+  "tests": [
+   [
+    -77.846,
+    166.676
+   ],
+   [
+    -67.603,
+    62.874
+   ],
+   [
+    -75,
+    100
+   ]
+  ],
+  "notes": "Natural colour, sharpened with the panchromatic band. Ends at 82.5 degrees south; the open sea is white."
+ },
+ {
+  "id": "pgc-arcticdem-hillshade",
+  "name": "ArcticDEM hillshade",
+  "publisher": "Polar Geospatial Center, University of Minnesota",
+  "area": {
+   "type": "Polygon",
+   "coordinates": [
+    [
+     [
+      -180,
+      60
+     ],
+     [
+      180,
+      60
+     ],
+     [
+      180,
+      83.8
+     ],
+     [
+      -180,
+      83.8
+     ],
+     [
+      -180,
+      60
+     ]
+    ]
+   ]
+  },
+  "gsd_m": 2,
+  "captured": "2007/2022",
+  "bands": "relief",
+  "kind": "satellite",
+  "license": {
+   "id": "CC-BY-4.0",
+   "url": "https://creativecommons.org/licenses/by/4.0/",
+   "attribution": "ArcticDEM, Polar Geospatial Center, University of Minnesota; NSF. DEMs created from imagery of Vantor (Maxar)",
+   "share_alike": false,
+   "commercial": true,
+   "derivatives": true
+  },
+  "terms": {
+   "url": "https://registry.opendata.aws/pgc-arcticdem/",
+   "quote": "Creative Commons Attribution 4.0 International (CC BY 4.0)",
+   "read": "2026-12-25",
+   "store": true
+  },
+  "access": {
+   "kind": "arcgis_image",
+   "url": "https://di-pgc.img.arcgis.com/arcgis/rest/services/arcticdem_latest/ImageServer",
+   "epsg": 3413,
+   "params": {
+    "renderingRule": "{\"rasterFunction\":\"Hillshade Gray\"}"
+   }
+  },
+  "tests": [
+   [
+    78.22,
+    15.65
+   ],
+   [
+    65.61,
+    -37.63
+   ]
+  ],
+  "notes": "Not a photograph: the shaded relief of a height model made from satellite stereo pairs. Buildings show as bumps; colour and paint do not exist. Prefer any photograph."
+ },
+ {
+  "id": "pgc-rema-hillshade",
+  "name": "REMA hillshade",
+  "publisher": "Polar Geospatial Center, University of Minnesota",
+  "area": [
+   "AQ"
+  ],
+  "gsd_m": 2,
+  "captured": "2007/2022",
+  "bands": "relief",
+  "kind": "satellite",
+  "license": {
+   "id": "CC-BY-4.0",
+   "url": "https://creativecommons.org/licenses/by/4.0/",
+   "attribution": "REMA, Polar Geospatial Center, University of Minnesota; NSF. DEMs created from imagery of Vantor (Maxar)",
+   "share_alike": false,
+   "commercial": true,
+   "derivatives": true
+  },
+  "terms": {
+   "url": "https://registry.opendata.aws/pgc-rema/",
+   "quote": "Creative Commons Attribution 4.0 International (CC BY 4.0)",
+   "read": "2026-12-25",
+   "store": true
+  },
+  "access": {
+   "kind": "arcgis_image",
+   "url": "https://di-pgc.img.arcgis.com/arcgis/rest/services/rema_latest/ImageServer",
+   "epsg": 3031,
+   "params": {
+    "renderingRule": "{\"rasterFunction\":\"Hillshade Gray\"}"
+   }
+  },
+  "tests": [
+   [
+    -77.846,
+    166.676
+   ],
+   [
+    -67.603,
+    62.874
+   ]
+  ],
+  "notes": "Not a photograph: the shaded relief of a height model made from satellite stereo pairs. Buildings show as bumps; colour and paint do not exist. Prefer any photograph."
+ }
+]
