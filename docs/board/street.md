@@ -62,6 +62,8 @@ street.fetch(views, width=None)                           # untouched source pic
 - `look` at a named building stands where the whole of it shows best and frames it (pitch and hfov by itself); `toward`
   frames it from the place given; an address is seen from its door. A coach in front makes it try elsewhere, up to three
   times, or say so. Of six looked at, five were as a person would choose; Strasbourg cathedral, mapped in parts, was not.
+- Where nearly every picture looks along the street, `sides` gives the views ahead and back and says so
+  (Rue Sainte-Catherine, Bordeaux: 49 views in 21 s instead of 1).
 - `nearby` takes the pictures that differ most in place, direction and date.
 
 ## Known limits
