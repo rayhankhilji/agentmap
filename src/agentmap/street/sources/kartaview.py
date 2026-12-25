@@ -13,7 +13,7 @@ Checked live on 24 December 2026 against Paris, Berlin, Cluj, Detroit, New York 
 * Around a point the API lists one photo of each drive, and not always the nearest: 1 near a sparse test
   point, where the drive itself has 48 within 500 m. So the area query only finds the drives; their photos come
   from the drive, which is listed in order, 150 a page, about 2 s each.
-* Anonymous clients get 100 requests per hour.
+* No limit on requests is documented or shown in the headers. How few are made here is our own courtesy.
 * What `visibility: private` means is not documented. 14 of the 15 seen were unblurred ("ORIGINAL"). They are
   left out, as is everything that is archived or not through the blurring step yet.
 """
@@ -80,7 +80,7 @@ class KartaView:
         while todo and problem is None:
             if asked == MAX_REQUESTS:
                 problem = (
-                    f"KartaView was asked {asked} times and still had more; it allows about 100 requests an hour, "
+                    f"KartaView was asked {asked} times and still had more; we stop there out of courtesy, "
                     "so photos are missing, mostly far from the centre. A smaller area is answered fully."
                 )
                 break
