@@ -29,6 +29,8 @@ class Light:
     sun: tuple[float, float, float] = (2.6, 2.4, 2.1)
     sky: tuple[float, float, float] = (0.55, 0.65, 0.85)
     ground: tuple[float, float, float] = (0.28, 0.26, 0.23)
+    overcast: bool = False  # a clouded sky is three times brighter overhead than at the horizon
+    mirrored: tuple[float, float, float] | None = None  # the sky that glass shows; None: the same as `sky`
 
     @property
     def direction(self) -> np.ndarray:
@@ -36,7 +38,9 @@ class Light:
         return np.array([math.sin(h) * math.cos(p), math.cos(h) * math.cos(p), math.sin(p)])
 
 
-OVERCAST = Light(sun=(0, 0, 0), sky=(1.0, 1.0, 1.02), ground=(0.45, 0.43, 0.4))
+OVERCAST = Light(
+    sun=(0, 0, 0), sky=(1.0, 1.0, 1.02), ground=(0.4, 0.38, 0.35), overcast=True, mirrored=(0.8, 1.05, 1.4)
+)
 
 
 @dataclass
@@ -59,6 +63,16 @@ class Picture:
 def srgb(x: np.ndarray) -> np.ndarray:
     x = np.clip(x, 0, 1)
     return np.where(x <= 0.0031308, x * 12.92, 1.055 * x ** (1 / 2.4) - 0.055)
+
+
+def _smaller(image: np.ndarray) -> list[np.ndarray]:
+    """The picture and halves of it, down to a few pixels, so that far walls do not flicker."""
+    out = [image]
+    while min(out[-1].shape[:2]) >= 8:
+        a = out[-1]
+        a = a[: a.shape[0] // 2 * 2, : a.shape[1] // 2 * 2]
+        out.append((a[::2, ::2] + a[1::2, ::2] + a[::2, 1::2] + a[1::2, 1::2]) / 4)
+    return out
 
 
 class Scene:
@@ -104,6 +118,7 @@ class Scene:
         self._mesh = TriangleMesh(self._scene, tri)
         ms = [model.materials[k] for k in self.material_names]
         self.color = np.array([linear(m.color) for m in ms])
+        self.reflect = np.array([m.reflect for m in ms])
         self.rough = np.array([m.roughness for m in ms])
         self.metal = np.array([m.metallic for m in ms])
         self.glow = np.array([linear(m.emission) for m in ms])
@@ -113,7 +128,26 @@ class Scene:
             if t is not None and not isinstance(t, np.ndarray):
                 t = np.asarray(Image.open(t).convert("RGB"))
             to_linear = np.array(linear(np.arange(256) / 255), np.float32)
-            self.tex.append(None if t is None else to_linear[t[..., :3]])
+            self.tex.append(None if t is None else _smaller(to_linear[t[..., :3]]))
+        # Metres that one pixel of each texture covers, from the triangles, as files do not state it.
+        self.texel = np.ones(len(ms))
+        area = np.linalg.norm(g, axis=1)
+        t = self.uv[self.f]
+        e, h = t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]
+        spread = np.abs(e[:, 0] * h[:, 1] - e[:, 1] * h[:, 0])
+        for i, tex in enumerate(self.tex):
+            on = self.mat == i
+            if tex and spread[on].sum() > 0:
+                pixels = spread[on].sum() * tex[0].shape[0] * tex[0].shape[1]
+                self.texel[i] = math.sqrt(area[on].sum() / pixels)
+        # What each material gives back on average, for light that bounces.
+        self.mean = np.array(
+            [
+                c if t is None else t[0].reshape(-1, 3).mean(0)
+                for c, t in zip(self.color, self.tex, strict=True)
+            ]
+        )
+        self._pixel = 0.0
         self.span = float(np.linalg.norm(self.v.max(0) - self.v.min(0)))
 
     def centre(self, name: str) -> np.ndarray:
@@ -157,8 +191,12 @@ class Scene:
         for i, tex in enumerate(self.tex):
             s = mat == i
             if tex is not None and s.any():
-                h, w = tex.shape[:2]
-                c[s] = tex[(-uv[s, 1] * h).astype(int) % h, (uv[s, 0] * w).astype(int) % w]
+                wide = hit["t"][sel][s] * self._pixel / self.texel[i]
+                level = np.clip(np.round(np.log2(np.maximum(wide, 1))), 0, len(tex) - 1).astype(int)
+                k = np.flatnonzero(s)
+                for q in np.unique(level):
+                    here, (h, w) = k[level == q], tex[q].shape[:2]
+                    c[here] = tex[q][(-uv[here, 1] * h).astype(int) % h, (uv[here, 0] * w).astype(int) % w]
         return n, g, mat, c, t
 
     def render(
@@ -178,6 +216,7 @@ class Scene:
         does so only where parts, materials or directions meet: thin railings then fade with distance as they do
         in a photo, at a fraction of the cost."""
         light = light or Light()
+        self._pixel = 1 / pose.focal  # width of a pixel at one metre, which picks the size of texture to read
         h, w = pose.height, pose.width
         rng = np.random.default_rng(seed)
         total = np.zeros((h * w, 3))
@@ -226,6 +265,13 @@ class Scene:
             self.material_names,
         )
 
+    def _mirrored(self, d: np.ndarray, light: Light) -> np.ndarray:
+        """What a window shows where the model has nothing: the sky, and up to 12 to 20 degrees the houses opposite."""
+        if light.mirrored is None:
+            return self._sky(d, light)
+        t = np.clip((d[:, 2:] - 0.2) / 0.14, 0, 1)
+        return np.array(light.ground) * 0.6 * (1 - t) + np.array(light.mirrored) * t
+
     @staticmethod
     def _edges(part, mat, depth, normal, h, w) -> np.ndarray:
         """Pixels beside a change of part, material, depth or direction."""
@@ -241,6 +287,8 @@ class Scene:
     def _sky(self, d: np.ndarray, light: Light) -> np.ndarray:
         up = np.clip(d[:, 2:], -1, 1)
         sky, ground = np.array(light.sky), np.array(light.ground)
+        if light.overcast:
+            return np.where(up > 0, sky * (1 + 2 * np.clip(up, 0, 1)) * (3 / 7), ground)
         horizon = sky * 0.6 + sky.mean() * 0.55
         c = np.where(up > 0, horizon + (sky - horizon) * np.sqrt(np.clip(up, 0, 1)), ground)
         return c
@@ -264,14 +312,15 @@ class Scene:
         out = self._diffuse(p, n, base * (1 - self.metal[mat])[:, None], light, amb) + self.glow[mat]
         if mirror:
             cos = np.clip(-(n * dd).sum(1), 0, 1)
-            f0 = 0.04 + (base - 0.04) * self.metal[mat][:, None]
+            bare = self.reflect[mat][:, None]
+            f0 = bare + (base - bare) * self.metal[mat][:, None]
             fres = f0 + (1 - f0) * ((1 - cos) ** 5)[:, None]
             gloss = np.clip(1 - self.rough[mat] / 0.5, 0, 1)
             m = np.flatnonzero(gloss > 0.02)
             if len(m):
                 r = dd[m] - 2 * (dd[m] * n[m]).sum(1)[:, None] * n[m]
                 rh = self.cast_from(p[m], r)
-                c2 = self._sky(r, light)
+                c2 = self._mirrored(r, light)
                 s2 = np.flatnonzero(rh["tri"] >= 0)
                 if len(s2):
                     n2, g2, mat2, b2, _ = self._surface(rh, s2, r[s2])
@@ -339,7 +388,7 @@ class Scene:
 
     def _gather(self, p, n, light, rays, rng):
         # Cosine-weighted directions, the same few for every point, turned by a random angle.
-        a = np.where(n[:, 2:3] < 0.9, [[0.0, 0, 1]], [[1.0, 0, 0]])
+        a = np.where(np.abs(n[:, 2:3]) < 0.9, [[0.0, 0, 1]], [[1.0, 0, 0]])
         t = np.cross(a, n)
         t /= np.maximum(np.linalg.norm(t, axis=1, keepdims=True), 1e-9)
         b = np.cross(n, t)
@@ -349,7 +398,11 @@ class Scene:
             r = math.sqrt((i + 0.5) / rays)
             phi = 2 * math.pi * (i * 0.618034 + spin)
             q = t * (r * np.cos(phi))[:, None] + b * (r * np.sin(phi))[:, None] + n * math.sqrt(1 - r * r)
-            free = ~self.blocked(p, q, 60.0)
+            hit = self._scene.run(
+                p.astype(np.float32), q.astype(np.float32), dists=np.full(len(p), 60.0, np.float32)
+            )
+            free = hit < 0
             env[free] += self._sky(q[free], light)
-            env[~free] += np.array(light.ground) * 0.35
+            # Light that comes off a neighbouring surface has its colour, so stone under a cornice turns warm.
+            env[~free] += self.mean[self.mat[hit[~free]]] * np.array(light.sky) * 0.3
         return env / rays
