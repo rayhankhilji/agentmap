@@ -1,7 +1,7 @@
 # proof
 
-**State (25 December, 01:15 UTC):** without Agent Map: 17 runs finished, 1 void. With it: 4. Running: Québec,
-with and without. Guilin and Saint Petersburg are not tested, legal question open. Next: Soacha, repeated Paris walks; then Strasbourg rebuild and Sharjah rain, to be resumed.
+**State (25 December, 01:42 UTC):** without Agent Map: 18 runs finished, 1 void. With it: 5. Running: Paris walks
+again, on the repaired version. Guilin and Saint Petersburg are not tested, legal question open. Next: Soacha; then Strasbourg rebuild and Sharjah rain, to be resumed.
 Two runs at a time at most. Ledger: `proof/results/runs.json`. Nothing is blind-judged yet.
 
 **First comparison, walking a Paris street, 3 runs each: we are no better.** Every run covered the whole street in order.
@@ -12,6 +12,11 @@ Without us 2.3 to 2.4 minutes and 92,000 to 106,000 tokens; with us 2.5 to 3.3 m
 sides that open pictures show; with us 11.6 minutes and at most 80 %. The order is the same in 18 settings of the scorer.
 Tokens about equal (191,000 and 179,000). In our favour: every view was labelled front, partly, wall or none.
 Slow: a survey (85 s) and three searches for pictures and videos (308 s, partly in the background) that found nothing.
+
+**District task, second city (Québec, 1 run each): behind in total.** Fronts shown by length: 61 % without us, 41 % with us.
+The run without us found the city's heritage directory by web search, 153 photos of single buildings, without an open
+licence. From KartaView alone it has 35 %, we have 41 %. Time and tokens about equal (18.9 and 16.8 minutes, 250,000).
+In both cities the agent with us used our tools to look around and then wrote its own code for the rest.
 
 What agents already do well without us (few runs, no rates yet):
 - **Facts:** all 4 runs in Paris and Strasbourg found the national or city laser scan unaided. 3 match the main heights,

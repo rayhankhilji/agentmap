@@ -17,7 +17,7 @@ import math
 import re
 import sys
 
-ITEM = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
+ITEM = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|(?<!\d)\d{8,}(?!\d)")
 NOT_STREETS = {"footway", "steps", "cycleway", "path", "corridor", "platform", "proposed", "construction", "elevator"}
 RADIUS, STEP, ASIDE, REACH = 250, 10, 8, 35
 
