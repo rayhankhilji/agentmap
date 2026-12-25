@@ -72,6 +72,14 @@ Known but not open: https://archive.org/details/elshandawily11020/page/n1485 (Al
   read from the OpenStreetMap tiles within 6 km of the middle of the city, in any country, without house numbers.
   A place outside the named city, or a name that fits only in part, carries `doubt`; with a source silent it is an
   error instead of a guess.
+- `finds.blur`: `blur(picture)` and `blur_file(source, target)` cover faces and number plates, for any area to call;
+  `place_pictures` runs it on every archive picture from 1920 on and does not keep the uncovered download.
+  0.5 s per 1280 px picture on 2 threads, `careful=True` 1.9 s, a panorama 24 to 57 s (too slow as a default).
+  Recall on pictures not used for tuning: faces 0.95 to 0.97 from 12 px height, 0.70 below; plates 0.99 from 40 px
+  width, 0.92 from 20 px, 0.68 below; Morocco 40 of 40, Bangladesh 39 of 42, Iran 29 of 36 (artificial fog).
+  Not measured: Gulf plates, recall in panoramas. Missed faces were mostly profiles, masks and backs of heads.
+  False covers cost the median facade 0.3 % of its area, an auditorium 65 %.
+  The face model learned from pictures under CC BY-NC-ND; what the plate model learned from is not published.
 - Around the Louvre colonnade 7 of 24 pictures showed ordinary streets or squares, 14 landmarks, 3 neither.
   Elsewhere Commons has far fewer streets than landmarks.
 - Frames from footage: evenly spaced in time. Choosing them by camera movement reconstructed fewer frames than even
