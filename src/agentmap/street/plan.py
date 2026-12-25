@@ -258,13 +258,18 @@ class Step:
 
 
 def steps(line: np.ndarray, every: float) -> list[Step]:
-    points = resample(line, every)
+    points = list(resample(line, every))
+    at = [i * every for i in range(len(points))]
+    whole = float(np.linalg.norm(np.diff(line, axis=0), axis=1).sum())
+    if whole - at[-1] > max(0.3 * every, 1.5):  # the end counts, even if it is no full step away
+        points.append(line[-1])
+        at.append(whole)
     fine = smooth(line)
     out = []
-    for i, p in enumerate(points):
+    for m, p in zip(at, points, strict=True):
         near = int(np.argmin(np.linalg.norm(fine - p, axis=1)))
         d = fine[min(near + 4, len(fine) - 1)] - fine[max(near - 4, 0)]
-        out.append(Step(i * every, p, float(heading_of(d))))
+        out.append(Step(m, p, float(heading_of(d))))
     return out
 
 
@@ -322,7 +327,7 @@ def _street_shot(vp: Viewpoints, place: Place, i: int, aim: float, side: str, na
     if not vp.pano[i]:
         return Shot(view, name, facts=facts)
     if side in ("ahead", "back"):
-        return Shot(view, name, heading=aim, pitch=8, hfov=90, facts=facts)
+        return Shot(view, name, heading=aim, pitch=0, hfov=90, facts=facts)
     hit = place.wall_ahead(vp.xy[i], aim)
     if hit:
         facts |= {"wall_m": round(hit[0], 1)}
