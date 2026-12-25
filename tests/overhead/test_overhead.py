@@ -136,3 +136,42 @@ def test_cog_window(monkeypatch, how):
     got, valid, left, top, sx, _ = f.window(450005, 5411980, 450015, 5411990, 0.5)
     assert (left, top, sx) == (450005, 5411990, 0.5) and valid.all()
     assert (got == pixels[20:40, 10:30]).all()
+
+
+def test_earthview_index_knows_sharjah():
+    from agentmap.overhead import dynamic
+
+    zone, epsg = dynamic._zone(LatLon(lat=25.3575, lon=55.388))
+    x, y = (float(v) for v in proj.project(epsg, 25.3575, 55.388))
+    assert zone == "40N" and dynamic._tiles_in(zone, x, y, x, y)
+    assert not dynamic._tiles_in(zone, 0, 0, 1, 1)
+
+
+def test_a_wall_is_upright_and_the_ground_flat():
+    pytest.importorskip("numba")
+    from agentmap.overhead import march, solids
+    from agentmap.overhead.stage import camera_rays
+
+    n, step, half = 160, 0.5, 40.0
+    inside = np.zeros((n, n), bool)
+    inside[60:100, 60:100] = True  # 20 m wide, from -10 to +10 m
+    side = solids.signed_distance(inside, step)
+    roof, ground = np.full((n, n), 12.0, np.float32), np.zeros((n, n), np.float32)
+    top = march.blocks(side, roof, ground)
+    far = np.zeros((40, 40), np.float32)
+
+    def shoot(origin, ray):
+        ray = np.array([ray], np.float32) / np.linalg.norm(ray)
+        t = march.hit(origin, ray, side, roof, ground, top, half, step, far, 500.0, 25.0, 0.0, 700.0)
+        p = np.array(origin) + t[0] * ray[0]
+        kind, gx, gy = march.describe(*(np.float32([v]) for v in p), side, roof, ground, half, step)
+        return p, int(kind[0]), (float(gx[0]), float(gy[0]))
+
+    p, kind, into = shoot((0.0, -35.0, 6.0), (0, 1, 0))  # level, from the south
+    assert abs(p[1] + 10) < 0.3 and kind == 1 and into[1] > 0.95
+    p, kind, _ = shoot((1.0, 2.0, 80.0), (0, 0, -1))
+    assert abs(p[2] - 12) < 0.05 and kind == 2
+    p, kind, _ = shoot((-20.0, 0.0, 80.0), (0, 0, -1))
+    assert abs(p[2]) < 0.05 and kind == 0
+    ahead = camera_rays(90, 0, 60, 3, 3)[1, 1]
+    assert np.allclose(ahead, (1, 0, 0), atol=1e-6)

@@ -270,6 +270,7 @@ def credits(model: Model) -> dict:
             terms.append(f"{p.source} ({lic.id}): commercial use is not stated")
         if lic.derivatives is False:
             terms.append(f"{p.source} ({lic.id}) forbids derived works, and this model is one")
+    copied = model.copied_pictures()
     out: dict = {"credit": "; ".join(dict.fromkeys(lines)), "credit_required": bool(lines)}
     out["share_alike"] = bool(share)
     if share:
@@ -279,6 +280,8 @@ def credits(model: Model) -> dict:
             "can require offering it under the same licence."
         )
     out["terms"] = list(dict.fromkeys(terms))
+    out["contains_share_alike_pixels"] = any(c["share_alike"] for c in copied)
+    out["pixels_copied_from"] = [f"{c['picture']} ({c['license']})" for c in copied]
     return out
 
 
@@ -412,6 +415,15 @@ def export(
     ]
     text += [credit["share_alike_note"], ""] if credit["share_alike"] else []
     text += credit["terms"] + ([""] if credit["terms"] else [])
+    copied = model.copied_pictures()
+    text += ["Pictures whose pixels are in the textures:"] + ([] if copied else ["none", ""])
+    for c in copied:
+        alike = "share-alike" if c["share_alike"] else "not share-alike"
+        text.append(f"{c['picture']} | {c['license']}, {alike} | {c.get('attribution') or c['source']}")
+        text.append(f"  in materials: {', '.join(c['materials'])}")
+        text.append(f"  on parts: {', '.join(c['parts'])}")
+    text += [""] if copied else []
+    text.append("All sources, those that were only measured or read included:")
     for k, p in model.sources.items():
         text.append(
             " | ".join(x for x in (k, p.source, p.source_id, p.url, p.license.id, p.license.url) if x)
@@ -645,6 +657,7 @@ def _manifest(model, target, t, name, levels, lods, shapes, tex, credit, files, 
         "texture_memory_mb": round(sum(x["size"][0] * x["size"][1] for x in textures) * 4 * 4 / 3 / 2**20, 2),
         "evidence": _evidence(model),
         **credit,
+        "pictures_copied": model.copied_pictures(),
         "sources": {k: p.model_dump(mode="json", exclude_none=True) for k, p in model.sources.items()},
         "notes": notes,
     }

@@ -12,7 +12,7 @@ The same input and seed give the same bytes.
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 import numpy as np
 
@@ -1021,7 +1021,10 @@ def from_patch(
         f"roughness {k.roughness:g} usual for {kind}{added}"
     )
     fact = _fact("derived", dict.fromkeys((*sources, *light.fact.sources)), note)
-    return _material(name, linear, height, rough, k.metallic, out, metres, fact)
+    return replace(
+        _material(name, linear, height, rough, k.metallic, out, metres, fact),
+        pictures=tuple(dict.fromkeys(sources)),
+    )
 
 
 def _band(rows: np.ndarray, strength: np.ndarray, mask: np.ndarray) -> tuple[float | None, float]:

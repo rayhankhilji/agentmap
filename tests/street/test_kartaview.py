@@ -14,7 +14,7 @@ from agentmap.street.sources.kartaview import MAX_REQUESTS, KartaView, discs
 PHOTOS = json.loads((Path(__file__).parent / "fixtures/kartaview.json").read_text())["photos"]
 PHOTO = next(p for p in PHOTOS if p["id"] == "3928582")
 PARIS = Area(center=LatLon(lat=48.860, lon=2.341), radius_m=100)
-SHARJAH = Area(center=LatLon(lat=25.3575, lon=55.3880), radius_m=500)
+REIMS = Area(center=LatLon(lat=49.2583, lon=4.0317), radius_m=340)
 
 
 def answer(photos, more=False):
@@ -47,14 +47,14 @@ def test_heading_is_the_recorded_one_never_the_direction_of_travel(views):
     assert views["1693572953"].camera.heading == 135.52
     assert views["1693572953"].extra["track_heading"] == 118.21
     assert views["2609042"].camera.heading == 340  # recorded as -20
-    assert views["1648640809"].camera.heading is None
-    assert views["1648640809"].extra["track_heading"] == 28.33
-    assert views["1648472329"].extra["track_heading"] is None  # 0: not calculated
+    assert views["2"].camera.heading is None
+    assert views["2"].extra["track_heading"] == 28.33
+    assert views["1"].extra["track_heading"] is None  # 0: not calculated
     assert views["1015785102"].extra["track_heading"] is None  # 270: stood still
 
 
 def test_flat_photo(views):
-    v = views["1648640809"]
+    v = views["2"]
     assert v.camera.projection == Projection.PERSPECTIVE
     assert v.camera.hfov is None and v.camera.position_error_m is None
     assert (v.width, v.height) == (3264, 1836)
@@ -172,6 +172,6 @@ def test_detail_drops_photos_whose_file_is_lost(tmp_path, monkeypatch, views):
 @pytest.mark.live
 def test_live(tmp_path):
     kv = KartaView(Net(root=tmp_path))
-    assert kv.index(SHARJAH).views
+    assert kv.index(REIMS).views
     views = kv.detail(kv.index(PARIS).views)
     assert views and all(v.provenance.license.id == "CC-BY-SA-4.0" for v in views)
