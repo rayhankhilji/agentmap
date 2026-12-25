@@ -56,6 +56,8 @@ street.fetch(views, width=None)                           # untouched source pic
   is left out with the reason, and shown "from the side" if any picture has it (`oblique`, `oblique_part`).
   Ten streets drawn at random where 360 pictures exist, judged by eye: 4 fit to show someone, 1 half, 2 not (garden walls,
   hedges), 3 have no building mapped along the road.
+  The thresholds were set on those ten. Ten others drawn afterwards: 3 fit to show, 4 half, 2 not, 1 without buildings.
+  Dark overcast sky and a black zenith that ends in a slant are still taken for part of the house, so too much sky stays.
 - `collect(what="streets")` / `street.streets(center, radius_m=250, limit=200)`: every 10 m of both sides of every street in a circle,
   pictures chosen before downloading, and `index.csv` with street, side, building, picture, and a label
   (front, partly, blocked, no building, none with the reason). Toulouse, 250 m, empty cache: 936 sides, 56 % shown, 108 s.
