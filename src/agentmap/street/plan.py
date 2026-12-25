@@ -137,6 +137,14 @@ def smooth(line: np.ndarray, reach: float = 12.0) -> np.ndarray:
     return np.stack([np.convolve(padded[:, k], kernel, "valid") for k in (0, 1)], axis=1)
 
 
+def between(line: np.ndarray, a: np.ndarray, b: np.ndarray) -> np.ndarray:
+    """The part of a line between the points on it nearest to `a` and `b`, in that direction."""
+    fine = resample(line, 1.0)
+    i, j = (int(np.argmin(np.linalg.norm(fine - p, axis=1))) for p in (a, b))
+    part = fine[min(i, j) : max(i, j) + 1]
+    return part if i <= j else part[::-1]
+
+
 def cut(line: np.ndarray, near: np.ndarray, length: float) -> np.ndarray:
     """The part of a line within `length` metres, centred on the point nearest to `near`."""
     fine = finely(line)
