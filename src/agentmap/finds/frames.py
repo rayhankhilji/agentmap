@@ -1,10 +1,10 @@
 """Turn a video into the still pictures worth having: sharp, overlapping, none twice.
 
-The video is decoded once into small grey pictures. Patches are followed from the last kept frame until only
-some of them are still in view; the sharpest frame around that point is kept next. So frames are spaced by what
-the camera saw, not by the clock: standing still adds nothing, a quick turn adds many. Where nothing can be
-followed from one moment to the next, a cut or a blackout, a new segment begins. Only then are the chosen
-frames decoded at full size.
+The video is decoded once into small grey pictures, ten a second, and the camera's movement is measured from
+each to the next. Frames are then taken at even times, leaving out the time the camera stood still, each time
+the sharpest one near by. More are added where the picture changes too fast for neighbours to overlap. Where
+nothing can be followed, a cut or a blackout, a new segment begins. Only the chosen frames are decoded at full
+size.
 
 Needs the `ffmpeg` and `ffprobe` programs.
 """
@@ -16,9 +16,8 @@ import re
 import subprocess
 import tempfile
 from collections import deque
-from collections.abc import Iterator
-from concurrent.futures import Future, ThreadPoolExecutor
-from dataclasses import dataclass, field, replace
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -31,11 +30,12 @@ from agentmap.core import AgentMapError, LatLon
 
 from . import geotags, quality
 
-# Share of the last kept frame that should still be in view: the next one is chosen inside this band.
-OVERLAP = (0.65, 0.85)
+EVERY = 0.5  # seconds of movement between frames
+OVERLAP = 0.5  # share of a frame that the next one should still show; frames are added where it would be less
 _RATE = 10  # frames a second that are looked at
 _FEW = 20  # fewer patches than this are not enough to follow
 _HOLD = 0.7  # correlation at which a patch counts as found again
+_STILL = 0.02  # picture widths that the scene moves in two seconds when the camera only sways
 _WORKERS = 4
 # Untrusted files: only real containers, never playlists, and nothing but local files behind them.
 _SAFE = [
@@ -70,29 +70,45 @@ class Frame(BaseModel):
     sharpness: float
     segment: int = Field(description="Frames of one segment follow each other without a break")
     overlap: float | None = Field(description="Share of the previous frame still in view; None after a break")
+    approach: float = Field(
+        default=0.0,
+        description="Growth of the picture per second: positive when moving where the camera looks",
+    )
     width: int
     height: int
 
 
 @dataclass(frozen=True)
 class Pick:
-    """A frame chosen from the small pictures, not decoded at full size yet."""
+    """A chosen frame, not decoded at full size yet."""
 
     pts: int
     t: float
     sharpness: float
     segment: int
     overlap: float | None
-    video: str = ""  # tells the videos apart when several are thinned together
+    approach: float = 0.0
 
 
 @dataclass
 class Survey:
-    """What one pass over a video found."""
+    """What one pass over a video found: one entry for each frame looked at."""
 
-    picks: list[Pick] = field(default_factory=list)
-    seen: int = 0  # frames looked at
-    blank: int = 0  # of these, without anything to follow
+    pts: np.ndarray
+    t: np.ndarray
+    sharpness: np.ndarray
+    segment: np.ndarray  # -1 where nothing could be followed
+    zoom: np.ndarray  # how the picture had grown until then (logarithm), across and down
+    shift: np.ndarray  # and moved, in picture widths
+    size: np.ndarray  # of the picture, in picture widths
+    blank: int  # frames without anything to follow
+
+    def overlap(self, i: int, j: int) -> float:
+        """Share of frame i that frame j still shows, by the movement of the scene as a whole."""
+        half = self.size / 2
+        grown, moved = half * np.exp(self.zoom[j] - self.zoom[i]), self.shift[j] - self.shift[i]
+        seen = np.minimum(moved + grown, half) - np.maximum(moved - grown, -half)
+        return float(np.prod(np.clip(seen, 0, None) / (2 * grown)))
 
 
 # The ffmpeg programs ------------------------------------------------------------------------------------------
@@ -243,94 +259,37 @@ def video_track(path: str | Path, info: VideoInfo | None = None) -> geotags.Trac
 
 
 class _Look:
-    """One small picture on its way through the selection."""
+    """One small picture on its way through the survey."""
 
-    def __init__(self, index: int, luma: np.ndarray):
-        self.index = index
+    def __init__(self, raw: bytes, shape: tuple[int, int]):
+        luma = np.frombuffer(raw, np.uint8).reshape(shape).astype(np.float32)
         self.sharpness = quality.sharpness(luma)
-        h, w = (n // 3 * 3 for n in luma.shape)
+        h, w = (n // 3 * 3 for n in shape)
         self.levels = quality.pyramid(luma[:h, :w].reshape(h // 3, 3, w // 3, 3).mean((1, 3)))
+        self.points = quality.corners(self.levels[0])
 
 
-def _choose(looks: Iterator[_Look], survey: Survey) -> Iterator[tuple[_Look, int, float | None]]:
-    """Yield (look, segment, overlap with the one before)."""
-    ahead: deque[_Look] = deque()
-    segment = -1
-    while True:
-        while len(ahead) < _RATE // 2 and (look := next(looks, None)):
-            ahead.append(look)
-        if not ahead:
-            return
-        first = max(list(ahead)[: _RATE // 2], key=lambda x: x.sharpness)
-        while ahead.popleft() is not first:
-            pass
-        if len(quality.corners(first.levels[0])) < _FEW:
-            survey.blank += 1
-            continue
-        segment += 1
-        yield first, segment, None
-        for look, overlap in _onward(first, ahead, looks):
-            yield look, segment, overlap
+def _link(a: _Look, b: _Look) -> np.ndarray | None:
+    """Zoom (logarithm) and shift, in picture widths, from a to b; None when too little is found again.
 
-
-def _onward(key: _Look, ahead: deque[_Look], looks: Iterator[_Look]) -> Iterator[tuple[_Look, float]]:
-    """The keepers that follow `key`, until sight is lost for good. Unused looks go back to `ahead`."""
-    drift = np.zeros(2)  # how far the picture has shifted since the last keeper, across restarts
-    while len(points := quality.corners(key.levels[0])) >= _FEW:
-        last, origin, total, gone = key, points, len(points), 0
-        shape = key.levels[0].shape
-        band: list[tuple[_Look, float]] = []  # candidates for the next keeper
-        lost: list[_Look] = []
-        while len(lost) < _RATE // 2 and len(band) < 10 * _RATE:
-            look = ahead.popleft() if ahead else next(looks, None)
-            if look is None:
-                break
-            there, score = quality.follow(last.levels, look.levels, points)
-            held = (score > _HOLD) & quality.inside(there, shape)
-            if held.sum() < max(8, 0.3 * len(points)):
-                # A blurred frame or a passer-by may be in the way, so look a little further.
-                lost.append(look)
-                continue
-            lost.clear()
-            gone += _left(points, there, held, shape)
-            last, points, origin = look, there[held], origin[held]
-            overlap = len(points) / (len(points) + gone)
-            # Patches also vanish behind things. That alone is no new view, until too few are left.
-            near = min(overlap, len(points) / total + 0.2)
-            if near <= OVERLAP[1]:
-                band.append((look, overlap))
-            if near <= OVERLAP[0]:
-                break
-
-        moved = drift + points - origin
-        overlap = len(points) / (len(points) + gone)
-        if np.quantile(np.hypot(*moved.T), 0.8) < 0.01 * shape[1]:
-            # Only people, cars or water moved. Take new patches and go on waiting.
-            if last is key:
-                ahead.extendleft(reversed(lost))
-                return
-            key, drift = last, np.median(moved, axis=0)
-            ahead.extendleft(reversed(lost))
-            continue
-        if not band:
-            # Sight was lost, or the video ended, before the next frame was due: go on from the last that connects.
-            if last is key:
-                ahead.extendleft(reversed(lost))
-                return
-            band = [(last, overlap)]
-        best = max(range(len(band)), key=lambda i: band[i][0].sharpness)
-        ahead.extendleft(reversed([x for x, _ in band[best + 1 :]] + lost))
-        key, overlap = band[best]
-        drift = np.zeros(2)
-        yield key, round(overlap, 2)
-
-
-def _left(points: np.ndarray, there: np.ndarray, held: np.ndarray, shape: tuple[int, ...]) -> int:
-    """How many of the patches lost in this step went out of the picture, rather than behind something."""
-    (scale, shift), _ = quality.fit(points[held], there[held])
-    margin = 8
-    where = points[~held] * scale + shift
-    return int((~quality.inside(where - margin, tuple(n - 2 * margin for n in shape))).sum())
+    Fitted to the scene as a whole, so that people and cars that pass near by do not count as movement.
+    """
+    if len(a.points) < _FEW:
+        return None
+    shape = a.levels[0].shape
+    for start in (
+        lambda: 0.0,
+        lambda: 2 * quality.slide(a.levels[1], b.levels[1]),
+    ):  # the latter in quick turns
+        there, score = quality.follow(a.levels, b.levels, a.points, start())
+        held = (score > _HOLD) & quality.inside(there, shape)
+        if held.sum() >= max(8, 0.3 * len(there)):
+            break
+    else:
+        return None
+    centre = np.array(shape[::-1]) / 2
+    (scale, shift), _ = quality.fit(a.points[held] - centre, there[held] - centre)
+    return np.stack([np.log(np.maximum(scale, 0.1)), shift / shape[1]])
 
 
 def _filters(path: Path) -> list[str]:
@@ -342,7 +301,7 @@ def _filters(path: Path) -> list[str]:
 def survey(
     path: str | Path, info: VideoInfo | None = None, *, start: float | None = None, end: float | None = None
 ) -> Survey:
-    """Choose the frames worth keeping between `start` and `end` seconds, without writing anything."""
+    """Measure sharpness and camera movement between `start` and `end` seconds."""
     path = Path(path)
     info = info or probe(path)
     scale = quality.SHARP_SIZE / max(info.width, info.height)
@@ -353,93 +312,168 @@ def survey(
         f"scale={w}:{h}:flags=area,format=gray,showinfo=checksum=0",
     ]
     window = _window(start, None if end is None else end - (start or 0))
-    result = Survey()
-    with tempfile.TemporaryFile() as log:
-        command = _decode(path, window, chain, "info")
-        with _spawn(command, log) as process:
+    looks: deque[_Look] = deque()  # those after the last one that could be followed
+    waiting: deque[tuple] = deque()  # a look and its link to the one before, measured ahead in parallel
+    sharpness: list[float] = []
+    segment: list[int] = []
+    motion: list[np.ndarray] = []
+    last, current, blank = None, -1, 0
 
-            def look(raw: bytes, index: int) -> _Look:
-                return _Look(index, np.frombuffer(raw, np.uint8).reshape(h, w).astype(np.float32))
+    def place(look: _Look, link: np.ndarray | None) -> None:
+        """Put the next look into the segment that it continues, or begin a new one."""
+        nonlocal last, current, blank
+        sharpness.append(look.sharpness)
+        segment.append(-1)
+        motion.append(np.zeros((2, 2)))
+        looks.append(look)
+        if last is not None:
+            if len(looks) > 1:
+                link = _link(last, look)
+            if link is not None:
+                segment[-1], motion[-1], last = current, link, look
+                looks.clear()
+                return
+            if len(looks) < _RATE // 2:
+                return  # a blurred frame or a passer-by may be in the way, so look a little further
+        # Sight is lost for good: begin again at the first of these that shows anything.
+        last, again = None, list(looks)
+        looks.clear()
+        while again and last is None:
+            first = again.pop(0)
+            if len(first.points) >= _FEW:
+                last, current = first, current + 1
+                segment[-len(again) - 1] = current
+            else:
+                blank += 1
+        for _ in again:
+            for kept in (sharpness, segment, motion):
+                kept.pop()
+        for look in again:
+            place(look, None if look is not again[0] else _link(last, look))
 
-            def looks() -> Iterator[_Look]:
-                # Measured a few frames ahead, in parallel with the choosing.
-                waiting: deque[Future[_Look]] = deque()
+    with tempfile.TemporaryFile() as log, ThreadPoolExecutor(_WORKERS) as pool:
+        with _spawn(_decode(path, window, chain, "info"), log) as process:
+            try:
+                before = None
                 while len(raw := process.stdout.read(w * h)) == w * h:
-                    waiting.append(pool.submit(look, raw, result.seen))
-                    result.seen += 1
+                    look = pool.submit(_Look, raw, (h, w))
+                    link = before and pool.submit(lambda a, b: _link(a.result(), b.result()), before, look)
+                    before = look
+                    waiting.append((look, link))
                     if len(waiting) > 2 * _WORKERS:
-                        yield waiting.popleft().result()
-                while waiting:
-                    yield waiting.popleft().result()
-
-            with ThreadPoolExecutor(_WORKERS) as pool:
-                try:
-                    chosen = [(x.index, x.sharpness, s, o) for x, s, o in _choose(looks(), result)]
-                finally:
-                    process.stdout.close()
+                        look, link = waiting.popleft()
+                        place(look.result(), link and link.result())
+                for look, link in waiting:
+                    place(look.result(), link and link.result())
+            finally:
+                process.stdout.close()
         log.seek(0)
         text = log.read()
     base = re.search(rb"config in time_base: (\d+)/(\d+)", text)
     stamps = [int(x) for x in re.findall(rb"\] n: *\d+ pts: *(-?\d+)", text)]
-    if not result.seen or not base:
+    if not segment or not base:
         raise AgentMapError(f"cannot decode video {path.name}: {_reason(text)}")
-    unit = int(base[1]) / int(base[2])
+    pts = np.array(stamps[: len(segment)])
     origin = float(_probe(path, "-show_entries", "format=start_time")["format"].get("start_time") or 0)
-    picks = [
-        Pick(stamps[i], round(stamps[i] * unit - origin, 6), round(sharp, 3), segment, overlap)
-        for i, sharp, segment, overlap in chosen
-    ]
-    result.picks = _tidy(picks)
-    return result
+    zoom, shift = np.cumsum(motion, axis=0).transpose(1, 0, 2)
+    return Survey(
+        pts=pts,
+        t=np.round(pts * int(base[1]) / int(base[2]) - origin, 6),
+        sharpness=np.array(sharpness).round(3),
+        segment=np.array(segment),
+        zoom=zoom,
+        shift=shift,
+        size=np.array([1.0, h / w]),
+        blank=blank,
+    )
 
 
-def _across(picks: list[Pick], i: int) -> float:
-    """The overlap that remains across the place of pick i once it is gone."""
-    here, follower = picks[i].overlap, picks[i + 1].overlap if i + 1 < len(picks) else None
-    # At either end of a segment nothing closes the place; what only that frame shows is lost.
-    return (here or 0.0) * OVERLAP[0] if here is None or follower is None else here * follower
+def choose(surveys: list[Survey], most: int | None = None) -> list[list[Pick]]:
+    """The frames to keep of each video: one for every `EVERY` seconds of movement and enough to overlap, or as
+    many fewer, equally spread, as make no more than `most` together."""
+    runs = [[_Run(s, n) for n in range(s.segment.max() + 1)] for s in surveys]
+
+    def spaced(every: float) -> list[list[Pick]]:
+        return [[pick for run in video for pick in run.picks(every)] for video in runs]
+
+    found = spaced(EVERY)
+    if most is None or sum(map(len, found)) <= most:
+        return found
+    low, high = EVERY, EVERY * 2
+    while sum(map(len, spaced(high))) > most and high < 1e5:
+        low, high = high, high * 2
+    for _ in range(12):
+        middle = (low + high) / 2
+        low, high = (middle, high) if sum(map(len, spaced(middle))) > most else (low, middle)
+    found = spaced(high)
+    if (total := sum(map(len, found))) > most:  # more segments than places
+        kept = set(np.linspace(0, total - 1, most).round().astype(int))
+        place = iter(range(total))
+        found = [[pick for pick in video if next(place) in kept] for video in found]
+    return found
 
 
-def _drop(picks: list[Pick], i: int) -> None:
-    if i + 1 < len(picks) and picks[i + 1].overlap is not None:
-        merged = None if picks[i].overlap is None else round(_across(picks, i), 3)
-        picks[i + 1] = replace(picks[i + 1], overlap=merged)
-    del picks[i]
+class _Run:
+    """One segment of a survey, with a clock that stops while the camera stands still."""
 
+    def __init__(self, survey: Survey, segment: int):
+        self.survey = survey
+        self.at = np.flatnonzero(survey.segment == segment)
+        t, zoom, shift = survey.t[self.at], survey.zoom[self.at], survey.shift[self.at]
+        n = np.arange(len(t))
 
-def _tidy(picks: list[Pick]) -> list[Pick]:
-    """Take out frames far blurrier than the rest of their segment, unless they hold it together, and last
-    frames that show nothing new."""
-    usual = {
-        n: float(np.median([p.sharpness for p in picks if p.segment == n]))
-        for n in {p.segment for p in picks}
-    }
-    picks = list(picks)
-    for i in reversed(range(len(picks))):
-        last = i + 1 == len(picks) or picks[i + 1].overlap is None
-        if last and (picks[i].overlap or 0) > 0.9:
-            _drop(picks, i)
-            continue
-        joins = not last and picks[i].overlap is not None
-        alone = sum(p.segment == picks[i].segment for p in picks) == 1
-        if picks[i].sharpness < 0.6 * usual[picks[i].segment] and not alone:
-            if not joins or _across(picks, i) > 0.5:
-                _drop(picks, i)
-    return picks
+        def change(reach: int) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+            a, b = np.maximum(n - reach, 0), np.minimum(n + reach, len(n) - 1)
+            return zoom[b] - zoom[a], shift[b] - shift[a], np.maximum(t[b] - t[a], 1 / _RATE)
 
+        grown, moved, _ = change(_RATE)
+        moving = (np.abs(moved) + np.abs(grown) * survey.size / 2).max(1) > _STILL
+        self.clock = np.cumsum(np.diff(t, prepend=t[0]) * moving)
+        grown, _, seconds = change(3 * _RATE // 2)
+        self.approach = (grown.mean(1) / seconds).round(3)
 
-def thin(picks: list[Pick], limit: int) -> list[Pick]:
-    """Drop picks until `limit` remain, each time the one whose neighbours overlap most without it."""
-    picks = list(picks)
-    cost = [_across(picks, i) for i in range(len(picks))]
-    while len(picks) > max(1, limit):
-        i = cost.index(max(cost))
-        _drop(picks, i)
-        del cost[i]
-        for j in (i - 1, i):
-            if 0 <= j < len(picks):
-                cost[j] = _across(picks, j)
-    return picks
+    def picks(self, every: float) -> list[Pick]:
+        sharpness = self.survey.sharpness[self.at]
+        slots = max(1, round(self.clock[-1] / every))
+        width = self.clock[-1] / slots
+        chosen = []
+        for middle in (np.arange(slots) + 0.5) * width:
+            off = np.abs(self.clock - middle)
+            near = np.flatnonzero(off <= max(width / 3, off.min()))
+            near = near[sharpness[near] >= 0.95 * sharpness[near].max()]
+            chosen.append(int(near[off[near].argmin()]))
+        chosen = sorted(set(chosen))
+        # Where frames must be few, the overlap asked for falls as well, or quick turns would take them all.
+        least = OVERLAP * min(1.0, EVERY / every)
+        i = 1
+        while i < len(chosen):
+            a, b = chosen[i - 1 : i + 1]
+            if b - a > 1 and self._overlap(a, b) < least:
+                chosen.insert(i, (a + b) // 2)
+            else:
+                i += 1
+        usual = np.median(sharpness)
+        for i in reversed(range(1, len(chosen) - 1)):
+            if sharpness[chosen[i]] < 0.6 * usual and self._overlap(chosen[i - 1], chosen[i + 1]) > OVERLAP:
+                del chosen[i]
+        s, picks = self.survey, []
+        for i, n in enumerate(chosen):
+            at = self.at[n]
+            overlap = round(self._overlap(chosen[i - 1], n), 2) if i else None
+            picks.append(
+                Pick(
+                    pts=int(s.pts[at]),
+                    t=float(s.t[at]),
+                    sharpness=float(s.sharpness[at]),
+                    segment=int(s.segment[at]),
+                    overlap=overlap,
+                    approach=float(self.approach[n]),
+                )
+            )
+        return picks
+
+    def _overlap(self, a: int, b: int) -> float:
+        return self.survey.overlap(self.at[a], self.at[b])
 
 
 # Writing ------------------------------------------------------------------------------------------------------
@@ -545,6 +579,7 @@ def write(path: str | Path, info: VideoInfo, picks: list[Pick], name) -> list[Fr
                         sharpness=pick.sharpness,
                         segment=pick.segment,
                         overlap=pick.overlap,
+                        approach=pick.approach,
                         width=info.width,
                         height=info.height,
                     )
@@ -574,10 +609,10 @@ def extract(
 ) -> list[Frame]:
     """Write the frames worth keeping to `out_dir` as JPEG, named by their time in milliseconds.
 
-    Neighbours in a segment show 65 to 85 % of the same scene. When that makes more than `max_frames`, the most
-    redundant ones go first and the overlap falls; each frame's `overlap` says how far.
+    They are `EVERY` seconds of movement apart, closer where the picture changes fast, and further apart when
+    that makes more than `max_frames`. Each frame's `overlap` says how much it shares with the one before.
     """
     path, out = Path(path), Path(out_dir)
     info = probe(path)
-    picks = thin(survey(path, info, start=start, end=end).picks, max_frames)
+    [picks] = choose([survey(path, info, start=start, end=end)], max_frames)
     return write(path, info, picks, lambda p: out / f"{round(p.t * 1000):09d}.jpg")

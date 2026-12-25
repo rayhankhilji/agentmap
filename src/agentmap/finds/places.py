@@ -318,6 +318,7 @@ def from_geonames(http: Http, lat: float, lon: float, radius_m: float) -> list[P
     ]
 
 
+ALL = (from_wikidata, from_openstreetmap, from_geonames)
 FEW_REQUESTS = (from_wikidata_query, from_geonames)
 
 _OSM_FACTS = {"height": "height", "floors": "building:levels", "start": "start_date"}
