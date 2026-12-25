@@ -11,7 +11,7 @@ our own in `MAPILLARY_TOKEN`. Without one the answers say it was not asked. Samp
   a move; `moved_heading` says where the street led. `target_visible` tells whether a building hides `toward`,
   `below_street` whether the camera seems to be in an underpass. Without a `pitch` the view is tilted up past the
   camera car (`camera_car` says so); flat pictures stay whole and `usable` gives the part without it. The returned `id` is the whole position.
-- `collect(place, what="sides"|"all"|"fronts"|"streets"|"facade"|"building"|"nearby", start, to, length_m, every_m, heading, reach_m, limit, since, until)`:
+- `collect(place, what="sides"|"fronts"|"streets"|"facade"|"building"|"nearby", start, to, length_m, every_m, heading, reach_m, limit, since, until)`:
   hundreds of views as files with contact sheets.
 - `street_coverage(place, radius_m, since, until)`: what exists, before promising anything.
 
@@ -60,13 +60,19 @@ street.fetch(views, width=None)                           # untouched source pic
   Dark overcast sky and a black zenith that ends in a slant are still taken for part of the house, so too much sky stays.
 - `collect(what="streets")` / `street.streets(center, radius_m=250, limit=200)`: every 10 m of both sides of every street in a circle,
   pictures chosen before downloading, and `index.csv` with street, side, building, picture, and a label
-  (front, partly, blocked, no building, none with the reason). Toulouse, 250 m, empty cache: 936 sides, 56 % shown, 108 s.
+  (front, partly, blocked, no building, none with the reason). "front" means within 45 degrees of
+  square, within 30 m and in the middle half of the picture. Each picture is in `views` once. Sides without a building are
+  left out unless `open_sides`; `shown` counts sides with buildings. Toulouse, 250 m, empty cache: 936 sides, 56 % shown, 108 s.
 - `look` at a named building stands where the whole of it shows best and frames it (pitch and hfov by itself); `toward`
   frames it from the place given; an address is seen from its door. A coach in front makes it try elsewhere, up to three
   times, or say so. Of six looked at, five were as a person would choose; Strasbourg cathedral, mapped in parts, was not.
 - Where nearly every picture looks along the street, `sides` gives the views ahead and back and says so
   (Rue Sainte-Catherine, Bordeaux: 49 views in 21 s instead of 1).
 - `nearby` takes the pictures that differ most in place, direction and date.
+
+- KartaView: at most 100 requests an hour for all processes of a user, pictures included (`budget.py`), and only where
+  other sources list fewer than 20 pictures. When they are used up a gap says so with the time it goes on. Its views have
+  faces and number plates covered where detected (`extra["privacy"]`), never all of them; `fetch` gives the source untouched.
 
 ## Known limits
 - `hidden` finds a lorry's side, not one half in the picture or scaffolding; on 99 tiles of a street it was not tuned on it
