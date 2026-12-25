@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 import unicodedata
 
+_GAPS = re.compile(r"[\W_]+")
 _LITTLE = set(
     "the of a an al as ar an ad at el de des du la le les l d di da do dos della und der die das".split()
 )
@@ -12,9 +13,11 @@ _LITTLE = set(
 
 def fold(text: str) -> str:
     """Lower case without accents, vowel marks or punctuation, for comparing names in any script."""
-    text = unicodedata.normalize("NFKD", text).casefold()
-    text = "".join(c for c in text if not unicodedata.combining(c))
-    return re.sub(r"[\W_]+", " ", text).strip()
+    if not text.isascii():
+        text = "".join(
+            c for c in unicodedata.normalize("NFKD", text).casefold() if not unicodedata.combining(c)
+        )
+    return _GAPS.sub(" ", text.lower()).strip()
 
 
 def words(text: str) -> set[str]:
