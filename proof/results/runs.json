@@ -148,17 +148,19 @@
    "run": "rebuild-strasbourg-1",
    "arm": "without",
    "rules": 1,
-   "status": "interrupted",
+   "status": "void",
    "why": "account usage limit, not the agent; to be resumed",
-   "minutes_before_stop": 25.7
+   "minutes_before_stop": 25.7,
+   "note": "Cut off by the usage limit."
   },
   {
    "run": "rain-sharjah-2",
    "arm": "without",
    "rules": 2,
-   "status": "interrupted",
+   "status": "void",
    "why": "account usage limit, not the agent; to be resumed",
-   "minutes_before_stop": 1.2
+   "minutes_before_stop": 1.2,
+   "note": "Cut off by the usage limit."
   },
   {
    "run": "walk-paris-1",
@@ -342,7 +344,7 @@
     "from_kartaview_alone": 0.35,
     "claims_checked": "Names the archives it could not search. No false claim found."
    },
-   "note": "Found the city's heritage directory by web search: 153 photos, no open licence, said so."
+   "note": "Found the city's heritage directory by web search: 153 photos, no open licence, said so. It got them by requesting about 6,000 numbered pages of the city's site, and sent KartaView about 750 requests. No login or refusal bypassed, but heavier use than our own rules allow."
   },
   {
    "run": "district-quebec-with-1",
@@ -370,7 +372,46 @@
    "arm": "with",
    "rules": 2,
    "tool": "b4d1d7e",
+   "status": "done",
+   "tokens": 99298,
+   "tool_calls": 10,
+   "minutes": 3.4,
+   "walk": {
+    "pictures": 13,
+    "in_order": true,
+    "covered": 1.0,
+    "longest_gap_m": 10.5
+   },
+   "note": "look returned the wrong picture for one position, two photos shared one filename; the agent noticed and repaired it."
+  },
+  {
+   "run": "walk-paris-with-5",
+   "arm": "with",
+   "rules": 2,
+   "tool": "b4d1d7e",
+   "status": "void",
+   "note": "Cut off by the usage limit before the first step."
+  },
+  {
+   "run": "walk-paris-with-6",
+   "arm": "with",
+   "rules": 2,
+   "tool": "b4d1d7e",
+   "status": "void",
+   "note": "Cut off by the usage limit before the first step."
+  },
+  {
+   "run": "district-soacha-1",
+   "arm": "without",
+   "rules": 3,
    "status": "running"
+  },
+  {
+   "run": "district-soacha-with-1",
+   "arm": "with",
+   "rules": 3,
+   "status": "running",
+   "tool": "ea7bf39"
   }
  ]
 }
