@@ -52,6 +52,9 @@ class Relief:
     views: np.ndarray = field(repr=False)  # how many cameras supported it
 
 
+NOISE = 0.8  # contrast below this, in the matched derivative, is sensor noise rather than texture
+
+
 def _per_radian(c: PosedCamera) -> float:
     return c.width / (2 * np.pi) if c.model == "EQUIRECTANGULAR" else c.width
 
@@ -93,15 +96,30 @@ def _nearest(found, x: float, k: int, spread: float = 0.35):
     return chosen
 
 
+def _agreement(pictures: list[np.ndarray], window: tuple[int, int]) -> np.ndarray:
+    """Mean correlation over the better half of all pairs: an occluder spoils some views, not the measurement."""
+    stats = []
+    for g in pictures:
+        mean = cv2.blur(g, window)
+        stats.append((g, mean, np.sqrt(np.maximum(cv2.blur(g * g, window) - mean * mean, 0) + NOISE**2)))
+    pairs = [
+        (cv2.blur(gi * gj, window) - mi * mj) / (si * sj)
+        for i, (gi, mi, si) in enumerate(stats)
+        for gj, mj, sj in stats[i + 1 :]
+    ]
+    half = max(1, (len(pairs) + 1) // 2)
+    return np.partition(np.stack(pairs), len(pairs) - half, axis=0)[-half:].mean(0)
+
+
 def measure_relief(
     wall: Wall,
     cameras: list[PosedCamera],
     root: Path,
     *,
     cell: float = 0.03,
-    behind: float = 1.0,
-    front: float = 1.6,
-    step: float = 0.03,
+    behind: float = 1.4,
+    front: float = 1.2,
+    step: float = 0.04,
     k: int = 6,
     window: float = 0.27,
 ) -> Relief:
@@ -118,9 +136,10 @@ def measure_relief(
     guide = np.zeros((h, w), np.float32)
     base = wall.points(cell)
     win = (max(3, round(window / cell) | 1),) * 2
+    wide = (win[0] * 3,) * 2
     loaded: dict[str, Pixels] = {}
     for a, b in _blocks(wall, cell, 3.0):
-        pad = win[0]
+        pad = wide[0]
         pa, pb = max(0, a - pad), min(w, b + pad)
         near = _nearest(found, (a + b) / 2 * cell, k)
         for key in set(loaded) - {t[2].id for t in near}:
@@ -132,29 +151,24 @@ def measure_relief(
         block = base[:, pa:pb]
         for di, d in enumerate(offsets):
             pts = (block + d * wall.normal).reshape(-1, 3)
-            stats = []
+            lines, tones = [], []
             for _, _, c in near:
                 g = cv2.cvtColor(loaded[c.id].sample(c.project(pts)[0], block.shape[:2]), cv2.COLOR_RGB2GRAY)
                 g = np.sqrt(g.astype(np.float32) + 4)
-                mean = cv2.blur(g, win)
-                var = cv2.blur(g * g, win) - mean * mean
-                stats.append((g, mean, np.sqrt(np.maximum(var, 0) + 0.02)))
-            pairs = []
-            for i in range(len(stats)):
-                for j in range(i + 1, len(stats)):
-                    gi, mi, si = stats[i]
-                    gj, mj, sj = stats[j]
-                    pairs.append((cv2.blur(gi * gj, win) - mi * mj) / (si * sj))
-            # The better half of the pairs: an occluder spoils some views, not the measurement.
-            pairs = np.sort(np.stack(pairs), axis=0)[-max(1, (len(pairs) + 1) // 2) :]
-            score = pairs.mean(0)[:, a - pa : b - pa]
-            cost[:, a:b, di] = 1 - score
+                tones.append(g)
+                # A street is driven sideways: only change along the wall reveals depth. A ledge or a shutter
+                # looks the same at every offset, so it must count as no evidence, not as agreement.
+                lines.append(cv2.Sobel(g, cv2.CV_32F, 1, 0, ksize=3))
+            # A small window keeps edges, a large one carries bare plaster.
+            score = 0.6 * _agreement(lines, win) + 0.4 * _agreement(lines, wide)
+            cost[:, a:b, di] = 1 - score[:, a - pa : b - pa]
             if abs(d) < step / 2:
-                guide[:, a:b] = np.median([s[0] for s in stats], axis=0)[:, a - pa : b - pa]
+                guide[:, a:b] = np.median(tones, axis=0)[:, a - pa : b - pa]
         support[:, a:b] = len(near)
     gx = np.abs(cv2.Sobel(guide, cv2.CV_32F, 1, 0)) + np.abs(cv2.Sobel(guide, cv2.CV_32F, 0, 1))
-    edge = np.clip(1 / (1 + gx / (np.median(gx) * 3 + 1e-6)), 0.25, 1).astype(np.float32)
-    total = smooth(cost, edge, 0.03, 0.5)
+    edge = np.clip(1 / (1 + gx / (np.median(gx) * 3 + 1e-6)), 0.15, 1).astype(np.float32)
+    cost += 0.03 * np.abs(offsets)[None, None].astype(np.float32)
+    total = smooth(cost, edge, 0.12, 0.9)
     best = total.argmin(2)
     at = np.clip(best, 1, len(offsets) - 2)
     yy, xx = np.indices(best.shape)
@@ -162,7 +176,7 @@ def measure_relief(
     bend = lo - 2 * mid + hi
     fine = np.where(bend > 1e-6, np.clip(0.5 * (lo - hi) / np.maximum(bend, 1e-6), -0.5, 0.5), 0)
     offset = (offsets[at] + fine * step).astype(np.float32)
-    agreement = 1 - cost[yy, xx, best]
+    agreement = 1 - cost[yy, xx, best] + 0.03 * np.abs(offsets)[best]
     return Relief(wall, cell, offset, agreement, support)
 
 
@@ -203,12 +217,14 @@ def paint(
     *,
     cell: float = 0.01,
     best: int = 9,
-    max_angle: float = 60,
+    max_angle: float = 76,
 ) -> Texture:
     """An orthographic picture of the wall made only of real pixels, from the best agreeing views."""
     wall, c0 = relief.wall, relief.cell
-    depth = cv2.medianBlur(relief.offset, 5)
+    depth = cv2.medianBlur(cv2.medianBlur(relief.offset, 5), 5)
     pts = wall.points(c0, depth)
+    # Lone spikes are noise and must not cast shadows; a real balcony survives this opening.
+    solid = cv2.morphologyEx(depth, cv2.MORPH_OPEN, np.ones((max(3, round(0.24 / c0)),) * 2, np.uint8))
     shape = depth.shape
     found, quality = [], []
     for _, _, c in choose_views(wall, cameras, max_angle=max_angle):
@@ -217,7 +233,7 @@ def paint(
         ray = c.centre - pts
         dist = np.linalg.norm(ray, axis=2)
         cos = (ray @ wall.normal) / dist
-        ok = visible(depth, wall, c0, c.centre) & (cos > np.cos(np.radians(max_angle)))
+        ok = visible(solid, wall, c0, c.centre) & (cos > np.cos(np.radians(max_angle)))
         found.append(c)
         quality.append(np.where(ok, cos / dist, 0).astype(np.float32))
     quality = np.stack(quality)
