@@ -203,7 +203,7 @@ class _Builder:
         return scene
 
     def _collect(self) -> None:
-        from .sources import bdtopo, osm, overture, paris
+        from .sources import bdtopo, osm, overture, paris, plateau
 
         jobs: dict[str, Any] = {k: lambda k=k: overture.read(k, self.where) for k in overture.THEMES}
         jobs["osm"] = lambda: osm.read(self.where)
@@ -212,6 +212,8 @@ class _Builder:
             jobs["bdtopo_troncon_de_route"] = lambda: bdtopo.read("troncon_de_route", self.where)
         if paris.BOUNDS.contains(self.where):
             jobs |= {f"paris_{k}": lambda k=k: paris.read(k, self.where) for k in paris.DATASETS}
+        if plateau.BOUNDS.contains(self.where):
+            jobs["plateau"] = lambda: plateau.read(self.where)
         jobs["surveys"] = self._surveys
         got: dict[str, Any] = {}
         failed: dict[str, str] = {}
@@ -422,7 +424,12 @@ class _Builder:
             self.gap(
                 "building heights",
                 f"{unknown + guessed} of {len(out)} buildings have no recorded or measured height: "
-                f"{unknown} are unknown, {guessed} carry an assumed value with a range, from buildings nearby",
+                f"{unknown} are unknown, {guessed} carry an assumed value with a range, from buildings nearby"
+                + (
+                    ""
+                    if self.sampled or self.laser
+                    else "; sample_heights measures some of them from orbit in 5 to 10 min"
+                ),
             )
         return out
 
@@ -437,13 +444,17 @@ class _Builder:
         found = [r for r in self._osm_buildings(landmarks=True) if self._area_m2(r["geometry"]) <= 10_000]
         for r in sorted(found, key=lambda r: -r["geometry"].area):
             shape, guesses = shapely.make_valid(r["geometry"]), []
+            whole = shapely.union_all(
+                [shapely.Polygon(g.exterior) for g in shapely.get_parts(shape) if g.geom_type == "Polygon"]
+            )
             for i, (_, other) in enumerate(rows):
                 if not other["geometry"].intersects(shape):
                     continue
-                shared = shapely.make_valid(other["geometry"]).intersection(shape).area
-                datasets = {s["dataset"] for s in other.get("sources") or []}
-                if shared > 0.5 * other["geometry"].area and "OpenStreetMap" not in datasets:
-                    guesses.append(i)
+                theirs = shapely.make_valid(other["geometry"])
+                shared = theirs.intersection(shape).area
+                if not any(s["dataset"] == "OpenStreetMap" for s in other.get("sources") or []):
+                    if theirs.intersection(whole).area > 0.4 * theirs.area:
+                        guesses.append(i)
                 elif shared > 0.1 * shape.area:
                     break
             else:
@@ -528,27 +539,63 @@ class _Builder:
         import shapely
 
         out: list[dict] = [{} for _ in shapes]
-        rows = self.got.get("bdtopo_batiment") or []
-        if not rows:
-            return out
-        theirs = [shapely.make_valid(localise(self.flat, r["geometry"])) for r in rows]
-        tree = shapely.STRtree(theirs)
-        for i, shape in enumerate(shapes):
-            best, covered = None, 0.0
-            for j in tree.query(shape, predicate="intersects"):
-                a = shape.intersection(theirs[j]).area
-                if a > covered:
-                    best, covered = int(j), a
-            if best is not None and covered > 0.5 * shape.area:
-                out[i] = {"bdtopo": rows[best]}
+        for name in ("bdtopo_batiment", "plateau"):
+            rows = self.got.get(name) or []
+            if not rows:
+                continue
+            theirs = [shapely.make_valid(localise(self.flat, r["geometry"])) for r in rows]
+            tree = shapely.STRtree(theirs)
+            for i, shape in enumerate(shapes):
+                best, covered = None, 0.0
+                for j in tree.query(shape, predicate="intersects"):
+                    a = shape.intersection(theirs[j]).area
+                    if a > covered:
+                        best, covered = int(j), a
+                if best is not None and covered > 0.5 * shape.area:
+                    # The share of their outline that ours covers says whether both mean the same building.
+                    out[i][name] = rows[best] | {"mutual": covered / theirs[best].area}
         return out
+
+    def _plateau(self, b: Building, r: dict) -> None:
+        from .sources import plateau
+
+        year = r["year"] if (r["year"] or 0) > 1990 else None
+        p = Provenance(
+            source="plateau", source_id=r["id"], url=r["url"], license=plateau.LICENSE, retrieved_at=now()
+        )
+        h = r["top"] or r["height"]
+        if h and r["mutual"] > 0.5:
+            what = "95th percentile of the modelled roof planes" if r["top"] else "surveyed height"
+            b.height_claims.append(
+                Quantity(
+                    id=f"{b.id}/height/plateau",
+                    what="height",
+                    value=round(h, 2),
+                    error=round(max(1.5, 0.03 * h) if r["top"] else math.hypot(1.5, 0.08 * h), 2),
+                    evidence=Evidence.MEASURED,
+                    provenance=p,
+                    method=f"{what} in the national 3D city model" + (f", survey of {year}" if year else ""),
+                )
+            )
+        if b.floors is None and r["floors"] and r["mutual"] > 0.5:
+            b.floors = Quantity(
+                id=f"{b.id}/floors",
+                what="floors above ground",
+                value=r["floors"],
+                unit="floors",
+                error=0.5,
+                evidence=Evidence.OBSERVED,
+                provenance=p,
+                method="city planning survey, through the national 3D city model",
+            )
+            b.height_claims.append(heights.from_floors(b.id, r["floors"], p))
 
     def _measure(self, b: Building, shape, extra: dict) -> None:
         ground = self._ground(shape)
         if ground is not None:
             b.ground_z = round(ground, 2)
 
-        r = extra.get("bdtopo")
+        r = extra.get("bdtopo_batiment")
         if r and r.get("hauteur"):
             p = Provenance(source="ign-bdtopo", source_id=r["cleabs"], license=ETALAB_IGN, retrieved_at=now())
             s = r.get("precision_altimetrique") or 2.5
@@ -574,6 +621,8 @@ class _Builder:
                     method="tax register, through BD TOPO",
                 )
                 b.height_claims.append(heights.from_floors(b.id, r["nombre_d_etages"], p))
+        if extra.get("plateau"):
+            self._plateau(b, extra["plateau"])
         if self.laser and b.ground_z is not None:
             self._laser(b, shape)
         b.height, b.conflicts = heights.weigh(b.id, b.height_claims)
@@ -663,7 +712,8 @@ class _Builder:
 
         from . import neighbours
 
-        if self.laser or neighbours.samples_near(self.where) is None:
+        self.sampled = not self.laser and neighbours.samples_near(self.where) is not None
+        if not self.sampled:
             return
         lon, lat = to_world(self.flat, *shapely.get_coordinates(shapely.centroid(shapes)).T)
         degrees = [shapely.transform(g, lambda p: np.column_stack(to_world(self.flat, *p.T))) for g in shapes]
