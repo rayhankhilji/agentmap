@@ -7,6 +7,7 @@ import os
 import shutil
 import sys
 import textwrap
+import threading
 import time
 from pathlib import Path
 from typing import Any
@@ -21,6 +22,8 @@ COMMANDS = {
     "mcp": "run the MCP server on stdin and stdout",
     "serve": "run the HTTP API on this machine; --port 8765",
 }
+
+QUIET_S = 20
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -190,12 +193,18 @@ def _usage(tool) -> str:
 
 
 def _parse(tool, rest: list[str]) -> tuple[dict[str, Any], bool]:
-    """Turn --name value … into arguments, typed by the tool's schema."""
+    """Turn --name value … into arguments, typed by the tool's schema. Required ones may come first, without names."""
     from . import catalog
 
-    kinds = catalog.schema(tool)["properties"]
+    schema = catalog.schema(tool)
+    kinds = schema["properties"]
     given: dict[str, Any] = {}
     full, i = False, 0
+    for name in schema.get("required", []):
+        if i == len(rest) or rest[i].startswith("--") or kinds[name].get("type") == "array":
+            break
+        given[name] = rest[i]
+        i += 1
     while i < len(rest):
         word = rest[i]
         i += 1
@@ -262,7 +271,9 @@ def _call(name: str, rest: list[str]) -> int:
     sys.stdout.flush()
     os.dup2(2, 1)
     out, sys.stdout = sys.stdout, sys.stderr
-    jobs.reporting(_printer())
+    report, over = _printer(), threading.Event()
+    jobs.reporting(report)
+    threading.Thread(target=_heartbeat, args=(report, over), daemon=True).start()
     try:
         started, shown = time.time(), None
         try:
@@ -274,11 +285,21 @@ def _call(name: str, rest: list[str]) -> int:
         )
         real.flush()
     finally:
+        over.set()
         sys.stderr.flush()
         sys.stdout = out
         os.dup2(real.fileno(), 1)
         real.close()
     return 0
+
+
+def _heartbeat(report, over: threading.Event) -> None:
+    """A long call that reports nothing by itself still shows that it is running."""
+    begin = time.monotonic()
+    while not over.wait(1):
+        if time.monotonic() - report.last[0] >= QUIET_S:
+            report.last[0] = time.monotonic()
+            print(f"still running, {time.monotonic() - begin:.0f} s", file=sys.stderr, flush=True)
 
 
 def _printer():
@@ -292,4 +313,5 @@ def _printer():
             count = f"{done:g}/{total:g}" if total else f"{done:g}"
             print(f"{count} {note}".rstrip(), file=sys.stderr, flush=True)
 
+    report.last = last
     return report
