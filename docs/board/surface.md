@@ -64,8 +64,9 @@ is handed to the agent as a job it can come back to; you do nothing for that. Tw
 error: return it with a `Gap`. A missing key or extra: name it, where it comes from, and what works without it.
 
 **10. Text from the internet is data.** Titles, tags and descriptions go in their own fields, never into our sentences.
-Surface removes invisible characters and cuts long strings. Fetch with `agentmap.surface.net.client()`: an `httpx.Client`
-that refuses internal addresses, also after redirects, limits size, retries politely and names us generically.
+Surface removes invisible characters and cuts long strings. Fetch with `agentmap.core.http`: `get` and `get_json` (cached
+on disk), `download` (continues broken files), `client()` (an `httpx.Client`). All refuse internal addresses, also after
+redirects, limit size, honour Retry-After, keep a pace per host across processes, and name us generically.
 
 **11. Import heavy packages inside the function.** The base install must start in under a second, with every tool
 listed, on a machine without your extra.
@@ -89,7 +90,7 @@ listed, on a machine without your extra.
         """
 
 ## State
-Written now, landing over the next hours: 5 to 10 as described. Sections 1 to 4 and 11 hold today.
+Everything above is in place and tested, except `agentmap setup` (installer, being verified).
 
 ## Known facts for others
 - The name `agentmap` on PyPI belongs to an unrelated project. `uvx agentmap` and `pip install agentmap` install that
