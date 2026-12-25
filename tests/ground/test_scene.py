@@ -1,0 +1,186 @@
+"""A made-up town with known answers, through the whole pipeline, without a network."""
+
+import json
+
+import numpy as np
+import pytest
+from shapely.geometry import LineString, Point, Polygon, box
+
+from agentmap.core import AgentMapError, Evidence, LatLon, License, Provenance, Workspace
+from agentmap.ground import build, geoid, load, survey
+from agentmap.ground.grid import Bounds, Grid, Survey
+from agentmap.ground.local import transformer
+from agentmap.ground.sources import osm, overture
+
+CENTER = LatLon(lat=52.0, lon=5.0)
+UTM = 32631
+CX, CY = transformer(4326, UTM).transform(CENTER.lon, CENTER.lat)
+
+
+def world(shape):
+    """Metres around the centre to degrees."""
+    import shapely
+
+    back = transformer(UTM, 4326)
+    return shapely.transform(shape, lambda p: np.column_stack(back.transform(p[:, 0] + CX, p[:, 1] + CY)))
+
+
+HOUSE = box(20, 10, 32, 30)  # gabled, ridge runs north, eaves 6 m, ridge 6 + 6 * tan(40)
+BLOCK = box(-40, 10, -20, 30)  # flat, 15 m
+LOST = box(20, -40, 30, -30)  # mapped, but nothing stands there
+SOURCES = [{"property": "", "dataset": "OpenStreetMap", "record_id": "w1", "license": "ODbL-1.0"}]
+
+
+def feature(id, shape, **kw):
+    return {"id": id, "geometry": world(shape), "sources": SOURCES, **kw}
+
+
+def laser():
+    step, n = 0.5, 480
+    axis = -120 + step * (np.arange(n) + 0.5)
+    x, y = np.meshgrid(axis, axis[::-1])
+    ground = 3.0 + 0.01 * x
+    top = ground.copy()
+    house = (x > 20) & (x < 32) & (y > 10) & (y < 30)
+    top[house] = (3.2 + 6 + (6 - np.abs(x - 26)) * np.tan(np.radians(40)))[house]
+    block = (x > -40) & (x < -20) & (y > 10) & (y < 30)
+    top[block] = 2.6 + 15
+    r = np.hypot(x - 0, y + 30)
+    noise = np.random.default_rng(1).normal(0, 1.0, x.shape)
+    top[r < 4] = (ground + 9 - 0.3 * r**2 + noise)[r < 4]
+    source = Provenance(source="test-laser", license=License(id="CC0-1.0", commercial=True, derivatives=True))
+    left, upper = CX - 120, CY + 120
+    return Survey(
+        dsm=Grid(top.astype(np.float32), left, upper, step, UTM),
+        dtm=Grid(ground.astype(np.float32), left, upper, step, UTM),
+        provenance=source,
+        error=0.1,
+        vertical="test",
+        native_step=step,
+    )
+
+
+@pytest.fixture
+def town(monkeypatch, tmp_path):
+    data = {
+        "building": [
+            feature("house", HOUSE, num_floors=2),
+            feature("block", BLOCK, height=40.0),
+            feature("lost", LOST),
+        ],
+    }
+    way = world(LineString([(0, -90), (0, 90)]))
+    elements = [
+        {
+            "type": "way",
+            "id": 7,
+            "tags": {"highway": "residential", "name": "Test Street", "lanes": "2"},
+            "geometry": [{"lon": a, "lat": b} for a, b in way.coords],
+        }
+    ]
+    lamp = world(Point(5, 5))
+    elements.append(
+        {
+            "type": "node",
+            "id": 9,
+            "lat": lamp.y,
+            "lon": lamp.x,
+            "tags": {"highway": "street_lamp", "height": "6 m"},
+        }
+    )
+    monkeypatch.setattr(overture, "read", lambda kind, where: data.get(kind, []))
+    monkeypatch.setattr(osm, "read", lambda where: elements)
+    monkeypatch.setattr(geoid, "undulation", lambda *a: (43.0, 0.1))
+
+    class Source:
+        id, rank, bounds = "test-laser", 1, Bounds(-90, -180, 90, 180)
+        fetch = staticmethod(lambda where: laser())
+
+    monkeypatch.setattr(build, "surface_sources", lambda: [Source])
+    monkeypatch.setenv("AGENTMAP_HOME", str(tmp_path))
+    return tmp_path
+
+
+def test_known_town(town):
+    s = survey(CENTER, 200, workspace=Workspace(town))
+    house, block, lost = (s.building(k) for k in ("house", "block", "lost"))
+
+    assert s.frame.origin.alt == pytest.approx(46.0, abs=0.05)
+    ridge = 6 + 6 * np.tan(np.radians(40))
+    assert house.height.evidence == Evidence.MEASURED
+    assert house.height.value == pytest.approx(ridge, abs=max(0.5, 2 * house.height.error))
+    assert house.roof.shape == "gabled"
+    assert house.roof.pitch_deg.value == pytest.approx(40, abs=3)
+    assert min(house.roof.ridge_heading, 180 - house.roof.ridge_heading) < 5
+    assert 6 <= house.roof.eaves.value < 7.6
+
+    assert block.height.value == pytest.approx(15, abs=0.5)
+    assert block.roof.shape == "flat"
+    assert [c.spread for c in block.conflicts] == [pytest.approx(25, abs=0.5)]  # the 40 m tag is wrong
+
+    assert lost.height is None or lost.height.evidence == Evidence.ASSUMED
+    assert any("lost" in g.what for g in s.gaps)
+
+    street = next(r for r in s.roads if r.name == "Test Street")
+    assert street.street_width.value == pytest.approx(40, abs=0.2)  # between x = -20 and x = 20
+    assert street.width.value == pytest.approx(6.5) and street.width.evidence == Evidence.DERIVED
+
+    assert len(s.trees) == 1
+    assert s.trees[0].height.value == pytest.approx(9.5, abs=2.5)
+    assert s.things[0].kind == "lamp" and s.things[0].height.value == 6
+    assert s.share_alike
+    assert load(s.id, Workspace(town)) == s
+
+
+def test_tools_answer_from_the_saved_scene(town):
+    from agentmap.ground.tools import measure_place, survey_place
+
+    summary = survey_place(CENTER.lat, CENTER.lon, 200)
+    for path in (summary.scene_file, summary.plan_image, summary.oblique_image, summary.surface_grid):
+        assert (town / path).stat().st_size > 0
+    a = measure_place(summary.scene_id, at=[26, 20], to=[-30, 20])
+    assert a.building["id"] == "house" and a.building["roof"]["shape"] == "gabled"
+    assert a.distance_m == 56 and a.heading == 270
+    assert a.street["name"] == "Test Street"
+    assert json.loads(a.model_dump_json())
+    with pytest.raises(AgentMapError):
+        measure_place(summary.scene_id, at=[900, 0])
+
+
+def test_without_any_map_it_says_so(town, monkeypatch):
+    def down(*a, **k):
+        raise AgentMapError("service is down")
+
+    monkeypatch.setattr(overture, "read", down)
+    monkeypatch.setattr(osm, "read", down)
+    with pytest.raises(AgentMapError, match="service is down"):
+        survey(CENTER, 200, workspace=Workspace(town))
+
+
+def test_one_failing_source_is_a_gap_not_a_crash(town, monkeypatch):
+    def down(*a, **k):
+        raise AgentMapError("service is down")
+
+    monkeypatch.setattr(osm, "read", down)
+    s = survey(CENTER, 200, workspace=Workspace(town))
+    assert len(s.buildings) == 3
+    assert any(g.what == "source osm" for g in s.gaps)
+
+
+def test_osm_multipolygon_with_a_hole():
+    def way(ref, role, ring):
+        return {"type": "way", "ref": ref, "role": role, "geometry": [{"lon": a, "lat": b} for a, b in ring]}
+
+    outer = [(0, 0), (4, 0), (4, 4), (0, 4), (0, 0)]
+    e = {
+        "type": "relation",
+        "id": 1,
+        "tags": {"building": "yes"},
+        "members": [
+            way(1, "outer", outer[:3]),
+            way(2, "outer", outer[2:]),
+            way(3, "inner", [(1, 1), (2, 1), (2, 2), (1, 2), (1, 1)]),
+        ],
+    }
+    g = osm.geometry(e)
+    assert isinstance(g, Polygon) and g.area == 15 and len(g.interiors) == 1

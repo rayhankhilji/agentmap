@@ -7,7 +7,7 @@ from agentmap.finds import licenses
 
 @pytest.fixture(autouse=True)
 def fast(monkeypatch):
-    monkeypatch.setattr(h.Http, "_lane", staticmethod(lambda host: (host, 0)))
+    monkeypatch.setattr(h.Http, "_lane", staticmethod(lambda host: (host, 10**6)))
 
 
 def client(tmp_path, answers, **kw):
@@ -87,14 +87,24 @@ def test_a_failure_inside_a_200_is_raised_and_not_remembered(tmp_path, monkeypat
     assert len(seen) == 3
 
 
-def test_slots_are_shared_between_clients_and_a_budget_ends_the_waiting(tmp_path, monkeypatch):
-    monkeypatch.setattr(h.Http, "_lane", staticmethod(lambda host: ("lane", 0.05)))
-    a, _ = client(tmp_path, [httpx.Response(200, json=1)])
-    b, _ = client(tmp_path, [httpx.Response(200, json=1)], budget=0.02)
-    began = h.time.time()
-    a.json("https://x.test/a")
-    a.json("https://y.test/b")
-    assert h.time.time() - began >= 0.05
-    with pytest.raises(h.Throttled):
-        b.json("https://z.test/c")
-    assert b.json("https://x.test/a") == 1
+def test_no_minute_holds_more_than_the_allowance_and_a_budget_ends_the_waiting(tmp_path, monkeypatch):
+    clock = [1000.0]
+    monkeypatch.setattr(h.time, "time", lambda: clock[0])
+    monkeypatch.setattr(h.time, "sleep", lambda s: clock.__setitem__(0, clock[0] + s))
+    monkeypatch.setattr(h.Http, "_lane", staticmethod(lambda host: ("shared", 3)))
+    sent = []
+
+    def answer(request):
+        sent.append(clock[0])
+        return httpx.Response(200, json=1)
+
+    a, b = (h.Http(tmp_path, transport=httpx.MockTransport(answer)) for _ in range(2))
+    for i in range(7):
+        (a, b)[i % 2].json(f"https://host{i}.test/")
+    assert [round(t - 1000) for t in sent] == [0, 1, 2, 60, 61, 62, 120]
+    late = h.Http(tmp_path, budget=5, transport=httpx.MockTransport(answer))
+    for i in range(2):
+        late.json(f"https://late{i}.test/")
+    with pytest.raises(h.Throttled, match="time is used up"):
+        late.json("https://late2.test/")
+    assert late.json("https://host0.test/") == 1

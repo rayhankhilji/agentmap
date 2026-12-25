@@ -1,0 +1,305 @@
+"""The walls and named streets around a point: what stands between a camera and what it is meant to see.
+
+They come from OpenStreetMap through the open vector tiles of OpenFreeMap: one fast request, precise to about
+0.4 m. They steer which pictures are chosen and how a facade is framed, and are not handed out as building
+data; `agentmap.ground` is for that.
+"""
+
+from __future__ import annotations
+
+import math
+import unicodedata
+from dataclasses import dataclass, field
+
+import numpy as np
+
+from agentmap.core import AgentMapError, Frame, Gap, LatLon
+
+from . import mvt
+from .net import Net
+from .sources.base import Area
+
+TILES = "https://tiles.openfreemap.org/planet"
+ZOOM = 14
+DEFAULT_HEIGHT = 5  # what the tiles say when OpenStreetMap has neither a height nor a number of floors
+
+
+@dataclass(frozen=True)
+class Facade:
+    """A flat stretch of wall. Seen from outside, `left` is its left end."""
+
+    left: np.ndarray
+    right: np.ndarray
+    height: float | None
+
+    @property
+    def width(self) -> float:
+        return float(np.linalg.norm(self.right - self.left))
+
+    @property
+    def along(self) -> np.ndarray:
+        return (self.right - self.left) / self.width
+
+    @property
+    def outward(self) -> np.ndarray:
+        """Unit normal pointing at whoever looks at the facade."""
+        x, y = self.along
+        return np.array([y, -x])
+
+    @property
+    def middle(self) -> np.ndarray:
+        return (self.left + self.right) / 2
+
+
+@dataclass
+class Place:
+    frame: Frame
+    a: np.ndarray = field(default_factory=lambda: np.zeros((0, 2)))  # wall starts; outline anticlockwise
+    b: np.ndarray = field(default_factory=lambda: np.zeros((0, 2)))
+    top: np.ndarray = field(default_factory=lambda: np.zeros(0))  # metres above ground, inf if unknown
+    owner: np.ndarray = field(default_factory=lambda: np.zeros(0, int))
+    ring: np.ndarray = field(default_factory=lambda: np.zeros((0, 2), int))  # first wall and number of walls
+    streets: list[tuple[str, np.ndarray]] = field(default_factory=list)  # name and centreline
+    gaps: list[Gap] = field(default_factory=list)
+
+    def xy(self, p: LatLon) -> np.ndarray:
+        return self.frame.to_local(LatLon(lat=p.lat, lon=p.lon))[:2]
+
+    def world(self, xy: np.ndarray) -> LatLon:
+        p = self.frame.to_world([xy[0], xy[1], 0.0])
+        return LatLon(lat=p.lat, lon=p.lon)
+
+    def inside(self, points: np.ndarray) -> np.ndarray:
+        """Which points lie within a building outline (even-odd rule, so courtyards are outside)."""
+        points = np.atleast_2d(points)
+        if not len(self.a):
+            return np.zeros(len(points), bool)
+        x, y = points[:, :1], points[:, 1:]
+        (ax, ay), (bx, by) = self.a.T, self.b.T
+        spans = (ay > y) != (by > y)
+        with np.errstate(divide="ignore", invalid="ignore"):
+            crosses = spans & (x < ax + (y - ay) * (bx - ax) / (by - ay))
+        # Per building, or two overlapping outlines would cancel each other out.
+        counts = np.zeros((len(points), self.owner.max() + 1), int)
+        rows, walls = np.nonzero(crosses)
+        np.add.at(counts, (rows, self.owner[walls]), 1)
+        return (counts % 2 == 1).any(axis=1)
+
+    def clear(
+        self, eye: np.ndarray, targets: np.ndarray, eye_height: float = 2.5, slack: float = 1.0
+    ) -> np.ndarray:
+        """Which targets (x, y, height above ground) can be seen from `eye` past the walls.
+
+        Walls within `slack` metres of the target do not count, since the target usually is on one and
+        outlines and positions are off by about that much. Trees, vehicles and terrain are not known here.
+        """
+        targets = np.atleast_2d(targets).astype(float)
+        if not len(self.a):
+            return np.ones(len(targets), bool)
+        d = targets[:, :2] - eye
+        length = np.linalg.norm(d, axis=1)
+        s = self.b - self.a
+        q = self.a - eye
+        cross = d[:, :1] * s[:, 1] - d[:, 1:] * s[:, 0]
+        with np.errstate(divide="ignore", invalid="ignore"):
+            t = (q[:, 0] * s[:, 1] - q[:, 1] * s[:, 0]) / cross
+            u = (q[:, 0] * d[:, 1:] - q[:, 1] * d[:, :1]) / cross
+            height = eye_height + t * (targets[:, 2:] - eye_height)
+            hit = (t > 0) & (t * length[:, None] < length[:, None] - slack) & (u >= 0) & (u <= 1)
+        return ~(hit & (height < self.top)).any(axis=1)
+
+    def crosses(self, p: np.ndarray, q: np.ndarray) -> np.ndarray:
+        """For pairs of ground points, whether the straight line between them runs through a wall."""
+        out = np.zeros(len(p), bool)
+        s = self.b - self.a
+        for i in range(0, len(p), 512):
+            d, w = q[i : i + 512] - p[i : i + 512], self.a[None] - p[i : i + 512, None]
+            cross = d[:, :1] * s[:, 1] - d[:, 1:] * s[:, 0]
+            with np.errstate(divide="ignore", invalid="ignore"):
+                t = (w[..., 0] * s[:, 1] - w[..., 1] * s[:, 0]) / cross
+                u = (w[..., 0] * d[:, 1:] - w[..., 1] * d[:, :1]) / cross
+            out[i : i + 512] = ((t >= 0) & (t <= 1) & (u >= 0) & (u <= 1)).any(axis=1)
+        return out
+
+    def wall_ahead(self, eye: np.ndarray, heading: float, reach: float = 80.0) -> tuple[float, int] | None:
+        """Distance to the first wall in a direction, and which wall; None if there is none within reach."""
+        if not len(self.a):
+            return None
+        d = np.array([math.sin(math.radians(heading)), math.cos(math.radians(heading))])
+        s, q = self.b - self.a, self.a - eye
+        cross = d[0] * s[:, 1] - d[1] * s[:, 0]
+        with np.errstate(divide="ignore", invalid="ignore"):
+            t = (q[:, 0] * s[:, 1] - q[:, 1] * s[:, 0]) / cross
+            u = (q[:, 0] * d[1] - q[:, 1] * d[0]) / cross
+        t = np.where((t > 0.5) & (t < reach) & (u >= 0) & (u <= 1), t, np.inf)
+        i = int(np.argmin(t))
+        return (float(t[i]), i) if np.isfinite(t[i]) else None
+
+    def facade(self, target: np.ndarray, eyes: np.ndarray, toward: float | None = None) -> Facade | None:
+        """The facade nearest to a point among those that can be seen from at least one of `eyes`.
+
+        Courtyard and party walls drop out that way. `toward` limits it to facades one looks at along that
+        heading. Pilasters, bays and porches count as part of the same facade.
+        """
+        if not len(self.a) or not len(eyes):
+            return None
+        s = self.b - self.a
+        length = np.linalg.norm(s, axis=1)
+        t = np.clip(((target - self.a) * s).sum(1) / np.maximum(length**2, 1e-9), 0, 1)
+        away = np.linalg.norm(self.a + t[:, None] * s - target, axis=1)
+        # Outlines run anticlockwise, so the outside is to the right of each wall.
+        out = np.stack([s[:, 1], -s[:, 0]], axis=1) / np.maximum(length, 1e-9)[:, None]
+        if toward is not None:
+            back = np.radians(toward + 180)
+            away[out @ np.array([np.sin(back), np.cos(back)]) < 0.7] = np.inf
+        # The short sides of a pilaster are as near as the wall itself; the longer stretch is meant.
+        score = away - 0.4 * np.minimum(length, 10)
+        for i in np.argsort(score)[:400]:
+            if away[i] > 40 or length[i] < 0.5:
+                continue
+            middle = (self.a[i] + self.b[i]) / 2
+            offset = eyes - middle
+            front = np.flatnonzero((offset @ out[i] > 1) & (np.linalg.norm(offset, axis=1) < 60))
+            order = front[np.argsort(np.linalg.norm(offset[front], axis=1))]
+            spot = np.array([[*middle, 4.0]])
+            if any(self.clear(eyes[e], spot)[0] for e in order[:: max(1, len(order) // 8)][:8]):
+                left, right = self._stretch(int(i))
+                top = float(self.top[i])
+                return Facade(left, right, top if math.isfinite(top) else None)
+        return None
+
+    def _stretch(self, i: int) -> tuple[np.ndarray, np.ndarray]:
+        """Grow a wall along its outline for as long as everything stays close to one straight line."""
+        first, count = self.ring[i]
+        corners = self.a[first : first + count]
+        lo, hi = i - first, i - first + 1
+        direction = corners[hi % count] - corners[lo]
+
+        def straight(lo: int, hi: int) -> float:
+            """Length of the chord from corner lo to corner hi, or 0 if the outline strays from it."""
+            path = corners[np.arange(lo, hi + 1) % count]
+            chord = path[-1] - path[0]
+            size = float(np.linalg.norm(chord))
+            if size < 0.5 or chord @ direction / size / np.linalg.norm(direction) < 0.94:
+                return 0.0
+            stray = np.abs((path - path[0]) @ np.array([chord[1], -chord[0]])) / size
+            return size if stray.max() <= min(max(0.5, 0.08 * size), 2.0) else 0.0
+
+        size = straight(lo, hi)
+        grown = True
+        while grown:
+            grown = False
+            for ahead in range(8, 0, -1):
+                for a, b in ((lo, hi + ahead), (lo - ahead, hi)):
+                    if b - a < count and (longer := straight(a, b)) > size + 0.2:
+                        lo, hi, size, grown = a, b, longer, True
+                        break
+                if grown:
+                    break
+        # Anticlockwise from above is left to right for someone standing outside.
+        return corners[lo % count], corners[hi % count]
+
+    def street_at(self, p: np.ndarray, reach: float = 18.0) -> str | None:
+        """Name of the street a point is on, or None if no named one is near."""
+        best = min(((_away(line, p), name) for name, line in self.streets), default=(math.inf, None))
+        return best[1] if best[0] <= reach else None
+
+    def street(self, name: str, near: np.ndarray) -> np.ndarray:
+        """The centreline of a named street, its pieces joined, choosing the chain closest to a point."""
+        wanted = _plain(name)
+        pieces = [line for n, line in self.streets if _plain(n) == wanted]
+        if not pieces:
+            known = sorted({n for n, _ in self.streets})
+            raise AgentMapError(
+                f"no street called {name!r} is mapped here; named streets: {', '.join(known) or 'none'}"
+            )
+        chains: list[np.ndarray] = []
+        while pieces:
+            chain = pieces.pop(0)
+            joined = True
+            while joined:
+                joined = False
+                for i, other in enumerate(pieces):
+                    for c, o in (
+                        (chain, other),
+                        (chain, other[::-1]),
+                        (chain[::-1], other),
+                        (chain[::-1], other[::-1]),
+                    ):
+                        if np.linalg.norm(c[-1] - o[0]) < 1.0:
+                            chain, joined = np.vstack([c, o[1:]]), True
+                            pieces.pop(i)
+                            break
+                    if joined:
+                        break
+            chains.append(chain)
+        return min(chains, key=lambda c: _away(c, near) - 0.2 * _length(c))
+
+
+def _length(line: np.ndarray) -> float:
+    return float(np.linalg.norm(np.diff(line, axis=0), axis=1).sum())
+
+
+def _away(line: np.ndarray, p: np.ndarray) -> float:
+    a, s = line[:-1], np.diff(line, axis=0)
+    t = np.clip(((p - a) * s).sum(1) / np.maximum((s**2).sum(1), 1e-9), 0, 1)
+    return float(np.linalg.norm(a + t[:, None] * s - p, axis=1).min())
+
+
+def _plain(name: str) -> str:
+    text = unicodedata.normalize("NFKD", name.replace("’", "'")).casefold()
+    return " ".join("".join(c for c in text if not unicodedata.combining(c)).split())
+
+
+def load(net: Net, area: Area) -> Place:
+    """Never fails: without outlines the place is empty, and its `gaps` say so."""
+    place = Place(frame=Frame(origin=LatLon(lat=area.center.lat, lon=area.center.lon)))
+    w, s, e, n = Area(center=area.center, radius_m=min(area.radius_m + 60, 2000)).bbox()
+    (x0, y0), (x1, y1) = mvt.tile_of(n, w, ZOOM), mvt.tile_of(s, e, ZOOM)
+    features: list[mvt.Feature] = []
+    try:
+        # The address carries the date of the data, so the index has to be asked for it now and then.
+        template = net.json(TILES)["tiles"][0]
+        for x in range(x0, x1 + 1):
+            for y in range(y0, y1 + 1):
+                url = template.format(z=ZOOM, x=x, y=y)
+                features += mvt.decode(net.file(url, suffix=".mvt", missing_ok=True).read_bytes(), ZOOM, x, y)
+    except AgentMapError as problem:
+        why = f"without them, nothing is known about what blocks a view: {problem}"
+        what = "building outlines and street names"
+        place.gaps.append(Gap(what=what, why=why, where=area.center, tried=[TILES]))
+        return place
+
+    def local(line: list[tuple[float, float]]) -> np.ndarray | None:
+        lon, lat = np.array(line).T
+        if lon.max() < w or lon.min() > e or lat.max() < s or lat.min() > n:
+            return None
+        return np.array([place.xy(LatLon(lat=b, lon=a)) for a, b in line])
+
+    a, b, top, owner, rings = [], [], [], [], []
+    count = -1
+    for f in features:
+        if f.layer == "transportation_name" and f.properties.get("name"):
+            for line in f.lines:
+                if len(line) > 1 and (points := local(line)) is not None:
+                    place.streets.append((f.properties["name"], points))
+        elif f.layer == "building" and not f.properties.get("render_min_height"):
+            height = f.properties.get("render_height") or DEFAULT_HEIGHT
+            for line in f.lines:
+                if len(line) < 3 or (ring := local(line)) is None:
+                    continue
+                # Tiles draw outer rings clockwise and holes anticlockwise; walls here run the other way.
+                ring = ring[::-1]
+                following = np.roll(ring, -1, axis=0)
+                count += (ring[:, 0] * following[:, 1] - following[:, 0] * ring[:, 1]).sum() > 0
+                rings.append(np.tile([sum(map(len, a)), len(ring)], (len(ring), 1)))
+                a.append(ring)
+                b.append(following)
+                top.append(np.full(len(ring), math.inf if height == DEFAULT_HEIGHT else float(height)))
+                owner.append(np.full(len(ring), max(count, 0)))
+    if a:
+        place.a, place.b, place.ring = np.vstack(a), np.vstack(b), np.vstack(rings)
+        place.top, place.owner = np.concatenate(top), np.concatenate(owner)
+    else:
+        place.gaps.append(Gap(what="building outlines", why="none are mapped here", where=area.center))
+    return place

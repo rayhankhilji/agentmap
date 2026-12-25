@@ -29,7 +29,7 @@ SELECT ?item ?at ?links ?category ?image ?height ?floors ?start ?native
   (GROUP_CONCAT(DISTINCT ?kindLabel; separator="|") AS ?kinds)
   (GROUP_CONCAT(DISTINCT CONCAT(LANG(?label), "=", STR(?label)); separator="|") AS ?labels)
   (GROUP_CONCAT(DISTINCT CONCAT(LANG(?alias), "=", STR(?alias)); separator="|") AS ?aliases)
-  (GROUP_CONCAT(DISTINCT ?code; separator="|") AS ?local)
+  (GROUP_CONCAT(DISTINCT ?areaLabel; separator="|") AS ?areas)
 WHERE {
   SERVICE wikibase:around {
     ?item wdt:P625 ?at .
@@ -44,6 +44,8 @@ WHERE {
              FILTER(LANG(?label) = "en" || LANG(?label) = "mul" || LANG(?label) = ?code) }
   OPTIONAL { ?item skos:altLabel ?alias . FILTER(LANG(?alias) = "en" || LANG(?alias) = ?code) }
   OPTIONAL { ?item wdt:P31 ?kind . ?kind rdfs:label ?kindLabel . FILTER(LANG(?kindLabel) = "en") }
+  OPTIONAL { ?item wdt:P131 ?area . ?area rdfs:label ?areaLabel .
+             FILTER(LANG(?areaLabel) = "en" || LANG(?areaLabel) = ?code) }
   OPTIONAL { ?item wdt:P373 ?p373 }
   OPTIONAL { ?sitelink schema:about ?item ; schema:isPartOf <https://commons.wikimedia.org/> ;
              schema:name ?commons . FILTER(STRSTARTS(?commons, "Category:")) }
@@ -71,6 +73,7 @@ class Place(BaseModel):
     names: dict[str, list[str]] = Field(default_factory=dict, description="Every known name by language code")
     position: LatLon
     distance_m: float
+    within: list[str] = Field(default_factory=list, description="Names of the district or city it lies in")
     kinds: list[str] = Field(default_factory=list)
     notability: int = Field(default=0, description="Number of Wikimedia sites with a page about it")
     commons_category: str | None = None
@@ -130,6 +133,7 @@ def _from_query_service(http: Http, lat: float, lon: float, radius_m: float) -> 
             names=names,
             position=at,
             distance_m=round(distance(here, at), 1),
+            within=[a for a in v.get("areas", "").split("|") if a],
             kinds=[k for k in v.get("kinds", "").split("|") if k],
             notability=int(v["links"]),
             commons_category=v.get("category") or None,
@@ -174,13 +178,20 @@ def _from_entity_api(http: Http, lat: float, lon: float, radius_m: float, limit:
     items = _entities(http, qids, "labels|aliases|claims|sitelinks")
     seen = {q: e for q, e in items.items() if not _claims(e, "P585") and not _claims(e, "P576")}
     kinds = {q: [v["id"] for v in _claims(e, "P31")] for q, e in seen.items()}
-    # Two more lookups in one go: what the kinds are called, and which languages the countries speak.
+    areas = {q: [v["id"] for v in _claims(e, "P131")] for q, e in seen.items()}
+    # Look up in one go what the kinds and areas are called and which languages the countries speak.
     countries = sorted({v["id"] for e in seen.values() for v in _claims(e, "P17")})
-    wanted = list(dict.fromkeys([*countries, *(k for ks in kinds.values() for k in ks)]))
+    wanted = list(
+        dict.fromkeys([*countries, *(i for ids in (*kinds.values(), *areas.values()) for i in ids)])
+    )
     known = _entities(http, wanted, "labels|claims") if wanted else {}
     spoken = sorted({v["id"] for c in countries if c in known for v in _claims(known[c], "P37")})
     languages = _entities(http, spoken, "claims") if spoken else {}
     codes = {"en", "mul"} | {c for e in languages.values() for c in _claims(e, "P424")}
+
+    def labels(ids: list[str], wanted: set[str]) -> list[str]:
+        return [v["value"] for i in ids for k, v in known.get(i, {}).get("labels", {}).items() if k in wanted]
+
     places = []
     for qid, e in seen.items():
         at = next((v for v in _claims(e, "P625")), None)
@@ -205,11 +216,8 @@ def _from_entity_api(http: Http, lat: float, lon: float, radius_m: float, limit:
                 names=names,
                 position=position,
                 distance_m=round(distance(here, position), 1),
-                kinds=[
-                    known[k]["labels"]["en"]["value"]
-                    for k in kinds[qid]
-                    if "en" in known.get(k, {}).get("labels", {})
-                ],
+                within=labels(areas[qid], codes),
+                kinds=labels(kinds[qid], {"en"}),
                 notability=len(links),
                 commons_category=next(iter(_claims(e, "P373")), commons.partition("Category:")[2]) or None,
                 image=next(iter(_claims(e, "P18")), None),
@@ -222,12 +230,13 @@ def _from_entity_api(http: Http, lat: float, lon: float, radius_m: float, limit:
 
 def from_wikidata(http: Http, lat: float, lon: float, radius_m: float) -> list[Place]:
     try:
-        return _from_query_service(http, lat, lon, radius_m)
+        return _from_query_service(http.hurried(20), lat, lon, radius_m)
     except AgentMapError:
         return _from_entity_api(http, lat, lon, radius_m)
 
 
 def from_openstreetmap(http: Http, lat: float, lon: float, radius_m: float) -> list[Place]:
+    http = http.hurried(20)  # its public servers are often overloaded, and the names are mostly elsewhere too
     here = LatLon(lat=lat, lon=lon)
     around = f"(around:{radius_m:.0f},{lat},{lon})[name]"
     keys = ("historic", "tourism", "man_made", '"building"~"mosque|church|cathedral|temple|palace|castle"')
@@ -312,6 +321,7 @@ def merge(places: list[Place]) -> list[Place]:
         for code, names in place.names.items():
             known = twin.names.setdefault(code, [])
             known += [n for n in names if n not in known]
+        twin.within = twin.within or place.within
         twin.kinds += [k for k in place.kinds if k not in twin.kinds]
         twin.facts = place.facts | twin.facts
         twin.commons_category = twin.commons_category or place.commons_category

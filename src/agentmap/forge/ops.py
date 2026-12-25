@@ -200,10 +200,16 @@ def tube(path, radius: float, material: str, sides: int = 6, closed: bool = Fals
     ref = np.array([0.0, 0, 1]) if abs(d[0, 2]) < 0.9 else np.array([1.0, 0, 0])
     x = np.cross(d[0], ref)
     frames = []
+    y = np.cross(d[0], x)
     for t in d:  # carry the frame along the path so the bar does not twist
-        x = x - t * (x @ t)
+        side = np.cross(y, t)
+        if np.linalg.norm(side) < 0.5:  # the path turned towards y: x is the steadier guide
+            x = x - t * (x @ t)
+        else:
+            x = side
         x = x / max(np.linalg.norm(x), 1e-12)
-        frames.append((x, np.cross(t, x)))
+        y = np.cross(t, x)
+        frames.append((x, y))
     a = 2 * math.pi * (np.arange(sides) + 0.5) / sides
     r = np.broadcast_to(np.asarray(radius, float), len(p))
     rings = np.array(

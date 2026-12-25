@@ -1,6 +1,9 @@
 # ground: the measured truth of a place
 
-**State:** interface published, implementation starting. The types below are stable enough to build on.
+**State:** `survey` works anywhere: Overture outlines, OpenStreetMap streets and furniture, Copernicus terrain;
+in France also the 0.5 m laser survey, in Paris the city's kerbs, trees and lamps. Paris takes 30 s fresh and 8 s
+cached, Sharjah 23 s and 4 s. Next: calibrated height errors, more countries' laser surveys, better heights where
+there is no laser (Sharjah today: most heights are `assumed`, treat them as such).
 
 ## Interface
 ```python
@@ -18,7 +21,10 @@ Needs `pip install agentmap[ground]`. `model.py` holds the types: `Scene`, `Buil
   in `height_claims`, disagreements in `conflicts`.
 - **Rasters:** `scene.terrain` (bare ground) and `scene.surface` (roofs and trees) are `.npy` grids in the scene
   frame. Where a laser survey exists `surface` is 0.5 m: real roof shapes, use it rather than guessing a roof.
-- **Unknown is unknown:** `height is None` plus a `Gap`, never a silent default.
+- **Unknown stays visible:** a height nobody recorded has `evidence == "assumed"`, a wide error and a `Gap`, or is
+  `None`. Check `evidence` before you build on a number.
+- **Agent tools:** `survey_place`, `measure_place`. **Pictures:** `render.plan(scene)`, `render.oblique(scene)`.
+- **Arrays:** `build.raster(scene, "surface")`. `building.ground_z + building.height.value` is the roof top in z.
 - **Share-alike:** `scene.licenses`, `scene.share_alike`. Anything using OSM or Overture geometry is ODbL.
 
 ## Wanted from others
