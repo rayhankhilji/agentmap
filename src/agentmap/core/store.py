@@ -4,6 +4,9 @@
     <root>/files/<area>/...        images, meshes and everything else
 
 There is no database and no hidden state: copying the folder copies the work.
+
+The folder is AGENTMAP_HOME, or else the nearest workspace at or above the working directory. A new one is called
+`agentmap`, where a person finds it; in a git repository `.agentmap`, out of the way of the code.
 """
 
 from __future__ import annotations
@@ -49,9 +52,43 @@ def _locked(f: IO) -> Iterator[None]:
         yield
 
 
+HIDDEN, VISIBLE = ".agentmap", "agentmap"
+
+
+def _is_workspace(folder: Path) -> bool:
+    """Something else may be called `agentmap`: a clone of the repository, or a Python package."""
+    return any((folder / part).is_dir() for part in ("records", "files", "jobs")) and not (folder / ".git").exists()
+
+
+def _existing(folder: Path) -> Path | None:
+    if (folder / HIDDEN).is_dir():
+        return folder / HIDDEN
+    return folder / VISIBLE if _is_workspace(folder / VISIBLE) else None
+
+
+def workspace_in(folder: Path) -> Path:
+    """The workspace of this folder: the one it has, or where a new one belongs."""
+    if found := _existing(folder):
+        return found
+    visible = folder / VISIBLE
+    taken = visible.is_file() or (visible.is_dir() and any(visible.iterdir()))
+    in_git = any((f / ".git").exists() for f in (folder, *folder.parents))
+    return folder / HIDDEN if taken or in_git else visible
+
+
+def workspace_here() -> Path:
+    """The nearest workspace at or above the working directory, as git does, or where a new one belongs."""
+    here = Path.cwd()
+    for folder in (here, *here.parents):
+        # The one in the home belongs to agents without a project, not to every folder below it.
+        if (found := _existing(folder)) and (folder == here or found.name == HIDDEN or folder != Path.home()):
+            return found
+    return workspace_in(here)
+
+
 class Workspace:
     def __init__(self, root: str | Path | None = None):
-        self.root = Path(root or os.environ.get("AGENTMAP_HOME") or ".agentmap").resolve()
+        self.root = Path(root or os.environ.get("AGENTMAP_HOME") or workspace_here()).resolve()
 
     def _records(self, kind: str) -> Path:
         if not re.fullmatch(r"[a-z][a-z0-9_]*", kind):

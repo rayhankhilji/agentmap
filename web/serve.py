@@ -25,7 +25,7 @@ def index(root: Path) -> dict:
         for p in sorted((root / "files").rglob("*"))
         if p.is_file()
     ]
-    return dict(name=root.name if root.name != ".agentmap" else root.parent.name, records=records, files=files)
+    return dict(name=root.parent.name if root.name in (".agentmap", "agentmap") else root.name, records=records, files=files)
 
 
 class Handler(SimpleHTTPRequestHandler):
