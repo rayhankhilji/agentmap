@@ -35,6 +35,7 @@ heights in a picture from any known size.
 ```python
 from agentmap.ground import survey, load, raster
 scene = survey(LatLon(lat=48.860, lon=2.341), size_m=500)       # Scene; 15 s with an empty cache, up to 2000 m
+first = survey(place, 1900, quick=True)     # outlines, recorded or assumed heights, coarse terrain; no laser, streets or trees: 5 to 8 s
 ```
 Needs `agentmap[ground]`. `model.py` defines the types; its docstrings define every field.
 - **Coordinates:** `scene.frame`, metres, x east, y north, z up, z = 0 at the terrain under the centre.

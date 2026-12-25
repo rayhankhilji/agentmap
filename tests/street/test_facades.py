@@ -161,3 +161,37 @@ def test_side_streets_are_named_on_the_side_they_leave():
     right = place.leaving(place.streets[0][1], "right", "Main")
     assert {n for _, n in right} == {"Lane"} and right[0][0] == pytest.approx(30, abs=1)
     assert place.leaving(place.streets[0][1], "left", "Main") == []
+
+
+def test_a_wall_in_a_bend_takes_no_more_of_the_street_than_its_width():
+    # The street runs round a house on three sides, so the ends of its front are nearest to far parts of the way.
+    place = place_with([(0, 0), (20, 0), (20, 20), (0, 20)], tops=[10])
+    line = np.array([[-6.0, 40.0], [-6.0, -8.0], [26.0, -8.0], [26.0, 40.0]])
+    for w in facades.along(place, line):
+        assert w.to_m - w.from_m <= 1.2 * w.facade.width + 0.1
+
+
+def test_names_are_written_with_letters_the_font_has(monkeypatch):
+    from types import SimpleNamespace
+
+    from agentmap.street import sheet
+
+    monkeypatch.setattr(sheet, "_font", lambda _: SimpleNamespace(getname=lambda: ("Aileron", "Regular")))
+    assert sheet.plain("Boulevard Frédéric") == "Boulevard Frederic"
+    monkeypatch.setattr(sheet, "_font", lambda _: SimpleNamespace(getname=lambda: ("DejaVu Sans", "Book")))
+    assert sheet.plain("Boulevard Fre\u0301de\u0301ric") == "Boulevard Frédéric"
+
+
+def test_a_hedge_is_told_from_a_wall():
+    rng = np.random.default_rng(1)
+    leaves = Image.fromarray(rng.integers(20, 160, (75, 75, 3), np.uint8)).resize((300, 300))
+    picture = Image.new("RGB", (300, 500), (120, 180, 250))
+    hedge = picture.copy()
+    hedge.paste(leaves, (0, 200))
+    assert facades.leafy(hedge, 0.03) > 0.6
+    wall = picture.copy()
+    wall.paste((150, 120, 100), (0, 120, 300, 500))
+    for x in range(20, 280, 60):
+        for y in range(150, 440, 70):
+            wall.paste((30, 30, 40), (x, y, x + 30, y + 45))
+    assert facades.leafy(wall, 0.03) < 0.1

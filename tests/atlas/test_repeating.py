@@ -19,13 +19,14 @@ class Network:
     `requests` what would have reached the server."""
 
     def __init__(self):
-        self.say, self.body, self.calls, self.requests = 200, b"", 0, 0
+        self.say, self.wait, self.calls, self.requests = 200, None, 0, 0
 
     def send(self, transport, pool, request, host, gate, patience):
         self.requests += 1
         if isinstance(self.say, Exception):
             raise self.say
-        return httpx.Response(self.say, content=self.body, headers={"content-length": "10"})
+        wait = {"retry-after": self.wait} if self.wait else {}
+        return httpx.Response(self.say, headers={"content-length": "10"} | wait)
 
 
 @pytest.fixture
@@ -70,15 +71,35 @@ def test_a_final_answer_is_not_asked_again(network, ask, say):
     with pytest.raises(AgentMapError):
         ask(network)
     assert network.calls == 1
+    if network.say == 429:
+        assert network.requests == 1
 
 
 @pytest.mark.parametrize("ask", [ask_service, ask_file])
-@pytest.mark.parametrize("say", [said(502), said(503), said(504), httpcore.ConnectError("reset")])
-def test_a_broken_connection_and_a_server_that_is_down_are_asked_again(network, ask, say):
+def test_a_server_that_is_down_and_says_until_when_is_left_alone(network, ask):
+    network.say, network.wait = 503, "3600"
+    with pytest.raises(AgentMapError, match="3600 s"):
+        ask(network)
+    assert network.calls == network.requests == 1
+
+
+@pytest.mark.parametrize("ask", [ask_service, ask_file])
+@pytest.mark.parametrize(
+    ("say", "times"),
+    [
+        pytest.param(502, 2, id="502"),
+        pytest.param(503, 2, id="503"),
+        pytest.param(504, 2, id="504"),
+        pytest.param(httpcore.ConnectError("reset"), TIMES, id="broken"),
+    ],
+)
+def test_a_server_that_is_down_is_asked_once_more_and_a_broken_connection_more_often(
+    network, ask, say, times
+):
     network.say = say
     with pytest.raises(AgentMapError):
         ask(network)
-    assert network.calls == TIMES
+    assert network.calls == times
 
 
 def test_a_429_ends_the_round_of_this_source_with_the_reason(network, tmp_path):

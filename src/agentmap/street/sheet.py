@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import functools
 import io
 import math
 import unicodedata
@@ -14,13 +15,29 @@ from agentmap.core import Workspace
 INK, PAPER, MUTED = (236, 236, 232), (18, 18, 19), (150, 150, 146)
 
 
-def _font(size: int) -> ImageFont.FreeTypeFont:
+@functools.cache
+def _font(size: int) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
+    """One that has the letters of most languages if the machine has it; Pillow's own lacks even accents."""
+    for name in ("DejaVuSans.ttf", "Arial Unicode.ttf", "arial.ttf"):
+        try:
+            return ImageFont.truetype(name, size)
+        except OSError:
+            continue
     return ImageFont.load_default(size)
+
+
+def plain(text: str) -> str:
+    """The text as the font at hand can write it: accents are dropped if it has none."""
+    text = unicodedata.normalize("NFC", text)
+    if "DejaVu" in (name := _font(12).getname()[0] or "") or "Arial" in name:
+        return text
+    bare = unicodedata.normalize("NFKD", text)
+    return "".join(c for c in bare if not unicodedata.combining(c))
 
 
 def _fit(draw: ImageDraw.ImageDraw, text: str, width: int) -> str:
     """The text in one line of that width, shortened in the middle, since both its ends matter."""
-    text = unicodedata.normalize("NFC", text)
+    text = plain(text)
     keep = len(text)
     short = text
     while draw.textlength(short, _font(12)) > width and keep > 6:
@@ -61,7 +78,7 @@ def contact_sheet(
         sheet = Image.new("RGB", (width, 34 + sum(heights) + gap * (len(rows) + 1)), PAPER)
         draw = ImageDraw.Draw(sheet)
         suffix = f"   {page + 1}/{len(pages)}" if len(pages) > 1 else ""
-        draw.text((gap + 2, 9), title + suffix, INK, _font(16))
+        draw.text((gap + 2, 9), plain(title) + suffix, INK, _font(16))
         y = 34 + gap
         for r, h in zip(rows, heights, strict=True):
             for col, i in enumerate(r):
