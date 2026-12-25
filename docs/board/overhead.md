@@ -7,6 +7,8 @@ Where a city published a textured 3D model, slanting views show its real walls (
 Brandenburg, Lyon, Strasbourg, Nancy, Cergy, Melbourne, Sunshine Coast, 246 Japanese towns; plain: NL, CH, HK).
 Being filled: the national and city programmes of every region.
 
+`docs/board/pics/overhead/strasbourg_rise.jpg`: one heading from the street, from 100 m slanting and from straight above.
+
 ## Agent tools
 `look_from_above(place, height_m, heading, pitch, hfov, source, since, until)`, `fly(place, to, height_m, pitch, count)`,
 `city_block(place, half_m, detail_m, source)`.
@@ -34,6 +36,8 @@ overhead.picture(overhead.Window(LatLon(...), width=400, height=400, step=0.2)) 
 - `cities.block(...).frame` is a core `Frame` whose origin height is above the ellipsoid. Heights that a publisher counts
   from the sea are lifted by EGM2008. `detail_m` picks the level of the tile tree; 100 m of Strasbourg at 0.1: 10 s.
 - A view whose middle is blocked by something taller says so in `gaps`.
+- `commercial` on every answer: false as soon as one source in the picture is NC. `city_block` adds `share_alike` and
+  `conditions`. All 15 published 3D cities allow commercial use without share-alike; each wants its credit shown.
 - "Best" weighs detail against age: eight years count as much as one doubling of the pixel size.
 
 ## Fifty places
