@@ -8,18 +8,45 @@ There is no database and no hidden state: copying the folder copies the work.
 
 from __future__ import annotations
 
-import fcntl
 import os
 import re
+import sys
 import tempfile
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
-from typing import TypeVar
+from typing import IO, TypeVar
 
 from pydantic import BaseModel
 
 from .types import AgentMapError
 
 M = TypeVar("M", bound=BaseModel)
+
+# The umask can only be read by setting it, which affects every thread, so do it once at import.
+_UMASK = os.umask(0o077)
+os.umask(_UMASK)
+
+
+@contextmanager
+def _locked(f: IO) -> Iterator[None]:
+    """Hold an exclusive lock on an open file, so that parallel writers never interleave lines."""
+    if sys.platform == "win32":
+        import msvcrt
+
+        f.seek(0)
+        msvcrt.locking(f.fileno(), msvcrt.LK_LOCK, 1)
+        try:
+            yield
+            f.flush()
+        finally:
+            f.seek(0)
+            msvcrt.locking(f.fileno(), msvcrt.LK_UNLCK, 1)
+    else:
+        import fcntl
+
+        fcntl.flock(f, fcntl.LOCK_EX)  # released when the file closes, after its buffer is written
+        yield
 
 
 class Workspace:
@@ -34,8 +61,7 @@ class Workspace:
     def put(self, kind: str, *records: BaseModel) -> None:
         path = self._records(kind)
         path.parent.mkdir(parents=True, exist_ok=True)
-        with path.open("a", encoding="utf-8") as f:
-            fcntl.flock(f, fcntl.LOCK_EX)
+        with path.open("a", encoding="utf-8", newline="\n") as f, _locked(f):
             f.write("".join(r.model_dump_json(exclude_none=True) + "\n" for r in records))
 
     def all(self, kind: str, model: type[M]) -> list[M]:
@@ -69,8 +95,10 @@ class Workspace:
         try:
             with os.fdopen(fd, "wb") as f:
                 f.write(data)
+            # mkstemp makes private files; a workspace is meant to be shared like any other folder.
+            os.chmod(tmp, 0o666 & ~_UMASK)
             os.replace(tmp, full)
         except BaseException:
             Path(tmp).unlink(missing_ok=True)
             raise
-        return str(full.relative_to(self.root))
+        return full.relative_to(self.root).as_posix()
