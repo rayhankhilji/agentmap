@@ -17,7 +17,7 @@ from PIL import Image
 
 from agentmap.core import AgentMapError, Camera, Gap, LatLon, Provenance, View, Workspace
 
-from . import cities, dates, dynamic, forecast, proj, sight
+from . import cities, dates, dynamic, forecast, proj, register, sight
 from .model import Above, CityBlock, Flight, Offer, Source
 from .readers import Window, clouded, read
 from .sources import covering
@@ -144,10 +144,15 @@ def picture(
 
     early: dict[str, Future] = {}
 
+    def fetch(s: Source):
+        if register.doubtful(s):
+            s = register.placed(s, at)
+        return s, *read(s, window)
+
     def add(s: Source) -> bool:
         """Lay a picture under what is there. True when the rectangle is full."""
         try:
-            rgb, valid = early.pop(s.id).result() if s.id in early else read(s, window)
+            s, rgb, valid = early.pop(s.id).result() if s.id in early else fetch(s)
         except AgentMapError as e:
             problems.append(f"{s.name}: {e}")
             return False
@@ -179,7 +184,7 @@ def picture(
             break
         if problems and not out.sources and not early:  # one was empty: open the next ones side by side
             pool = ThreadPoolExecutor(4)
-            early.update({o.id: pool.submit(read, o, window) for o in sharp[i : i + 4]})
+            early.update({o.id: pool.submit(fetch, o) for o in sharp[i : i + 4]})
             pool.shutdown(wait=False)
         # Finishing off a sharp picture with one of a tenth of its detail is work for the world-wide floor.
         if out.sources and s.gsd_m > 10 * max(out.sources[0].gsd_m, window.step):
@@ -239,14 +244,15 @@ def look(
     window = Window(at, width, width * 0.75, step, heading % 360)
     got = picture(window, source=source, since=since, until=until, candidates=candidates)
     got.problems[:0] = problems
-    others = [_offer(s) for s in candidates if s not in got.sources]
+    shown = {s.id for s in got.sources}
+    others = [_offer(s) for s in candidates if s.id not in shown]
     if not got.sources:
         why = "; ".join(got.problems[:4]) or "no source lists one"
         return Above(others=others, gaps=[Gap(what="an open picture from above", why=why, where=at)])
     main = got.sources[0]
     captured, gsd = dates.lookup(main, at)
     captured, gsd = captured or main.captured, gsd or main.gsd_m
-    gaps = _blur(gsd, width, at) + _gaps(got, at)
+    gaps = _blur(gsd, width, at) + _gaps(got, at) + _doubts(main, captured, at)
     name = f"{at.lat:.5f}_{at.lon:.5f}_{height_m:.0f}m_h{heading % 360:03.0f}_{_file(main.id)}"
     camera = Camera(
         position=at, height_above_ground_m=height_m, heading=heading % 360, pitch=pitch, roll=0, hfov=hfov
@@ -270,6 +276,7 @@ def look(
             "captured": captured,
             "metres_per_pixel": round(window.width / got.rgb.shape[1], 4),
             **_sun(main),
+            **({"moved_m": [-v for v in main.shift_m]} if main.shift_m else {}),
             "projection_note": "orthophoto: seen straight down at every point, not only in the middle",
             "layers": [
                 {
@@ -294,9 +301,11 @@ def look(
         pitch=pitch,
         hfov=hfov,
         width_m=round(width, 1),
+        depth_m=round(width * 0.75, 1),
+        position_error_m=main.position_error_m,
         gsd_m=gsd,
         captured=captured,
-        captured_at=when,
+        captured_at=_hour(main),
         source=main.id,
         license=main.license.id,
         commercial=_commercial(s.license for s in got.sources),
@@ -356,7 +365,8 @@ def _slanting(at, height_m, heading, pitch, hfov, source, since, until, pixels, 
         evidence=view.extra["evidence_path"],
         gsd_m=view.extra["gsd_m"],
         captured=captured,
-        captured_at=_moment(captured),
+        captured_at=_hour(main) if isinstance(main, Source) else None,
+        position_error_m=main.position_error_m if isinstance(main, Source) else None,
         source=main.id,
         license=main.license.id,
         commercial=_commercial(_licenses(stage)),
@@ -689,6 +699,8 @@ def _stage_gaps(stage, at: LatLon, views: list[View]) -> list[Gap]:
                 where=at,
             )
         )
+    if isinstance(main, Source):
+        gaps += _doubts(main, views[0].extra["captured"], at)
     if len(stage.rings[0].sources) > 1:
         gaps += _gaps(stage.rings[0].picture, at)
     if level.problems:
@@ -756,6 +768,26 @@ def _gaps(got: Picture, at: LatLon) -> list[Gap]:
     if empty > 0.005:
         gaps.append(Gap(what=f"{empty:.0%} of the picture", why="black: no open source reaches it", where=at))
     return gaps
+
+
+def _doubts(s: Source, captured: str | None, at: LatLon) -> list[Gap]:
+    """What the publisher does not say about a picture."""
+    gaps = []
+    if not captured:
+        why = "its publisher names no year; it can be many years old"
+        gaps.append(Gap(what="when the picture was taken", why=why, where=at))
+    if register.doubtful(s):
+        why = "nothing here to compare it with; uploaded and satellite pictures lie 3 to 25 m off"
+        gaps.append(Gap(what="how exactly the picture lies on the map", why=why, where=at))
+    return gaps
+
+
+def _hour(s: Source) -> datetime | None:
+    """The moment of the picture, where the archive records it."""
+    if not s.notes or not s.notes.startswith("{"):
+        return None
+    text = json.loads(s.notes).get("datetime")
+    return datetime.fromisoformat(text) if text else None
 
 
 def _moment(captured: str | None) -> datetime | None:

@@ -65,6 +65,40 @@ def _day(p: dict) -> str | None:
     return None
 
 
+_SATELLITES = r"digital ?globe|maxar|vantor|vantur|planet( lab|$)"
+_AGENCIES = (
+    r"denver regional council|intendencia de montevideo|phillidar|code for kusatsu|parks canada|city of kokomo|"
+    r"comune di trento|\bigac\b|rochester institute of tech|civil air patrol|\binpe\b|conida|\besa\b|\bnasa\b|usgs"
+)
+_DRONES = (
+    r"ebee|\bdji|mavic|phantom|\bm3[em]\b|drone|sensefly|parrot|\bfc\d{3,4}|wingtra|sony|p1\b|l1d|hasselblad"
+)
+_COPIED = r"google|\bbing\b|\besri\b|mapbox|yandex|nearmap|pl[eé]iades|airbus|cnes|\bspot ?[67]?\b|kompsat|superview|jilin"
+
+
+def credible(platform: str | None, by: str, gsd: float, instruments: str = "", title: str = "") -> bool:
+    """Whether the uploader of an OpenAerialMap picture can be its maker, so that the licence they gave is worth something.
+
+    A drone at drone resolution can be anybody's. Aircraft and satellites need an agency or the operator under its own
+    name, at a resolution that they fly: 15 cm "from a satellite" is a firm's sharpened product, whoever uploaded it."""
+    if re.search(_COPIED, f"{by} {instruments} {title}", re.I):
+        return False
+    space = re.search(
+        r"world ?view|\bwv ?\d|geo ?eye|\bge ?-?0?1\b|quickbird|rapideye|planetscope|skysat",
+        instruments,
+        re.I,
+    )
+    if re.search(_SATELLITES, by, re.I):
+        return gsd >= 0.29
+    if space:
+        return False
+    if platform in ("uav", "kite", "balloon") or re.search(_DRONES, instruments, re.I):
+        return gsd <= 0.3
+    if not re.search(_AGENCIES, by, re.I):
+        return False
+    return gsd >= (0.04 if platform == "aircraft" else 0.29)
+
+
 def events(at: LatLon) -> list[Source]:
     """OpenAerialMap (drones, aircraft, satellites) and the disaster releases of Maxar, Vantor and Planet."""
     body = {
@@ -93,10 +127,11 @@ def events(at: LatLon) -> list[Source]:
         if p.get("oam:product_type") in ("elevation", "pseudocolor", "multispectral"):
             continue
         by = p.get("oam:producer_name") or "unknown"
-        if re.search(r"cnes|airbus", by, re.I):  # uploaded there, but not free to be passed on
+        told = " ".join(p.get("instruments") or []), p.get("title") or ""
+        if f["collection"] == "openaerialmap" and not credible(p.get("oam:platform_type"), by, gsd, *told):
             continue
         # Satellite firms release pictures without commercial use; volunteers often label the copies otherwise.
-        if re.search(r"maxar|digital ?globe|vantor|vantur|planet lab", by, re.I):
+        if re.search(_SATELLITES, by, re.I):
             id = "CC-BY-NC-4.0"
         url, share_alike, commercial = _CC[id]
         programme = {

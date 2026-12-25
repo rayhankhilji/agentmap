@@ -352,3 +352,51 @@ def test_a_forecast_of_walls():
 def test_no_model_names_the_nearest():
     with pytest.raises(cities.AgentMapError, match="the nearest: fr-cergy-pontoise-mesh-2019"):
         cities.block(LatLon(lat=48.8584, lon=2.2945), 50)
+
+
+def test_a_shift_is_measured_and_taken_out(monkeypatch):
+    from scipy.ndimage import gaussian_filter
+
+    from agentmap.overhead import readers, register
+
+    noise = gaussian_filter(np.random.default_rng(3).normal(size=(400, 400)), 3)
+    noise = noise / np.abs(noise).max()
+    moved = np.roll(noise, (-14, -4), (0, 1))  # 14 rows up is north, 4 columns left is west
+    east, north = register.shift(register._window(moved), register._window(noise), 1.0, clear=1.25)
+    assert (round(east), round(north)) == (-4, 14)
+    unrelated = gaussian_filter(np.random.default_rng(4).normal(size=(400, 400)), 3)
+    assert register.shift(register._window(unrelated), register._window(noise), 1.0, clear=1.25) is None
+
+    s = next(s for s in sources.catalog() if s.access.kind == "wms").model_copy(
+        update={"shift_m": (-4.0, 14.0)}
+    )
+    asked = []
+
+    def reader(a, w):
+        asked.append(w.center)
+        raise readers.AgentMapError("enough")
+
+    monkeypatch.setitem(readers.READERS, "wms", reader)
+    at = LatLon(lat=25.0, lon=55.0)
+    with pytest.raises(readers.AgentMapError):
+        readers.read(s, readers.Window(at, 100, 100, 1))
+    x, y = proj.to_local(at, asked[0].lat, asked[0].lon)
+    assert abs(float(x) + 4) < 0.01 and abs(float(y) - 14) < 0.01
+
+
+def test_which_judge_is_believed():
+    from agentmap.overhead.register import decide
+
+    assert decide((-5, 11), (-4, 14)) == {"shift_m": (-4, 14), "position_error_m": 3.0}
+    assert decide((-2, -3), (25, -18))["shift_m"] == (-2, -3)
+    assert decide(None, None) == {}
+
+
+def test_whose_pictures_count():
+    from agentmap.overhead.dynamic import credible
+
+    assert credible("uav", "somebody", 0.05, "DJI Mavic 3")
+    assert credible("satellite", "Maxar", 0.35, "WV03") and credible("aircraft", "Parks Canada", 0.15)
+    assert not credible("satellite", "somebody", 0.15)  # no satellite sees this
+    assert not credible("aircraft", "somebody", 0.15) and not credible("uav", "somebody", 0.5)
+    assert not credible("uav", "somebody", 0.05, "", "Google Satellite export")

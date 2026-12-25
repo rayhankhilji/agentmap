@@ -24,7 +24,7 @@ Cyprus, Japan, Hong Kong, east Australia, New Zealand, Africa. Missing: Americas
 Target 15 s. Four requests at a time to one host is the project's rule.
 
 ## Agent tools
-`look_from_above(place, height_m, heading, pitch, hfov, views, to, source, since, until)`: one picture, or with `views` or
+`look_from_above(place, height_m, heading, pitch, size_m, views, to, source, since, until)`: one picture, or with `views` or
 `to` a flight around the place or along a line. `city_block(place, half_m, detail_m, source)`. 467 tokens together.
 
 ## Python
@@ -81,11 +81,23 @@ publisher (`terms.quote`) and a picture was seen. `python -m agentmap.overhead.c
 ## Sources and licences (dynamic)
 | source | licence |
 |---|---|
-| OpenAerialMap | per picture: CC BY 4.0, CC BY-SA 4.0 or CC BY-NC 4.0; entries without a licence are left out |
+| OpenAerialMap | per picture: CC BY 4.0, CC BY-SA 4.0 or CC BY-NC 4.0; see "Whose picture" |
 | Maxar / Vantor Open Data, Planet disaster data | CC BY-NC 4.0: marked `commercial: false` |
 | Satellogic EarthView: 1 m, 2022, 3 million tiles of 384 m | CC BY 4.0 |
 | Sentinel-2 L2A | Copernicus: free, attribution |
 | Area outlines | Natural Earth, public domain |
+
+## Whose picture
+An uploader's licence is worth something only if the uploader made the picture. From OpenAerialMap a drone counts at drone
+resolution (to 30 cm), an aircraft or satellite only under the name of an agency or its operator, at a resolution that it
+flies (`dynamic.credible`). Of 21,503 usable records 1,353 fall out, 901 of them "satellite"; so did a private 15 cm Rome.
+
+## Where a picture lies
+Measured against building outlines, survey photographs are within 0.4 m (Madrid, Berlin, Auckland, Paris). Satellogic is
+3 to 23 m off: Sharjah 4 m west and 14 m north, Buenos Aires 20 m north, Riyadh 10 m west, Santiago 9 m north. In Sharjah
+the picture is wrong, not the map: Sentinel-2 says the same. `register.py` measures satellite and OpenAerialMap pictures on
+the spot against outlines and Sentinel-2, takes the shift out and gives `position_error_m` (3: both agree, 5: outlines
+alone, 8: Sentinel-2 alone). Where neither tells, `gaps` says so. Roofs of tall buildings still lean by the camera's angle.
 
 ## Wanted
 - street: `look(place, height_m=...)` handing over to `overhead.look`, and `above:` ids accepted as places, so that

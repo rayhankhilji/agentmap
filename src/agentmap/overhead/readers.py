@@ -7,7 +7,7 @@ import math
 import re
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import numpy as np
 from PIL import Image
@@ -255,6 +255,9 @@ READERS: dict[str, Callable[[Access, Window], Raster]] = {
 def read(source: Source, w: Window) -> tuple[np.ndarray, np.ndarray]:
     """(rgb, valid) on the window's own pixels. Raises AgentMapError if the source has nothing here."""
     a = source.access
+    if source.shift_m and any(source.shift_m):  # what stands at a point is drawn beside it: read it there
+        lat, lon = proj.from_local(w.center, *source.shift_m)
+        w = replace(w, center=LatLon(lat=float(lat), lon=float(lon)))
     if a.kind == "stac":
         from .stac import read as reader
     elif a.kind == "custom":
