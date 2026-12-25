@@ -22,8 +22,7 @@ Three directions were built from the same real data before choosing:
   from ground, and a painted place if there is one. Stand in a photograph, fade between photo and model, click a
   surface to learn which photograph it came from, sun by hour with shadows, everything also as a list with source
   and licence. On a local workspace it looks for changes every two seconds.
-- Looks: observed and measured solid, derived hatched, assumed dotted, no height black. Sharjah shows it best:
-  140 of 178 heights are assumed. In Paris nearly all are measured.
+- Looks: observed and measured solid, derived hatched, assumed dotted, no height black.
 - `web/bake/`: how the Paris street is made (fetch, surfaces, paint, publish, demo, stills). About three minutes.
 
 ## Method worth reusing (recon, forge)
@@ -37,7 +36,9 @@ one photograph per patch of 4 m, ray-cast visibility, one exposure gain per phot
    as a failed scan. Clean surfaces, calm edges; try recon's textures.
 3. Hero text must never run over the model, at any width.
 4. The world map of coverage from Atlas: the product aims at the whole planet.
-Keep: "Your agent has never been outside." and the dotted outlines of Sharjah.
+Keep: "Your agent has never been outside." and dotted outlines for assumed buildings.
+No UAE data in the public repository until the lead says so: the Sharjah demo was removed on 25 December. The site needs
+another place where many heights are assumed to show that look.
 
 ## Not good enough yet
 - **The lead's new centre is not built:** an agent moving down a real street by itself, its calls beside what it
