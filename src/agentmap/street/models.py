@@ -109,6 +109,7 @@ class Views(BaseModel):
 
 
 class Walk(Views):
+    street: str | None = Field(default=None, description="as mapped, which can differ from the name given")
     length_m: float = 0
     route: list[LatLon] = Field(default_factory=list)
 

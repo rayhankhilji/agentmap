@@ -7,7 +7,9 @@ data; `agentmap.ground` is for that.
 
 from __future__ import annotations
 
+import difflib
 import math
+import re
 import unicodedata
 from dataclasses import dataclass, field
 
@@ -299,15 +301,40 @@ class Place:
         best = min(((_away(line, p), name) for name, line in self.streets), default=(math.inf, None))
         return best[1] if best[0] <= reach else None
 
+    def named(self, name: str) -> str | None:
+        """The mapped name meant by one written differently, if exactly one fits."""
+        known = {_plain(n): n for n, _ in self.streets}
+        wanted = _plain(name)
+        if wanted in known:
+            return known[wanted]
+        close = difflib.get_close_matches(wanted, known, 2, 0.88)
+        same = [k for k in close if re.findall(r"\d+", k) == re.findall(r"\d+", wanted)]
+        return known[same[0]] if len(same) == 1 else None
+
+    def crossing(self, line: np.ndarray, name: str) -> np.ndarray | None:
+        """The point of a street nearest to another street, if they come within 40 m."""
+        others = [o for n, o in self.streets if n == name]
+        fine = np.vstack(
+            [a + (b - a) * np.linspace(0, 1, 40)[:, None] for a, b in zip(line, line[1:], strict=False)]
+        )
+        away = _apart(others, fine)
+        return fine[int(np.argmin(away))] if len(away) and away.min() < 40 else None
+
     def street(self, name: str, near: np.ndarray) -> np.ndarray:
         """The centreline of a named street, its pieces joined, choosing the chain closest to a point."""
-        wanted = _plain(name)
-        pieces = [line for n, line in self.streets if _plain(n) == wanted]
-        if not pieces:
-            known = sorted({n for n, _ in self.streets})
+        mapped = self.named(name)
+        if mapped is None:
+            known = {_plain(n): n for n, _ in self.streets}
+            close = difflib.get_close_matches(_plain(name), known, 3, 0.4)
             raise AgentMapError(
-                f"no street called {name!r} is mapped here; named streets: {', '.join(known) or 'none'}"
+                f"no street called {name!r} is mapped here; "
+                + (
+                    f"the nearest names are {', '.join(known[k] for k in close)}"
+                    if close
+                    else "none is similar"
+                )
             )
+        pieces = [line for n, line in self.streets if n == mapped]
         chains: list[np.ndarray] = []
         while pieces:
             chain = pieces.pop(0)
@@ -355,9 +382,17 @@ def _apart(lines: list[np.ndarray], xy: np.ndarray) -> np.ndarray:
     return np.concatenate(out)
 
 
+_SHORT = {
+    "avenue": "av", "ave": "av", "boulevard": "bd", "blvd": "bd", "boul": "bd", "place": "pl", "rue": "r",
+    "road": "rd", "street": "st", "saint": "st", "sainte": "st", "ste": "st", "strasse": "str", "square": "sq",
+}  # fmt: skip
+
+
 def _plain(name: str) -> str:
-    text = unicodedata.normalize("NFKD", name.replace("’", "'")).casefold()
-    return " ".join("".join(c for c in text if not unicodedata.combining(c)).split())
+    """A street name without case, accents, punctuation and the choice between long and short forms."""
+    text = unicodedata.normalize("NFKD", name.casefold())
+    text = "".join(c if c.isalnum() else " " for c in text if not unicodedata.combining(c))
+    return " ".join(_SHORT.get(w, w) for w in text.split())
 
 
 def load(net: Net, area: Area) -> Place:
