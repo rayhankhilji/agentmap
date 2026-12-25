@@ -50,3 +50,9 @@ its **people per kilometre of street not yet walkable**; for a city it is the me
 missing length: people-shares gained per kilometre if the whole city were filmed. Ranked by city and country, with the
 kilometres needed. Cities with fewer than 100 km of mapped streets are set apart, because there the map, not the
 imagery, is what is missing.
+
+## Changes after 25 December 2026, first version
+1. *Sources that state no picture size* (Norway, Chania; written before they were counted). The first version would count
+   their panoramas as photos, because the size is unknown. Now the smallest width found when opening a random
+   sample of at least 40 of the source's panoramas stands for all of them; the sample is noted in the source's manifest.
+   The result is given without and with these sources, so that the effect of this rule is visible.

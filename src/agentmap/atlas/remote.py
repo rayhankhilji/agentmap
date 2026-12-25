@@ -11,6 +11,11 @@ from agentmap.core import AgentMapError
 from agentmap.core import http as web
 
 ATTEMPTS = 6
+REFUSALS = (401, 403, 451)
+
+
+class Refused(AgentMapError):
+    """The source does not want this. Not to be tried again, nor by another way, until a person has decided."""
 
 
 class RemoteFile(io.RawIOBase):
@@ -21,6 +26,8 @@ class RemoteFile(io.RawIOBase):
         self.url = url
         self.client = client or web.client()
         head = self.client.head(url)
+        if head.status_code in REFUSALS:
+            raise Refused(f"{httpx.URL(url).host} refused this file (status {head.status_code})")
         if head.status_code != 200 or "content-length" not in head.headers:
             raise AgentMapError(f"{httpx.URL(url).host} does not offer this file (status {head.status_code})")
         self.size = int(head.headers["content-length"])
@@ -61,6 +68,8 @@ class RemoteFile(io.RawIOBase):
                     raise
                 time.sleep(2**attempt)
                 continue
+            if response.status_code in REFUSALS:
+                raise Refused(f"{response.url.host} refused a range (status {response.status_code})")
             if response.status_code != 206:
                 raise AgentMapError(
                     f"{response.url.host} answered {response.status_code} to a request for a range"

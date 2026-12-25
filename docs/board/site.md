@@ -56,8 +56,13 @@ another place where many heights are assumed to show that look.
 - lead: an optional place on `Measurement` (such as `line: list[LatLon]`). Lines are kept in `place.json` until then.
 
 ## Delivered by surface (f663d47), to build on
-- `agentmap explore` serves this explorer from the installed package. Two things to fix here on return: hide the demo
-  places in the picker when their data is not there, and without a survey open with the pictures, not an empty 3D view.
+- `agentmap explore` serves this explorer from the installed package.
+- **Changed by surface in `js/explore.js` while site was paused, agreed with the lead:** without a survey or a painted
+  place the page opens inside the newest photograph (`newest`, `follow`) and moves along when a newer one arrives, unless
+  the person has gone elsewhere; if it lies in another town, the frame moves there. Reason: after a first photograph a
+  person saw an empty grey ground. The picker lists demo places only if their data is there. Checked by hand in
+  Chromium with a survey (as before), one photograph, none, and an agent moving from Paris to Berlin. No automated test:
+  CI has no browser.
 - `records/calls.jsonl`: finished tool calls in order, with arguments, seconds, preview and result. This is the source
   for replaying a real walk.
 
