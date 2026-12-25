@@ -21,7 +21,7 @@ import pyarrow.parquet as pq
 from scipy.spatial import cKDTree
 
 from .index import Layer
-from .layout import NO_TIME, SCALE
+from .layout import NO_TIME, SCALE, layers_in
 from .streets import GRID, OFFSET, metres_per_degree, square_of
 
 BLOCK = 16  # squares
@@ -180,7 +180,12 @@ def block(job: tuple[int, int]) -> tuple[np.ndarray, np.ndarray]:
         raw = layer.box(west - wide, south - MARGIN, east + wide, north + MARGIN)
         if raw is None:
             continue
-        pano, detail = (layer.by_kind[n][raw["kind"]] for n in ("pano", "px_per_degree"))
+        pano, detail = layer.by_kind["pano"], layer.by_kind["px_per_degree"]
+        # A source that states no sizes: the smallest width found in a random sample of its panoramas.
+        least = layer.manifest.get("sampled_panorama_width", {}).get("least")
+        if least:
+            detail = np.where(pano & np.isnan(detail), least / 360, detail)
+        pano, detail = pano[raw["kind"]], detail[raw["kind"]]
         with np.errstate(invalid="ignore"):
             walk = pano & (detail >= CLEAR)
             sharp = pano & (detail >= SHARP)
@@ -236,8 +241,7 @@ def measure(
 ) -> pa.Table:
     """Metres per square and tier, for all squares with streets in blocks with pictures. `part` samples blocks,
     `layers` names the sources to use."""
-    have = {p.parent.name: str(p.parent) for p in sorted(atlas.glob("*/leaves.parquet"))}
-    have.pop("streets", None)
+    have = {p.name: str(p) for p in layers_in(atlas)}
     folders = [have[n] for n in layers or have]
     square, count, panoramas = squares_with_pictures([Layer(p) for p in folders])
     blocks = np.unique(np.column_stack([square // COLUMNS // BLOCK, square % COLUMNS // BLOCK]), axis=0)

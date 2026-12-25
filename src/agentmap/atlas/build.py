@@ -23,7 +23,7 @@ import pyarrow as pa
 import pyarrow.compute as pc
 import pyarrow.parquet as pq
 
-from .layout import COLUMNS, FILE_ROWS, KIND, cut, key_of, mark_copies, write_part
+from .layout import COLUMNS, FILE_ROWS, KIND, cut, key_of, layers_in, mark_copies, write_part
 from .sources import panoramax
 
 COARSE = 32  # bits of the key used to plan files: cells of 0.0066 degrees, 700 m
@@ -88,7 +88,7 @@ def fetch_panoramax(folder: Path, workers: int, groups: list[int] | None = None)
     return version
 
 
-def _plan(paths: list[Path]) -> np.ndarray:
+def _plan(paths: list[Path], file_rows: int) -> np.ndarray:
     """Key bounds of the files to write."""
     cells, counts = [], []
     for p in paths:
@@ -98,7 +98,7 @@ def _plan(paths: list[Path]) -> np.ndarray:
     cell, inverse = np.unique(np.concatenate(cells), return_inverse=True)
     count = np.bincount(inverse, np.concatenate(counts)).astype(np.int64)
     keys = cell << np.uint64(64 - COARSE)
-    cuts = cut(keys, FILE_ROWS, count, depth=COARSE // 2)
+    cuts = cut(keys, file_rows, count, depth=COARSE // 2)
     return keys[np.array(cuts[:-1])]
 
 
@@ -120,7 +120,7 @@ def _join(job: tuple) -> tuple[dict, dict]:
     return entry | {"copies": int(copy.sum())}, leaves
 
 
-def join(spooled: Path, layer: Path, about: dict, workers: int) -> dict:
+def join(spooled: Path, layer: Path, about: dict, workers: int, file_rows: int = FILE_ROWS) -> dict:
     """Pass 2: from sorted pieces to a finished layer."""
     paths = sorted(spooled.glob("*.rows"))
     tables = [_open_ipc(p.with_suffix(".kinds")) for p in paths]
@@ -142,7 +142,7 @@ def join(spooled: Path, layer: Path, about: dict, workers: int) -> dict:
     width, height = (kinds[n].combine_chunks().fill_null(0).to_numpy() for n in ("width", "height"))
     pixels = width.astype(np.int64) * height
 
-    lows = _plan(paths)
+    lows = _plan(paths, file_rows)
     # Which pieces have anything in which file.
     spans = [(k[0].as_py(), k[-1].as_py()) for k in (_open_ipc(p)["key"] for p in paths)]
     jobs = []
@@ -176,6 +176,9 @@ def join(spooled: Path, layer: Path, about: dict, workers: int) -> dict:
     (layer / "kinds.tmp").replace(layer / "kinds.parquet")
     (layer / "manifest.tmp").write_text(json.dumps(manifest, indent=1))
     (layer / "manifest.tmp").replace(layer / "manifest.json")
+    # A web address cannot be listed, so the layers are named in a file.
+    names = [p.name for p in layers_in(layer.parent)]
+    (layer.parent / "layers.json").write_text(json.dumps(names))
     keep = {f["name"] for f in files}
     for old in (layer / "data").iterdir():
         if old.name not in keep and re.fullmatch(r"([0-9a-f]{20}\.parquet|\.\d+\.tmp)", old.name):
