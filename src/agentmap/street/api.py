@@ -26,7 +26,7 @@ from agentmap.core import (
     distance,
 )
 
-from . import agreement, motion, plan
+from . import agreement, motion, plan, seen
 from .models import Angles, Coverage, Drive, Look, OtherDate, Side, SourceCoverage, Views, Walk, Way
 from .net import Net
 from .place import Facade, Place, load
@@ -367,6 +367,7 @@ def angles(
     until: date | None = None,
     ws: Workspace | None = None,
     progress: Progress = lambda *_: None,
+    _side: tuple[LatLon, LatLon, float | None] | None = None,  # left end, right end, height
 ) -> Angles:
     """Every useful view of the facade nearest to a point: all directions, distances and dates.
 
@@ -384,7 +385,10 @@ def angles(
 
     xy = place.xy(target)
     eyes = vp.xy[vp.outside]
-    facade = place.facade(xy, eyes, toward)
+    if _side:
+        facade = Facade(place.xy(_side[0]), place.xy(_side[1]), _side[2])
+    else:
+        facade = place.facade(xy, eyes, toward)
     if facade is None:
         # Nothing mapped: look at the point itself, as a wall 12 m wide that faces the viewer.
         eye = vp.xy[int(np.argmin(np.linalg.norm(vp.xy - xy, axis=1)))]
@@ -394,8 +398,8 @@ def angles(
         gaps.append(Gap(what="the outline of the target", why="no building is mapped here", where=target))
         rectified = 0
 
-    seen = plan.sights(vp, place, facade, reach_m)
-    pool = plan.spread(vp, seen, min(round(limit * 2.2), 130))
+    sights = plan.sights(vp, place, facade, reach_m)
+    pool = plan.spread(vp, sights, min(round(limit * 2.2), 130))
     progress(0, limit, "checking which pictures are blocked")
     clear, lost = _clear(client, vp, facade, pool)
     # Pictures that turned out to be blocked only fill up what is left, at most a quarter.
@@ -412,23 +416,30 @@ def angles(
     shots += [plan.square_on(vp, facade, s, f"rectified-{i}") for i, s in enumerate(flat)]
     shots, gone = _detailed(client, shots)
     lost += gone
-    name = f"facade_{_at(target)}"
+    name = f"facade_{_at(target)}" + (f"_{facade.facing:03.0f}" if _side else "")
     views, problems = take(client, ws, shots, name, progress)
     square = [v for v in views if v.extra.get("rectified")]
-    views = sorted((v for v in views if not v.extra.get("rectified")), key=lambda v: -usefulness(v))
-    if not seen:
+    progress(len(shots), len(shots), "looking for vehicles and trees in front")
+    views = _with_kinds(ws, [v for v in views if not v.extra.get("rectified")])
+    views.sort(key=usefulness, reverse=True)
+    if not sights:
         why = f"{len(vp)} pictures are near, none has a clear line to it"
         gaps.append(Gap(what="views of this facade", why=why, where=target, tried=tried))
+    elif rectified and not square:
+        why = "no panorama sees enough of it at once"
+        gaps.append(Gap(what="a rectified view of this facade", why=why, where=target, tried=tried))
     labels = [
         (
             v.path,
-            f"{i}  {v.extra['distance_m']:.0f} m {v.extra['off_square_deg']:+d}°  {_month(v)}"
-            + ("  blocked?" if v.extra.get("clear") is False else ""),
+            f"{i}  {v.extra['distance_m']:.0f} m {v.extra['off_square_deg']:+d}°  {_month(v)}" + _in_front(v),
         )
         for i, v in enumerate(views)
     ]
-    labels += [(v.path, f"rectified {i}  {_month(v)}") for i, v in enumerate(square)]
-    title = f"Facade {facade.width:.0f} m wide   {len(views)} of {len(seen)} views, most useful first"
+    labels += [
+        (v.path, f"rectified {i}  {_month(v)}  {v.extra['metres_per_pixel'] * 1000:.0f} mm/px on the wall")
+        for i, v in enumerate(square)
+    ]
+    title = f"Facade {facade.width:.0f} m wide, seen facing {facade.facing:.0f}°   {len(views)} of {len(sights)} views, most useful first"
     return Angles(
         count=len(views),
         preview=contact_sheet(ws, labels, name, title) if labels else [],
@@ -436,11 +447,85 @@ def angles(
         licenses=_licenses(views + square),
         gaps=gaps + _failed(lost + problems, target),
         views=views,
-        seen_by=len(seen),
+        seen_by=len(sights),
         blocked=len(blocked),
         facade=[place.world(facade.left), place.world(facade.right)],
         facade_width_m=round(facade.width, 1),
         rectified=square,
+    )
+
+
+def _in_front(v: View) -> str:
+    shows = v.extra.get("shows") or {}
+    most = max(("vehicle", "tree"), key=lambda k: shows.get(k, 0))
+    if shows.get(most, 0) >= 0.25:
+        return f"  {most} {shows[most]:.0%}"
+    return "  blocked?" if v.extra.get("clear") is False else ""
+
+
+def around(
+    target: LatLon,
+    *,
+    reach_m: float = 60,
+    limit: int = 80,
+    rectified: int = 1,
+    since: date | None = None,
+    until: date | None = None,
+    ws: Workspace | None = None,
+    progress: Progress = lambda *_: None,
+) -> Views:
+    """Every side of the building at a point, one after the other, and a gap for each side without a picture."""
+    ws, client = ws or Workspace(), net()
+    reach = reach_m + 100  # the far side of a large building is that much further away
+    found, place = _around(client, target, reach, since, until, quick=False)
+    vp = plan.Viewpoints([v for f in found for v in f.views], place)
+    gaps = _source_gaps(found, target) + place.gaps
+    tried = [f.source for f in found if not f.problem]
+    sides = place.sides(place.xy(target))
+    if not sides:
+        gaps.append(Gap(what="the outline of the building", why="none is mapped here", where=target))
+        return Views(count=0, gaps=gaps)
+
+    def missing(side: Facade, why: str) -> Gap:
+        what = f"the side one sees facing {side.facing:.0f}°, {side.width:.0f} m wide"
+        return Gap(what=what, why=why, where=place.world(side.middle), tried=tried)
+
+    visible = []
+    for side in sides:
+        if len(vp) and plan.sights(vp, place, side, reach_m):
+            visible.append(side)
+        elif sum(place.building_at(side.at(t) + side.outward * 1.5) is not None for t in (0.2, 0.5, 0.8)) > 1:
+            gaps.append(missing(side, "another building stands against it"))
+        else:
+            gaps.append(missing(side, f"no picture within {reach_m:.0f} m has a clear line to it"))
+    views, sheets, flats = [], [], []
+    each = max(4, limit // max(len(visible), 1))
+    for n, side in enumerate(visible):
+        r = angles(
+            place.world(side.middle),
+            reach_m=reach_m,
+            limit=each,
+            rectified=rectified,
+            since=since,
+            until=until,
+            ws=ws,
+            progress=lambda done, all, what, n=n: progress(
+                n * 100 + min(done * 100 // max(all, 1), 100), len(visible) * 100, what
+            ),
+            _side=(place.world(side.left), place.world(side.right), side.height),
+        )
+        facts = {"side_facing": round(side.facing)}
+        views += [v.model_copy(update={"extra": v.extra | facts}) for v in r.views]
+        flats += [v.model_copy(update={"extra": v.extra | facts}) for v in r.rectified]
+        sheets += r.preview
+        gaps += [g for g in r.gaps if g not in gaps]
+    return Views(
+        count=len(views) + len(flats),
+        preview=sheets,
+        folder="files/street",
+        licenses=_licenses(views + flats),
+        gaps=gaps,
+        views=views + flats,
     )
 
 
@@ -477,14 +562,33 @@ def _best_square(vp: plan.Viewpoints, seen: list[plan.Sight], count: int) -> lis
     return out
 
 
+def _with_kinds(ws: Workspace, views: list[View]) -> list[View]:
+    """The views with `shows`, the shares of the picture that are wall, vehicle and tree, if a model is there."""
+    if not seen.available():
+        return views
+    new = [v for v in views if "shows" not in v.extra]
+    try:
+        found = seen.shares([ws.path(v.path) for v in new])
+    except AgentMapError:  # the model could not be fetched; the order is then by geometry alone
+        return views
+    done = {
+        v.id: v.model_copy(update={"extra": v.extra | {"shows": f}}) for v, f in zip(new, found, strict=True)
+    }
+    ws.put(KIND, *done.values())
+    return [done.get(v.id, v) for v in views]
+
+
 def usefulness(view: View) -> float:
     """How much a picture tells about its target: geometry times what the pixels turned out to be."""
     x, q = view.extra, view.extra["quality"]
+    shows = x.get("shows")
+    before = shows["vehicle"] + shows["tree"] if shows else 0
     detail = min(1.0, math.log2(1 + x.get("px_per_m", 40) / 10) / 4)
     square = 0.55 + 0.45 * math.cos(math.radians(x.get("off_square_deg", 0)))
     light = 1 - min(abs(q["brightness"] - 0.48) * 1.2, 0.6)
     return (
         x.get("visible", 1) ** 1.5
+        * (0.5 if shows is None else 0.05 + min(1.0, 1.5 * shows["wall"]) * (1 - before) ** 2)
         * detail
         * square
         * light
