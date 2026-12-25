@@ -111,6 +111,22 @@ A first pass found none that offers its road survey pictures in bulk under an op
 are reported to exist in Flanders, Brazil, Finland, India, France, England, British Columbia, New South Wales, Poland
 and Sweden; we found no licence for them. Usually one search per country, and no picture was opened.
 
+## City-wide 360° surveys
+Many cities order a drive of all their streets for asset registers, trees or property tax. A first pass found about 60
+surveys. **None is open data, and no contract we read settles that the city may license the pictures to others.** Lengths are as
+stated in the source; a tender's length is what was ordered, not proof of delivery. No picture was opened.
+
+| place | what is stated | rights to the pictures |
+|---|---|---|
+| Munich | about 3,500 km (2019/20) and 3,900 km (2023/24) of streets and paths, held by the city ([tender 833883-2026](https://ted.europa.eu/en/notice/-/detail/833883-2026)); faces and plates blurred, offered to the city archive ([privacy notice](https://lhm.muenchen.swm.de/dam/jcr:5a9fd030-86f7-47bb-b70f-db2fa1502129/2023-12-15_Datenschutzhinweis-InformationStrassenbefahrung_GSM.pdf)) | copyright owner not stated |
+| Los Angeles County | about 10,000 miles, [contract adopted October 2025](https://file.lacounty.gov/SDSInter/bos/supdocs/207799.pdf); one part says unincorporated areas, another the whole county | clauses conflict: the county owns its "copy of all raw images", yet "raw images" are also listed as licensed data |
+| Mumbai | 4,800 km by car and 480 km on foot, [tender 2023](https://www.mcgm.gov.in/irj/go/km/docs/documents/Tenders/ETH/ETH_8000054009_231023.pdf) | "All the data created within the scope of this contract shall be owned by BMC", the city; signed contract not seen |
+| Istanbul | 6,000 km of measurable panoramas being published, [report for 2018](https://uploads.ibb.istanbul/uploads/faaliyet_raporu_2018_a52e9343d1.pdf) | none found |
+| London | [Gaist](https://www.gaist.co.uk/news/smll-smart-mobility-living-labs), a firm: 360° pictures along 14,000 km, "every road" | none found |
+| Abuja, Zomba, Abidjan, Accra | 100 to 1,000 km each, by [PLACE](https://thisisplace.org/legal/) with governments; read by one helper only | PLACE says rights pass to the government; its current user licences are research and non-commercial |
+
+India and Turkey have their own rules for street surveys or geographic data. Most tender portals were not searched.
+
 ## Not searched, or barely
 In Europe, many national portals refused or did not answer, and most city portals were not read one by one. Asia had one pass: Hong Kong is the only large
 archive found; small Korean sets exist (Jeju, 4,748 panoramas at 107 visitor sites). Africa and the Gulf had one pass, which
