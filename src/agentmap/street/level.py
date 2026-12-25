@@ -156,6 +156,31 @@ def turn(edges: np.ndarray, mapped: np.ndarray, heading: float) -> tuple[float, 
     return float((heading + offsets[best]) % 360), float(fit[best] - max(others.max(), 0))
 
 
+def lean(image: Image.Image) -> float | None:
+    """How many degrees a flat picture is turned clockwise, by the edges that should be upright; None if unclear."""
+    try:
+        import cv2
+    except ImportError:
+        return None
+    grey = np.asarray(image.convert("L").resize((800, max(1, 800 * image.height // image.width))))
+    lines = cv2.createLineSegmentDetector().detect(grey)[0]
+    if lines is None:
+        return None
+    x1, y1, x2, y2 = lines.reshape(-1, 4).T
+    long = np.hypot(x2 - x1, y2 - y1)
+    angle = (np.degrees(np.arctan2(x2 - x1, y1 - y2)) + 90) % 180 - 90  # clockwise from upright
+    middle = np.abs((x1 + x2) / 2 - 400) < 280  # towards the edges upright lines converge
+    use = (long > 30) & (np.abs(angle) < 35) & middle
+    if use.sum() < 6:
+        return None
+    votes, _ = np.histogram(angle[use], bins=70, range=(-35, 35), weights=long[use])
+    votes = np.convolve(votes, np.ones(5) / 5, "same")
+    best = int(np.argmax(votes))
+    if votes[best] <= 3 * votes.mean():
+        return None
+    return float(np.median(angle[use & (np.abs(angle - (best - 34.5)) < 3)]))
+
+
 def solve(pano: np.ndarray, heading: float, mapped: np.ndarray) -> dict | None:
     """Heading, pitch and roll of a grey panorama, or None if its edges do not tell."""
     normals, lengths, middles = segments(pano)

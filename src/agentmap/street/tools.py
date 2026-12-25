@@ -7,7 +7,7 @@ from typing import Annotated, Literal
 
 from pydantic import Field
 
-from agentmap.core import tool
+from agentmap.core import Gap, tool
 
 from .models import Coverage, Look, Views
 
@@ -36,7 +36,7 @@ def look(
     A returned id as `place` continues from there. By default a building is framed whole, a street seen along."""
     from . import api
 
-    return api.look(
+    seen = api.look(
         place,
         heading=heading,
         pitch=pitch,
@@ -47,23 +47,24 @@ def look(
         until=until,
         no_share_alike=no_share_alike,
     )
+    return _doubted(seen, place, toward)
 
 
 @tool("collect", read_only=True, within_s=300)
 def collect(
     place: Place,
     what: Annotated[
-        Literal["sides", "all", "fronts", "streets", "facade", "building", "nearby"],
-        Field(
-            description="street: sides; plus ahead and back; fronts straightened. All streets within reach_m, with index. One front; all sides of a building; photos as taken"
-        ),
+        Literal["sides", "fronts", "streets", "facade", "building", "nearby"],
+        Field(description="sides or straightened fronts of one street; all streets around, with index"),
     ] = "sides",
-    start: Annotated[str | None, Field(description="walk from here, such as a cross street")] = None,
-    to: Annotated[str | None, Field(description="walk to here")] = None,
+    start: Annotated[str | None, Field(description="a cross street")] = None,
+    to: Annotated[str | None, Field(description="another")] = None,
     length_m: Annotated[float, Field(gt=0, le=1500)] = 120,
     every_m: Annotated[float, Field(ge=1, le=50)] = 5,
-    heading: Annotated[float | None, Field(description="facade: which side, by the way one faces it")] = None,
-    reach_m: Annotated[float, Field(gt=0, le=500, description="farthest camera, except on walks")] = 60,
+    heading: Annotated[float | None, Field(description="facade: the way one faces it")] = None,
+    reach_m: Annotated[
+        float | None, Field(gt=0, le=500, description="radius; 250 for streets, else 60")
+    ] = None,
     limit: Annotated[int, Field(ge=1, le=2000)] = 200,
     since: Since = None,
     until: Until = None,
@@ -71,40 +72,46 @@ def collect(
 ) -> Views:
     """Hundreds of street-level photos as files with pose, date and licence, and numbered contact sheets.
 
-    Fronts come best view first, plus rectified. About 1 s per photo; the same call again continues."""
+    About 1 s per photo; the same call again continues."""
     from . import api
 
     shared = {"limit": limit, "since": since, "until": until, "no_share_alike": no_share_alike}
     shared["progress"] = _progress()
-    if what in ("sides", "all"):
-        ways = ("left", "right") if what == "sides" else ("left", "right", "ahead", "back")
-        return api.walk(place, begin=start, to=to, length_m=length_m, every_m=every_m, look=ways, **shared)
-    if what == "fronts":
-        return api.fronts(place, begin=start, to=to, length_m=length_m, **shared)
+    if what in ("sides", "fronts"):
+        along = {"begin": start, "to": to, "length_m": length_m} | shared
+        made = api.fronts(place, **along) if what == "fronts" else api.walk(place, every_m=every_m, **along)
+        return _doubted(made, place)
     where, _ = api.locate(place)
     if what == "streets":
-        return api.streets(where, reach_m, **shared)
-    if what == "facade":
-        return api.angles(where, toward=heading, reach_m=reach_m, **shared)
-    if what == "building":
-        return api.around(where, reach_m=reach_m, **shared)
-    return api.nearby(where, reach_m, **shared)
+        made = api.streets(where, reach_m or 250, **shared)
+    elif what == "facade":
+        made = api.angles(where, toward=heading, reach_m=reach_m or 60, **shared)
+    elif what == "building":
+        made = api.around(where, reach_m=reach_m or 60, **shared)
+    else:
+        made = api.nearby(where, reach_m or 60, **shared)
+    return _doubted(made, place)
 
 
 @tool("street_coverage", read_only=True)
 def street_coverage(
     place: Place,
     radius_m: Annotated[float, Field(gt=0, le=1000)] = 250,
-    since: Since = None,
-    until: Until = None,
-    no_share_alike: NoShareAlike = False,
 ) -> Coverage:
     """Which street-level photos exist around a place, by source, day and camera, and streets without any."""
     from . import api
 
-    return api.coverage(
-        api.locate(place)[0], radius_m, since=since, until=until, no_share_alike=no_share_alike
-    )
+    return _doubted(api.coverage(api.locate(place)[0], radius_m), place)
+
+
+def _doubted(result, *places: str | None):
+    """Add a gap where a name may have been taken for the wrong place."""
+    from . import api
+
+    for place in places:
+        if place and (doubt := api.doubt(place)):
+            result.gaps.insert(0, Gap(what=f"certainty that {place!r} is the place meant", why=doubt))
+    return result
 
 
 def _progress():
