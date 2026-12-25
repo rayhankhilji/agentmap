@@ -122,3 +122,8 @@ A difference is only quoted with at least three runs on each side.
 - 25 December 2026: a second street for the walk is drawn with `proof/tasks/street/draw_street.py` and drand round 6757737,
   published at 01:45 UTC. Three runs on each side.
 - 25 December 2026: of Guilin only scores are published until a lawyer has answered; China restricts publishing map data.
+- 25 December 2026: `proof/score/district.py` measures the shown share of street sides. It was written after both Abidjan
+  answers were in, by the rule fixed before; its distances were set once and the result checked in 18 settings.
+- 25 December 2026: until the rules on publishing map data in Ivory Coast, Russia, Canada and Colombia have been looked up,
+  only scores of the five cities are published. The reference for Abidjan is kept, SHA-256 of its pictures
+  `de0f7a4d021bc95723f58dd5c328c7f968306e34ef2fcfd21568d3c8d79491d9` and streets `d0971c14fb7ab543abe4e50a6b18ad4645066da12172d5f253f0cf8a1824a94c`.
