@@ -77,7 +77,7 @@ def to_view(page: dict, matched: str) -> View | None:
         else:
             extra["subject_position"] = [c["lat"], c["lon"]]
     video = info.get("mediatype") == "VIDEO"
-    address, width, height = (info["url"], info["width"], info["height"]) if video else _rendition(info, 1920)
+    address, width, height = (info["url"], info["width"], info["height"]) if video else _rendition(info, 1280)
     extra |= {
         "title": page["title"].removeprefix("File:"),
         "description": _text(meta.get("ImageDescription")),
@@ -90,7 +90,6 @@ def to_view(page: dict, matched: str) -> View | None:
         "sha1": info.get("sha1"),
         "media": "video" if video else "photo",
         "duration_s": info.get("duration") if video else None,
-        "small_url": None if video else _rendition(info, 500)[0],
     }
     return View(
         id=f"commons:{page['pageid']}",
