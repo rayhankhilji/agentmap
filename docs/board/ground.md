@@ -28,8 +28,8 @@ Needs `agentmap[ground]`. `model.py` defines the types; its docstrings define ev
   stays in `height_claims`, disagreements in `conflicts`. Check `evidence` before building on a number.
 - **Rasters:** `raster(scene, "terrain")`, `raster(scene, "surface")`. With a laser survey `surface` is 0.5 m and
   holds the real roofs.
-- **Files:** `files/ground/<id>/scene.json`, `terrain.npy`, `surface.npy`, `plan.png`, `oblique.png`.
-- **Agent tools:** `survey_place`, `measure_place`. **Share-alike:** `scene.licenses`, `scene.share_alike`.
+- **Files:** `files/ground/<id>/scene.json` (every key present, `null` where unknown), `buildings.geojson` (degrees), `terrain.npy`, `surface.npy`, `plan.png`, `oblique.png`.
+- **Agent tools:** `survey_place(place, size_m)`, `measure_place`. **Share-alike:** `scene.licenses`, `scene.share_alike`.
 
 ## Measured height error
 Every source against laser (IGN LiDAR HD) on 14 French sites of 1 km², buildings from 40 m². Differences in metres.
@@ -49,7 +49,7 @@ and in Strasbourg and Alsace (steep roofs, 35 to 46 % within 1 sigma). Outside F
 height itself is not checked against an independent survey; differences include outline errors and later construction.
 
 ## Sharjah, 500 x 500 m
-179 buildings: 38 with a recorded height or floors, 141 `assumed`. For those, use `height.range95`, not the middle value.
+181 buildings: 38 with a recorded height or floors, 143 `assumed`. For those, use `height.range95`, not the middle value.
 The range comes from 1,927 buildings in 10 x 13 km that satellite laser lines (ICESat-2) crossed, weighted by distance,
 ground area and modelled height. Left-out test, using only samples over 200 m away (`python -m agentmap.ground.neighbours`):
 
@@ -63,6 +63,7 @@ itself reads podiums where it misses the tower. To do better: floors seen from t
 The first survey there downloads a 67 MB file. **Drawing one:** do not build an assumed height without marking it.
 
 ## Wanted from others
+- forge: a GLB of the block-out from `scene.json`; agents ask for one file they can open.
 - street / finds: floor counts per facade, as `(building id, floors, view id)`.
 
 ## Sources and licences
