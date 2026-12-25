@@ -167,16 +167,34 @@ def window(
     shutters: str | None = None,
     leaf: float | None = None,
     materials: dict[str, str] | None = None,
+    curtains: float = 0.0,
+    net: float = 0.0,
 ) -> Element:
     """A glazed opening of any head shape, set back `reveal` metres in the wall.
 
     `shutters`: "folded" (stacked in the reveal on both sides, `leaf` wide), "closed", "open" (flat on the wall).
+    `curtains` is the share of the width covered on each side, `net` the share of the height veiled from below;
+    both are glass of the material "curtain", so they mirror the sky like the rest.
     Combine with `surround`, `ledge`, `guard`: `window(...).plus(surround(...), ...)`.
     """
     m = {"frame": "frame", "glass": "glass", "shutter": "shutter"} | (materials or {})
     o = opening(width, height, head, rise)
     glass = panes(o, columns, rows, frame, bars, meeting, foot)
     parts = [glazing(o, glass, -reveal, m["frame"], m["glass"])]
+    if curtains or net:
+        a, top = width / 2 * (1 - 2 * curtains), height * net
+        far = 1e3
+        cloth = _poly([(-far, -far), (far, -far), (far, far), (-far, far)])
+        cloth = cloth.difference(_poly([(-a, top), (a, top), (a, far), (-a, far)])) if a > 0 else cloth
+        z = -reveal + 0.06 * 0.35
+        clear, veiled = [], []
+        for p in map(_poly, glass):
+            clear += _rings(p.difference(cloth))
+            veiled += _rings(p.intersection(cloth))
+        parts = [extrude(o, -reveal, -reveal + 0.06, m["frame"], glass, bottom=False)]
+        parts += [face(p, m["glass"], z=z) for p in clear] + [
+            face(p, m.get("curtain", "curtain"), z=z) for p in veiled
+        ]
     if shutters:
         n = 2 if shutters != "closed" else 4
         w = leaf or (width / 2 if shutters == "open" else 0.16 if shutters == "folded" else width / 4)
@@ -394,6 +412,8 @@ def photo_face(
     shrink = max(1.0, shot.pose.focal / (ppm * float(np.median(depth))))
     image = shot.sample(px.reshape(nv, nu, 2), shrink)
     geo = Geo.of(name, [o, o + r, o + r + t, o + t], [[0, 1, 2], [0, 2, 3]], [[0, 0], [w, 0], [w, h], [0, h]])
+    if shot.id:
+        material.setdefault("pictures", (shot.id,))
     return geo, Material(name, texture=image, size=(w, h), **material)
 
 
@@ -419,6 +439,7 @@ def drape(geo: Geo, shots, plane, material: str, *, u: float = 0.0, v: float = 0
     skin = geo.material(material)
     part = skin.parts[material]
     part.uv = part.v[:, :2] - lo[:2]
+    look.setdefault("pictures", tuple(s.id for s in shots if s.id))
     return skin, Material(material, texture=image, size=size, **look)
 
 

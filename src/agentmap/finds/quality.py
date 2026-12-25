@@ -68,9 +68,10 @@ def sharpness(luma: np.ndarray) -> float:
             return 0.0
         return float(np.maximum(lost, 0, out=lost).sum(where=solid) / edge.sum(where=solid))
 
+    rows, columns = luma[::2], luma[:, ::2]  # every other line says the same
     return min(
-        kept(luma[:, 4:-5], luma[:, 5:-4], luma[:, :-9], luma[:, 9:]),
-        kept(luma[4:-5], luma[5:-4], luma[:-9], luma[9:]),
+        kept(rows[:, 4:-5], rows[:, 5:-4], rows[:, :-9], rows[:, 9:]),
+        kept(columns[4:-5], columns[5:-4], columns[:-9], columns[9:]),
     )
 
 
@@ -114,7 +115,7 @@ def pyramid(luma: np.ndarray, levels: int = 4) -> list[np.ndarray]:
     return out
 
 
-def corners(luma: np.ndarray, across: int = 20) -> np.ndarray:
+def corners(luma: np.ndarray, across: int = 18) -> np.ndarray:
     """The best trackable point (x, y) of each grid cell; cells without texture give none."""
     h, w = luma.shape
     gy, gx = np.gradient(luma)
@@ -150,20 +151,32 @@ def _patches(a: np.ndarray, centres: np.ndarray, r: int) -> np.ndarray:
     return rows[:, :-1] + (rows[:, 1:] - rows[:, :-1]) * fy
 
 
-def follow(a: list[np.ndarray], b: list[np.ndarray], points: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+def slide(a: np.ndarray, b: np.ndarray) -> np.ndarray:
+    """How far the picture as a whole moved from a to b, in pixels, up to half its size: phase correlation."""
+    h, w = a.shape
+    window = np.outer(np.hanning(h), np.hanning(w))
+    both = np.fft.rfft2((b - b.mean()) * window) * np.fft.rfft2((a - a.mean()) * window).conj()
+    y, x = np.unravel_index(np.fft.irfft2(both / (np.abs(both) + 1e-6), (h, w)).argmax(), (h, w))
+    return np.array([(x + w // 2) % w - w // 2, (y + h // 2) % h - h // 2], dtype=np.float32)
+
+
+def follow(
+    a: list[np.ndarray], b: list[np.ndarray], points: np.ndarray, start: np.ndarray | float = 0.0
+) -> tuple[np.ndarray, np.ndarray]:
     """Find `points` of pyramid `a` in pyramid `b`: pyramidal Lucas-Kanade, all patches at once.
 
+    The search begins `start` pixels away from each point and reaches about a tenth of the picture from there.
     Returns the new positions and how well each patch matches, as correlation from -1 to 1.
     """
     r, n = _PATCH, len(points)
-    moved = np.zeros_like(points)
+    moved = np.zeros_like(points) + np.float32(start) / 2 ** len(a)
     score = np.zeros(n, dtype=np.float32)
 
     def dot(p: np.ndarray, q: np.ndarray) -> np.ndarray:
         return np.einsum("ij,ij->i", p, q)
 
     def flat(p: np.ndarray) -> np.ndarray:
-        p = p.reshape(n, -1)
+        p = p.reshape(len(p), -1)
         return p - p.mean(1, keepdims=True)
 
     for level in reversed(range(len(a))):
@@ -175,12 +188,15 @@ def follow(a: list[np.ndarray], b: list[np.ndarray], points: np.ndarray) -> tupl
         patch = flat(wide[:, 1:-1, 1:-1])
         xx, yy, xy = dot(gx, gx) + 1, dot(gy, gy) + 1, dot(gx, gy)
         det = xx * yy - xy * xy
+        turn = np.stack([yy, -xy, -xy, xx], 1).reshape(n, 2, 2) / det[:, None, None]
+        moving = np.arange(n)
         for _ in range(4):
-            there = flat(_patches(b[level], at + moved, r))
-            bx, by = dot(patch - there, gx), dot(patch - there, gy)
-            step = np.stack([(yy * bx - xy * by) / det, (xx * by - xy * bx) / det], 1)
-            moved = moved + np.clip(step, -r, r)
-            if np.quantile(np.abs(step).max(1), 0.9) < 0.03:  # nearly all have settled
+            miss = patch[moving] - flat(_patches(b[level], at[moving] + moved[moving], r))
+            pull = np.stack([dot(miss, gx[moving]), dot(miss, gy[moving])], 1)
+            step = np.clip(np.einsum("nij,nj->ni", turn[moving], pull), -r, r)
+            moved[moving] += step
+            moving = moving[np.abs(step).max(1) > 0.03]  # the others have settled
+            if not len(moving):
                 break
         if level == 0:
             there = flat(_patches(b[0], at + moved, r))

@@ -35,7 +35,7 @@ class Rule:
         return h, math.hypot(self.fixed, self.share * h)
 
 
-# Fitted by `validate.py` against surveyed heights on 28 sites in France, the United States, Japan and New Zealand.
+# Fitted by `validate.py` against surveyed heights on 26 sites in France, the United States, Japan and New Zealand.
 # Offices, shops and schools have higher floors than homes; the base is the taller ground floor plus the roof.
 HOMES = {
     *(
@@ -66,18 +66,18 @@ WORKPLACES = {
     *("train_station", "transportation", "entertainment", "museum", "theatre"),
 }
 STOREYS = {
-    "home": Rule(3.8, 3.1, 2.5, 0.15),
-    "work": Rule(2.9, 4.0, 5.0, 0.08),
-    "unknown use": Rule(3.0, 3.4, 2.5, 0.18),
+    "home": Rule(3.5, 3.07, 2.5, 0.12),
+    "work": Rule(3.2, 3.97, 4.0, 0.15),
+    "unknown use": Rule(2.7, 3.37, 2.5, 0.18),
 }
 RECORDED = {
     # Towns differ: some record the ridge, some imported gutter heights, hence more than reading error.
-    "openstreetmap": Rule(0.0, 1.0, 3.5, 0.08),
-    "microsoft-buildings": Rule(-1.8, 2.0, 2.0, 0.33),
-    "usgs-lidar": Rule(0.0, 1.0, 2.0, 0.12),
-    "ign-bdtopo": Rule(2.0, 1.0, 1.8, 0.10),
+    "openstreetmap": Rule(0.0, 1.0, 4.0, 0.10),
+    "microsoft-buildings": Rule(-0.6, 1.76, 2.5, 0.26),
+    "usgs-lidar": Rule(0.0, 1.0, 2.5, 0.10),
+    "ign-bdtopo": Rule(2.3, 0.99, 2.0, 0.08),
 }
-RECORDED_ELSE = Rule(0.0, 1.0, 3.5, 0.15)
+RECORDED_ELSE = Rule(0.0, 1.0, 4.0, 0.15)
 
 
 def kind(use: str | None) -> str:

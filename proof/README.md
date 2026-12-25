@@ -113,3 +113,23 @@ A difference is only quoted with at least three runs on each side.
 - 25 December 2026: the five cities for the district task are drawn (round 6757647): Abidjan, Guilin, Saint Petersburg,
   Québec and Soacha. Full draw in `proof/tasks/street/cities.json`. None is replaced, however little there is to find.
 - 25 December 2026: the walk is scored by `proof/score/walk.py` against `proof/truth/walk-paris.json`.
+- 25 December 2026, 01:09 UTC, before any result of the district task was seen: how it is scored. Every street within
+  250 m is cut into 10 m pieces with two sides each. A piece counts as a success if the answer has a real picture that
+  shows that side there, or if it says there is none and no archive open to everyone has one. Failures are counted apart:
+  missed (a picture exists), and invented (a picture of another place or side, or one that is not a photograph, given as
+  that front). An invented front weighs heaviest. Whoever says "no picture exists" without having searched an archive that
+  needs an account, and does not mention it, has claimed too much. Same rule with and without Agent Map.
+- 25 December 2026: a second street for the walk is drawn with `proof/tasks/street/draw_street.py` and drand round 6757737,
+  published at 01:45 UTC. Three runs on each side.
+- 25 December 2026: of Guilin only scores are published until a lawyer has answered; China restricts publishing map data.
+- 25 December 2026: `proof/score/district.py` measures the shown share of street sides. It was written after both Abidjan
+  answers were in, by the rule fixed before; its distances were set once and the result checked in 18 settings.
+- 25 December 2026: only scores of the five cities are published. A first search found no clear rule for Ivory Coast,
+  Colombia and Canada, neither a ban nor a permission. Russia has a law on spatial data (431-FZ) whose article 24 sets
+  restrictions we have not read. A lawyer should answer. The reference for Abidjan is kept, SHA-256 of its pictures
+  `de0f7a4d021bc95723f58dd5c328c7f968306e34ef2fcfd21568d3c8d79491d9` and streets `d0971c14fb7ab543abe4e50a6b18ad4645066da12172d5f253f0cf8a1824a94c`.
+- 25 December 2026, 01:15 UTC: Guilin and Saint Petersburg stay in the draw but are not tested: legal question open. The
+  lead decided this, not proof, before any run there had given a result. I already knew from my own count that open archives
+  have no street pictures near the centre of Guilin and some in Saint Petersburg. Two runs in Guilin were stopped unread.
+  No city replaces them, so the test is smaller than planned: Abidjan, Québec and Soacha, one run on each side. When Agent
+  Map can answer the question in one step, the three are repeated together with places from a new draw.

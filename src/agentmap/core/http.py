@@ -21,6 +21,7 @@ Not guaranteed:
   resolves to an internal address gets through. SOCKS proxies are not supported.
 - Silence is limited, total time is not. Only `download()` continues after a body breaks off.
 - httpx removes `Authorization` when a redirect leaves the host, but not other headers that carry a key.
+- Inside a tool call, everything here ends when the time of the call is up (see `deadline`).
 - A streamed response occupies one of the 4 places of its host until it is closed.
 """
 
@@ -50,6 +51,7 @@ import certifi  # comes with httpx, as does httpcore
 import httpcore
 import httpx
 
+from .deadline import check_time
 from .types import AgentMapError
 
 INTERVAL_S = 0.1
@@ -450,13 +452,15 @@ class _Gate:
             return 0, False
 
     def enter(self, host: str, patience: float) -> None:
-        if not self.slots.acquire(timeout=SLOT_WAIT_S):
+        if not self.slots.acquire(timeout=min(SLOT_WAIT_S, check_time())):
+            check_time()
             raise AgentMapError(
                 f"no request sent: {host} has had {self.open} responses open for {SLOT_WAIT_S} s"
             )
         try:
             with self.lock:
                 now = time.monotonic()
+                patience = min(patience, check_time())
                 turn, paused = self._turn(patience)
                 wait = max(turn, self.paused_until - now)
                 if wait > patience:
@@ -533,6 +537,7 @@ class _Stream(httpx.SyncByteStream):
     def __iter__(self):
         try:
             for chunk in self.raw.iter_stream():
+                check_time()
                 for i in range(0, len(chunk), 16384):  # a small step decompresses to a bounded size
                     yield chunk[i : i + 16384]
         except (httpcore.NetworkError, httpcore.TimeoutException, httpcore.ProtocolError) as e:
@@ -616,6 +621,9 @@ class _Transport(httpx.BaseTransport):
         patience = request.extensions.get("patience", LONGEST_WAIT_S)
         attempts = ATTEMPTS if request.method in ("GET", "HEAD") else 1
         for attempt in range(1, attempts + 1):
+            left = check_time()
+            limits = request.extensions.get("timeout", {})
+            request.extensions["timeout"] = {k: min(left, v or left) for k, v in limits.items()}
             try:
                 response = self._send(pool, request, host, gate, patience)
             except (httpcore.NetworkError, httpcore.ConnectTimeout, httpcore.RemoteProtocolError) as e:

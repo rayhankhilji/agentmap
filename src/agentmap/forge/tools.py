@@ -14,14 +14,22 @@ class PartShift(BaseModel):
     right_cm: float | None = Field(default=None, description="move the part this far to the right to agree")
     up_cm: float | None = None
     miss_cm: float
-    matched: float = Field(description="share of its outline with a photo edge nearby")
+    matched: float = Field(description="share of its outline, where not hidden, with a photo edge nearby")
+    contradicted: float = Field(default=0, description="share that should show clearly and does not")
 
 
 class ViewComparison(BaseModel):
     view: str
     camera_found: bool = Field(description="False: the picture does not settle the camera; no numbers given")
     miss_cm: float | None = Field(default=None, description="median, over the matched outline only")
-    matched: float | None = None
+    matched: float | None = Field(default=None, description="share of the outline found in the photo")
+    contradicted: float | None = Field(
+        default=None, description="share that should show clearly and does not"
+    )
+    faint: float | None = Field(default=None, description="share too weak to tell, or beside glass")
+    hidden: float | None = Field(default=None, description="share behind other things, judged by colour")
+    photo_license: str | None = Field(default=None, description="of the photo, which the sheet contains")
+    photo_attribution: str | None = None
     parts: list[PartShift] = []
     camera_moved: dict[str, float] = Field(default={}, description="metres east, north, up; degrees")
     camera: dict[str, float] = Field(default={}, description="as used, in the model's east, north, up metres")
@@ -32,6 +40,10 @@ class ViewComparison(BaseModel):
 class ModelComparison(BaseModel):
     preview: list[str] = []
     views: list[ViewComparison] = []
+    pictures_in_model: list[dict] = Field(
+        default=[], description="pictures whose pixels the model's textures contain, as its file states"
+    )
+    contains_share_alike_pixels: bool | None = Field(default=None, description="None: the file does not say")
     gaps: list[Gap] = []
 
 
@@ -50,7 +62,7 @@ def compare_model(
 
     The camera is first corrected so that model and photo lines agree, within about 2 m and 3 degrees of the
     recorded one; an error shared by the whole model is absorbed by that. Parts are the node names in the file.
-    Trees, vehicles and people in front lower `matched`. About 5 s per view."""
+    Exposure follows the material seen most. About 5 s per view."""
     from pathlib import Path
 
     from . import check

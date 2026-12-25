@@ -3,10 +3,15 @@
 **State:** `look` answers for any land on Earth: the sharpest open picture that really exists at the point, with
 Sentinel-2 (10 m, newest cloud-free day) as the floor. From any height and angle: the picture laid over laser heights
 (France) or outlines raised to known heights (elsewhere). Paris: 5 to 20 cm. Sharjah: 1 m, 3 December 2022.
-Being filled: the national and city programmes of every region. Next: open textured 3D cities.
+Where a city published a textured 3D model, slanting views show its real walls (15 sources: Hong Kong, Hamburg,
+Brandenburg, Lyon, Strasbourg, Nancy, Cergy, Melbourne, Sunshine Coast, 246 Japanese towns; plain: NL, CH, HK).
+Being filled: the national and city programmes of every region.
+
+`docs/board/pics/overhead/strasbourg_rise.jpg`: one heading from the street, from 100 m slanting and from straight above.
 
 ## Agent tools
-`look_from_above(place, height_m, heading, pitch, hfov, source, since, until)`, `fly(place, to, height_m, pitch, count)`.
+`look_from_above(place, height_m, heading, pitch, hfov, source, since, until)`, `fly(place, to, height_m, pitch, count)`,
+`city_block(place, half_m, detail_m, source)`.
 
 ## Python
 ```python
@@ -16,6 +21,8 @@ overhead.look(place, source="fr-ign-bdortho@1950/1965")       # any entry of `ot
 overhead.look("48.860,2.341", height_m=180, pitch=-35, heading=20)   # slanting; the place is in the middle
 overhead.flight("48.860,2.341", count=8)                      # once around; or to=... for a straight line
 overhead.available(LatLon(...))                               # list[Source], best first, nothing fetched
+overhead.city_block("48.5817,7.7508", half_m=75)              # the published 3D model as .glb, in metres
+cities.block(LatLon(...), 75).parts                           # the same as arrays: xyz, faces, uv, image, in `.frame`
 overhead.picture(overhead.Window(LatLon(...), width=400, height=400, step=0.2))   # rgb, layer, sources
 ```
 - `Window` is a rectangle in metres; its axes are those of a `Frame` at its centre (turned by `heading`).
@@ -26,7 +33,18 @@ overhead.picture(overhead.Window(LatLon(...), width=400, height=400, step=0.2)) 
   Maxar): what heights from shadows need. Sharjah: `look("25.3575,55.3880", height_m=350)`, 1 m, sun 38 degrees up.
 - Slanting views: `extra.evidence_path` is the same picture in classes: 255 seen from above, 128 painted (walls, and
   flat outlines of buildings whose height nobody knows), 0 sky.
+- `cities.block(...).frame` is a core `Frame` whose origin height is above the ellipsoid. Heights that a publisher counts
+  from the sea are lifted by EGM2008. `detail_m` picks the level of the tile tree; 100 m of Strasbourg at 0.1: 10 s.
+- A view whose middle is blocked by something taller says so in `gaps`.
+- `commercial` on every answer: false as soon as one source in the picture is NC. `city_block` adds `share_alike` and
+  `conditions`. All 15 published 3D cities allow commercial use without share-alike; each wants its credit shown.
 - "Best" weighs detail against age: eight years count as much as one doubling of the pixel size.
+
+## Fifty places
+`python -m agentmap.overhead.trial --out DIR` asks for fifty places on every continent, among them 78 degrees north, the
+South Pole, an atoll, the open sea, a war zone and polar night, and writes contact sheets. All fifty answer.
+Clouds in sharp satellite pictures and snowed-in or dark Sentinel-2 scenes are passed over.
+`python -m agentmap.overhead.reach POP.tif` measures the share of people with open pictures of each sharpness.
 
 ## Catalogue
 `src/agentmap/overhead/catalog/*.json`, types in `model.py`. An entry exists only after its terms were read at the

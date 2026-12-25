@@ -55,7 +55,10 @@ def against_views(
     scene = Scene(made)
 
     def one(view: View) -> tuple[ViewComparison, Comparison | None]:
-        out = ViewComparison(view=view.id, camera_found=False)
+        lic = view.provenance.license
+        out = ViewComparison(
+            view=view.id, camera_found=False, photo_license=lic.id, photo_attribution=lic.attribution
+        )
         try:
             return _one(scene, view, frame, ground_y, ws, width, out)
         except AgentMapError as e:
@@ -75,7 +78,14 @@ def against_views(
             why="the camera could not be settled: too little of the model is visible, or model and photo differ too much")
     ] if lost else []  # fmt: skip
     best = sorted((r for r in done if r.sheet), key=lambda r: (not r.camera_found, -(r.matched or 0)))
-    return ModelComparison(preview=[r.sheet for r in best[:4]], views=done, gaps=gaps)
+    copied = made.copied_pictures()
+    return ModelComparison(
+        preview=[r.sheet for r in best[:4]],
+        views=done,
+        gaps=gaps,
+        pictures_in_model=copied,
+        contains_share_alike_pixels=any(c["share_alike"] for c in copied) if made.sources else None,
+    )
 
 
 def _one(scene, view, frame, ground, ws, width, out):
@@ -110,12 +120,15 @@ def _one(scene, view, frame, ground, ws, width, out):
     }  # fmt: skip
     out.camera_moved = {k: round(v, 2) for k, v in info["moved"].items()}
     out.miss_cm, out.matched, out.notes = round(c.miss_cm, 1), round(c.matched, 2), c.notes
+    out.contradicted, out.hidden = round(c.contradicted, 2), round(c.hidden, 2)
+    out.faint = round(c.faint, 2)
 
     def cm(v):
         return None if v is None else round(v, 1)
 
     out.parts = [
-        PartShift(part=g.name, right_cm=cm(g.right_cm), up_cm=cm(g.up_cm), miss_cm=cm(g.miss_cm), matched=round(g.matched, 2))
+        PartShift(part=g.name, right_cm=cm(g.right_cm), up_cm=cm(g.up_cm), miss_cm=cm(g.miss_cm), matched=round(g.matched, 2),
+                  contradicted=round(g.contradicted, 2))
         for g in c.groups if g.matched >= 0.2
     ]  # fmt: skip
     return out, c

@@ -169,7 +169,8 @@ class Group:
     right_cm: float | None
     up_cm: float | None
     miss_cm: float  # median distance between model line and photo line as it is now
-    matched: float  # share of its visible outline that has a photo edge nearby
+    matched: float  # share of its uncovered outline that has a photo edge nearby
+    contradicted: float  # share that should show in the photo and does not
     points: int
 
 
@@ -184,15 +185,22 @@ class Comparison:
     colors: dict[str, dict]
     miss_px: float
     miss_cm: float
-    matched: float
+    matched: float  # of the whole outline: found in the photo,
+    contradicted: float  # the model shows a clear line and the photo, at a place in plain view, has none,
+    faint: float  # not found, but too weak in the model's own picture to be expected; or in glass,
+    hidden: float  # and behind something else. The four add up to 1.
+    covered: np.ndarray  # per point of `lines`
+    weak: np.ndarray
     notes: list[str] = field(default_factory=list)
 
     def overlay(self) -> np.ndarray:
-        """The photo with the model's lines on it: green within 3 cm, amber within 8, red beyond, blue unmatched."""
+        """The photo with the model's lines on it: green within 3 cm, amber within 8, red beyond, blue not found though it should be, pale blue too faint to tell, grey hidden."""
         base = (self.photo.astype(float) * 0.55 + 90).clip(0, 255).astype(np.uint8)
         x, y = (self.lines.pixel - 0.5).astype(int).T
         cm = np.abs(self.lines.offset) * self.lines.metres * 100
         color = np.full((len(x), 3), (60, 90, 255), np.uint8)
+        color[self.covered] = (150, 150, 150)
+        color[self.weak] = (120, 190, 255)
         for limit, c in ((np.inf, (235, 30, 30)), (8, (250, 165, 0)), (3, (0, 170, 60))):
             color[cm <= limit] = c
         for dx, dy in ((0, 0), (1, 0), (0, 1)):
@@ -212,7 +220,7 @@ class Comparison:
         """One picture to look at: photo and model above, lines and strips below."""
         from PIL import Image, ImageDraw, ImageFont
 
-        tiles = [("photo", self.photo), ("model", self.render), ("lines: green < 3 cm, amber < 8, red more, blue unseen",
+        tiles = [("photo", self.photo), ("model", self.render), ("green < 3 cm, amber < 8, red more, blue missing, pale blue faint, grey hidden",
                  self.overlay()), ("strips: photo | model", self.blend())]  # fmt: skip
         if isinstance(self.camera, Board):
             b = self.camera
@@ -236,6 +244,9 @@ class Comparison:
             "median_miss_cm": round(self.miss_cm, 1),
             "median_miss_px": round(self.miss_px, 2),
             "outline_matched": round(self.matched, 2),
+            "outline_contradicted": round(self.contradicted, 2),
+            "outline_faint": round(self.faint, 2),
+            "outline_hidden": round(self.hidden, 2),
             "parts": [
                 {k: round(v, 2) if isinstance(v, float) else v for k, v in vars(g).items()}
                 for g in self.groups
@@ -264,11 +275,86 @@ def _family(name: str) -> str:
     return re.sub(r"[_\-. ]?\d+$", "", name)
 
 
-def _tone(render: np.ndarray, photo: np.ndarray, mask: np.ndarray) -> np.ndarray:
-    """One gain per channel that brings the render to the photo's exposure and white balance."""
+def _peak(x: np.ndarray, width: float) -> float:
+    """The most common value: whatever else stands in the picture does not pull it, as it would a mean."""
+    from scipy.ndimage import gaussian_filter1d
+
+    bins = np.arange(-6, 6, width / 4)
+    h = gaussian_filter1d(np.histogram(x, bins)[0].astype(float), 4)
+    return float(bins[int(np.argmax(h))] + width / 8)
+
+
+def _appearance(pic: Picture, photo: np.ndarray, scene: Scene) -> tuple[np.ndarray, np.ndarray]:
+    """What the light does to the model's colours (one gain per channel), and where something else is in front.
+
+    Each material that fills a fair part of the view shows its usual colour in the photo; where the photo has quite
+    another one over a wide area, a tree, a vehicle or a person covers the model. Glass can show anything and is
+    not asked. A model whose surface is wrong over a wide area looks the same as a covered one.
+    """
+    import cv2
+
     table = np.array(linear(np.arange(256) / 255))
-    a, b = table[render[mask]], table[photo[mask]]
-    return np.median(b, 0) / np.maximum(np.median(a, 0), 1e-4)
+    seen = cv2.GaussianBlur(photo, (0, 0), 1.2)
+    ratio = np.log(np.maximum(table[seen], 2e-3) / np.maximum(table[pic.color], 2e-3))
+    count = np.bincount(pic.material[pic.mask], minlength=len(pic.materials)).astype(float)
+    dull = np.where(scene.rough > 0.3, 1.0, 0.01)
+    main = int(np.argmax(count * dull))
+
+    def usual(s):
+        level = _peak(ratio[s][:, 1], 0.25)
+        near = np.abs(ratio[s][:, 1] - level) < 0.35
+        return np.median(ratio[s][near], 0)
+
+    base = usual(pic.material == main)
+    asked, odd = np.zeros(pic.mask.shape, np.float32), np.zeros(pic.mask.shape, np.float32)
+    for i, n in enumerate(count):
+        if n < 0.03 * count.sum() or dull[i] < 1:
+            continue
+        s = pic.material == i
+        off = ratio[s] - (base if i == main else usual(s))
+        tint = np.hypot(off[:, 0] - off[:, 1], off[:, 2] - off[:, 1])
+        asked[s] = 1
+        odd[s] = (np.abs(off[:, 1]) > 0.9) | (tint > 0.4)
+    # Judged over an area larger than any ornament, so that shadows below a cornice do not count.
+    size = 0.012 * photo.shape[1]
+    share = cv2.GaussianBlur(odd, (0, 0), size) / np.maximum(cv2.GaussianBlur(asked, (0, 0), size), 1e-3)
+    return np.exp(base), (share > 0.5) & (cv2.GaussianBlur(asked, (0, 0), size) > 0.05)
+
+
+def _should_show(pic: Picture, photo: np.ndarray, gain: np.ndarray, lines: Lines, scene: Scene) -> np.ndarray:
+    """Which lines would stand out in this photo if it showed the model: the contrast across each in the model's own
+    picture, brought to the photo's exposure, against how restless the photo is there. Glass mirrors its
+    surroundings, so what it borders on cannot be foretold."""
+    import cv2
+
+    from .render import srgb
+
+    table = np.array(linear(np.arange(256) / 255))
+    toned = (srgb(table[pic.color] * gain) * 255).astype(np.float32)
+
+    def slope(img):
+        g = cv2.GaussianBlur(cv2.cvtColor(img.astype(np.float32), cv2.COLOR_RGB2GRAY), (0, 0), 0.9)
+        return cv2.Scharr(g, cv2.CV_32F, 1, 0) / 32, cv2.Scharr(g, cv2.CV_32F, 0, 1) / 32
+
+    (ax, ay), (bx, by) = slope(toned), slope(photo)
+    n, at = lines.normal, lines.pixel - 0.5
+    steps = np.arange(-1.5, 1.6, 0.5)
+    wide = np.arange(-8, 8.1, 1.0)
+
+    def along(gx, gy, t):
+        sx = (at[:, :1] + n[:, :1] * t).astype(np.float32)
+        sy = (at[:, 1:] + n[:, 1:] * t).astype(np.float32)
+        look = [np.concatenate([cv2.remap(g, sx[i : i + 30000], sy[i : i + 30000], cv2.INTER_LINEAR)
+                                for i in range(0, len(sx), 30000)]) for g in (gx, gy)]  # fmt: skip
+        return np.abs(look[0] * n[:, :1] + look[1] * n[:, 1:])
+
+    expected = along(ax, ay, steps).max(1)
+    around = np.median(along(bx, by, wide), 1)
+    glass = cv2.dilate(
+        np.isin(pic.material, np.flatnonzero(scene.rough < 0.2)).astype(np.uint8), np.ones((5, 5))
+    )
+    x, y = at.astype(int).T
+    return (expected > np.maximum(6.0, 3 * around)) & (glass[y, x] == 0)
 
 
 def compare(
@@ -289,7 +375,8 @@ def compare(
     By default the whole photo is used; a panorama needs `look_at` (a world point or a part's name) and `hfov`.
     `wall` = (plane, u range, v range) compares a flat true-scale elevation instead. `reach_cm` is how far a
     model line may be from its photo line and still be recognised. Things standing in front of the building
-    in the photo (people, cars, trees) count as unmatched outline or as wrong matches; medians resist them.
+    in the photo (people, cars, trees) are told by their colour and counted as hidden outline. The exposure is set
+    so that the material seen most agrees with the photo: its own brightness is therefore never tested.
     """
     scene = model if isinstance(model, Scene) else Scene(model)
     if isinstance(look_at, str):
@@ -304,7 +391,7 @@ def compare(
     else:
         cam = shot.pose.scaled(width)
     photo = shot.seen_from(cam)
-    pic = scene.render(cam, light or OVERCAST)
+    pic = scene.render(cam, light or OVERCAST, smooth=5)
     if pic.mask.mean() < 0.01:
         raise AgentMapError("the model is not visible from this camera; check position, heading and frame")
     depth = float(np.median(pic.depth[pic.mask]))
@@ -313,20 +400,25 @@ def compare(
     notes = []
     good = np.isfinite(lines.offset)
     cm = np.abs(lines.offset) * lines.metres * 100
+    gain, covered_px = _appearance(pic, photo, scene)
+    x, y = (lines.pixel - 0.5).astype(int).T
+    covered = covered_px[y, x] & ~good
+    weak = ~good & ~covered & ~_should_show(pic, photo, gain, lines, scene)
     groups = []
     family = np.array([_family(n) for n in pic.names])
     names = np.where(lines.part >= 0, family[np.maximum(lines.part, 0)], "")
     for name in sorted(set(names) - {""}):
-        s = names == name
+        s = (names == name) & ~covered
         g = s & good
         if s.sum() < 40 or not g.any():
             continue
         d = _solve(lines.normal[g], lines.offset[g])
         size = float(np.median(lines.metres[g])) * 100
         groups.append(Group(name, None if d is None else float(d[0]) * size, None if d is None else float(-d[1]) * size,
-                            float(np.median(cm[g])), float(g.sum() / s.sum()), int(s.sum())))  # fmt: skip
+                            float(np.median(cm[g])), float(g.sum() / s.sum()), float((s & ~g & ~weak).sum() / s.sum()), int(s.sum())))  # fmt: skip
     groups.sort(key=lambda g: -g.miss_cm * np.sqrt(g.points))
-    gain = _tone(pic.color, photo, pic.mask) if match_exposure else np.ones(3)
+    if not match_exposure:
+        gain = np.ones(3)
     table = np.array(linear(np.arange(256) / 255))
     from .render import srgb
 
@@ -350,7 +442,9 @@ def compare(
         )
     return Comparison(photo, toned, lines, pic, cam, groups, colors,
                       float(np.median(np.abs(lines.offset[good]))) if good.any() else np.inf,
-                      float(np.median(cm[good])) if good.any() else np.inf, float(good.mean()), notes)  # fmt: skip
+                      float(np.median(cm[good])) if good.any() else np.inf, float(good.mean()),
+                      float((~good & ~covered & ~weak).mean()), float(weak.mean()), float(covered.mean()), covered, weak,
+                      notes)  # fmt: skip
 
 
 def _edge_distance(photo: np.ndarray, turns: int, far: float) -> np.ndarray:

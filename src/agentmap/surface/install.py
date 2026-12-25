@@ -619,6 +619,7 @@ def _claude_cli(m: Machine, path: Path, entry: dict[str, Any] | None) -> tuple[s
 
 
 # Several packages come ready-made only for Python versions that have been out for a while, so not simply the newest.
+FIRST = "Go to the church of Saint-Germain-l'Auxerrois in Paris, walk around it and show me its best side."
 UV_INSTALL = ["tool", "install", "--quiet", "--upgrade", "--python", "3.13"]
 
 
@@ -799,10 +800,9 @@ def main(argv: list[str]) -> int:
     args = parser.parse_args(argv)
     m = Machine.here()
     clients = _choose(m, args.clients, args.project, parser)
-    if not clients and not args.show:
-        print(f"No known agent was found here. Known: {', '.join(c.key for c in CLIENTS)}.")
-        print("`agentmap setup <name>` adds the entry anyway; `agentmap setup --print` shows it.")
-        return 1
+    if not clients and args.remove:
+        print("No entry to remove: no known agent was found here.")
+        return 0
 
     command: list[str] = []
     try:
@@ -833,6 +833,10 @@ def main(argv: list[str]) -> int:
 
     failed = False
     done: set[Path] = set()
+    if not clients:
+        name = _typed(m, command)
+        print(f"No agent found here among: {', '.join(c.key for c in CLIENTS)}.")
+        print(f"To add one anyway: {name} setup <name>. For any other: {name} setup --print")
     for client in clients:
         path = m.cwd / client.project if args.project and client.project else client.path(m)
         entry = None if args.remove else _entry(client, command, env, args.project)
@@ -861,9 +865,21 @@ def main(argv: list[str]) -> int:
             print(add_rest(m))
         except KeyboardInterrupt:
             print("Stopped. `agentmap setup` adds them later.")
+    if not args.remove and not failed:
+        if clients:
+            print(f"\nNow ask your agent, after the restart if one is named above:\n  {FIRST}")
+        name = _typed(m, command)
+        print(f'\nLook for yourself:\n  {name} look "Louvre, Paris"\n  {name} explore')
     if args.remove:
         print(f"\nThe program itself stays until `uv tool uninstall {NAME}`.")
     return int(failed)
+
+
+def _typed(m: Machine, command: list[str]) -> str:
+    """What to type to start the program: its name, or in full if its folder is not in the PATH."""
+    if m.program(NAME) or command[0] == "uvx":
+        return NAME
+    return f'"{command[0]}"' if " " in command[0] else command[0]
 
 
 def _entry(client: Client, command: list[str], env: dict[str, str], project: bool) -> dict[str, Any]:

@@ -170,6 +170,9 @@ class Above(BaseModel):
     captured_at: datetime | None = None
     source: str | None = None
     license: str | None = None
+    commercial: bool | None = Field(
+        default=None, description="may everything in it be used commercially; None: a licence does not say"
+    )
     attribution: str | None = None
     others: list[Offer] = Field(default_factory=list, description="other pictures of this place")
     gaps: list[Gap] = Field(default_factory=list)
@@ -184,6 +187,34 @@ class Flight(BaseModel):
     source: str | None = None
     captured: str | None = None
     gsd_m: float | None = None
+    commercial: bool | None = Field(
+        default=None, description="may everything in it be used commercially; None: a licence does not say"
+    )
     licenses: list[str] = Field(default_factory=list, description="everything that must be credited")
     gaps: list[Gap] = Field(default_factory=list)
     views: list[View] = Field(default_factory=list)
+
+
+class CityBlock(BaseModel):
+    """A piece of a published 3D city as one file."""
+
+    path: str = Field(description=".glb in metres, y up, x east, -z north, zero at `lat`, `lon`, `alt_m`")
+    lat: float
+    lon: float
+    alt_m: float = Field(description="above the WGS84 ellipsoid")
+    half_m: float
+    triangles: int
+    textured: bool
+    captured: str | None = None
+    source: str
+    license: str
+    commercial: bool | None = Field(
+        default=None, description="may everything in it be used commercially; None: a licence does not say"
+    )
+    share_alike: bool | None = Field(
+        default=None, description="must what is made from it carry the same licence"
+    )
+    attribution: str | None = None
+    conditions: str | None = Field(default=None, description="what the publisher asks for besides the credit")
+    others: list[str] = Field(default_factory=list)
+    gaps: list[Gap] = Field(default_factory=list)

@@ -268,9 +268,11 @@ def read(source: Source, w: Window) -> tuple[np.ndarray, np.ndarray]:
         rgb, valid = raster.rgb, raster.valid
     else:
         rgb, valid = warp(raster, w)
-    valid = valid & ~blank(rgb)
+    if source.access.kind != "custom":  # these know themselves where they hold nothing
+        valid = valid & ~blank(rgb)
     rgb = np.where(valid[..., None], rgb, 0).astype(np.uint8)
-    if valid.mean() < 0.02 or (rgb[valid].reshape(-1, 3).std(0) < 1.0).all():
+    large = w.width > 5 * source.gsd_m
+    if valid.mean() < 0.02 or (large and (rgb[valid].reshape(-1, 3).std(0) < 1.0).all()):
         raise AgentMapError(f"{source.name} has no picture here, only an empty one")
     return rgb, valid
 
@@ -294,6 +296,17 @@ def warp(raster: Raster, w: Window) -> tuple[np.ndarray, np.ndarray]:
     ui, vi = np.clip(u.astype(int), 0, rgb.shape[1] - 1), np.clip(v.astype(int), 0, rgb.shape[0] - 1)
     out = sample(rgb, np.clip(u, 0, rgb.shape[1]), np.clip(v, 0, rgb.shape[0]), wrap=False)
     return np.clip(np.asarray(out), 0, 255).astype(np.uint8), inside & valid[vi, ui]
+
+
+def clouded(rgb: np.ndarray, block: int = 16) -> float:
+    """Share of a picture that is bright, colourless and without any detail."""
+    h, w = rgb.shape[0] // block, rgb.shape[1] // block
+    if not h or not w:
+        return 0.0
+    b = rgb[: h * block, : w * block].reshape(h, block, w, block, 3).astype(np.float32)
+    mean = b.mean((1, 3))
+    white = (mean.min(-1) > 150) & (np.ptp(mean, axis=-1) < 30) & (b.mean(-1).std((1, 3)) < 8)
+    return float(white.mean())
 
 
 def blank(rgb: np.ndarray, block: int = 8) -> np.ndarray:

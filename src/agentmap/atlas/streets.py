@@ -171,9 +171,17 @@ def _take(job: tuple[int, str, str]) -> int:
 
 
 def fetch(folder: Path, workers: int, release: str | None = None, first: int | None = None) -> str:
-    release, urls = files_of(release)
     folder.mkdir(parents=True, exist_ok=True)
-    (folder / "release.json").write_text(json.dumps(release))
+    note = folder / "release.json"
+    if note.exists():  # a census that is resumed stays with its release: two of them must not be mixed
+        begun = json.loads(note.read_text())
+        if release not in (None, begun):
+            raise AgentMapError(
+                f"{folder} holds pieces of Overture {begun}, not {release}: use an empty folder"
+            )
+        release = begun
+    release, urls = files_of(release)
+    note.write_text(json.dumps(release))
     began, received = time.time(), 0
     jobs = [(i, u, str(folder)) for i, u in enumerate(urls)][:first]
     with mp.get_context("spawn").Pool(workers) as pool:

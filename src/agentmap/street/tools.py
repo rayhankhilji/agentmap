@@ -49,7 +49,7 @@ def look(
     )
 
 
-@tool("collect", read_only=True)
+@tool("collect", read_only=True, within_s=300)
 def collect(
     place: Place,
     what: Annotated[
