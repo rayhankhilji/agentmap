@@ -126,7 +126,7 @@ Not covered by the list, the founder decides: `atlas.open()` on demand reads Pan
 | source | pictures | licence | state |
 |---|---|---|---|
 | Panoramax | 125,692,063 (126,727,789 before countries were left out, of them 56,784,754 in 360) | per picture: Licence Ouverte 2.0 or CC BY-SA 4.0 | complete |
-| OpenStreetView-5M | 5,104,806, ordinary, no heading | CC BY-SA 4.0 | complete |
+| OpenStreetView-5M | 4,695,272 (5,104,806 before countries were left out), ordinary, no heading | CC BY-SA 4.0 | complete |
 | Norway, Vegbilder | 28,398,550 in 360, 2021 to 2026 | NLOD 2.0 | complete. No sizes stated; an address is one call (`extra["look_up"]`), valid ten hours |
 | Chania, Crete | 205,562 in 360 | CC BY 4.0 | complete; no sizes stated |
 | Mapillary | about 3 billion by its own account | CC BY-SA | reader of single tiles ready; no token, no planet run without a written yes |
