@@ -88,11 +88,15 @@ def test_a_search_keeps_open_distinct_pictures_and_reports_the_rest(tmp_path, mo
         page(2, "Sharjah Fort gate copy"),
         page(3, "Sharjah Fort tower"),
         page(4, "Sharjah Fort closed licence", LicenseShortName="Copyrighted"),
+        page(5, "Sharjah Fort well"),
     ]
+    pages[4]["coordinates"] = [{"lat": HERE.lat + 0.001, "lon": HERE.lon, "primary": True}]
 
     def answer(request):
         if request.url.host == "upload.wikimedia.org":
             id = int(request.url.path.strip("/").split(".")[0])
+            if id == 5:
+                raise AgentMapError("asks to wait 600 s")
             import io
 
             out = io.BytesIO()
@@ -121,10 +125,14 @@ def test_a_search_keeps_open_distinct_pictures_and_reports_the_rest(tmp_path, mo
     ws = Workspace(tmp_path / "ws")
     got = pictures.find_pictures(ws, HERE.lat, HERE.lon, http=http)
 
-    assert got.found == 4
+    assert got.found == 5
     assert {v.id for v in got.pictures} == {"commons:1", "commons:3"}
     assert got.left_out == {"licence does not clearly allow adaptation": 1, "duplicate": 1}
-    assert {g.what for g in got.gaps} == {"picture contents"}
+    assert {g.what for g in got.gaps} == {"picture contents", "pictures found but not looked at"}
+    (missed,) = got.not_fetched
+    assert (missed.id, missed.distance_m, missed.page) == ("commons:5", 111, "https://c.test")
+    assert "well" in missed.title and missed.captured.startswith("2019-01-05")
+    assert "1 has a position within 500 m" in next(g.why for g in got.gaps if "not looked at" in g.what)
     first = next(v for v in ws.all("views", View) if v.id == "commons:1")
     assert first.extra["duplicates"] == ["commons:2"]
     assert ws.path(first.path).stat().st_size > 1000

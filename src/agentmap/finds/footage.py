@@ -46,7 +46,8 @@ _ELSEWHERE = {
 }
 # Bits two fingerprints may differ in for the pictures to be compared closely. A tenth cropped off costs up to 20.
 _ALIKE = 24
-_REVISION = 5  # raise when the same files would now give other views
+_REVISION = 6  # raise when the same files would now give other views
+CLOCK_DOUBT_S = 2.0  # how far the clock of a camera is taken to be off from the clock of a GPX track
 
 
 class Source(BaseModel):
@@ -429,7 +430,7 @@ def _photo_view(
         if tags.altitude_is:
             extra["altitude_is"] = tags.altitude_is
     elif log and when:
-        extra |= _place(camera, None, log.at(when.timestamp()), (None, log.altitude_is))
+        extra |= _place(camera, None, log.at(when.timestamp(), CLOCK_DOUBT_S), (None, log.altitude_is))
     if when is None and tags.taken_local:
         extra["captured_local"] = tags.taken_local.isoformat()  # the zone is not recorded
     if tags.heading_magnetic is not None:
@@ -486,7 +487,9 @@ def _frame_views(
     if began is None and video.info.created_local and clock_known:
         began = video.info.created_local.replace(tzinfo=UTC) + clock
     # Files keep the start in whole seconds, rounded down: half a second later is the best guess on a track.
-    slack = 0.0 if began is None or began.microsecond or video.track and video.track.starts_at else 0.5
+    by_gps = bool(video.track and video.track.starts_at)
+    slack = 0.0 if began is None or began.microsecond or by_gps else 0.5
+    doubt = 0.0 if by_gps else CLOCK_DOUBT_S + slack
     made = []
     for frame in written:
         when = began + timedelta(seconds=frame.t) if began else None
@@ -503,7 +506,7 @@ def _frame_views(
         extra |= _place(
             camera,
             inside.at(frame.t) if inside else None,
-            outside.at(when.timestamp() + slack, slack) if outside and when else None,
+            outside.at(when.timestamp() + slack, doubt) if outside and when else None,
             (inside and inside.altitude_is, outside and outside.altitude_is),
         )
         if inside and (heading := inside.heading(frame.t)) is not None:
@@ -615,9 +618,10 @@ def _gaps(
                 why += f"; {aside} were taken moving, but turning or looking elsewhere than ahead"
             gaps.append(Gap(what=f"camera direction of {n} of {len(mine)} frames of {name}", why=why))
         if any(v.extra.get("position_source") in ("gpx", "interpolated") for v in mine) and not video.track:
+            why = f"the clock of the camera was not checked; the errors allow for {CLOCK_DOUBT_S:.0f} s, not more"
             if info.make != "Apple":
-                why = "the file's time decides where on the track they are; some phones write the end of recording"
-                gaps.append(Gap(what=f"certainty of the positions of {name}", why=why))
+                why += ", and some phones write the end of recording as its time"
+            gaps.append(Gap(what=f"certainty of the positions of {name}", why=why))
         parts = sum(s.source_id == video.id for s in segments)
         if parts > 1:
             why = f"nothing could be followed across {parts - 1} moments: cuts, darkness or very fast turns"

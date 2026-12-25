@@ -10,7 +10,7 @@ from pydantic import BaseModel, Field
 
 from agentmap.core import AgentMapError, Gap, LatLon, View, Workspace, tool
 
-from .places import Place
+from .places import Place, Unfetched
 
 Shot = Literal["exterior", "street", "aerial", "courtyard", "interior", "detail"]
 
@@ -24,22 +24,27 @@ class PlacePictures(BaseModel):
     gaps: list[Gap] = Field(default_factory=list)
     landmarks: list[Place] = Field(default_factory=list)
     views: list[View] = Field(default_factory=list)
+    not_fetched: list[Unfetched] = Field(default_factory=list, description="Found only, nearest first")
+    links: list[dict[str, str]] = Field(
+        default_factory=list, description="Unchecked searches for a person to open"
+    )
 
 
 @tool("place_pictures", read_only=True)
 def place_pictures(
     place: Annotated[str, Field(description="name, address or 'lat,lon'")],
+    kind: Literal["photos", "videos"] = "photos",
     radius_m: Annotated[float, Field(gt=0, le=5000)] = 300,
     looking_for: str | None = None,
     shots: list[Shot] | None = None,
     years: Annotated[str | None, Field(description="1970 or 1960-1980")] = None,
     limit: Annotated[int, Field(ge=1, le=300)] = 24,
 ) -> PlacePictures:
-    """Openly licensed photos of a place, also historical; more landmarks than ordinary streets.
+    """Openly licensed photos or videos of a place, also historical; few of ordinary streets.
 
-    Answers in about 15 s with the best so far; `gaps` name what is missing, and after `again_in_s` the
-    same call has more. Varied, no duplicates, faces and plates covered where detected; `looking_for` ranks by a description. Views say which landmark they show and why:
-    `stated` by the archive, `named` in the text, or `nearby`. `extra.original_url` is full size.
+    Answers in about 15 s; after `again_in_s` the same call has more. Photos vary, with detected faces and plates
+    covered; `looking_for` ranks them by a description. Views say which landmark they show and why: `stated` by the
+    archive, `named` in the text, or `nearby`. `footage_views` takes a video's id.
     """
     from agentmap.surface import jobs, pictures
 
@@ -49,8 +54,13 @@ def place_pictures(
     span = [int(y) for y in re.findall(r"\d{4}", years or "")]
     if years and len(span) not in (1, 2):
         raise AgentMapError(f"years is a year or two joined by a hyphen, not {years!r}")
+    if kind == "videos" and (looking_for or shots or years):
+        raise AgentMapError("looking_for, shots and years work for photos only")
     started = time.monotonic()
     at, name, context, doubt = _where(place)
+    wrong = [Gap(what="the right place", why=doubt, where=at)] if doubt else []
+    if kind == "videos":
+        return _videos(ws, at, radius_m, name, context, limit, started, wrong)
     got = find_pictures(
         ws,
         at.lat,
@@ -77,54 +87,45 @@ def place_pictures(
         again_in_s=got.again_in_s,
         left_out=got.left_out,
         preview=sheets,
-        gaps=([Gap(what="the right place", why=doubt, where=at)] if doubt else []) + got.gaps,
+        gaps=wrong + got.gaps,
         landmarks=got.places,
         views=got.pictures,
+        not_fetched=got.not_fetched,
     )
 
 
-class PlaceVideos(BaseModel):
-    count: int
-    again_in_s: int | None = None
-    left_out: dict[str, int]
-    gaps: list[Gap] = Field(default_factory=list)
-    videos: list[View] = Field(default_factory=list)
-    links: list[dict[str, str]] = Field(default_factory=list, description="Searches for a person to open")
-
-
-@tool("place_videos", read_only=True)
-def place_videos(
-    place: Annotated[str, Field(description="name, address or 'lat,lon'")],
-    radius_m: Annotated[float, Field(gt=0, le=5000)] = 1000,
-) -> PlaceVideos:
-    """Openly licensed videos of a place from Wikimedia Commons and the Internet Archive, with their length.
-
-    Answers in about 15 s; `gaps` name what is missing, and after `again_in_s` the same call has more.
-    `footage_views` takes a video's id and returns its frames. `links` lead to YouTube searches in the local
-    language; nothing is fetched from there and what they show was not checked.
-    """
+def _videos(
+    ws: Workspace,
+    at: LatLon,
+    radius_m: float,
+    name: str | None,
+    context: list[str],
+    limit: int,
+    started: float,
+    wrong: list[Gap],
+) -> PlacePictures:
     from agentmap.surface import jobs
 
     from .videos import find_videos
 
-    started = time.monotonic()
-    at, name, context, doubt = _where(place)
     got = find_videos(
-        Workspace(),
+        ws,
         at.lat,
         at.lon,
         radius_m,
         names=[name] if name else None,
         cities=context,
+        limit=limit,
         seconds=max(8, 15 - (time.monotonic() - started)),
         progress=jobs.progress,
     )
-    return PlaceVideos(
+    return PlacePictures(
         count=len(got.videos),
+        found=len(got.videos) + sum(got.left_out.values()),
         again_in_s=got.again_in_s,
         left_out=got.left_out,
-        gaps=([Gap(what="the right place", why=doubt, where=at)] if doubt else []) + got.gaps,
-        videos=got.videos,
+        gaps=wrong + got.gaps,
+        views=got.videos,
         links=[link.model_dump() for link in got.links],
     )
 
@@ -143,18 +144,14 @@ class FootageViews(BaseModel):
 
 @tool("footage_views", read_only=True)
 def footage_views(
-    paths: Annotated[
-        list[str], Field(description="videos, photos or folders here, or one `place_videos` id")
-    ],
+    paths: Annotated[list[str], Field(description="videos, photos or folders here, or one video id")],
     track: Annotated[str | None, Field(description="GPX file recorded at the same time")] = None,
     max_views: Annotated[int, Field(ge=2, le=3000)] = 300,
 ) -> FootageViews:
     """Sharp, distinct, ordered views from a person's own videos and photos, placed on the map where the files say.
 
-    Frames are evenly spaced in time while the camera moves, closer where neighbours would overlap too little.
     Positions come from photo or video GPS or the GPX track; without them views have an order but no place.
-    `extra.heading_source` `travel_direction` is the way walked, used only while the picture grows as it does when
-    walking where one looks. The files are not changed and nothing leaves this machine.
+    `heading` may be the way walked, see `extra.heading_source`. Nothing leaves this machine.
     """
     from agentmap.surface import pictures
 
