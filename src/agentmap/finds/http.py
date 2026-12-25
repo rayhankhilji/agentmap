@@ -6,6 +6,7 @@ machine shares them. A host that throttles us is left alone until the time it na
 
 from __future__ import annotations
 
+import copy
 import fcntl
 import hashlib
 import json
@@ -23,18 +24,20 @@ import httpx
 
 from agentmap.core import AgentMapError
 
-# Seconds between requests. Wikimedia allows 10 a minute to clients without contact details, 200 with them.
+# Requests a minute. Wikimedia allows 10 to clients without contact details and 200 with them, for all its
+# APIs together; https://www.mediawiki.org/wiki/Wikimedia_APIs/Rate_limits
 _WIKIMEDIA = ("wikimedia.org", "wikipedia.org", "wikidata.org")
-_PACE = {"upload.wikimedia.org": 0.5, "query.wikidata.org": 1.5, "www.loc.gov": 3.5, "archive.org": 1.0}
+_PACE = {"upload.wikimedia.org": 300, "query.wikidata.org": 30, "www.loc.gov": 17, "archive.org": 60}
 _DAY = 86400
 
 
 class Throttled(AgentMapError):
     """A source asked us to wait longer than the caller was willing to."""
 
-    def __init__(self, host: str, wait: float):
+    def __init__(self, host: str, wait: float, why: str = ""):
         self.host, self.wait = host, wait
-        super().__init__(f"{host} asks this address to wait {wait:.0f} s before the next request")
+        why = why or "that is longer than this call may wait"
+        super().__init__(f"{host} can next be asked in {wait:.0f} s; {why}")
 
 
 class Unavailable(AgentMapError):
@@ -73,17 +76,23 @@ class Http:
             headers={"User-Agent": user_agent()}, follow_redirects=True, transport=transport
         )
 
+    def hurried(self, patience: float) -> Http:
+        """The same client with less patience, for a source the caller can do without."""
+        other = copy.copy(self)
+        other.patience = min(patience, self.patience)
+        return other
+
     @staticmethod
-    def _lane(host: str) -> tuple[str, float]:
-        """Which allowance a host draws on, and the seconds between requests in it."""
+    def _lane(host: str) -> tuple[str, int]:
+        """Which allowance a host draws on, and how many requests a minute that is."""
         if host in _PACE:
             return host, _PACE[host]
         if host.endswith(_WIKIMEDIA):
-            return "wikimedia", 0.4 if _contact() else 6.5
-        return host, 1.0
+            return "wikimedia", 150 if _contact() else 10
+        return host, 60
 
     @contextmanager
-    def _state(self, lane: str) -> Iterator[dict[str, float]]:
+    def _state(self, lane: str) -> Iterator[dict[str, Any]]:
         """The lane's shared notes, held only for the moment it takes to read and change them."""
         path = self.cache / f"{hashlib.sha256(lane.encode()).hexdigest()[:16]}.lane"
         with path.open("a+") as f:
@@ -97,17 +106,23 @@ class Http:
 
     def _wait(self, host: str, deadline: float) -> None:
         """Reserve the next free slot and sleep until it comes, or say at once that it is too far away."""
-        lane, interval = self._lane(host)
+        lane, per_minute = self._lane(host)
         slot = 0.0
         while True:
             with self._state(lane) as state:
                 now, until = time.time(), state.get("until", 0)
                 if slot and slot >= until:
                     return
-                slot = max(now, until, state.get("last", 0) + interval)
+                # Short bursts are fine as long as no minute ever holds more than the allowance.
+                taken = [t for t in state.get("taken", []) if t > now - 60 and t != slot]
+                slot = max(now, until, taken[-1] + min(1, 60 / per_minute) if taken else 0)
+                if len(taken) >= per_minute:
+                    slot = max(slot, taken[-per_minute] + 60)
                 if slot > max(now, deadline):
+                    if deadline == self._end:
+                        raise Throttled(host, slot - now, "this call's time is used up")
                     raise Throttled(host, slot - now)
-                state["last"] = slot
+                state["taken"] = [*taken, slot]
             time.sleep(slot - now)
 
     def _hold(self, host: str, seconds: float) -> None:
@@ -128,7 +143,7 @@ class Http:
         failures = 0
         while True:
             self._wait(host, deadline)
-            left = max(1.0, min(timeout, self._end - time.time()))
+            left = max(1.0, min(timeout, self.patience, self._end - time.time()))
             try:
                 with self._client.stream(
                     method, url, timeout=httpx.Timeout(left, connect=min(left, 10)), **kw

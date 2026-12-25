@@ -135,3 +135,52 @@ def test_render_sees_the_right_part_at_the_right_distance():
     assert f.part[2, 2] == -1 and np.isinf(f.depth[2, 2])
     full = scene.render(Pose((3, -10, 2), 0, 0, 0, 400, 200, Projection.EQUIRECTANGULAR))
     assert full.names[full.part[100, 200]] == "window"
+
+
+def test_level_finds_the_tilt_of_a_camera():
+    from dataclasses import replace
+
+    from agentmap.forge.align import level, resect
+
+    wall = Node("wall", face(rect(40, 12), "stone"), Plane.between((-20, 8), (20, 8)).matrix, up="y")
+    pane = box((1, 0.2, 2), "glass")
+    wall_z = [Node("window", pane, at(x, 7.95, z)) for x in range(-14, 15, 3) for z in (1, 4, 7)]
+    m = Model("street", Node("street").add(wall, *wall_z)).paint(
+        Material("stone", (0.8, 0.7, 0.6)), Material("glass", (0.1, 0.1, 0.1), 0.9)
+    )
+    true = Pose((0, 0, 2), 0, 1.5, -2.0, 1400, 900, hfov=80)
+    photo = Scene(m).render(true, sky_rays=2).color
+    fit = level(Shot(replace(true, pitch=0.0, roll=0.0), _pixels=photo))
+    assert fit.pose.pitch == pytest.approx(1.5, abs=0.15) and fit.pose.roll == pytest.approx(-2, abs=0.15)
+
+    points = np.array([[x, 8, z] for x in (-6, 0, 5) for z in (0.5, 6.0)])
+    px, _ = true.project(points)
+    px[2] += 300  # one wrong pair
+    start = replace(true, position=(0.4, -0.3, 2.2), heading=2.0, pitch=0.0, roll=0.0)
+    found = resect(start, px, points)
+    assert np.allclose(found.pose.position, true.position, atol=0.15) and found.used == 5
+
+
+def test_placing_an_element_cuts_the_wall_and_shares_its_mesh():
+    from agentmap.forge.elements import window
+    from agentmap.forge.facade import Facade
+
+    f = Facade.box(10, 4, "stone").place(window(1, 2, "round", reveal=0.3), [2, 5, 8], 1)
+    front = f.node()
+    v = front.geo.parts["stone"].v
+    tri = v[front.geo.parts["stone"].f]
+    flat = np.abs(tri[..., 2]).max(1) < 1e-9
+    seen = np.linalg.norm(np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0]), axis=1)[flat].sum() / 2
+    assert seen == pytest.approx(40 - 3 * (1.5 + np.pi / 8), rel=0.002)
+    assert v[:, 2].min() == pytest.approx(-0.3)
+    assert len({id(n.geo) for n in front.children}) == 1
+
+
+def test_the_louvre_block_builds_clean():
+    from agentmap.forge.examples.louvre_block import build
+
+    m = build()
+    assert m.check() == []
+    info = m.summary()
+    assert info["parts"]["window"] == 99 and info["triangles_stored"] < 60_000
+    assert m.root.find("chimney").fact.evidence is Evidence.DERIVED
