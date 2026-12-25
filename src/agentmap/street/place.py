@@ -65,6 +65,19 @@ class Place:
     def xy(self, p: LatLon) -> np.ndarray:
         return self.frame.to_local(LatLon(lat=p.lat, lon=p.lon))[:2]
 
+    def many_xy(self, lat: np.ndarray, lon: np.ndarray) -> np.ndarray:
+        """`xy` for arrays: the same transformation as `Frame.to_local`, for thousands of points at once."""
+        a, e2 = 6378137.0, 0.00669437999014
+        o = self.frame.origin
+        p, p0 = np.radians(lat), math.radians(o.lat)
+        dq = np.radians(np.asarray(lon) - o.lon)
+        n = a / np.sqrt(1 - e2 * np.sin(p) ** 2)
+        n0 = a / math.sqrt(1 - e2 * math.sin(p0) ** 2)
+        r = n * np.cos(p)
+        up = (n * np.sin(p) - n0 * math.sin(p0)) * (1 - e2)
+        north = math.cos(p0) * up - math.sin(p0) * (r * np.cos(dq) - n0 * math.cos(p0))
+        return np.stack([r * np.sin(dq), north], axis=-1)
+
     def world(self, xy: np.ndarray) -> LatLon:
         p = self.frame.to_world([xy[0], xy[1], 0.0])
         return LatLon(lat=p.lat, lon=p.lon)
@@ -72,18 +85,23 @@ class Place:
     def inside(self, points: np.ndarray) -> np.ndarray:
         """Which points lie within a building outline (even-odd rule, so courtyards are outside)."""
         points = np.atleast_2d(points)
+        out = np.zeros(len(points), bool)
         if not len(self.a):
-            return np.zeros(len(points), bool)
-        x, y = points[:, :1], points[:, 1:]
-        (ax, ay), (bx, by) = self.a.T, self.b.T
-        spans = (ay > y) != (by > y)
-        with np.errstate(divide="ignore", invalid="ignore"):
-            crosses = spans & (x < ax + (y - ay) * (bx - ax) / (by - ay))
-        # Per building, or two overlapping outlines would cancel each other out.
-        counts = np.zeros((len(points), self.owner.max() + 1), int)
-        rows, walls = np.nonzero(crosses)
-        np.add.at(counts, (rows, self.owner[walls]), 1)
-        return (counts % 2 == 1).any(axis=1)
+            return out
+        # Building by building, or two overlapping outlines would cancel each other out.
+        starts = np.flatnonzero(np.diff(self.owner, prepend=-1))
+        for first, last in zip(starts, [*starts[1:], len(self.owner)], strict=True):
+            a, b = self.a[first:last], self.b[first:last]
+            (x0, y0), (x1, y1) = a.min(0), a.max(0)
+            x, y = points.T
+            near = np.flatnonzero((x > x0) & (x < x1) & (y > y0) & (y < y1) & ~out)
+            if len(near):
+                x, y = points[near, :1], points[near, 1:]
+                spans = (a[:, 1] > y) != (b[:, 1] > y)
+                with np.errstate(divide="ignore", invalid="ignore"):
+                    at = a[:, 0] + (y - a[:, 1]) * (b[:, 0] - a[:, 0]) / (b[:, 1] - a[:, 1])
+                out[near] = (spans & (x < at)).sum(1) % 2 == 1
+        return out
 
     def clear(
         self, eye: np.ndarray, targets: np.ndarray, eye_height: float = 2.5, slack: float = 1.0
@@ -263,33 +281,32 @@ def load(net: Net, area: Area) -> Place:
         for x in range(x0, x1 + 1):
             for y in range(y0, y1 + 1):
                 url = template.format(z=ZOOM, x=x, y=y)
-                features += mvt.decode(net.file(url, suffix=".mvt", missing_ok=True).read_bytes(), ZOOM, x, y)
+                data = net.file(url, suffix=".mvt", missing_ok=True).read_bytes()
+                features += mvt.decode(data, ZOOM, x, y, {"building", "transportation_name"}, (w, s, e, n))
     except AgentMapError as problem:
         why = f"without them, nothing is known about what blocks a view: {problem}"
         what = "building outlines and street names"
         place.gaps.append(Gap(what=what, why=why, where=area.center, tried=[TILES]))
         return place
 
-    def local(line: list[tuple[float, float]]) -> np.ndarray | None:
+    def local(line: list[tuple[float, float]]) -> np.ndarray:
         lon, lat = np.array(line).T
-        if lon.max() < w or lon.min() > e or lat.max() < s or lat.min() > n:
-            return None
-        return np.array([place.xy(LatLon(lat=b, lon=a)) for a, b in line])
+        return place.many_xy(lat, lon)
 
     a, b, top, owner, rings = [], [], [], [], []
     count = -1
     for f in features:
         if f.layer == "transportation_name" and f.properties.get("name"):
             for line in f.lines:
-                if len(line) > 1 and (points := local(line)) is not None:
-                    place.streets.append((f.properties["name"], points))
+                if len(line) > 1:
+                    place.streets.append((f.properties["name"], local(line)))
         elif f.layer == "building" and not f.properties.get("render_min_height"):
             height = f.properties.get("render_height") or DEFAULT_HEIGHT
             for line in f.lines:
-                if len(line) < 3 or (ring := local(line)) is None:
+                if len(line) < 3:
                     continue
                 # Tiles draw outer rings clockwise and holes anticlockwise; walls here run the other way.
-                ring = ring[::-1]
+                ring = local(line)[::-1]
                 following = np.roll(ring, -1, axis=0)
                 count += (ring[:, 0] * following[:, 1] - following[:, 0] * ring[:, 1]).sum() > 0
                 rings.append(np.tile([sum(map(len, a)), len(ring)], (len(ring), 1)))

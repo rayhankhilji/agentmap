@@ -44,12 +44,11 @@ class Panoramax:
             for y in range(y0, y1 + 1):
                 url = f"{API}/map/{ZOOM}/{x}/{y}.mvt"
                 data = self.net.file(url, max_age=WEEK, suffix=".mvt", missing_ok=True).read_bytes()
-                for f in mvt.decode(data, ZOOM, x, y):
-                    if f.layer == "pictures":
-                        lon, lat = f.lines[0][0]
-                        if area.contains(lat, lon):
-                            view = self._from_tile(f.properties, LatLon(lat=lat, lon=lon))
-                            views[view.id] = view
+                for f in mvt.decode(data, ZOOM, x, y, {"pictures"}, (w, s, e, n)):
+                    lon, lat = f.lines[0][0]
+                    if area.contains(lat, lon):
+                        view = self._from_tile(f.properties, LatLon(lat=lat, lon=lon))
+                        views[view.id] = view
         return Found(source=self.name, views=list(views.values()))
 
     def _from_tile(self, p: dict[str, Any], position: LatLon) -> View:

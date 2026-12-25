@@ -129,3 +129,10 @@ def test_street_names_match_without_accents_and_unknown_ones_list_what_there_is(
     assert len(place.street("rue de l'eveque", np.zeros(2))) == 3
     with pytest.raises(AgentMapError, match="Évêque"):
         place.street("Main Street", np.zeros(2))
+
+
+def test_many_points_at_once_land_where_the_frame_puts_them():
+    place = place_with()
+    lat, lon = np.array([48.861, 48.857, 48.86]), np.array([2.345, 2.335, 2.341])
+    one = [place.xy(LatLon(lat=a, lon=b)) for a, b in zip(lat, lon, strict=True)]
+    assert place.many_xy(lat, lon) == pytest.approx(np.array(one), abs=1e-4)

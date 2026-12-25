@@ -137,12 +137,37 @@ def reproject(image: Image.Image, camera: Camera, rays: np.ndarray, out_density:
     """Look along `rays` in a picture. `out_density` is the output's pixels per degree at its centre.
 
     A source much finer than the output is reduced first, so that fine railings and shutters do not alias.
+    Only the part of the source that is looked at is touched.
     """
-    ratio = density(camera, image.width) / out_density
-    if ratio > 1.25:
-        size = round(image.width / ratio * 1.1), round(image.height / ratio * 1.1)
-        image = image.resize(size, Image.Resampling.LANCZOS, reducing_gap=3.0)
-    pixels = np.asarray(image.convert("RGB"))
+    width, height = image.size
     u, v = pixels_of(rays, camera, image.size)
-    wrap = camera.projection == Projection.EQUIRECTANGULAR
-    return Image.fromarray(sample(pixels, u, v, wrap=wrap))
+    seen = np.isfinite(u)
+    if not seen.any():
+        return Image.new("RGB", (u.shape[1], u.shape[0]))
+    shift = 0
+    if camera.projection == Projection.EQUIRECTANGULAR:
+        # Turn the panorama so that its seam lies behind the view.
+        shift = int(u[u.shape[0] // 2, u.shape[1] // 2]) - width // 2
+        u = (u - shift) % width
+    margin = 8
+    left, right = max(0, int(np.nanmin(u)) - margin), min(width, int(np.nanmax(u)) + margin)
+    top, bottom = max(0, int(np.nanmin(v)) - margin), min(height, int(np.nanmax(v)) + margin)
+    if shift:
+        start = (left + shift) % width
+        size = right - left
+        part = Image.new("RGB", (size, bottom - top))
+        first = min(size, width - start)
+        part.paste(image.crop((start, top, start + first, bottom)), (0, 0))
+        if first < size:
+            part.paste(image.crop((0, top, size - first, bottom)), (first, 0))
+    else:
+        part = image.crop((left, top, right, bottom)).convert("RGB")
+    u, v = u - left, v - top
+    ratio = density(camera, width) / out_density / 1.1
+    if ratio > 1.15:
+        size = max(1, round(part.width / ratio)), max(1, round(part.height / ratio))
+        u, v = u * (size[0] / part.width), v * (size[1] / part.height)
+        part = part.resize(size, Image.Resampling.LANCZOS, reducing_gap=3.0)
+    # A full turn (looking straight up or down) needs both edges joined; otherwise they are out of sight.
+    wrap = camera.projection == Projection.EQUIRECTANGULAR and right - left == width
+    return Image.fromarray(sample(np.asarray(part), u, v, wrap=wrap))

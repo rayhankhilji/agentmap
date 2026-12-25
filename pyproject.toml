@@ -14,6 +14,8 @@ dependencies = [
 
 # Heavy dependencies go in an extra named after the area that needs them, so the base install stays small.
 [project.optional-dependencies]
+atlas = []
+overhead = []
 street = []
 finds = ["onnxruntime>=1.18", "tokenizers>=0.20"]
 ground = ["laspy[lazrs]>=2.5", "pyarrow>=16", "pyproj>=3.6", "rasterio>=1.3", "scipy>=1.12", "shapely>=2.0"]
