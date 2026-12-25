@@ -304,6 +304,15 @@ def test_which_sources_are_share_alike():
     assert license_for("CC-BY-SA-4.0", None).share_alike and not license_for("etalab-2.0", None).share_alike
 
 
+def test_a_street_by_name_says_which_one_was_meant(ws):
+    r = street.walk(HERE, street="test-st.", length_m=30, every_m=10, ws=ws)
+    assert r.street == "Test Street" and r.count and len(r.route) > 1
+
+
+def test_a_picture_from_above_is_a_place(ws):
+    assert api.locate("above:48.8605_2.3424_150_0") == (LatLon(lat=48.8605, lon=2.3424), None)
+
+
 def test_two_walks_on_one_street_do_not_share_a_folder(ws):
     first = street.walk(HERE, street="Test Street", length_m=30, every_m=10, ws=ws)
     second = street.walk(HERE, street="Test Street", length_m=30, every_m=6, ws=ws)
