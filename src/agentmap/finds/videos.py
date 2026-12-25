@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import re
+import threading
+import time
 from collections import Counter
 from collections.abc import Callable
 from pathlib import Path
@@ -13,8 +15,9 @@ from pydantic import BaseModel, Field
 from agentmap.core import AgentMapError, Gap, LatLon, View, Workspace
 
 from . import licenses
+from .errands import Errands
 from .http import Http
-from .pictures import _CERTAINTY, _ask, _namesake, _phrases, shows
+from .pictures import _CERTAINTY, _namesake, _phrases, shows
 from .places import FEW_REQUESTS, Place, fold, landmarks
 from .sources import Query, commons, internet_archive
 
@@ -31,6 +34,7 @@ class VideoSearch(BaseModel):
     links: list[Link] = Field(default_factory=list)
     left_out: dict[str, int] = Field(default_factory=dict)
     gaps: list[Gap] = Field(default_factory=list)
+    again_in_s: int | None = None
 
 
 def _links(places: list[Place], cities: list[str]) -> list[Link]:
@@ -38,7 +42,7 @@ def _links(places: list[Place], cities: list[str]) -> list[Link]:
     out = []
     for place in places[:4]:
         local = [n for code, names in place.names.items() if code not in ("en", "mul") for n in names[:1]]
-        for name in [place.name, *local[:1]]:
+        for name in dict.fromkeys([place.name, *local[:1]]):
             words = (
                 name
                 if any(fold(c) in fold(name) for c in cities)
@@ -55,6 +59,81 @@ def _links(places: list[Place], cities: list[str]) -> list[Link]:
     return out
 
 
+class _Films(Errands):
+    """The searches for one place, one Commons request after another and the Internet Archive beside them."""
+
+    def __init__(
+        self, http: Http, here: LatLon, radius_m: float, names: list[str], cities: list[str], seconds
+    ):
+        super().__init__(seconds)
+        self.http, self.here, self.radius_m = http, here, radius_m
+        self.names, self.cities = names, cities
+        self.places = [_called(names, here)] if names else []
+        self.offered: dict[str, View] = {}
+
+    def start(self) -> None:
+        if not self.names:
+            self.begin("landmarks", self.known, self.search)
+        else:
+            self.search(self.places)
+
+    def known(self) -> list[Place]:
+        found = landmarks(self.here.lat, self.here.lon, self.radius_m, self.http, sources=FEW_REQUESTS)[0]
+        return found[:12]
+
+    def search(self, places: object) -> None:
+        self.places = list(places)
+        self.cities = list(dict.fromkeys([*self.cities, *(a for p in self.places for a in p.within)]))
+        h, r = self.here, self.radius_m
+        asked = [f"filetype:video nearcoord:{max(10, r):.0f}m,{h.lat},{h.lon}"]
+        for words in _phrases(self.places)[:1] + _phrases([_called([c], h) for c in self.cities[:1]]):
+            # Commons joins words with AND before OR, so each name needs its own filter.
+            asked.insert(-1, " OR ".join(f"filetype:video {p}" for p in words.split(" OR ")))
+        self.commons(asked)
+        names = [n for p in self.places for n in p.all_names()[:3]]
+        query = Query(names=names, context=self.cities, lat=h.lat, lon=h.lon)
+        self.begin(
+            "internet archive: videos",
+            lambda: internet_archive.search(self.http.hurried(30), query, media="video", each=self.take),
+            self.take,
+        )
+
+    def commons(self, asked: list[str]) -> None:
+        """Strangers get ten requests a minute, so the next one waits for the last."""
+        if asked:
+            words, *rest = asked
+            h, where = (
+                self.here,
+                "by location" if "nearcoord" in asked[0] else words.replace("filetype:video ", ""),
+            )
+
+            def done(views: object) -> None:
+                self.take(views)
+                self.commons(rest)
+
+            job = lambda: commons.glance(self.http, h.lat, h.lon, self.radius_m, words)  # noqa: E731
+            self.begin(f"commons: videos {where[:60]}", job, done)
+
+    def take(self, views: object) -> None:
+        with self.lock:
+            for v in views:
+                self.offered.setdefault(v.id, v)
+
+
+def _about(film: View, places: list[Place], cities: list[str]) -> bool:
+    """Whether title or subjects name the place or its city; descriptions mention far more than a film shows."""
+    said = f" {fold(' '.join([film.extra.get('title') or '', *film.extra.get('categories', [])]))} "
+    return any(f" {fold(n)} " in said for n in [*cities, *(n for p in places for n in p.all_names())])
+
+
+def _called(names: list[str], here: LatLon) -> Place:
+    return Place(id=f"name:{names[0]}", name=names[0], names={"": names}, position=here, distance_m=0)
+
+
+_going: dict[tuple, _Films] = {}
+_guard = threading.Lock()
+
+
 def find_videos(
     ws: Workspace,
     lat: float,
@@ -62,48 +141,35 @@ def find_videos(
     radius_m: float = 1000,
     *,
     names: list[str] | None = None,
+    cities: list[str] | None = None,
     limit: int = 30,
+    seconds: float = 15,
     http: Http | None = None,
-    progress: Callable[[float, float, str], None] = lambda *a: None,
+    progress: Callable[[float, float | None, str], None] = lambda *a: None,
 ) -> VideoSearch:
-    http = http or Http(patience=120)
+    """Answers after `seconds` with what there is; the same call again goes on from there."""
     here, gaps, out = LatLon(lat=lat, lon=lon), [], Counter()
-    progress(0, 1, "landmarks")
-    try:
-        places, _ = landmarks(lat, lon, radius_m, http.hurried(15), sources=FEW_REQUESTS)
-    except AgentMapError as e:
-        places = []
-        gaps.append(Gap(what="landmarks", why=str(e), where=here, tried=["wikidata"]))
-    if names:
-        wanted = [fold(n) for n in names]
-        known = [p for p in places if any(w in fold(n) for w in wanted for n in p.all_names())]
-        places = known or [
-            Place(id=f"name:{names[0]}", name=names[0], names={"": names}, position=here, distance_m=0)
-        ]
-    asked = places[:12]
-    cities = list(dict.fromkeys(a for p in asked for a in p.within))
-    progress(0.3, 1, "archives")
-
-    around = f"nearcoord:{radius_m:.0f}m,{lat},{lon}"
-    phrases = [
-        *_phrases(asked)[:2],
-        *_phrases([Place(id="", name=c, position=here, distance_m=0) for c in cities[:3]]),
-    ]
-    jobs = {
-        "commons: videos by location": lambda: commons.glance(
-            http, lat, lon, radius_m, f"filetype:video {around}"
-        )
-    }
-    for n, words in enumerate(phrases, 1):
-        # Commons joins words with AND before OR, so each name needs its own filter.
-        words = " OR ".join(f"filetype:video {p}" for p in words.split(" OR "))
-        jobs[f"commons: videos by name, part {n}"] = lambda words=words: commons.glance(
-            http, lat, lon, radius_m, words
-        )
-    query = Query(names=[n for p in asked for n in p.all_names()[:3]], context=cities, lat=lat, lon=lon)
-    jobs["internet archive: videos"] = lambda: internet_archive.search(http.hurried(30), query, media="video")
-    answers = _ask(jobs, gaps, here)
-    found = list({v.id: v for views in answers.values() for v in views}.values())
+    key = (round(lat, 5), round(lon, 5), radius_m, tuple(names or ()), tuple(cities or ()))
+    with _guard:
+        for k in [k for k, old in _going.items() if old.left() < -600]:
+            del _going[k]
+        search = _going.get(key)
+        if search:
+            search.resume(seconds)
+        else:
+            search = _Films(http or Http(patience=20), here, radius_m, names or [], cities or [], seconds)
+            search.start()
+            _going[key] = search
+    said = 0.0
+    while search.pending and search.left() > 0 and not search.all_paused():
+        time.sleep(0.05)
+        if time.monotonic() - said > 1:
+            said = time.monotonic()
+            progress(len(search.offered), None, f"waiting for {', '.join(sorted(search.pending))}"[:200])
+    with search.lock:
+        found = [v.model_copy(deep=True) for v in search.offered.values()]
+        failed, pending, again_in_s = dict(search.failed), sorted(search.pending), search.next_in()
+        asked, cities = list(search.places), list(search.cities)
     around, videos = {fold(c) for c in cities}, []
     for v in found:
         if v.extra.get("media") != "video":
@@ -111,6 +177,8 @@ def find_videos(
         v.extra["shows"] = shows(v, asked, {})
         if not licenses.is_open(v.provenance.license) or not v.remote_url:
             out["licence does not clearly allow adaptation"] += 1
+        elif v.extra.get("matched") == "text" and not _about(v, asked, cities):
+            out["mentions the place only in its description"] += 1
         elif _namesake(v, around):
             out["may show a namesake elsewhere"] += 1
         else:
@@ -122,11 +190,23 @@ def find_videos(
             -min(v.extra.get("duration_s") or 0, 1200),
         )
     )
-    if not videos:
+    for what, why in failed.items():
+        why = f"not searched yet, so more may exist: {why}; the same call again goes on from here"
+        gaps.append(Gap(what=what, why=why, where=here, tried=[what]))
+    if late := [p for p in pending if p not in failed]:
+        why = f"no answer within {seconds:.0f} s, so more may exist; the same call again goes on from here"
+        gaps.append(Gap(what=", ".join(late), why=why, where=here))
+    if not videos and not failed and not pending:
         why = "no openly licensed video names a landmark here or was filmed here"
         gaps.append(Gap(what="videos", why=why, where=here, tried=["commons", "internet archive"]))
     ws.put("views", *videos[:limit])
-    return VideoSearch(videos=videos[:limit], links=_links(asked, cities), left_out=dict(out), gaps=gaps)
+    return VideoSearch(
+        videos=videos[:limit],
+        links=_links(asked, cities),
+        left_out=dict(out),
+        gaps=gaps,
+        again_in_s=again_in_s,
+    )
 
 
 def fetch(ws: Workspace, id: str, http: Http | None = None) -> View:

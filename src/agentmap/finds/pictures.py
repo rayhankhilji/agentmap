@@ -24,6 +24,7 @@ from agentmap.core import AgentMapError, Gap, LatLon, Projection, View, Workspac
 from agentmap.core.http import cache_dir
 
 from . import licenses, look, match, quality
+from .errands import Errands
 from .http import Http
 from .places import ALL, FEW_REQUESTS, Place, fold, landmarks, merge
 from .sources import Query, commons, internet_archive, ksamsok, loc, openverse
@@ -57,23 +58,6 @@ class PictureSearch(BaseModel):
     places: list[Place] = Field(default_factory=list)
     pictures: list[View] = Field(default_factory=list)
     gaps: list[Gap] = Field(default_factory=list)
-
-
-def _ask(jobs: dict[str, Callable[[], object]], gaps: list[Gap], where: LatLon) -> dict[str, object]:
-    """Run lookups side by side; one that fails becomes a gap and never an empty answer."""
-
-    def run(job):
-        try:
-            return job(), None
-        except AgentMapError as e:
-            return None, str(e)
-
-    with ThreadPoolExecutor(8) as pool:
-        answers = dict(zip(jobs, pool.map(run, jobs.values()), strict=True))
-    for name, (_, failure) in answers.items():
-        if failure:
-            gaps.append(Gap(what=name, why=failure, where=where, tried=[name.split(":")[0]]))
-    return {name: answer for name, (answer, failure) in answers.items() if not failure}
 
 
 def shows(view: View, places: Iterable[Place], filed: dict[str, set[str]]) -> list[dict[str, str]]:
@@ -180,7 +164,7 @@ _LIKELY = re.compile(
 )
 
 
-class _Search:
+class _Search(Errands):
     """Sources, downloads and the model at work side by side, so that the slowest never decides.
 
     Threads are daemons. Whoever is late is left behind but goes on for a while, also waiting out a pause that a
@@ -188,7 +172,8 @@ class _Search:
     """
 
     def __init__(self, http: Http, here: LatLon, radius_m: float, seconds: float | None, **wanted) -> None:
-        self.http, self.here, self.radius_m, self.seconds = http, here, radius_m, seconds
+        super().__init__(seconds)
+        self.http, self.here, self.radius_m = http, here, radius_m
         self.files_http = Http(patience=30)
         self.ws: Workspace = wanted["ws"]
         self.cover: bool = wanted["cover"]
@@ -198,12 +183,6 @@ class _Search:
         self.years: tuple[int, int] | None = wanted["years"]
         self.most: float = float("inf") if seconds else max(200, 4 * wanted["limit"])
         self.ahead = 2 * wanted["limit"]  # how many to have fetched, if need be after the answer
-        self.started = time.monotonic()
-        self.lock = threading.RLock()
-        self.jobs: dict[str, tuple[Callable, Callable]] = {}
-        self.pending: set[str] = set()
-        self.failed: dict[str, str] = {}
-        self.paused: dict[str, float] = {}  # until when a source asked us to wait
         self.silent: list[str] = []
         self.offered: dict[str, View] = {}
         self.filed: dict[str, set[str]] = {}
@@ -215,53 +194,12 @@ class _Search:
         self.lost: dict[str, str] = {}
         self.fresh: list[str] = []  # downloaded, not yet seen by the model
 
-    def left(self) -> float:
-        return self.started + self.seconds - time.monotonic() if self.seconds else float("inf")
-
-    # sources
-
-    def begin(self, name: str, job: Callable[[], object], done: Callable[[object], None]) -> None:
-        def patiently() -> object:
-            for _ in range(3):
-                try:
-                    return job()
-                except AgentMapError as e:
-                    busy = "20 s (" if "too-busy" in str(e) else str(e)
-                    asked = re.search(r"(\d+) s (left|\()", busy)
-                    if not asked or int(asked[1]) > 90:
-                        raise
-                    self.failed[name] = str(e)  # what to say if time runs out meanwhile
-                    self.paused[name] = time.monotonic() + int(asked[1]) + 1
-                    time.sleep(int(asked[1]) + 1)
-            return job()
-
-        def work() -> None:
-            try:
-                answer = patiently()
-                with self.lock:
-                    self.failed.pop(name, None)
-                    done(answer)
-            except AgentMapError as e:
-                self.failed[name] = str(e)
-            except Exception as e:  # nobody else sees what happens in this thread
-                self.failed[name] = f"an error in agentmap: {type(e).__name__}: {e}"[:200]
-            finally:
-                self.pending.discard(name)
-
-        self.jobs[name] = (job, done)
-        self.pending.add(name)
-        threading.Thread(target=work, daemon=True, name=name).start()
-
     def resume(self, seconds: float) -> None:
         with self.lock:
-            self.started, self.seconds = time.monotonic(), seconds
             self.fresh = list(self.files)
             self.taken -= self.lost.keys()
             self.lost.clear()
-            again = [name for name in self.failed if name not in self.pending]
-            for name in again:
-                del self.failed[name]
-                self.begin(name, *self.jobs[name])
+        super().resume(seconds)
 
     def start(self) -> None:
         """Wikimedia grants strangers ten requests a minute, so with little time they go one after another."""
@@ -366,11 +304,16 @@ class _Search:
     def towards(self, sources: list[str], fine: bool = False) -> list[View]:
         """The place from up to eight sides, out of what the street-level services have within 200 m."""
         from agentmap.street import api
+        from agentmap.street.place import load
         from agentmap.street.shots import Shot, take
+        from agentmap.street.sources.base import Area
 
         first, last = self.dates()
         client = api.net()
-        found = api.index(self.here, 200, since=first, until=last, sources=sources, client=client)[0]
+        with ThreadPoolExecutor(1) as pool:
+            walls = pool.submit(load, client, Area(center=self.here, radius_m=200))
+            found = api.index(self.here, 200, since=first, until=last, sources=sources, client=client)[0]
+            walls = walls.result()
         if found.problem and not found.views:
             raise AgentMapError(found.problem)
         sides: dict[int, tuple[View, float]] = {}
@@ -382,9 +325,11 @@ class _Search:
             if camera.projection == Projection.PERSPECTIVE and camera.heading is not None:
                 if abs((camera.heading - heading + 180) % 360 - 180) > 45:
                     continue  # it looks elsewhere
-            if camera.heading is not None:
-                sides.setdefault(int(heading // 45), (v, heading))
-            elif camera.projection == Projection.PERSPECTIVE:
+            if camera.heading is not None and int(heading // 45) not in sides:
+                wall = walls.wall_ahead(walls.xy(at), heading)
+                if not wall or wall[0] >= CLEAR_M:
+                    sides[int(heading // 45)] = (v, heading)
+            elif camera.heading is None and camera.projection == Projection.PERSPECTIVE:
                 loose.append((v, heading))
         for i, pick in enumerate(loose[: 8 - len(sides)]):  # pictures that do not say where they look
             sides[100 + i] = pick
@@ -469,9 +414,7 @@ class _Search:
             self.lost
         ):
             return 5
-        now = time.monotonic()
-        waits = [max(self.paused.get(name, 0) - now + 5, 15) for name in self.pending]
-        return round(min(waits)) if waits else None
+        return super().next_in()
 
     # candidates
 
@@ -642,12 +585,9 @@ def _look(search: _Search, looking_for: str | None, until: float, progress) -> t
 
     def nothing_in_time() -> bool:
         """All that is still to come has asked for a pause that ends after this answer."""
-        end = time.monotonic() + search.left()
         with search.lock:
             idle = not search.fresh and len(search.files) + len(search.lost) >= len(search.taken)
-            return (
-                idle and bool(search.pending) and all(search.paused.get(p, 0) > end for p in search.pending)
-            )
+            return idle and search.all_paused()
 
     while not time_is_up() and not nothing_in_time():
         busy = any(w.is_alive() for w in workers)
@@ -679,6 +619,7 @@ def _look(search: _Search, looking_for: str | None, until: float, progress) -> t
 
 
 MORE_IF_EMPTY_S = 7
+CLEAR_M = 8  # a street picture with a wall closer than this in front of it shows stones, not a building
 NOBODY_ALIVE = 1920  # nobody recognisable in a picture from before this year needs hiding
 
 _going: dict[tuple, _Search] = {}
@@ -838,9 +779,11 @@ def find_pictures(
     if search.uncovered and own:
         gaps.append(Gap(what="covering faces and number plates", why=search.uncovered, where=here))
     if not search.offered and not failed and not pending:
-        gaps.append(Gap(what="pictures", why="the archives asked have none of this place", where=here))
+        asked = sorted({name.split(":")[0] for name in search.jobs} - {"landmarks"})
+        why = f"asked {', '.join(asked)}: nothing found"
+        gaps.append(Gap(what="pictures", why=why, where=here, tried=asked))
     return PictureSearch(
-        again_in_s=search.next_in() if seconds else None,
+        again_in_s=search.next_in() if seconds and len(pictures) < limit else None,
         found=len(search.offered),
         kept=len(best),
         left_out={k: n for k, n in out.items() if n},
