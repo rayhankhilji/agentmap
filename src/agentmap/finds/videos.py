@@ -15,7 +15,7 @@ from agentmap.core import AgentMapError, Gap, LatLon, View, Workspace
 from . import licenses
 from .http import Http
 from .pictures import _CERTAINTY, _ask, _namesake, _phrases, shows
-from .places import Place, fold, from_geonames, from_wikidata, landmarks
+from .places import FEW_REQUESTS, Place, fold, landmarks
 from .sources import Query, commons, internet_archive
 
 
@@ -70,7 +70,7 @@ def find_videos(
     here, gaps, out = LatLon(lat=lat, lon=lon), [], Counter()
     progress(0, 1, "landmarks")
     try:
-        places, _ = landmarks(lat, lon, radius_m, http.hurried(15), sources=(from_wikidata, from_geonames))
+        places, _ = landmarks(lat, lon, radius_m, http.hurried(15), sources=FEW_REQUESTS)
     except AgentMapError as e:
         places = []
         gaps.append(Gap(what="landmarks", why=str(e), where=here, tried=["wikidata"]))

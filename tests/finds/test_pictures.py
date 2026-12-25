@@ -179,10 +179,10 @@ def test_a_numbered_series_does_not_crowd_out_other_pictures():
     assert other in pictures._in_turn([*many, other])[:2]
 
 
-def test_a_quick_search_needs_two_requests_and_leaves_other_archives_alone(tmp_path, monkeypatch):
+def test_a_quick_search_needs_three_requests_and_leaves_other_archives_alone(tmp_path, monkeypatch):
     asked = []
 
-    def glance(http, lat, lon, radius_m, words=None):
+    def glance(http, lat, lon, radius_m, words=None, **which):
         asked.append(words)
         found = [page(1, "Sharjah Fort gate"), page(2, "Sharjah Fort tower")] if words else [page(1, "Gate")]
         return [commons.to_view(p, "text" if words else "near") for p in found]
@@ -195,4 +195,4 @@ def test_a_quick_search_needs_two_requests_and_leaves_other_archives_alone(tmp_p
     monkeypatch.setattr(pictures, "gather", refuse)
     places, views, _ = pictures.glance(h.Http(), HERE, 500, None, [])
     assert places == [FORT] and [v.id for v in views] == ["commons:1", "commons:2"]
-    assert len(asked) == 2 and asked[0] is None and '"Sharjah Fort"' in asked[1]
+    assert asked[:2] == [None, None] and len(asked) == 3 and '"Sharjah Fort"' in asked[2]

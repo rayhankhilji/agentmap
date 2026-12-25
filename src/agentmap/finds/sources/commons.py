@@ -142,15 +142,17 @@ def _pages(http: Http, which: dict) -> dict[int, dict]:
     return pages
 
 
-def glance(http: Http, lat: float, lon: float, radius_m: float, words: str | None = None) -> list[View]:
-    """Up to 50 pictures with everything about them for one request: the nearest, or the best for `words`."""
-    if words:
-        which = {"generator": "search", "gsrsearch": words, "gsrnamespace": 6, "gsrlimit": 50}
-    else:
-        which = {"generator": "geosearch", "ggscoord": f"{lat}|{lon}", "ggsnamespace": 6, "ggslimit": 50}
-        which |= {"ggsradius": int(min(max(radius_m, 10), 10000)), "ggsprimary": "all"}
-    pages = sorted(_pages(http, which).values(), key=lambda p: p.get("index", 0))
-    views = [to_view(p, "text" if words else "near") for p in pages]
+def glance(
+    http: Http, lat: float, lon: float, radius_m: float, words: str | None = None, page: int = 0
+) -> list[View]:
+    """50 pictures with everything about them for one request: the best for `words`, or taken in the radius.
+
+    The nearest 50 would not do: at the Louvre they all stand within 27 m.
+    """
+    around = f"nearcoord:{max(10, radius_m):.0f}m,{lat},{lon} filetype:bitmap"
+    which = {"generator": "search", "gsrsearch": words or around, "gsrnamespace": 6, "gsrlimit": 50}
+    pages = _pages(http, which | ({"gsroffset": 50 * page} if page else {})).values()
+    views = [to_view(p, "text" if words else "near") for p in sorted(pages, key=lambda p: p.get("index", 0))]
     return [v for v in views if v]
 
 
