@@ -13,19 +13,22 @@ import numpy as np
 import pyarrow as pa
 import pyarrow.parquet as pq
 
+from .layout import layers_in
+from .left_out import LEFT_OUT, country_of_square
 from .streets import WALK
 
 SHARES = ("walk", "sharp", "photo", "walk_recent", "any_walk", "any_photo")
 FEW_STREETS_KM = 100
+# Plain names where the United Nations' list has a long one.
+PLAIN = {"TWN": "Taiwan", "KOR": "South Korea", "PRK": "North Korea", "COD": "DR Congo", "VNM": "Vietnam"}
+PLAIN |= {"RUS": "Russia", "USA": "United States", "GBR": "United Kingdom", "IRN": "Iran", "TZA": "Tanzania"}
 
 
 class World:
     """People, streets and coverage, one entry per populated square."""
 
-    def __init__(
-        self, atlas: Path, people: Path, coverage: Path | None = None, without: tuple[str, ...] = ()
-    ):
-        """`without`: countries left out altogether, people, streets and pictures."""
+    def __init__(self, atlas: Path, people: Path, coverage: Path | None = None, public: bool = False):
+        """`public`: without the countries of `left_out`: their people, streets and pictures."""
         cells = pq.read_table(people / "cells.parquet", columns=["key", "population", "country", "city_id"])
         cells = cells.combine_chunks()
         square = cells["key"].to_numpy()
@@ -37,19 +40,20 @@ class World:
         self.countries = country.dictionary.to_pylist()
         self.country = country.indices.to_numpy(zero_copy_only=False)[order]
         self.city = cells["city_id"].fill_null(-1).to_numpy()[order]
-        gone = np.empty(0, np.int64)
-        if without:
-            out = np.isin(self.country, [i for i, c in enumerate(self.countries) if c in without])
-            gone = self.square[out]
+        if public:
+            kept = country_of_square(self.square) < 0
             for name in ("square", "people", "country", "city"):
-                setattr(self, name, getattr(self, name)[~out])
+                setattr(self, name, getattr(self, name)[kept])
         lengths = pq.read_table(atlas / "streets" / "lengths.parquet")
-        walk = (lengths["class"].to_numpy() < len(WALK)) & ~np.isin(lengths["square"].to_numpy(), gone)
+        walk = lengths["class"].to_numpy() < len(WALK)
+        if public:
+            walk &= country_of_square(lengths["square"].to_numpy()) < 0
         at, metres = lengths["square"].to_numpy()[walk], lengths["metres"].to_numpy()[walk].astype(float)
         self.mapped_km = metres.sum() / 1000
         self.street = self._put(at, metres)
         t = pq.read_table(coverage or atlas / "coverage.parquet")
-        t = t.filter(pa.array(~np.isin(t["square"].to_numpy(), gone)))
+        if public:
+            t = t.filter(pa.array(country_of_square(t["square"].to_numpy()) < 0))
         at, street = t["square"].to_numpy(), t["street"].to_numpy().astype(float)
         self.walk_km = {n: float(t[n].to_numpy().astype(float).sum()) / 1000 for n in SHARES}
         self.share = {
@@ -88,7 +92,7 @@ def summarise(w: World, people: Path) -> dict:
     world = w.average(np.zeros(len(w.square), np.int64), 1)
     everyone = float(world["people"][0])
     names = pq.read_table(people / "countries.parquet").to_pydict()
-    names = dict(zip(names["iso3"], names["name"], strict=True))
+    names = dict(zip(names["iso3"], names["name"], strict=True)) | PLAIN
     by_country = w.average(w.country, len(w.countries))
     cities = pq.read_table(people / "cities.parquet").to_pylist()
     size = max(c["city_id"] for c in cities) + 1
@@ -124,10 +128,14 @@ def main() -> None:
     p.add_argument("atlas", type=Path)
     p.add_argument("people", type=Path)
     p.add_argument("--coverage", type=Path)
+    p.add_argument("--layers", nargs="+", help="the sources in --coverage, if not all")
     p.add_argument("--out", type=Path)
-    p.add_argument("--without", nargs="*", default=[], help="countries (ISO 3166-1 alpha-3) to leave out")
+    p.add_argument("--public", action="store_true", help="without the countries of left_out.py")
     a = p.parse_args()
-    s = summarise(World(a.atlas, a.people, a.coverage, tuple(a.without)), a.people) | {"without": a.without}
+    s = summarise(World(a.atlas, a.people, a.coverage, a.public), a.people) | {
+        "left_out": [LEFT_OUT[c][0] for c in LEFT_OUT] if a.public else [],
+        "layers": a.layers or [p.name for p in layers_in(a.atlas)],
+    }
     (a.out or a.atlas / "report.json").write_text(json.dumps(s))
     r = s["world"]
     print(

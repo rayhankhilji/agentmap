@@ -122,6 +122,7 @@ def geojson(scene: Scene, workspace: Workspace | None = None) -> str:
             "name": b.name,
             "use": b.use,
             "part_of": b.part_of,
+            "outline_source": b.provenance.source,
             "floors": b.floors.value if b.floors else None,
             "base_m": b.base,
             "height_m": h.value if h else None,
@@ -418,20 +419,22 @@ class _Builder:
             self._measure(b, shape, claims)
         self._sample_neighbours(out, shapes)
         self._sightings(out)
-        self._fill(out, shapes)
+        self._anywhere(out, shapes)
+        seen_only = sum(b.provenance.source in DETECTED for b in out)
+        if seen_only:
+            self.gap(
+                "outlines",
+                f"{seen_only} of {len(out)} outlines were found by image recognition and by no mapper; such a one "
+                "may be several houses, a roofed yard or nothing. outline_source in buildings.geojson tells which",
+            )
         unknown = sum(b.height is None for b in out)
         guessed = sum(b.height is not None and b.height.evidence == Evidence.ASSUMED for b in out)
         if unknown + guessed:
             self.gap(
                 "building heights",
                 f"{unknown + guessed} of {len(out)} buildings have no recorded or measured height: "
-                f"{unknown} are unknown, {guessed} carry an assumed value with a range, from buildings nearby. "
-                "height_from_view reads a height off a street photo"
-                + (
-                    ""
-                    if self.sampled or self.laser
-                    else "; sample_heights measures some of them from orbit in 5 to 10 min"
-                ),
+                f"{unknown} are unknown, {guessed} carry an assumed value; its range95 is what counts. "
+                "height_from_view reads a height off a street photo",
             )
         return out
 
@@ -746,37 +749,25 @@ class _Builder:
                 b.height_claims += seen[b.id]
                 b.height, b.conflicts = heights.weigh(b.id, b.height_claims)
 
-    def _fill(self, buildings: list[Building], shapes) -> None:
-        """A few buildings nobody measured, among many that somebody did: what comparable ones are like.
+    def _anywhere(self, buildings: list[Building], shapes) -> None:
+        """Every building that is still without a height gets the range that such buildings have worldwide."""
+        import shapely
 
-        Only where most buildings have evidence. Where few have, those few are the towers and landmarks somebody
-        cared to tag, and their heights say nothing about the rest. Then the height stays unknown.
-        """
-        known = [
-            (math.log(max(s.area, 5)), b.height.value)
-            for b, s in zip(buildings, shapes, strict=True)
-            if b.height is not None
-        ]
-        if len(known) < max(20, 0.8 * len(buildings)):
+        from . import worldwide
+
+        rest = [i for i, b in enumerate(buildings) if b.height is None]
+        if not rest:
             return
-        k = np.array(known)
-        for b, s in zip(buildings, shapes, strict=True):
-            if b.height is not None:
-                continue
-            w = np.exp(-0.5 * ((k[:, 0] - math.log(max(s.area, 5))) / 0.5) ** 2) + 1e-3
-            order = np.argsort(k[:, 1])
-            c = np.cumsum(w[order]) / w.sum()
-            q16, q50, q84 = (float(k[order, 1][np.searchsorted(c, q)]) for q in (0.16, 0.5, 0.84))
-            b.height = Quantity(
-                id=f"{b.id}/height/comparable",
-                what="height",
-                value=round(q50, 1),
-                error=round(max(2.0, (q84 - q16) / 2), 1),
-                evidence=Evidence.ASSUMED,
-                provenance=merged([ODBL_SOURCE], "comparable"),
-                method=f"median of {len(known)} buildings with evidence here, weighted by similar ground area",
-            )
-            b.height_claims.append(b.height)
+        some = [shapes[i] for i in rest]
+        lon, lat = to_world(self.flat, *shapely.get_coordinates(shapely.centroid(some)).T)
+        try:
+            found = worldwide.claims([buildings[i].id for i in rest], lat, lon, shapely.area(some))
+        except AgentMapError as e:
+            self.gap("source worldwide height maps", _error(e), ["tempo", "wsf3d"])
+            return
+        for i, q in zip(rest, found, strict=False):
+            buildings[i].height = q
+            buildings[i].height_claims.append(q)
 
     # ---- streets ----------------------------------------------------------------------------------------
 
@@ -1224,6 +1215,7 @@ def _osm_provenance(e: dict) -> Provenance:
     )
 
 
+DETECTED = {"microsoft-buildings", "google-open-buildings"}  # outlines from image recognition
 # Overture passes on data under the terms of whoever contributed it.
 _CONTRIBUTORS = {
     "OpenStreetMap": ("openstreetmap", ODBL_OSM),
@@ -1311,6 +1303,10 @@ def _licenses(scene: Scene) -> list[License]:
         walk(group)
     walk(scene.terrain)
     walk(scene.surface)
+    if any(b.height and b.height.provenance.source == "agentmap:worldwide" for b in scene.buildings):
+        from .worldwide import PARENTS as MAPS
+
+        walk(MAPS)
     if any(c.provenance.source == "agentmap:neighbours" for b in scene.buildings for c in b.height_claims):
         from .neighbours import PARENTS
 

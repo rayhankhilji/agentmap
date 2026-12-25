@@ -58,8 +58,9 @@ are over 7,000. In the centre of Sharjah there were 33, all dashcam pictures of 
 says so and names the nearest. Mapillary needs a free token of your own (`MAPILLARY_TOKEN`), and that part has not yet
 been tried against the real service.
 
-Building heights are measured where a country publishes a laser survey. Elsewhere they are estimates that can be far off.
-Each height says which it is and how large its error may be; where nothing is known, it is missing or marked as assumed.
+Building heights are measured where a country publishes a laser survey. Elsewhere they are estimates from maps and floor
+counts. Tested against 9,445 surveyed buildings in France, the US, Japan and New Zealand they were 3.7 m off on average,
+towers more. Each height says how it is known and how large its error may be; where nothing is known, it says so.
 
 ## Good to know
 

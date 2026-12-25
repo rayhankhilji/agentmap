@@ -38,6 +38,8 @@ overhead.picture(overhead.Window(LatLon(...), width=400, height=400, step=0.2)) 
 - A view whose middle is blocked by something taller says so in `gaps`.
 - `commercial` on every answer: false as soon as one source in the picture is NC. `city_block` adds `share_alike` and
   `conditions`. All 15 published 3D cities allow commercial use without share-alike; each wants its credit shown.
+- US: 47 sources. NAIP covers the 48 states at 30 or 60 cm (public domain); 24 states, counties and cities go to 7.5 to 30 cm.
+  Left out for want of a clear grant: Ohio (15 cm, 11.8 million people, worth an email), Chicago, Florida, Houston, Seattle.
 - London is open but not readable: the Environment Agency gives 40 cm (2008) and 20 cm at night (2012) under OGL, as ECW
   files only. ECW is a closed format and we have no open decoder for it. Its picture service holds only index maps. So
   London stays at 10 m until another source is found or the agency is asked for GeoTIFF.

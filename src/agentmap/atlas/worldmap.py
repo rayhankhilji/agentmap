@@ -15,18 +15,33 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
+from .left_out import LEFT_OUT, OPEN, country_of
 from .report import World
 from .streets import GRID, OFFSET
 
 GROUND, LAND = (13, 14, 16), (24, 26, 29)
 PEOPLE, WALK, PHOTO = (150, 150, 146), (72, 160, 255), (240, 112, 42)
 INK, QUIET = (239, 239, 239), (156, 156, 156)
+HATCH = (74, 74, 76)
+LEFT_OUT_LINE = "left out, legal question open: " + ", ".join(
+    n for n, _, why in LEFT_OUT.values() if why == OPEN
+)
+LEFT_OUT_LINE += "".join(f"; {why}: {n}" for n, _, why in LEFT_OUT.values() if why != OPEN)
 WIDTH = 3840
 SOUTH, NORTH = -56.0, 78.0
-SOURCES = (
-    "Pictures: Panoramax (Licence Ouverte 2.0, CC BY-SA 4.0), OpenStreetView-5M (CC BY-SA 4.0).  Streets: © OpenStreetMap contributors, "
-    "Overture Maps Foundation (ODbL).  People: GHS-POP R2023A, European Commission JRC.  Land: Natural Earth."
-)
+CREDIT = {
+    "panoramax": "Panoramax (Licence Ouverte 2.0, CC BY-SA 4.0)",
+    "osv5m": "OpenStreetView-5M (CC BY-SA 4.0)",
+    "vegbilder": "Statens vegvesen (NLOD 2.0)",
+    "chania": "Municipality of Chania (CC BY 4.0)",
+}
+
+
+def sources(report: dict) -> str:
+    return (
+        f"Pictures: {', '.join(CREDIT[n] for n in report['layers'])}.  Streets: © OpenStreetMap contributors, Overture "
+        f"Maps (ODbL).  People: GHS-POP R2023A, European Commission JRC.  Land: Natural Earth."
+    )
 
 
 def equal_earth(lon: np.ndarray, lat: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
@@ -43,7 +58,7 @@ class Canvas:
 
     head = 300
 
-    def __init__(self, land: Path):
+    def __init__(self, land: Path, left_out: bool):
         self.scale = WIDTH / (2 * equal_earth(np.array(180.0), np.array(0.0))[0])
         self.top = equal_earth(np.array(0.0), np.array(NORTH))[1]
         self.height = (
@@ -58,9 +73,37 @@ class Canvas:
                 if ring[:, 1].max() > SOUTH:
                     pen.polygon(list(zip(*self.pixel(ring[:, 0], ring[:, 1]), strict=True)), fill=LAND)
 
+        if left_out:
+            pixels = np.asarray(self.image).copy()
+            pixels[self.of_left_out() & hatch(*pixels.shape[:2])] = HATCH
+            self.image = Image.fromarray(pixels)
+
+    def of_left_out(self) -> np.ndarray:
+        """Pixels that lie in a country of `left_out`."""
+        lat = np.linspace(-90, 90, 20_001)
+        wide, high = equal_earth(np.ones(len(lat)), lat)  # x grows in step with the longitude
+        y = self.top - (np.arange(self.height) + 0.5 - self.head) / self.scale
+        at = np.interp(y, high, lat)
+        lon = ((np.arange(WIDTH) + 0.5 - WIDTH / 2) / self.scale)[None] / np.interp(y, high, wide)[:, None]
+        on = (np.abs(lon) < 180) & (np.abs(y) < high[-1])[:, None]
+        out = np.zeros(on.shape, bool)
+        out[on] = country_of(lon[on], np.broadcast_to(at[:, None], on.shape)[on]) >= 0
+        return out
+
     def pixel(self, lon, lat) -> tuple[np.ndarray, np.ndarray]:
         x, y = equal_earth(np.asarray(lon, float), np.asarray(lat, float))
         return x * self.scale + WIDTH / 2, (self.top - y) * self.scale + self.head
+
+
+def hatch(height: int, width: int) -> np.ndarray:
+    return (np.arange(width)[None] + np.arange(height)[:, None]) % 12 < 3
+
+
+def explain(image: Image.Image, text, x: int, y: int) -> None:
+    """The line of the key for countries that are left out."""
+    swatch = np.where(hatch(24, 24)[..., None], np.uint8(HATCH), np.uint8(LAND))
+    image.paste(Image.fromarray(swatch), (x, y - 24))
+    text((x + 42, y - 1), LEFT_OUT_LINE, 24, QUIET)
 
 
 def writer(image: Image.Image):
@@ -82,7 +125,7 @@ def places(world: World) -> tuple[np.ndarray, np.ndarray]:
 
 
 def coverage(world: World, land: Path, report: dict, out: Path, title: str, note: str) -> None:
-    canvas = Canvas(land)
+    canvas = Canvas(land, bool(report["left_out"]))
     image, height, head = canvas.image, canvas.height, canvas.head
     x, y = canvas.pixel(*places(world))
     ok = (y >= head) & (y < height) & (x >= 0) & (x < WIDTH)
@@ -116,7 +159,7 @@ def write(image: Image.Image, report: dict, title: str, note: str) -> None:
     end = text((80, 200), title, 150, INK, 700)
     text((110 + end, 144), "of the streets around the average person's home", 48, INK, 500)
     text((110 + end, 200), note, 38, QUIET)
-    x, y = 80, image.height - 610
+    x, y = 80, image.height - 640
     for colour, words in (
         (WALK, "walkable: 360° panoramas along the street"),
         (PHOTO, "ordinary photos only"),
@@ -125,19 +168,21 @@ def write(image: Image.Image, report: dict, title: str, note: str) -> None:
         pen.ellipse((x, y - 24, x + 24, y), fill=colour)
         text((x + 42, y - 1), words, 34, INK)
         y += 54
-    x, y = 80, image.height - 400
+    if report["left_out"]:
+        explain(image, text, 80, image.height - 78)
+    x, y = 80, image.height - 420
     rows = [c for c in report["countries"] if c["people"] > 1e6][:7]
     text((x, y), "Best covered countries", 34, INK, 600)
     for c in rows:
         y += 42
         text((x, y), c["name"], 32, QUIET)
         text((x + 420, y), f"{100 * c['walk']:.1f} %", 32, INK, anchor="rs")
-    text((WIDTH / 2, image.height - 28), SOURCES, 24, QUIET, anchor="ms")
+    text((WIDTH / 2, image.height - 28), sources(report), 22, QUIET, anchor="ms")
 
 
 def missing(world: World, land: Path, report: dict, out: Path) -> None:
     """Cities as circles: the area is the number of people who live in a square without a single picture."""
-    canvas = Canvas(land)
+    canvas = Canvas(land, bool(report["left_out"]))
     lon, lat = places(world)
     size = int(world.city.max()) + 1
     here = world.city >= 0
@@ -166,32 +211,34 @@ def missing(world: World, land: Path, report: dict, out: Path) -> None:
         text((x, y), str(i), 26, INK, 800, "mm")
     share = 100 * total / sum(c["people"] for c in cities)
     end = text((80, 200), f"{total / 1e9:.1f} billion", 150, INK, 700)
-    text((110 + end, 144), "people in cities live where nobody has given us a single picture", 48, INK, 500)
+    text((110 + end, 144), "people in cities live without a single picture we may use", 48, INK, 500)
     text(
         (110 + end, 200),
-        f"{share:.0f} % of the people in the world's {len(cities):,} urban centres.",
+        f"in their square kilometre: {share:.0f} % of the people in the {len(cities):,} urban centres shown.",
         38,
         QUIET,
     )
-    x, y = 80, image.height - 640
+    if report["left_out"]:
+        explain(image, text, 80, image.height - 78)
+    x, y = 80, image.height - 680
     text((x, y), "Most people without any picture, in millions", 34, INK, 600)
     for i, c in enumerate(cities[:12], 1):
         y += 42
         text((x, y), f"{i}", 32, QUIET)
         text((x + 50, y), c["name"], 32, INK)
         text((x + 620, y), f"{c['people_without_picture'] / 1e6:.1f}", 32, INK, anchor="rs")
-    text((WIDTH / 2, image.height - 28), SOURCES, 24, QUIET, anchor="ms")
+    text((WIDTH / 2, image.height - 28), sources(report), 22, QUIET, anchor="ms")
     image.save(out, optimize=True)
 
 
 def main() -> None:
     atlas, people, report, out = map(Path, sys.argv[1:5])
     r = json.loads(report.read_text())
-    w = World(atlas, people, without=tuple(r.get("without", ())))
+    w = World(atlas, people, public=bool(r["left_out"]))
     land = people / "raw" / "ne.geojson"
     note = (
         f"can be walked by an agent, and a further {100 * r['world']['photo']:.1f} % seen in ordinary photos. "
-        "Brightness is where people live."
+        f"{'Countries shown only. ' if r['left_out'] else ''}Brightness is where people live."
     )
     coverage(w, land, r, out / "coverage.png", f"{100 * r['world']['walk']:.2f} %", note)
     missing(w, land, r, out / "missing.png")

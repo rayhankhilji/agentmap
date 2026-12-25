@@ -20,10 +20,12 @@ AGREE = 3.0  # claims further apart than this many combined sigmas are a conflic
 RANK = {Evidence.MEASURED: 0, Evidence.OBSERVED: 1, Evidence.DERIVED: 2, Evidence.ASSUMED: 3}
 ALONE = 3.0  # a claim this many times sharper than the next decides alone
 
+TALL = 1.2
+
 
 @dataclass
 class Rule:
-    """height = base + slope * x, with sigma^2 = fixed^2 + (share * height)^2."""
+    """height = base + slope * x, with sigma^2 = fixed^2 + (share * height)^2, and more for tall buildings."""
 
     base: float
     slope: float
@@ -32,7 +34,8 @@ class Rule:
 
     def height(self, x: float) -> tuple[float, float]:
         h = self.base + self.slope * x
-        return h, math.hypot(self.fixed, self.share * h)
+        # From 30 m up podiums, plant floors and spires make the count of floors a poorer guide than below.
+        return h, math.hypot(self.fixed, self.share * h) * float(np.interp(h, (25, 35), (1, TALL)))
 
 
 # Fitted by `validate.py` against surveyed heights on 26 sites in France, the United States, Japan and New Zealand.

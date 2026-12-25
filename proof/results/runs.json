@@ -328,13 +328,48 @@
    "run": "district-quebec-1",
    "arm": "without",
    "rules": 2,
-   "status": "running"
+   "status": "done",
+   "tokens": 251308,
+   "tool_calls": 61,
+   "minutes": 18.9,
+   "district": {
+    "pictures": 359,
+    "fronts_shown": 0.61,
+    "range_over_settings": [
+     0.55,
+     0.68
+    ],
+    "from_kartaview_alone": 0.35,
+    "claims_checked": "Names the archives it could not search. No false claim found."
+   },
+   "note": "Found the city's heritage directory by web search: 153 photos, no open licence, said so."
   },
   {
    "run": "district-quebec-with-1",
    "arm": "with",
    "tool": "ea7bf39",
    "rules": 2,
+   "status": "done",
+   "tokens": 247110,
+   "tool_calls": 62,
+   "minutes": 16.8,
+   "district": {
+    "pictures": 537,
+    "fronts_shown": 0.41,
+    "range_over_settings": [
+     0.36,
+     0.59
+    ],
+    "from_kartaview_alone": 0.41,
+    "claims_checked": "Names the archives it could not search. No false claim found."
+   },
+   "note": "Used street_coverage, survey_place and place_pictures, then its own code. Pictures cropped to one front each."
+  },
+  {
+   "run": "walk-paris-with-4",
+   "arm": "with",
+   "rules": 2,
+   "tool": "b4d1d7e",
    "status": "running"
   }
  ]

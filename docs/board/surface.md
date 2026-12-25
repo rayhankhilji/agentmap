@@ -112,7 +112,7 @@ Everything above is in place and tested. `docs/install.md` has the installer and
   areas that have tools (675 MB in all). First picture 4.5 s after asking, next step 3.1 s. Python 3.13 is chosen, as
   onnxruntime had no build for 3.15. CI repeats install, registration and a first look on macOS and Windows.
 - `agentmap explore` opens web/ on the current workspace; `records/calls.jsonl` logs finished calls for it.
-- All tools together cost about 2,600 context tokens (`agentmap tools --cost`), plus about 300 for `job` and `feedback`.
+- All tools together cost about 4,200 context tokens on 25 December, twice the figure of two hours before (`agentmap tools --cost`), plus about 300 for `job` and `feedback`.
 - Fresh agents without hints: Paris church by MCP only (toured it; names, height and "walk around" missing), Sharjah
   by shell (usable block-out; wrong heights, a missing landmark), Paris street (cut off by a usage limit).
 - Names as places: a church 3.6 s with its picture; a street without a number is not found yet.

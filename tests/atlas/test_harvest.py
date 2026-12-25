@@ -7,6 +7,7 @@ import httpx
 import pytest
 
 from agentmap.atlas import harvest
+from agentmap.atlas.left_out import LEFT_OUT
 from agentmap.atlas.remote import Refused
 from agentmap.core import AgentMapError
 from agentmap.core import http as web
@@ -29,7 +30,9 @@ class Fake:
     def build(self, atlas):
         self.built += 1
         (atlas / self.name).mkdir(exist_ok=True)
-        (atlas / self.name / "manifest.json").write_text(json.dumps({"pictures": self.now, "copies": 10}))
+        (atlas / self.name / "manifest.json").write_text(
+            json.dumps({"pictures": self.now, "copies": 10, "left_out": dict.fromkeys(LEFT_OUT, 0)})
+        )
         return {}
 
 
@@ -110,3 +113,13 @@ def test_robots(monkeypatch, status, text, error):
         with pytest.raises(error) as e:
             harvest.ask_robots("https://example.org/data/file")
         assert isinstance(e.value, Refused) == (error is Refused)
+
+
+def test_a_country_let_back_in_is_read_again(tmp_path, monkeypatch):
+    a = Fake(every=30)
+    harvest.go(tmp_path, [a.source], DAY, km)
+    fewer = {c: v for c, v in LEFT_OUT.items() if c != "IND"}
+    monkeypatch.setattr(harvest, "LEFT_OUT", fewer)
+    monkeypatch.setattr(harvest, "apply_left_out", lambda layer: None)
+    harvest.go(tmp_path, [a.source], DAY + timedelta(days=1), km)
+    assert a.built == 2
