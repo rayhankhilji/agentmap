@@ -96,3 +96,47 @@ def find_walls(
                 near |= (np.abs((xy - p) @ n) < relief) & (s > part[0] - 0.5) & (s < part[-1] + 0.5)
         pool = pool[~near]
     return sorted(walls, key=lambda w: -w.width * w.height)
+
+
+def leaning(points: np.ndarray, wall: Wall) -> tuple[float, int]:
+    """Slope of the wall face out of the vertical (metres out per metre up), and how many points say so."""
+    q = points - wall.origin
+    x, z, out = q @ wall.along, q[:, 2], q @ wall.normal
+    sel = (x > 0) & (x < wall.width) & (z > 2.5) & (z < wall.height) & (np.abs(out) < 0.35)
+    if sel.sum() < 100 or np.ptp(z[sel]) < 4:
+        return 0.0, 0
+    z, out = z[sel], out[sel]
+    keep = np.ones(len(z), bool)
+    slope = shift = 0.0
+    for width in (0.35, 0.2, 0.12, 0.08, 0.08):
+        slope, shift = np.polyfit(z[keep], out[keep], 1)
+        keep = np.abs(out - slope * z - shift) < width
+        if keep.sum() < 60:
+            return 0.0, 0
+    return float(slope), int(keep.sum())
+
+
+def level(points: np.ndarray, centres: np.ndarray, height_sigma: float = 0.1) -> np.ndarray:
+    """Small rotation vector that makes the walls plumb on average.
+
+    A straight drive says nothing about roll around its own line, and recorded heights only fix it across the
+    spread of the cameras. Each wall is trusted to 0.25 degrees; the cameras' own spread resists the rest.
+    """
+    walls = [w for w in find_walls(points, centres) if w.height > 6 and w.width > 8]
+    rows, values = [], []
+    for w in walls[:20]:
+        slope, count = leaning(points, w)
+        if count:
+            weight = 1 / np.radians(0.25)
+            rows.append(np.cross([0.0, 0.0, 1.0], w.normal)[:2] * weight)
+            values.append(-slope * weight)
+    if not rows:
+        return np.zeros(3)
+    flat = centres[:, :2] - centres[:, :2].mean(0)
+    _, size, axes = np.linalg.svd(flat, full_matrices=False)
+    for axis, extent in zip(axes, size / np.sqrt(len(flat)), strict=True):
+        around = np.array([-axis[1], axis[0]])  # turning around this lifts cameras along `axis`
+        rows.append(around * extent / height_sigma)
+        values.append(0.0)
+    turn = np.linalg.lstsq(np.array(rows), np.array(values), rcond=None)[0]
+    return np.array([turn[0], turn[1], 0.0])

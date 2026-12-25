@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Explorer · Agent Map</title>
+<meta name="description" content="Look around in an Agent Map workspace: viewpoints, photographs, measurements and what is missing.">
+<link rel="icon" href="../img/mark.svg">
+<link rel="stylesheet" href="../css/site.css">
+<link rel="stylesheet" href="../css/explore.css">
+</head>
+<body>
+<a class="skip" href="#side">Skip to the list of everything here</a>
+<h1 class="vh">Agent Map explorer</h1>
+<canvas id="view" tabindex="0" role="application" aria-label="The place in 3D. Arrow keys turn, plus and minus move closer or away, Escape leaves a photograph. Everything shown is also in the list."></canvas>
+<header class="top">
+  <a class="name" href="../" aria-label="Agent Map, front page"></a>
+  <label class="vh" for="place">Place</label><select id="place"></select>
+  <p class="live" id="live" role="status"></p>
+</header>
+<p class="wait" id="wait" role="status">Opening the place…</p>
+<p class="help">Drag to turn, right-drag or two fingers to move, scroll to come closer.<br>Click a black pin to stand where a photograph was taken.</p>
+<div class="photo" id="photo">
+  <label>Model <input type="range" id="mix" min="0" max="1" step="0.01" value="1" aria-label="From model to photograph"> Photo</label>
+  <button id="leave">Step out</button>
+</div>
+<div class="dock">
+  <div class="seg" role="group" aria-label="What to show">
+    <button data-mode="photo" aria-pressed="false">Photographs</button>
+    <button data-mode="source" aria-pressed="false">Which photo</button>
+    <button data-mode="survey" aria-pressed="false">How it is known</button>
+  </div>
+  <label id="hours">Sun <input type="range" id="hour" min="0" max="24" step="0.25" value="15" aria-label="Local solar hour"><output id="clock"></output></label>
+</div>
+<button class="fold" id="fold" aria-expanded="true" aria-controls="side">Hide list</button>
+<aside class="side" id="side" tabindex="-1" aria-label="Everything in this workspace">
+  <div class="tabs" role="tablist" id="tabs"></div>
+  <div class="pane" id="pane" role="tabpanel" tabindex="0"></div>
+</aside>
+<script type="module" src="../js/explore.js"></script>
+</body>
+</html>
