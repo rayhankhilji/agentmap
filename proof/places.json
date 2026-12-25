@@ -13,11 +13,5 @@
     "square": "Place Benjamin Zix in Strasbourg",
     "truth": "Eurométropole de Strasbourg LiDAR 2025, at least 100 points/m2, stated 3 cm XY and 6 cm Z, Licence Ouverte 2.0"
   },
-  "sharjah": {
-    "name": "the street corner with the Joyalukkas jewellery shop near Rolla Square in Sharjah (around 25.3569, 55.3885)",
-    "origin": [25.3569, 55.3885],
-    "building": "the building with the Joyalukkas jewellery shop near Rolla Square in Sharjah (around 25.3569, 55.3885)",
-    "square": "Rolla Square in Sharjah",
-    "truth": null
-  }
+  "sharjah": {"withheld": "key kept outside the repository since 25 December 2026", "sha256": "a5f75d21b1e244279bbef952829f1b0c13c887e36911bfe008a9c2a7a8396656"}
 }

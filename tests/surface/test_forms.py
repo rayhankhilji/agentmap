@@ -1,4 +1,5 @@
 import json
+import os
 import subprocess
 import sys
 import threading
@@ -52,6 +53,20 @@ def test_shell_parameters():
     assert full and catalog.validate(tool, given) == {
         "region": [0, 0, 0.5, 1], "paths": ["a.jpg", "b.jpg"], "views": [], "start": 2, "limit": 12,
     }  # fmt: skip
+
+
+def test_required_parameters_may_come_first_without_names():
+    tool = catalog.find("look")
+    assert cli._parse(tool, ["Al Hisn Fort, Sharjah", "--heading", "90"])[0]["place"] == "Al Hisn Fort, Sharjah"
+    assert cli._parse(tool, ["-33.857,151.215"])[0] == {"place": "-33.857,151.215"}
+    with pytest.raises(AgentMapError, match="unexpected 'Paris'"):
+        cli._parse(tool, ["Louvre", "Paris"])
+
+
+def test_a_silent_call_shows_that_it_is_running(capfd, monkeypatch):
+    monkeypatch.setattr(cli, "QUIET_S", 1)
+    code, out, err = shell(capfd, "slow", "--steps", "1", "--step_s", "2.5")
+    assert code == 0 and json.loads(out)["count"] == 1 and "still running, 1 s" in err
 
 
 def test_python(tmp_path):
@@ -175,3 +190,19 @@ def test_explore_serves_the_workspace_and_only_locally(tmp_path):
     assert web.get("/workspace/index.json").json()["files"][0]["path"].endswith("a.txt")
     assert web.get("/explore/", headers={"Host": "evil.example"}).status_code == 403
     running.shutdown()
+
+
+def test_any_script_can_be_printed_whatever_the_system_prefers(tmp_path):
+    code = "from agentmap.surface.cli import main; main(['show', '--views', 'قلعة.jpg'])"
+    env = {**os.environ, "PYTHONIOENCODING": "cp1252", "AGENTMAP_WORKSPACE": str(tmp_path)}
+    done = subprocess.run([sys.executable, "-c", code], capture_output=True, env=env)
+    assert done.returncode == 1 and "قلعة.jpg" in done.stderr.decode()
+
+
+def test_tools_fails_when_an_area_is_missing(monkeypatch, capsys):
+    from agentmap.core import broken
+    from agentmap.surface.cli import _tools
+
+    monkeypatch.setitem(broken, "finds", "ModuleNotFoundError: No module named 'fcntl'")
+    monkeypatch.setattr("agentmap.surface.catalog.tools", dict)
+    assert _tools([]) == 1 and "the finds tools could not be loaded" in capsys.readouterr().err

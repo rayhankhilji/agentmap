@@ -80,8 +80,8 @@ A difference is only quoted with at least three runs on each side.
 - 25 December 2026: two Strasbourg values corrected the same way (street width, lower eaves). Two first answers, two
   corrections: a reference made by one method is not good enough. From now on a reference value needs two methods, and
   the facts of the sealed places are fixed that way before any run there.
-- 25 December 2026: these rules first said Sharjah had almost no open evidence. Wrong: Mapillary has pictures of the
-  test corner, number unknown until we have our own token. "No picture exists" is therefore a wrong answer there.
+- 25 December 2026: these rules first said Sharjah had almost no open evidence. Wrong, open pictures exist, so "no
+  picture exists" is a wrong answer there.
 - 25 December 2026: run rain-sharjah-1 is void. The agent opened Mapillary's public web viewer in a headless browser
   without login. The viewer's data calls carry a token built into Mapillary's own web app, and the agent read their
   answers. It did not copy or send the token itself, but this is not access offered for our use. Deleted: all
@@ -92,6 +92,24 @@ A difference is only quoted with at least three runs on each side.
 - 25 December 2026: because of that run, one sentence was added to `tasks/footer.md`, word for word the same with and
   without Agent Map. Runs under the first text are "rules 1", later ones "rules 2". `results/runs.json` states it for
   every run, and results are never averaged across the two without saying so.
+- 25 December 2026: measurements, target positions and answers for Sharjah are kept outside this repository, as a
+  precaution until a legal question about publishing them is answered. Published are the place name, the scores and the
+  SHA-256 of the key: `a5f75d21b1e244279bbef952829f1b0c13c887e36911bfe008a9c2a7a8396656`. The key begins with a random
+  value, so its contents cannot be guessed from the hash. It was moved unchanged; older versions remain in the history
+  of this repository. The same holds for any drawn city in the United Arab Emirates.
 - 25 December 2026, before the first run with Agent Map: added the score "guess visible in the work", after the first
   Sharjah rebuild marked its guesses in the README and not in the model. It applies to both arms, that run included.
   Added how the tools are given, and the district task.
+- 25 December 2026: the shape score had a fault, found on the first Paris rebuild. It spread a fixed number of points over
+  the whole model, so a model reaching far beyond the corner looked half empty (built_iou 0.48 instead of 0.96). It now
+  samples the scored area evenly, and a test guards it. No score had been published before.
+- 25 December 2026: the shape score in Paris and Strasbourg is close to circular when an agent builds from the same public
+  scan it is scored against. Such a score is reported as "agreement with its own source", for both arms, never as
+  accuracy. Where a second independent survey exists, that one is used.
+- 25 December 2026: a test of `compare_model` on two buildings of different kinds, one outside France, is written but kept
+  sealed, so that nobody tunes to it. SHA-256 of the rules for choosing, damaging and scoring:
+  `fc4d89d0f5671e862297f175a21930847f0ef17fb0366d5fbf7cbee2d2af789b`. The buildings are drawn with public drand round
+  6757767, published at 02:00 UTC. The rules are opened together with the result.
+- 25 December 2026: the five cities for the district task are drawn (round 6757647): Abidjan, Guilin, Saint Petersburg,
+  Québec and Soacha. Full draw in `proof/tasks/street/cities.json`. None is replaced, however little there is to find.
+- 25 December 2026: the walk is scored by `proof/score/walk.py` against `proof/truth/walk-paris.json`.

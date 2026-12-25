@@ -123,6 +123,37 @@ def _list(http: Http, what: str, limit: int, params: dict) -> list[int]:
     return ids[:limit]
 
 
+def _pages(http: Http, which: dict) -> dict[int, dict]:
+    """The pages an API query names or generates, with all we want to know, each remembered by itself."""
+    pages: dict[int, dict] = {}
+    more: dict | None = {}
+    while more is not None:
+        answer = http.json(API, _PROPS | which | more)
+        for page in answer.get("query", {}).get("pages", []):
+            first = pages.setdefault(page["pageid"], page)
+            if first is not page:
+                for key in ("imageinfo", "coordinates", "categories"):
+                    first[key] = first.get(key, []) + page.get(key, [])
+        more = answer.get("continue")
+        if more and which.get("generator") and not {"iicontinue", "cocontinue", "clcontinue"} & more.keys():
+            more = None  # these pages are complete; the rest would be further results
+    for id, page in pages.items():
+        http.remember(f"commons page {id}", page)
+    return pages
+
+
+def glance(http: Http, lat: float, lon: float, radius_m: float, words: str | None = None) -> list[View]:
+    """Up to 50 pictures with everything about them for one request: the nearest, or the best for `words`."""
+    if words:
+        which = {"generator": "search", "gsrsearch": words, "gsrnamespace": 6, "gsrlimit": 50}
+    else:
+        which = {"generator": "geosearch", "ggscoord": f"{lat}|{lon}", "ggsnamespace": 6, "ggslimit": 50}
+        which |= {"ggsradius": int(min(max(radius_m, 10), 10000)), "ggsprimary": "all"}
+    pages = sorted(_pages(http, which).values(), key=lambda p: p.get("index", 0))
+    views = [to_view(p, "text" if words else "near") for p in pages]
+    return [v for v in views if v]
+
+
 def details(http: Http, matched: dict[int, str]) -> list[View]:
     """Everything about pages by id and how each was found, 50 a request, the most the API gives strangers.
 
@@ -131,19 +162,7 @@ def details(http: Http, matched: dict[int, str]) -> list[View]:
     known = {id: page for id in matched if (page := http.recall(f"commons page {id}"))}
     missing = [id for id in matched if id not in known]
     for i in range(0, len(missing), 50):
-        pages: dict[int, dict] = {}
-        more: dict | None = {}
-        while more is not None:
-            answer = http.json(API, _PROPS | {"pageids": "|".join(map(str, missing[i : i + 50]))} | more)
-            for page in answer["query"]["pages"]:
-                first = pages.setdefault(page["pageid"], page)
-                if first is not page:
-                    for key in ("imageinfo", "coordinates", "categories"):
-                        first[key] = first.get(key, []) + page.get(key, [])
-            more = answer.get("continue")
-        for id, page in pages.items():
-            http.remember(f"commons page {id}", page)
-        known |= pages
+        known |= _pages(http, {"pageids": "|".join(map(str, missing[i : i + 50]))})
     views = [to_view(known[id], how) for id, how in matched.items() if id in known]
     return [v for v in views if v]
 
