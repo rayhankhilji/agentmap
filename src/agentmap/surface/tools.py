@@ -86,8 +86,8 @@ def _expand(ws: Workspace, given: str) -> list[str]:
             raise AgentMapError(f"no such file in the workspace {root}: {given}")
         hits = list(full.rglob("*")) if full.is_dir() else [full]
         if full.is_file():
-            return [str(full.relative_to(root))]
-    return sorted(str(p.relative_to(root)) for p in hits if p.suffix.lower() in _IMAGES and p.is_file())
+            return [full.relative_to(root).as_posix()]
+    return sorted(p.relative_to(root).as_posix() for p in hits if p.suffix.lower() in _IMAGES and p.is_file())
 
 
 def _crop(path, region: list[float]):
