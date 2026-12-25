@@ -328,7 +328,11 @@ def merge(places: list[Place]) -> list[Place]:
 
 
 def landmarks(
-    lat: float, lon: float, radius_m: float = 1000, http: Http | None = None
+    lat: float,
+    lon: float,
+    radius_m: float = 1000,
+    http: Http | None = None,
+    sources: tuple = (from_wikidata, from_openstreetmap),
 ) -> tuple[list[Place], list[str]]:
     """Notable places, best known first, and one line for each source that could not be asked."""
     if http is None:
@@ -343,7 +347,7 @@ def landmarks(
             return [], f"{source.__name__.removeprefix('from_')}: {e}"
 
     with ThreadPoolExecutor() as pool:
-        answers = list(pool.map(ask, (from_wikidata, from_openstreetmap)))
+        answers = list(pool.map(ask, sources))
     silent = [failure for _, failure in answers if failure]
     if len(silent) == len(answers):
         raise AgentMapError("no source of places answered; " + "; ".join(silent))

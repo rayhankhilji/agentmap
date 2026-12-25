@@ -16,7 +16,7 @@ from agentmap.core import AgentMapError, Gap, LatLon, View, Workspace, distance
 
 from . import licenses, look, quality
 from .http import Http
-from .places import Place, fold, landmarks
+from .places import Place, fold, from_wikidata, landmarks
 from .sources import Query, commons, internet_archive, ksamsok, loc, openverse
 
 # How much a kind of shot helps someone who wants to rebuild a place.
@@ -126,7 +126,7 @@ def _order(scores: list[float], vectors: np.ndarray | None, groups: list[str]) -
     left, picked, seen = set(range(len(scores))), [], Counter()
     closest = np.zeros(len(scores))
     while left:
-        i = max(left, key=lambda k: scores[k] * (1 - 0.6 * closest[k]) * 0.93 ** seen[groups[k]])
+        i = max(left, key=lambda k: scores[k] * (1 - 0.6 * closest[k]) * 0.85 ** seen[groups[k]])
         left.remove(i)
         picked.append(i)
         seen[groups[i]] += 1
@@ -202,6 +202,49 @@ def gather(
     return views + elsewhere, filed
 
 
+def glance(
+    http: Http, here: LatLon, radius_m: float, names: list[str] | None, gaps: list[Gap]
+) -> tuple[list[Place], list[View], dict[str, set[str]]]:
+    """The nearest pictures and the best for the landmarks' names, in as few requests as possible."""
+
+    def known() -> list[Place]:
+        return landmarks(here.lat, here.lon, radius_m, http.hurried(8), sources=(from_wikidata,))[0]
+
+    near = "commons: nearest pictures"
+    answers = _ask(
+        {near: lambda: commons.glance(http, here.lat, here.lon, radius_m), "landmarks": known}, gaps, here
+    )
+    places: list[Place] = _wanted(answers.get("landmarks") or [], names, here)
+    views = {v.id: v for v in answers.get(near) or []}
+    if words := _phrases(_asked(places)[:8]):
+        named = "commons: names in text"
+        job = {named: lambda: commons.glance(http, here.lat, here.lon, radius_m, words[0])}
+        for v in _ask(job, gaps, here).get(named) or []:
+            views.setdefault(v.id, v)
+    filed = {
+        p.id: {v.id for v in views.values() if p.commons_category in v.extra.get("categories", [])}
+        for p in places
+        if p.commons_category
+    }
+    return places, list(views.values()), filed
+
+
+def _wanted(places: list[Place], names: list[str] | None, here: LatLon) -> list[Place]:
+    """The landmarks with one of these names, or the names themselves when no landmark has them."""
+    if not names:
+        return places
+    wanted = {fold(n) for n in names}
+    known = [p for p in places if any(w in fold(n) for w in wanted for n in p.all_names())]
+    return known or [
+        Place(id=f"name:{names[0]}", name=names[0], names={"": names}, position=here, distance_m=0)
+    ]
+
+
+def _asked(places: list[Place]) -> list[Place]:
+    """The best known, the nearest, and whatever has a category of its own."""
+    return sorted(places, key=lambda p: (p.commons_category is None, -p.notability, p.distance_m))[:12]
+
+
 def _namesake(view: View, context: set[str]) -> bool:
     """Found by name alone, with nothing in its text that ties it to this city. There are many Clock Towers."""
     if not context or view.camera.position or view.extra.get("matched") != "text":
@@ -224,6 +267,7 @@ def find_pictures(
     shots: Iterable[str] | None = None,
     years: tuple[int, int] | None = None,
     limit: int = 48,
+    quick: bool = False,
     http: Http | None = None,
     progress: Callable[[float, float, str], None] = lambda *a: None,
 ) -> PictureSearch:
@@ -232,24 +276,26 @@ def find_pictures(
     `names` limits the search to landmarks with one of these names, or searches for the names themselves when
     no landmark has them. `context` adds city or region names that tell this place from its namesakes.
     `looking_for` ranks by a description in words. `shots` keeps only these kinds of `look.SHOTS`.
+    `quick` asks Commons alone, for at most 100 pictures, and looks at twice `limit`.
     """
     http = http or Http(patience=120)
     here, gaps = LatLon(lat=lat, lon=lon), []
     progress(0, 1, "landmarks")
-    places, silent = landmarks(lat, lon, radius_m, http)
-    gaps += [Gap(what="landmarks", why=s, where=here, tried=[s.split(":")[0]]) for s in silent]
-    if names:
-        wanted = {fold(n) for n in names}
-        known = [p for p in places if any(w in fold(n) for w in wanted for n in p.all_names())]
-        places = known or [
-            Place(id=f"name:{names[0]}", name=names[0], names={"": names}, position=here, distance_m=0)
-        ]
-    # The best known, the nearest, and whatever has a category of its own.
-    asked = sorted(places, key=lambda p: (p.commons_category is None, -p.notability, p.distance_m))[:12]
-    progress(0.1, 1, f"archives, for {len(asked)} landmarks")
-    cities = list(dict.fromkeys([*(context or []), *(a for p in asked for a in p.within)]))
-    offered, filed = gather(http, here, radius_m, asked, cities, gaps, progress)
+    if quick:
+        places, offered, filed = glance(http.hurried(30), here, radius_m, names, gaps)
+        cities = [*(context or []), *(a for p in _asked(places) for a in p.within)]
+    else:
+        places, silent = landmarks(lat, lon, radius_m, http)
+        gaps += [Gap(what="landmarks", why=s, where=here, tried=[s.split(":")[0]]) for s in silent]
+        places = _wanted(places, names, here)
+        asked = _asked(places)
+        progress(0.1, 1, f"archives, for {len(asked)} landmarks")
+        cities = list(dict.fromkeys([*(context or []), *(a for p in asked for a in p.within)]))
+        offered, filed = gather(http, here, radius_m, asked, cities, gaps, progress)
     around = {fold(c) for c in cities}
+    if quick and years:
+        why = f"a brief search checked the dates of only {len(offered)} pictures; a thorough one checks more"
+        gaps.append(Gap(what="pictures from the years asked for", why=why, where=here))
 
     out: Counter[str] = Counter()
     views: list[View] = []
@@ -276,9 +322,10 @@ def find_pictures(
 
     on_record = {s["place"] for v in views for s in v.extra["shows"] if s["certainty"] != "nearby"}
     views = _in_turn(views)
-    if len(views) > max(200, 4 * limit):
-        out["not looked at, beyond the most promising 200 or 4 x limit"] += len(views) - max(200, 4 * limit)
-        views = views[: max(200, 4 * limit)]
+    most = 2 * limit if quick else max(200, 4 * limit)
+    if len(views) > most:
+        out["not looked at, beyond the most promising"] += len(views) - most
+        views = views[:most]
     small = _first_look(http, views, gaps, progress)
     views = [v for v in views if v.id in small]
     vectors = None
@@ -330,7 +377,7 @@ def find_pictures(
     fetched = _fetch(ws, http, best[:limit], gaps, progress)
     ws.put("views", *fetched)
     covered = {s["place"] for v in best for s in v.extra["shows"] if s["certainty"] != "nearby"}
-    for p in asked:
+    for p in [] if quick else asked:
         if p.id not in covered:
             why = (
                 "open pictures exist but none could be fetched or passed"
@@ -344,13 +391,24 @@ def find_pictures(
     )
 
 
+def _series(view: View) -> str:
+    """What a picture shares with the others its author numbered: 'Church - 001' and 'Church - 002' are one."""
+    title = re.sub(r"\.\w{3,4}$", "", str(view.extra.get("title") or ""))
+    return f"{view.extra.get('author')} {fold(re.sub(r'[0-9]+', '', title))}"
+
+
 def _in_turn(views: list[View]) -> list[View]:
-    """One picture of each landmark after another, so that a large collection does not crowd out the rest."""
-    groups: dict[str, list[View]] = {}
+    """One picture of each landmark after another, and within it one of each series, so that neither a large
+    collection nor an eager photographer crowds out the rest."""
+
+    def deal(piles: Iterable[list[View]]) -> list[View]:
+        return [v for row in zip_longest(*piles) for v in row if v]
+
+    groups: dict[str, dict[str, list[View]]] = {}
     for v in views:
         top = next(iter(v.extra["shows"]), {"place": "", "certainty": "nearby"})
-        groups.setdefault(top["place"] + top["certainty"], []).append(v)
-    return [v for row in zip_longest(*groups.values()) for v in row if v]
+        groups.setdefault(top["place"] + top["certainty"], {}).setdefault(_series(v), []).append(v)
+    return deal([deal(series.values()) for series in groups.values()])
 
 
 def _first_look(http: Http, views: list[View], gaps: list[Gap], progress) -> dict[str, Path]:

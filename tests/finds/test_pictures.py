@@ -161,3 +161,29 @@ def test_details_are_asked_once_per_picture(tmp_path, monkeypatch):
     again = commons.details(http, {2: "category", 3: "text"})
     assert asked == ["1|2", "3"]
     assert [v.extra["matched"] for v in again] == ["category", "text"]
+
+
+def test_a_numbered_series_does_not_crowd_out_other_pictures():
+    many = [view(f"s{i}", f"Church - {i:03}.jpg") for i in range(30)]
+    for v in [*many, other := view("other", "Church seen from the lane.jpg")]:
+        v.extra["shows"] = [{"place": "church", "certainty": "named"}]
+    assert other in pictures._in_turn([*many, other])[:2]
+
+
+def test_a_quick_search_needs_two_requests_and_leaves_other_archives_alone(tmp_path, monkeypatch):
+    asked = []
+
+    def glance(http, lat, lon, radius_m, words=None):
+        asked.append(words)
+        found = [page(1, "Sharjah Fort gate"), page(2, "Sharjah Fort tower")] if words else [page(1, "Gate")]
+        return [commons.to_view(p, "text" if words else "near") for p in found]
+
+    def refuse(*a, **kw):
+        raise AssertionError("only the thorough search asks here")
+
+    monkeypatch.setattr(commons, "glance", glance)
+    monkeypatch.setattr(pictures, "landmarks", lambda *a, **kw: ([FORT], []))
+    monkeypatch.setattr(pictures, "gather", refuse)
+    places, views, _ = pictures.glance(h.Http(tmp_path), HERE, 500, None, [])
+    assert places == [FORT] and [v.id for v in views] == ["commons:1", "commons:2"]
+    assert len(asked) == 2 and asked[0] is None and '"Sharjah Fort"' in asked[1]
