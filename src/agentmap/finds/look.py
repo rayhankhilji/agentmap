@@ -57,6 +57,10 @@ SHOTS: dict[str, tuple[str, ...]] = {
         "a photo of an old manuscript or book page",
         "a photo of a painting hanging on a wall",
         "a photo of pottery, coins or weapons",
+        "a photo of an embroidered textile with calligraphy",
+        "a photo of a carpet or a curtain",
+        "a photo of a globe or an old scientific instrument",
+        "a photo of souvenirs and antiques for sale",
         "a photo of food",
         "a photo of a car",
     ),
@@ -64,6 +68,7 @@ SHOTS: dict[str, tuple[str, ...]] = {
         "a portrait photo of a person",
         "a group of people posing for the camera",
         "a crowd at an event",
+        "a photo of a man sitting and working with his hands",
     ),
     "nature": ("a photo of an animal", "a photo of a plant or flower", "a photo of the empty sea or sky"),
     "plan": (

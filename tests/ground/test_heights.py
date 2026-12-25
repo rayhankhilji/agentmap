@@ -2,7 +2,7 @@ import pytest
 
 from agentmap.core import Evidence, License, Provenance
 from agentmap.ground.build import _number
-from agentmap.ground.heights import weigh
+from agentmap.ground.heights import Rule, from_floors, weigh
 from agentmap.ground.licenses import ETALAB_IGN, ODBL_OSM, merged
 from agentmap.ground.model import Quantity
 
@@ -63,3 +63,23 @@ def test_merged_licence_is_as_strict_as_its_strictest_parent():
 )
 def test_numbers_in_tags(text, value):
     assert _number(text) == value
+
+
+def test_offices_stand_taller_than_homes_with_as_many_floors():
+    p = Provenance(source="openstreetmap", license=ODBL_OSM)
+    home, shop, unknown = (from_floors("b", 20, p, use) for use in ("apartments", "office", None))
+    assert 60 < home.value < unknown.value < shop.value < 90
+    assert unknown.error > shop.error  # not knowing the use costs certainty
+
+
+def test_the_fit_finds_the_rule_and_its_scatter():
+    import numpy as np
+
+    from agentmap.ground.validate import fit
+
+    rng = np.random.default_rng(0)
+    x = rng.integers(1, 40, 3000).astype(float)
+    h = 4 + 3 * x
+    r = fit(x, h + rng.normal(0, np.hypot(2, 0.1 * h)), np.repeat(list("abc"), 1000))
+    assert r.base == pytest.approx(4, abs=0.5) and r.slope == pytest.approx(3, abs=0.1)
+    assert np.hypot(r.fixed, r.share * 60) == pytest.approx(Rule(4, 3, 2, 0.1).height(56 / 3)[1], rel=0.25)
