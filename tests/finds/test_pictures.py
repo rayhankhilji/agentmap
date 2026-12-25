@@ -1,6 +1,7 @@
 import threading
 import time
 from datetime import UTC, datetime
+from types import SimpleNamespace
 
 import httpx
 import numpy as np
@@ -8,11 +9,16 @@ import pytest
 from PIL import Image, ImageDraw
 
 from agentmap.core import AgentMapError, Camera, LatLon, License, Provenance, View, Workspace
+from agentmap.finds import blur, look, pictures
 from agentmap.finds import http as h
-from agentmap.finds import look, pictures
 from agentmap.finds.places import Place
 from agentmap.finds.sources import commons
+from agentmap.street import api as street_api
+from agentmap.street import place as street_place
+from agentmap.street import shots as street_shots
+from agentmap.street.sources.base import Found
 
+TOWARDS = pictures._Search.towards  # the fixture below replaces it
 HERE = LatLon(lat=25.3586, lon=55.3864)
 FORT = Place(
     id="wikidata:Q1", name="Sharjah Fort", names={"ar": ["حصن الشارقة"]}, position=HERE, distance_m=0
@@ -109,6 +115,8 @@ def test_a_search_keeps_open_distinct_pictures_and_reports_the_rest(tmp_path, mo
     )
     monkeypatch.setattr(pictures, "landmarks", lambda *a, **kw: ([FORT], ["openstreetmap: no answer"]))
     monkeypatch.setattr(look, "available", lambda: False)
+    monkeypatch.setattr(pictures._Search, "covered", untouched)
+    monkeypatch.setattr(blur, "prepare", lambda: None)
     http = h.Http(client=web)
     ws = Workspace(tmp_path / "ws")
     got = pictures.find_pictures(ws, HERE.lat, HERE.lon, http=http)
@@ -132,11 +140,34 @@ def test_commons_text_is_cleaned_and_positions_keep_their_meaning():
     assert v.camera.position is None and v.extra["subject_position"] == [1, 2]
 
 
+def test_faces_are_covered_and_the_download_is_not_kept(tmp_path, monkeypatch):
+    def cover(source, target):
+        Image.open(source).save(target)
+        return blur.Blurred(picture=Image.new("RGB", (1, 1)), faces=2, plates=0, version="blur 1", seconds=0)
+
+    real = pictures._Search.covered
+    ask = search(tmp_path, monkeypatch, lambda *a, **k: [commons.to_view(page(1, "Sharjah Fort"), "near")])
+    monkeypatch.setattr(pictures._Search, "covered", real)
+    monkeypatch.setattr(blur, "blur_file", cover)
+    (view,) = ask(2).pictures
+    assert view.extra["privacy"] == {"faces_covered": 2, "plates_covered": 0, "by": "blur 1"}
+    assert [p.name for p in (tmp_path / "cache" / "pictures").rglob("commons_1*.jpg")] == [
+        "commons_1_covered.jpg"
+    ]
+    assert not list((tmp_path / "cache" / "pictures").rglob("commons_1"))
+
+
+def untouched(self, view, sink):
+    return self.files_http.download(view.remote_url, sink) or sink
+
+
 def search(tmp_path, monkeypatch, glance, **kw):
     monkeypatch.setenv("AGENTMAP_CACHE", str(tmp_path / "cache"))
     monkeypatch.setattr(commons, "glance", glance)
     monkeypatch.setattr(pictures, "landmarks", lambda *a, **k: ([FORT], []))
     monkeypatch.setattr(look, "available", lambda: False)
+    monkeypatch.setattr(pictures._Search, "covered", untouched)
+    monkeypatch.setattr(blur, "prepare", lambda: None)
     monkeypatch.setattr(pictures, "_going", {})
 
     def download(self, url, sink, limit=0):
@@ -234,3 +265,38 @@ def test_a_numbered_series_does_not_crowd_out_other_pictures():
     for v in [*many, other := view("other", "Church seen from the lane.jpg")]:
         v.extra["shows"] = [{"place": "church", "certainty": "named"}]
     assert other in pictures._in_turn([*many, other])[:2]
+
+
+def test_a_picture_that_ends_in_grey_was_cut_off(tmp_path):
+    whole = drawing(3).convert("RGB")
+    whole.save(tmp_path / "whole.jpg")
+    cut = whole.copy()
+    cut.paste((128, 128, 128), (0, whole.height // 3, whole.width, whole.height))
+    cut.save(tmp_path / "cut.jpg")
+    assert pictures._cut_off(tmp_path / "cut.jpg") and not pictures._cut_off(tmp_path / "whole.jpg")
+
+
+def test_street_pictures_right_in_front_of_a_wall_are_passed_over(tmp_path, monkeypatch):
+    def pano(id, lat, lon):
+        about = Provenance(source="panoramax", license=License(id="CC-BY-4.0", derivatives=True))
+        at = LatLon(lat=lat, lon=lon)
+        camera = Camera(position=at, heading=0, projection="equirectangular")
+        return View(id=f"panoramax:{id}", camera=camera, provenance=about)
+
+    south, north = pano("south", HERE.lat - 0.0008, HERE.lon), pano("north", HERE.lat + 0.0008, HERE.lon)
+    walls = SimpleNamespace(
+        xy=lambda at: at, wall_ahead=lambda at, h: (4.0, 1) if at.lat > HERE.lat else None
+    )
+    source = SimpleNamespace(name="panoramax", detail=lambda views: views)
+    monkeypatch.setattr(street_api, "net", lambda: None)
+    monkeypatch.setattr(
+        street_api, "index", lambda *a, **kw: [Found(source="panoramax", views=[south, north])]
+    )
+    monkeypatch.setattr(street_api, "all_sources", lambda client: [source])
+    monkeypatch.setattr(street_place, "load", lambda client, area: walls)
+    shots = []
+    monkeypatch.setattr(street_shots, "take", lambda client, ws, s, folder: (shots.extend(s) or [], []))
+    wanted = {"ws": Workspace(tmp_path), "cover": False, "about": None, "context": [], "years": None}
+    TOWARDS(pictures._Search(None, HERE, 300, 5, limit=8, **wanted), ["panoramax"])
+    (shot,) = shots
+    assert shot.source.id == "panoramax:south" and shot.heading == pytest.approx(0, abs=0.5)

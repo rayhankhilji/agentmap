@@ -16,6 +16,7 @@ from mcp import types
 from mcp.server.lowlevel import NotificationOptions, Server
 
 from agentmap.core import AgentMapError
+from agentmap.core.store import workspace_in
 
 from . import catalog, feedback, jobs, pictures
 from .present import Shown, dumps
@@ -112,9 +113,9 @@ async def _settle(server: Server) -> None:
                 pass
     for folder in [*places, Path.cwd()]:
         if _usable(folder):
-            os.environ["AGENTMAP_HOME"] = str(folder / ".agentmap")
+            os.environ["AGENTMAP_HOME"] = str(workspace_in(folder))
             return
-    os.environ["AGENTMAP_HOME"] = str(Path.home() / "agentmap")
+    os.environ["AGENTMAP_HOME"] = str(workspace_in(Path.home()))
 
 
 async def _wait(server: Server, job: jobs.Job) -> types.CallToolResult:

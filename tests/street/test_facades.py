@@ -39,7 +39,7 @@ def test_cameras_stand_in_front_and_apart():
     vp = plan.Viewpoints([pano(place, 0, y, f"p{y}") for y in range(0, 41)], place)
     chosen = facades.cameras(vp, place, facades.along(place, LINE)[0].facade)
     at = [vp.xy[s.index][1] for s in chosen]
-    assert at[0] == pytest.approx(10, abs=1.5) and len(at) == 3
+    assert at[0] == pytest.approx(10, abs=1.5) and len(at) == 4
     assert min(abs(a - b) for i, a in enumerate(at) for b in at[:i]) > 3
 
 
@@ -61,9 +61,69 @@ def test_a_leaning_house_is_measured(lean):
 
 
 def test_the_roof_line_is_in_the_picture_if_there_is_sky():
-    rows, roof = facades._sky(drawn(sky=200), 100)
-    assert roof and rows == pytest.approx(201, abs=4)
-    assert facades._sky(drawn(sky=0).crop((0, 105, 600, 1200)), 100)[1] is False
+    rows, roof = facades.skyline(drawn(sky=200), 100)
+    assert roof and rows == pytest.approx(200, abs=25)
+    assert facades.skyline(drawn(sky=0).crop((0, 105, 600, 1200)), 100)[1] is False
+
+
+def test_wires_and_poles_are_not_the_roof_line():
+    image = drawn(sky=700)
+    draw = ImageDraw.Draw(image)
+    draw.line((0, 100, 600, 180), fill=(40, 40, 40), width=5)
+    draw.line((300, 0, 300, 700), fill=(60, 60, 60), width=20)
+    assert facades.skyline(image, 100)[0] == pytest.approx(700, abs=25)
+
+
+def test_deep_blue_and_the_unseen_zenith_are_sky():
+    image = drawn(sky=700)
+    draw = ImageDraw.Draw(image)
+    draw.rectangle((0, 0, 600, 700), fill=(35, 75, 150))
+    assert facades.skyline(image, 100)[0] == pytest.approx(700, abs=25)
+    draw.rectangle((0, 0, 600, 300), fill=(4, 4, 6))
+    assert facades.skyline(image, 100)[0] == pytest.approx(700, abs=25)
+
+
+def test_a_wall_partly_behind_another_is_shown_where_it_is_free():
+    near, far = house(6, 0, 16, 20), house(9, 10, 19, 40)
+    place = place_with(near, far, tops=[10, 10])
+    found = facades.along(place, np.array([[0.0, 0.0], [0.0, 40.0]]))
+    spans = sorted((w.from_m, w.to_m) for w in found if w.side == "right")
+    assert spans[0] == pytest.approx((0, 20), abs=0.6) and spans[1] == pytest.approx((20, 40), abs=0.6)
+    late = max(found, key=lambda w: w.from_m)
+    assert sorted((late.facade.left[1], late.facade.right[1])) == pytest.approx([20, 40], abs=0.6)
+
+
+def test_a_picture_is_refused_with_the_reason():
+    def told(**extra):
+        from types import SimpleNamespace
+
+        return facades.fault(SimpleNamespace(extra=extra))
+
+    sure = {"agree": 0.7, "clear": 0.5}
+    assert told(slant=0.0, plumb=0.0, levelled=sure, seen_height_m=9)[0] < facades.FAULT
+    assert told(slant=5.0, plumb=0.0, levelled=sure)[0] >= facades.WORST
+    assert "upright" in told(slant=0.0, plumb=-6.0, levelled=sure)[1]
+    assert "as high as a house" in told(slant=0.0, levelled=sure, seen_height_m=1.5)[1]
+    assert told(slant=None, plumb=None, levelled={"agree": 0.28, "clear": 0.37})[0] >= facades.WORST
+
+
+def test_a_flat_picture_says_where_in_it_the_front_is():
+    place = place_with(house(8, 5, 18, 15), tops=[10])
+    front = facades.along(place, LINE)[0].facade
+    view = pano(place, 0, 10, "flat", heading=90, pano=False)
+    shot = facades.aside(plan.Viewpoints([view], place), place, front, "x")
+    a, b = shot.facts["part"]
+    assert 0 <= a < 0.5 < b <= 1 and a + b == pytest.approx(1, abs=0.05)
+    away = pano(place, 0, 10, "away", heading=270, pano=False)
+    assert facades.aside(plan.Viewpoints([away], place), place, front, "x") is None
+
+
+def test_one_gap_names_all_fronts_with_the_same_reason():
+    from types import SimpleNamespace
+
+    fs = [SimpleNamespace(number=i, at=None) for i in range(3)]
+    gaps = facades.missing([(fs[0], "far", ""), (fs[1], "lorry", "1 of 2 parts"), (fs[2], "far", "")])
+    assert [g.what for g in gaps] == ["2 fronts: 0, 2", "front 1 (1 of 2 parts)"]
 
 
 def test_pictures_that_differ_are_preferred_to_copies():

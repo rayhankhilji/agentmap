@@ -308,6 +308,9 @@ function show(next) {
     b.setAttribute('aria-pressed', b.dataset.mode === mode)
     b.disabled = b.dataset.mode === 'survey' ? !survey : !place
   })
+  $('.dock').hidden = $('#mix').parentElement.hidden = !survey && !place
+  $('#leave').hidden = !survey && !place && spots.length < 2
+  $('#photo').hidden = $('#leave').hidden
   dirty = true
 }
 document.querySelectorAll('.seg button').forEach((b) => (b.onclick = () => show(b.dataset.mode)))
@@ -361,11 +364,14 @@ function showBuilding(b) {
   )
   open(true)
 }
-const TABS = { views: 'Photographs', buildings: 'Buildings', measurements: 'Measured', gaps: 'Missing' }
+const NAMES = { views: 'Photographs', buildings: 'Buildings', measurements: 'Measured', gaps: 'Missing' }
 const many = {}
+let TABS = NAMES
 function list() {
   if (chosen) return
   const n = { views: data.views.size, buildings: survey?.picks.length || 0, measurements: data.measurements.size, gaps: data.gaps.length }
+  TABS = Object.fromEntries(Object.entries(NAMES).filter(([k]) => k === 'views' || n[k])) // only what leads somewhere
+  if (!(tab in TABS)) tab = 'views'
   $('#tabs').replaceChildren(...Object.entries(TABS).map(([k, name]) => el('button', { role: 'tab', ariaSelected: String(k === tab), tabIndex: k === tab ? 0 : -1, textContent: name, onclick: () => { chosen = null; tab = k; list() }, onkeydown: (e) => {
     const i = Object.keys(TABS), d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]
     if (d) { chosen = null; tab = i[(i.indexOf(k) + d + i.length) % i.length]; list(); $('#tabs [aria-selected=true]').focus() }
@@ -500,7 +506,7 @@ async function watch() {
   if (!frame && data.views.size) frameFromViews()
   if (frame) placeViews()
   if (built) { shine(); show(mode); home() }
-  else if (following && fresh && newest()) follow()
+  else if (following && fresh && newest()) { show(mode); follow() }
   if (fresh) {
     spots.forEach((s) => (s.fresh = s.views.some((v) => !old.has(v.id))))
     paintPins()

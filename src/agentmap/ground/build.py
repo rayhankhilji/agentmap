@@ -129,6 +129,7 @@ def geojson(scene: Scene, workspace: Workspace | None = None) -> str:
             "height_error_m": h.error if h else None,
             "height_range95_m": h.range95 if h else None,
             "height_evidence": h.evidence if h else None,
+            "height_known_well_enough": bool(h and not h.vague),
         }
         shape = {"type": "MultiPolygon", "coordinates": polygons}
         features.append({"type": "Feature", "id": b.id, "properties": about, "geometry": shape})

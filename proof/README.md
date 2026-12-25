@@ -143,3 +143,7 @@ A difference is only quoted with at least three runs on each side.
 - 25 December 2026: the second street, drawn with drand round 6757737, is Rue Bonbonnière in Mulhouse, 110 m
   (47.747549, 7.335062), found in the 127th city of the lot. The first map server refused the connection, so the script
   now asks others with the same data.
+- 25 December 2026: the sealed rule for `compare_model` is opened with its result, in `proof/compare_model/`. A later version of the
+  tool is tested on new houses from a new draw, because these are now known.
+- 25 December 2026: rule and prompt for "every building front of a street" written before the draw: `proof/score/fronts.md`,
+  drand round 6761500. The next district runs use the places from round 6761600.

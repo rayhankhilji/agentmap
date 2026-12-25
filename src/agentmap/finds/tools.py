@@ -38,7 +38,7 @@ def place_pictures(
     """Openly licensed photos of a place, also historical; more landmarks than ordinary streets.
 
     Answers in about 15 s with the best so far; `gaps` name what is missing, and after `again_in_s` the
-    same call has more. Varied, no duplicates; `looking_for` ranks by a description. Views say which landmark they show and why:
+    same call has more. Varied, no duplicates, faces and plates covered where detected; `looking_for` ranks by a description. Views say which landmark they show and why:
     `stated` by the archive, `named` in the text, or `nearby`. `extra.original_url` is full size.
     """
     from agentmap.surface import jobs, pictures
@@ -85,6 +85,7 @@ def place_pictures(
 
 class PlaceVideos(BaseModel):
     count: int
+    again_in_s: int | None = None
     left_out: dict[str, int]
     gaps: list[Gap] = Field(default_factory=list)
     videos: list[View] = Field(default_factory=list)
@@ -93,13 +94,12 @@ class PlaceVideos(BaseModel):
 
 @tool("place_videos", read_only=True)
 def place_videos(
-    lat: float,
-    lon: float,
+    place: Annotated[str, Field(description="name, address or 'lat,lon'")],
     radius_m: Annotated[float, Field(gt=0, le=5000)] = 1000,
-    names: Annotated[list[str] | None, Field(description="only these landmarks")] = None,
 ) -> PlaceVideos:
     """Openly licensed videos of a place from Wikimedia Commons and the Internet Archive, with their length.
 
+    Answers in about 15 s; `gaps` name what is missing, and after `again_in_s` the same call has more.
     `footage_views` takes a video's id and returns its frames. `links` lead to YouTube searches in the local
     language; nothing is fetched from there and what they show was not checked.
     """
@@ -107,10 +107,25 @@ def place_videos(
 
     from .videos import find_videos
 
-    got = find_videos(Workspace(), lat, lon, radius_m, names=names, progress=jobs.progress)
-    links = [link.model_dump() for link in got.links]
+    started = time.monotonic()
+    at, name, context, doubt = _where(place)
+    got = find_videos(
+        Workspace(),
+        at.lat,
+        at.lon,
+        radius_m,
+        names=[name] if name else None,
+        cities=context,
+        seconds=max(8, 15 - (time.monotonic() - started)),
+        progress=jobs.progress,
+    )
     return PlaceVideos(
-        count=len(got.videos), left_out=got.left_out, gaps=got.gaps, videos=got.videos, links=links
+        count=len(got.videos),
+        again_in_s=got.again_in_s,
+        left_out=got.left_out,
+        gaps=([Gap(what="the right place", why=doubt, where=at)] if doubt else []) + got.gaps,
+        videos=got.videos,
+        links=[link.model_dump() for link in got.links],
     )
 
 

@@ -5,10 +5,10 @@ from __future__ import annotations
 import io
 import math
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import numpy as np
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFilter
 
 from agentmap.core import AgentMapError, Gap, View, Workspace
 
@@ -18,7 +18,8 @@ from .place import Facade, Place
 
 DEEP = 30.0  # metres from the centreline within which a wall belongs to the street
 PIECE = 16.0  # metres of wall one camera shows without smearing the ends
-FAULT = 0.3  # from here on another camera is tried
+FAULT = 0.5  # from here on another camera is tried
+WORST = 1.0  # from here on an empty place is better
 # How much better "lorry" has to fit than "shop front". In 98 tiles of one Paris street vans reached 0.036 and more,
 # plain shop fronts 0.032 at most. In 99 tiles of another city it found a van's side, missed three vans that were
 # half in the picture, and was wrong once.
@@ -33,12 +34,27 @@ class Stretch:
     from_m: float
     to_m: float
 
+    def part(self, a: float, b: float) -> Stretch:
+        """What of it lies between two distances along the way."""
+        whole = self.to_m - self.from_m
+        ends = (a - self.from_m) / whole, (b - self.from_m) / whole
+        if self.side == "right":  # who faces it has the way ahead on the left hand
+            ends = 1 - ends[1], 1 - ends[0]
+        f = self.facade
+        return Stretch(Facade(f.at(ends[0]), f.at(ends[1]), f.height), self.side, a, b)
+
     @property
     def pieces(self) -> list[Facade]:
         """The front in parts for one camera each, drawn higher than mapped, since maps often end at the eaves."""
         f, n = self.facade, max(1, math.ceil(self.facade.width / PIECE))
         height = max(22.0, 1.2 * (f.height or 0) + 2)
         return [Facade(f.at(k / n), f.at((k + 1) / n), height) for k in range(n)]
+
+
+def _reach(fine: np.ndarray, way: np.ndarray, p: np.ndarray) -> float:
+    """How far along a way of one point per metre something stands."""
+    k = int(np.argmin(np.linalg.norm(fine - p, axis=1)))
+    return float(np.clip(k + np.clip((p - fine[k]) @ way[k], -0.5, 0.5), 0, len(fine) - 1))
 
 
 def along(place: Place, line: np.ndarray) -> list[Stretch]:
@@ -66,32 +82,43 @@ def along(place: Place, line: np.ndarray) -> list[Stretch]:
         key = tuple(np.round([*left, *right], 1))
         if key in found or np.linalg.norm(right - left) < 2.5:
             continue
-        ends = sorted(int(np.argmin(np.linalg.norm(fine - p, axis=1))) for p in (left, right))
+        ends = sorted(_reach(fine, way, p) for p in (left, right))
         top = float(place.top[i])
         to_wall = -offset[k]
         side = "left" if way[k][0] * to_wall[1] - way[k][1] * to_wall[0] > 0 else "right"
         facade = Facade(left, right, top if math.isfinite(top) else None)
         if ends[1] - ends[0] >= 2:
-            found[key] = away, Stretch(facade, side, float(ends[0]), float(ends[1]))
-    # Of walls one behind the other, such as a set-back wing, the one at the pavement counts.
+            found[key] = away, Stretch(facade, side, *ends)
+    # Of walls one behind the other, such as a set-back wing, the one at the pavement counts, and of the other
+    # what shows beside it.
     out: list[Stretch] = []
     for _, new in sorted(found.values(), key=lambda t: t[0]):
-        covered = sum(
-            max(0, min(new.to_m, o.to_m) - max(new.from_m, o.from_m)) for o in out if o.side == new.side
-        )
-        if covered < 0.5 * (new.to_m - new.from_m):
-            out.append(new)
+        free = [(new.from_m, new.to_m)]
+        for o in (o for o in out if o.side == new.side):
+            free = [
+                piece
+                for a, b in free
+                for piece in ((a, min(b, o.from_m)), (max(a, o.to_m), b))
+                if piece[1] > piece[0]
+            ]
+        a, b = max(free, key=lambda f: f[1] - f[0], default=(0.0, 0.0))
+        if b - a > max(2.0, 0.4 * (new.to_m - new.from_m)):
+            out.append(new.part(a, b))
     return sorted(out, key=lambda w: (w.side, w.from_m))
 
 
-def cameras(vp: plan.Viewpoints, place: Place, piece: Facade, most: int = 3) -> list[plan.Sight]:
+def cameras(vp: plan.Viewpoints, place: Place, piece: Facade, most: int = 4) -> list[plan.Sight]:
     """Panoramas standing squarely in front of a piece of wall, best first, a few metres apart."""
     offset = vp.xy - piece.middle
     front, aside = offset @ piece.outward, offset @ piece.along
     away = np.hypot(front, aside)
     fine = np.minimum(vp.density * 57.3 / np.maximum(away, 1), 120) * (front / np.maximum(away, 1)) ** 2
     promising = np.argsort(-np.where(vp.pano & (front > 2) & (away < 45), fine, 0))[:25]
-    good = [s for s in plan.sights(vp, place, piece, 45, promising) if s.visible > 0.6 and vp.pano[s.index]]
+    good = [
+        s
+        for s in plan.sights(vp, place, piece, 45, promising)
+        if s.visible > 0.6 and vp.pano[s.index] and abs(s.side) < 50
+    ]
     good.sort(key=lambda s: -s.visible * min(s.px_per_m, 120) * math.cos(math.radians(s.side)) ** 2)
     out: list[plan.Sight] = []
     for s in good:
@@ -114,6 +141,32 @@ def tiles(image: Image.Image, metres_per_pixel: float) -> list[Image.Image]:
     ]
 
 
+def aside(vp: plan.Viewpoints, place: Place, front: Facade, name: str) -> shots.Shot | None:
+    """The best view of a front by any camera, from the side or from afar, as it is seen and not straightened.
+
+    A flat picture is used whole; `extra["part"]` says between which fractions of its width the front lies.
+    """
+    flat: list[tuple[float, plan.Sight, tuple[float, float]]] = []
+    for s in plan.sights(vp, place, front, 60)[:25]:
+        view = vp.views[s.index]
+        if vp.pano[s.index]:
+            return plan.facade_shot(vp, front, s, name)
+        if not view.camera.hfov or view.camera.heading is None:
+            continue
+        ends = []
+        for p in (front.left, front.right):
+            off = (plan.heading_of(p - vp.xy[s.index]) - view.camera.heading + 180) % 360 - 180
+            half = math.tan(math.radians(min(view.camera.hfov, 150) / 2))
+            x = math.tan(math.radians(max(-80.0, min(80.0, off)))) / half
+            ends.append(min(max(0.5 + x / 2, 0.0), 1.0))
+        flat.append((ends[1] - ends[0], s, (round(ends[0], 3), round(ends[1], 3))))
+    wide, s, part = max(flat, key=lambda f: f[0], default=(0.0, None, None))
+    if s is None or wide < 0.12:
+        return None
+    shot = plan.facade_shot(vp, front, s, name)
+    return replace(shot, facts=shot.facts | {"part": part})
+
+
 def judge(ws: Workspace, views: Sequence[View]) -> None:
     """Note on each straightened view how much a lorry or tree hides, and whether it leans."""
     parts, count = [], []
@@ -121,6 +174,10 @@ def judge(ws: Workspace, views: Sequence[View]) -> None:
         with Image.open(ws.path(v.path)) as im:
             im = im.convert("RGB")
         v.extra["slant"] = slant(im)
+        across = im.crop((0, im.height // 4, im.width, im.height)).transpose(Image.Transpose.ROTATE_90)
+        v.extra["plumb"] = slant(across)
+        metre = 1 / v.extra["metres_per_pixel"]
+        v.extra["seen_height_m"] = round((im.height - skyline(im, metre)[0]) / metre - 1, 1)
         new = tiles(im, v.extra["metres_per_pixel"])
         parts += new
         count.append(len(new))
@@ -161,25 +218,63 @@ def slant(image: Image.Image) -> float | None:
     return float(steps[best]) if score[best] > 1.6 * np.median(score) else None
 
 
-def fault(view: View) -> float:
-    """What speaks against a picture of a front: 0 for nothing, 1 for a house one cannot see or trust."""
-    return (view.extra.get("hidden") or 0) + 0.12 * max(0.0, abs(view.extra.get("slant") or 0) - 2)
+def _doubt(x: dict) -> float:
+    """How little is known about where the camera faced: ledges that run level, or edges that fit the map."""
+    level, found = x.get("slant") is not None, x.get("levelled") or {}
+    if not level and x.get("plumb") is None and found.get("agree", 0) < 0.6:
+        return 1.0  # a road between hedges fits any map
+    if found.get("clear", 0) > 0.05:
+        return 0.0 if level else 0.3
+    return 0.4 if level else 1.0
 
 
-def _sky(image: Image.Image, metre: float) -> tuple[int, bool]:
-    """How many rows from the top are nothing but sky, and whether the first half metre is mostly sky.
+def fault(view: View) -> tuple[float, str]:
+    """What speaks against a straightened picture, and why; from 1 on it is worse than an empty place."""
+    x = view.extra
+    reasons = [
+        ((x.get("hidden") or 0) * 0.9, "a lorry or tree stands before it"),
+        (abs(x.get("slant") or 0) / 3.5, "its ledges lean, so the pose of the camera is wrong"),
+        (abs(x.get("plumb") or 0) / 3.5, "its edges are not upright, so the pose of the camera is wrong"),
+        (1.0 if x.get("seen_height_m", 9) < 2.2 else 0.0, "nothing as high as a house stands there"),
+        (_doubt(x), "neither the picture nor its ledges confirm that the camera faced this wall"),
+    ]
+    worst = max(reasons, key=lambda r: r[0])
+    return round(worst[0] + 0.1 * sum(r[0] for r in reasons), 2), worst[1]
 
-    A plain bright wall there looks the same, so this can miss a roof line that is cut off.
+
+def skyline(image: Image.Image, metre: float) -> tuple[int, bool]:
+    """The row at which something broad begins to stand against the sky, and whether there is sky above it.
+
+    `metre` is in pixels. Wires, poles, lamps and clouds do not count; a tree does. A plain bright wall at the top
+    looks like sky, so this can miss a roof line that is cut off.
     """
-    grey = np.asarray(image.convert("L").resize((200, image.height)), float)[:, 8:-8]
-    plain = (np.abs(np.diff(grey, axis=1)) < 6).mean(1)
-    light = np.median(grey, axis=1) > 90
-    rows = (plain > 0.97) & light
-    first = max(3, round(metre / 2))
-    # Clouds and the seam between two cameras are not perfectly plain.
-    return int(np.argmin(rows)) if not rows.all() else 0, bool(
-        (plain[:first] > 0.9).mean() > 0.8 and light[0]
+    step = max(1.0, metre / 10)  # ten centimetres
+    small = image.convert("RGB").resize(
+        (max(8, round(image.width / step)), max(8, round(image.height / step))), Image.Resampling.BOX
     )
+    rgb = np.asarray(small, float)
+    grey = rgb.mean(2)
+    dy, dx = (
+        np.abs(np.diff(grey, axis=0, prepend=grey[:1])),
+        np.abs(np.diff(grey, axis=1, prepend=grey[:, :1])),
+    )
+    blue = rgb[..., 2] - rgb[..., 0]
+    even = np.maximum(dx, dy) < 9
+    bright = (grey > 95) & ((blue > 12) | ((grey > 185) & (blue > -12)))
+    deep = (blue > 40) & (grey > 45)
+    # Straight up many cameras see nothing: black, with a soft edge towards the sky, and never below any house.
+    nothing = np.logical_and.accumulate(grey < 40, axis=0)
+    soft = np.zeros_like(nothing)
+    for shift in range(1, 16):  # the edge is up to a metre and a half wide
+        soft[shift:] |= nothing[:-shift]
+    sky = even & (bright | deep) | nothing | (soft & (np.abs(blue) < 25) & nothing[:1])
+    solid = Image.fromarray((~sky).astype(np.uint8) * 255)
+    # What is thinner than half a metre goes; what remains gets its size back.
+    solid = solid.filter(ImageFilter.MinFilter(5)).filter(ImageFilter.MaxFilter(5))
+    share = (np.asarray(solid) > 0).mean(1)
+    run = np.convolve(share > 0.2, np.ones(8), "valid") >= 7  # and stays for most of 80 cm
+    first = int(np.argmax(run)) if run.any() else len(share)
+    return min(image.height, round(first * step)), first >= 3
 
 
 def join(ws: Workspace, parts: Sequence[View | None], widths: Sequence[float], name: str) -> tuple[str, bool]:
@@ -204,7 +299,7 @@ def join(ws: Workspace, parts: Sequence[View | None], widths: Sequence[float], n
     for im in images:
         whole.paste(im, (x, 0))
         x += im.width
-    looks = [_sky(im, 1 / scale) for im, v in zip(images, parts, strict=True) if v]
+    looks = [skyline(im, 1 / scale) for im, v in zip(images, parts, strict=True) if v]
     sky, roof = min(rows for rows, _ in looks), all(seen for _, seen in looks)
     whole = whole.crop((0, max(0, round(sky - 1 / scale)), whole.width, whole.height))
     licences = [v.provenance.license for v in made]
@@ -212,6 +307,24 @@ def join(ws: Workspace, parts: Sequence[View | None], widths: Sequence[float], n
     ids = ", ".join(dict.fromkeys(x.id for x in licences))
     data = shots._jpeg(whole, made[0].camera, credit, ids, made[0].provenance.url, "straightened and joined")
     return ws.write("street", f"{name}.jpg", data), roof
+
+
+def _evened(image: Image.Image, scale: float) -> Image.Image:
+    """The front as bright as its neighbours: a bright sky made the camera darken the house below it."""
+    grey = np.asarray(image.convert("L"), float)
+    middle = float(np.median(grey[min(skyline(image, scale)[0], len(grey) - 4) :])) / 255
+    gamma = float(np.clip(math.log(0.42) / math.log(min(max(middle, 0.02), 0.97)), 0.62, 1.4))
+    return image.point([round(255 * (i / 255) ** gamma) for i in range(256)] * 3)
+
+
+def _filling(image: Image.Image, width: int, height: int) -> Image.Image:
+    """The middle of a picture, where its subject is, in a slot of that size."""
+    k = max(width / image.width, height / image.height)
+    if width > height * 1.6:  # a long front: all of it, rather than its middle
+        k = width / image.width
+    big = image.resize((max(1, round(image.width * k)), max(1, round(image.height * k))))
+    x, y = max(0, (big.width - width) // 2), max(0, (big.height - height) // 2)
+    return big.crop((x, y, min(big.width, x + width), min(big.height, y + height)))
 
 
 def elevation(ws: Workspace, fronts: Sequence[Front], side: str, name: str, title: str) -> list[str]:
@@ -223,7 +336,7 @@ def elevation(ws: Workspace, fronts: Sequence[Front], side: str, name: str, titl
     placed = sorted(((f.from_m - first if side == "left" else end - f.to_m), f.number, f) for f in fronts)
     rows: list[tuple[float, list[tuple[float, Front]]]] = []
     for start, _, f in placed:  # no front is cut in two unless it is longer than a row
-        if not rows or start + f.width_m - rows[-1][0] > row_m:
+        if not rows or start + f.to_m - f.from_m - rows[-1][0] > row_m:
             rows.append((start, []))
         rows[-1][1].append((start, f))
     thumbs = {}
@@ -232,13 +345,14 @@ def elevation(ws: Workspace, fronts: Sequence[Front], side: str, name: str, titl
             with Image.open(ws.path(f.preview)) as im:
                 cut = round(im.width * 0.04 / (f.pieces + 0.08))
                 im = im.convert("RGB").crop((cut, 0, im.width - cut, im.height))
-                size = f.width_m * scale, im.height * f.metres_per_pixel * scale
-                thumbs[f.number] = im.resize((max(1, round(size[0])), max(1, round(size[1]))))
+                # As in any elevation, a wall at an angle to the street takes up less than its own width.
+                size = (f.to_m - f.from_m) * scale, im.height * f.metres_per_pixel * scale
+                thumbs[f.number] = _evened(im.resize((max(1, round(size[0])), max(1, round(size[1])))), scale)
     paths = []
     for page in range(0, len(rows), 2):
         part = rows[page : page + 2]
         high = [
-            max([thumbs[f.number].height for _, f in r if f.number in thumbs], default=300) + 26
+            max([thumbs[f.number].height for _, f in r if f.number in thumbs], default=300) + 42
             for _, r in part
         ]
         image = Image.new("RGB", (width, 34 + sum(high)), sheet.PAPER)
@@ -248,16 +362,45 @@ def elevation(ws: Workspace, fronts: Sequence[Front], side: str, name: str, titl
         base = 34
         for (origin, row), h in zip(part, high, strict=True):
             base += h
+            for at in range(math.ceil(first / 5) * 5, math.floor(end) + 1, 5):
+                x = round(((at - first if side == "left" else end - at) - origin) * scale)
+                if not 0 <= x < width:
+                    continue
+                draw.line((x, base - 38, x, base - (30 if at % 10 else 26)), fill=sheet.MUTED)
+                if at % 10 == 0:
+                    draw.text((x + 3, base - 34), f"{at} m", sheet.MUTED, sheet._font(10))
             for start, f in row:
-                x, floor = round((start - origin) * scale), base - 22
+                x, floor = round((start - origin) * scale), base - 38
                 if f.number in thumbs:
                     image.paste(thumbs[f.number], (x, floor - thumbs[f.number].height))
+                elif f.oblique:
+                    slot = max(12, round((f.to_m - f.from_m) * scale) - 4)
+                    with Image.open(ws.path(f.oblique)) as im:
+                        a, b = f.oblique_part or (0.0, 1.0)
+                        seen_part = im.convert("RGB").crop(
+                            (
+                                round(a * im.width),
+                                0,
+                                max(round(b * im.width), round(a * im.width) + 8),
+                                im.height,
+                            )
+                        )
+                    small = _filling(seen_part, slot, 260)
+                    image.paste(small, (x + 2, floor - small.height))
+                    if slot > 40:
+                        note = "from the side" if slot > 80 else "aside"
+                        draw.text((x + 4, floor - small.height - 16), note, sheet.MUTED, sheet._font(12))
                 else:
-                    corner = (x + round(f.width_m * scale) - 2, floor)
+                    corner = (x + max(4, round((f.to_m - f.from_m) * scale) - 2), floor)
                     draw.rectangle((x + 1, floor - 270, *corner), outline=sheet.MUTED)
-                    draw.text((x + 6, floor - 262), "none", sheet.MUTED, sheet._font(12))
-                text = f"{f.number}  {f.from_m:.0f} m" + ("" if f.width_m < 6 else f"  {f.width_m:.0f} wide")
-                draw.text((x + 2, floor + 3), text, sheet.MUTED, sheet._font(12))
+                    draw.text(
+                        (x + 6, floor - 262),
+                        "none" if f.to_m - f.from_m > 2 else "",
+                        sheet.MUTED,
+                        sheet._font(12),
+                    )
+                text = f"{f.number}" + ("" if f.width_m < 6 else f"  {f.width_m:.0f} m wide")
+                draw.text((x + 2, base - 19), text, sheet.MUTED, sheet._font(12))
         out = io.BytesIO()
         image.save(out, "JPEG", quality=88)
         tail = f"-{page // 2 + 1}" if len(rows) > 2 else ""
@@ -265,5 +408,31 @@ def elevation(ws: Workspace, fronts: Sequence[Front], side: str, name: str, titl
     return paths
 
 
-def missing(f: Front, why: str, part: str = "") -> Gap:
-    return Gap(what=f"{part}front {f.number}, {f.side} at {f.from_m:.0f} m", why=why, where=f.at)
+def missing(notes: Sequence[tuple[Front, str, str]]) -> list[Gap]:
+    """One gap for each reason, naming every front it holds for."""
+    by_reason: dict[str, list[tuple[Front, str]]] = {}
+    for f, why, part in notes:
+        by_reason.setdefault(why, []).append((f, part))
+    return [
+        Gap(
+            what=("front " if len(fs) == 1 else f"{len(fs)} fronts: ")
+            + ", ".join(f"{f.number}" + (f" ({part})" if part else "") for f, part in fs),
+            why=why,
+            where=fs[0][0].at,
+        )
+        for why, fs in by_reason.items()
+    ]
+
+
+def nearest(vp: plan.Viewpoints, front: Facade) -> str:
+    """Why nothing stands squarely before a front."""
+    if not vp.pano.any():
+        return "there are no panoramas along here, only flat pictures"
+    offset = vp.xy[vp.pano] - front.middle
+    ahead = offset @ front.outward > 1
+    if not ahead.any():
+        return "no panorama was taken on this side of the wall"
+    away = float(np.linalg.norm(offset[ahead], axis=1).min())
+    if away > 30:
+        return "the nearest panorama is more than 30 m away"
+    return "the panoramas near it see it too slantingly or behind something"

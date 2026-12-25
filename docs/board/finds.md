@@ -72,8 +72,25 @@ Known but not open: https://archive.org/details/elshandawily11020/page/n1485 (Al
   read from the OpenStreetMap tiles within 6 km of the middle of the city, in any country, without house numbers.
   A place outside the named city, or a name that fits only in part, carries `doubt`; with a source silent it is an
   error instead of a guess.
+- `finds.blur`: `blur(picture)` and `blur_file(source, target)` cover faces and number plates, for any area to call;
+  `place_pictures` runs it on every archive picture from 1920 on and does not keep the uncovered download.
+  0.5 s per 1280 px picture on 2 threads, `careful=True` 1.9 s, a panorama 24 to 57 s (too slow as a default).
+  Recall on pictures not used for tuning: faces 0.95 to 0.97 from 12 px height, 0.70 below; plates 0.99 from 40 px
+  width, 0.92 from 20 px, 0.68 below; Morocco 40 of 40, Bangladesh 39 of 42, Iran 29 of 36 (artificial fog).
+  Not measured: Gulf plates, recall in panoramas. Missed faces were mostly profiles, masks and backs of heads.
+  False covers cost the median facade 0.3 % of its area, an auditorium 65 %.
+  The face model learned from pictures under CC BY-NC-ND. The plate model is labelled MIT, but its file shows that it
+  was made with the GPL-3.0 code of YOLOv9; it is being replaced.
 - Around the Louvre colonnade 7 of 24 pictures showed ordinary streets or squares, 14 landmarks, 3 neither.
   Elsewhere Commons has far fewer streets than landmarks.
+- `place_videos(place)` answers in about 15 s in the same way; a film whose description alone mentions the place is
+  left out and counted.
+- Footage with a GPX track, checked on 6 vehicle clips from Panoramax with published positions, a track point for
+  every third picture: median error 0.4 to 2.5 m. A camera looking ahead got a heading in 113 of 196 frames, 112 of
+  them within 10 degrees; looking aside or back it stays empty but for 2 of 201, both 93 degrees wrong. With the
+  clock 2 s off the error is 10 to 17 m, more than the 8 to 9 m the view then states, and nothing warns of it. No
+  phone walk with its own GPS has been tested.
+- Footage located in the UAE can be used on its owner's machine; `gaps` say that it cannot be shared through us.
 - Frames from footage: evenly spaced in time. Choosing them by camera movement reconstructed fewer frames than even
   spacing in COLMAP on two videos; what we have now places as many (51 of 51, 60 of 60), not more.
 - `extra.same_subject` ties pictures that share details, checked by geometry: 18 ties among 40 Paris pictures, all
