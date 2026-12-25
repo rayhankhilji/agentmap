@@ -217,7 +217,7 @@ Panoramax costs at IGN; pay per km at Grab, Mapillary and Bee Maps; Kaart's rate
 6 https://us.ricoh-imaging.com/product/theta-x/ · 7 https://beemaps.com/bee · 8 https://engineering.grab.com/kartacam-powers-grabmaps ·
 9 https://www.mosaic51.com/product/mosaic-viking/ · 10 https://geospatial.trimble.com/en/products/hardware/trimble-mx60 ·
 11 https://www.navvis.com/vlx-3 · 12 https://wiki.wikimedia.it/wiki/OpenStreetMap/Panoramax/Requisiti_e_aspetti_finanziari ·
-13 https://coinpaprika.com/education/hivemapper-bee-maps · 14 https://calcguru.in/minimum-wages-delhi/ ·
+13 https://coinpaprika.com/education/hivemapper-bee-maps · 14 no longer used ·
 15 https://citizen.digital/article/boda-boda-riders-with-asset-financed-bikes-earn-more-than-those-using-rented-motorcycles-survey-n361268 ·
 16 https://www.moneytimes.com.br/ibge-trabalhadores-motoristas-aplicativo-rsgp/ · 17 https://www.service-public.gouv.fr/particuliers/vosdroits/F2300 ·
 18 https://www.globalpetrolprices.com/gasoline_prices/ · 19 https://www.hetzner.com/storage/object-storage/ ·
