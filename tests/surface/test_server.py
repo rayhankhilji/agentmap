@@ -155,4 +155,7 @@ def test_the_workspace_is_the_clients_project(tmp_path):
     project = tmp_path / "my project"
     project.mkdir()
     result = talk(None, lambda s: s.call_tool("workspace", {}), roots=[project], cwd="/")
+    assert body(result)["root"] == str(project / "agentmap")
+    (project / ".git").mkdir()
+    result = talk(None, lambda s: s.call_tool("workspace", {}), roots=[project], cwd="/")
     assert body(result)["root"] == str(project / ".agentmap")
