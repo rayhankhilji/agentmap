@@ -58,6 +58,9 @@ class Shot:
         text = repr(
             look if self.heading is not None or self.wall else (self.width, self.source.camera.heading)
         )
+        if self.source.extra.get("levelled") and (self.heading is not None or self.wall):
+            c = self.source.camera
+            text += repr((c.heading, c.pitch, c.roll))
         return f"street:{self.source.id}:{hashlib.sha256(text.encode()).hexdigest()[:10]}"
 
     @property
@@ -163,6 +166,8 @@ def _take(net: Net, ws: Workspace, shot: Shot, folder: str, decoded: _Decoded) -
     extra: dict[str, Any] = {
         "camera_model": src.extra.get("camera_model"),
         "sequence": src.extra.get("sequence"),
+        "levelled": src.extra.get("levelled"),
+        "recorded_heading": src.extra.get("recorded_heading"),
     }
     if shot.wall:
         wall = shot.wall

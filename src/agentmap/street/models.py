@@ -160,6 +160,10 @@ class Front(BaseModel):
     slant_deg: float | None = Field(
         default=None, description="how far its ledges lean clockwise in the picture"
     )
+    oblique: str | None = Field(default=None, description="a view from the side, where none stands before it")
+    oblique_part: tuple[float, float] | None = Field(
+        default=None, description="between which fractions of that picture's width the front lies"
+    )
     roof_in_picture: bool | None = None
     captured: str | None = None
     license: str | None = None
