@@ -77,8 +77,18 @@ datasets and AI models) must be published back under LO 2.0, CC-BY 4.0 or ODbL 1
 - Texture2LoD3 (Munich) is labelled CC BY but contains Google Street View panoramas.
 - RissWächter (Aachen): the portal says CC BY 4.0, the package itself says no licence is set.
 - "MIT" copies of Google Street View on Hugging Face and Zenodo: the uploader cannot license them.
+- GLIC-SLI (Zenodo 17828522) is labelled CC0, but six of six pictures opened carry a Google tag and the name
+  "Street View Download 360" in their metadata.
+- "Street View Dataset for Mapping Road Surface Types in Africa" (Figshare 27719577) is labelled CC BY 4.0; the
+  pictures are Mapillary's, whose licence is CC BY-SA.
+
+## Road agencies outside the United States
+A first pass found none that offers its road survey pictures in bulk under an open licence, apart from Norway. Pictures
+are reported to exist in Flanders, Brazil, Finland, India, France, England, British Columbia, New South Wales, Poland
+and Sweden; we found no licence for them. Usually one search per country, and no picture was opened.
 
 ## Not searched, or barely
-Western Europe, Africa, the Gulf, Asia and road agencies are in progress. Light or failed searches: Canada,
+Western Europe, Asia and road agencies in the United States are in progress. Africa and the Gulf had one pass, which
+found no new open archive for the Gulf. Light or failed searches: Canada,
 Australia, New Zealand, Brazil, Poland, Czechia, Hungary, most of the Balkans, the Caucasus, Central Asia. No entry here
 means "not found yet", never "does not exist".
