@@ -68,6 +68,32 @@ def _fallback(value: Any) -> Any:
     return value.tolist() if hasattr(value, "tolist") else str(value)  # numpy, mostly
 
 
+def _brief(node: Any, seen: list[str], where: str = "") -> Any:
+    """Records of pictures, reduced to what one chooses by. A `View` in full is 1,500 characters, mostly origin."""
+    if isinstance(node, list):
+        return [_brief(v, seen, where) for v in node]
+    if not isinstance(node, dict):
+        return node
+    camera, origin = node.get("camera"), node.get("provenance")
+    if not (isinstance(camera, dict) and isinstance(origin, dict) and "id" in node):
+        return {k: _brief(v, seen, f"{where}.{k}" if where else k) for k, v in node.items()}
+    if where not in seen:
+        seen.append(where)
+    position = camera.get("position") or {}
+    numbers = {k: v for k, v in (node.get("extra") or {}).items() if isinstance(v, int | float)}
+    short = {
+        "path": node.get("path"),
+        "id": node["id"],
+        "lat": position.get("lat"),
+        "lon": position.get("lon"),
+        **{k: camera.get(k) for k in ("heading", "pitch", "hfov")},
+        "date": (origin.get("captured_at") or "")[:10] or None,
+        **numbers,
+        "license": origin.get("license", {}).get("id"),
+    }
+    return {k: v for k, v in short.items() if v is not None}
+
+
 def _size(node: Any) -> int:
     return len(dumps(node))
 
@@ -122,8 +148,14 @@ def show(name: str, result: Any, ws: Workspace | None = None, limit: int | None 
         data = {"items": data}
     if not isinstance(data, dict):
         return Shown(data if isinstance(data, str) else {"result": data})
-    whole = dumps(data)
-    if limit and len(whole) > limit and (cuts := _cut(data, limit)):
+    whole, cuts = dumps(data), {}
+    if limit:
+        shortened: list[str] = []
+        data = _brief(data, shortened)
+        cuts = {where: "short form" for where in shortened}
+        for where, what in _cut(data, limit).items():
+            cuts[where] = f"{what}, short form" if where in cuts else what
+    if cuts:
         file = f"results/{name}-{time.strftime('%Y%m%d-%H%M%S')}-{uuid.uuid4().hex[:4]}.json"
         data = {"_cut": cuts, "_full": str(ws.path(ws.write("surface", file, whole.encode()))), **data}
     pictures = data.get("preview") or []

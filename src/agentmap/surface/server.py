@@ -153,7 +153,9 @@ async def _feedback(server: Server, given: dict[str, Any]) -> types.CallToolResu
     session = server.request_context.session
     asks = types.ClientCapabilities(elicitation=types.ElicitationCapability())
     if not session.check_client_capability(asks):
-        return _answer(Shown({"state": "draft, on this machine only", "a person decides with": "agentmap feedback"}))
+        return _answer(
+            Shown({"state": "draft, on this machine only", "a person decides with": "agentmap feedback"})
+        )
 
     def choice(title: str) -> dict[str, Any]:
         return {"type": "boolean", "title": title, "default": False}
@@ -173,7 +175,9 @@ async def _feedback(server: Server, given: dict[str, Any]) -> types.CallToolResu
             },
             related_request_id=server.request_context.request_id,
         )
-        return reply.content if reply.action == "accept" and (reply.content or {}).get("agree") is True else None
+        return (
+            reply.content if reply.action == "accept" and (reply.content or {}).get("agree") is True else None
+        )
 
     include: set[str] = set()
     shown = feedback.payload(draft)
