@@ -122,8 +122,18 @@ class _Films(Errands):
 
 def _about(film: View, places: list[Place], cities: list[str]) -> bool:
     """Whether title or subjects name the place or its city; descriptions mention far more than a film shows."""
-    said = f" {fold(' '.join([film.extra.get('title') or '', *film.extra.get('categories', [])]))} "
-    return any(f" {fold(n)} " in said for n in [*cities, *(n for p in places for n in p.all_names())])
+    said = " ".join([film.extra.get("title") or "", *film.extra.get("categories", [])])
+    return _says(said, [*cities, *(n for p in places for n in p.all_names())])
+
+
+def _says(text: str, names: list[str]) -> bool:
+    return any(f" {fold(n)} " in f" {fold(text)} " for n in names)
+
+
+def _in_title(film: View, places: list[Place], cities: list[str]) -> int:
+    """2 when the title names the place, 1 when only its city. A keyword is often there to be found, not to describe."""
+    title = film.extra.get("title") or ""
+    return 2 if _says(title, [n for p in places for n in p.all_names()]) else int(_says(title, cities))
 
 
 def _called(names: list[str], here: LatLon) -> Place:
@@ -183,9 +193,10 @@ def find_videos(
             out["may show a namesake elsewhere"] += 1
         else:
             videos.append(v)
-    # A named landmark first, then the city, then whatever was filmed nearby; longer films hold more views.
+    # Titles naming the place first, then its city, then the rest; longer films hold more views.
     videos.sort(
         key=lambda v: (
+            -_in_title(v, asked, cities),
             -max((_CERTAINTY[s["certainty"]] for s in v.extra["shows"]), default=0.4),
             -min(v.extra.get("duration_s") or 0, 1200),
         )

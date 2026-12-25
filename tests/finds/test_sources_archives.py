@@ -102,6 +102,15 @@ def test_what_has_no_licence_is_a_link_and_nothing_to_fetch():
     assert v.remote_url is None and not {"original_url", "small_url", "license_basis"} & v.extra.keys()
 
 
+def test_the_day_of_the_upload_is_not_taken_for_the_day_of_the_picture():
+    def dated(date):
+        item = album("Delft", "a.jpg", date=date, addeddate="2022-09-09 12:31:02")
+        return internet_archive.to_views(item, ["Delft"])[0]
+
+    assert dated("2022-09-09").provenance.captured_at is None and "captured" not in dated("2022-09-09").extra
+    assert dated("1942-10-29").provenance.captured_at.year == 1942
+
+
 def test_machine_coloured_film_is_marked():
     [v] = internet_archive.to_views(album("Delft in the 1920s [AI enhanced & colorized]", "a.jpg"), ["Delft"])
     assert v.extra["altered"]

@@ -26,7 +26,7 @@ def ask(tmp_path, monkeypatch):
     return lambda seconds=2: videos.find_videos(Workspace(tmp_path), 48.861, 2.336, seconds=seconds, **where)
 
 
-def test_the_longest_film_that_names_the_place_comes_first(ask, monkeypatch):
+def test_films_whose_title_names_the_place_come_first_and_then_the_longest(ask, monkeypatch):
     asked = []
 
     def glance(http, lat, lon, radius_m, words=None, page=0):
@@ -34,17 +34,19 @@ def test_the_longest_film_that_names_the_place_comes_first(ask, monkeypatch):
         if "nearcoord" in words:
             return [film("near", "A walk", duration_s=900, matched="near")]
         talk = film("talk", "Rosary", description="with a painting from the Louvre, Paris", duration_s=2000)
+        tagged = film("tagged", "An interview", categories=["politics", "Louvre", "Paris"], duration_s=900)
         closed = film("closed", "Louvre, Paris", license="CC-BY-ND-4.0")
         return [
             film("short", "Louvre, Paris", duration_s=20),
             film("long", "Louvre, Paris, in rain", duration_s=300),
             closed,
             talk,
+            tagged,
         ]
 
     monkeypatch.setattr(commons, "glance", glance)
     got = ask()
-    assert [v.id for v in got.videos] == ["long", "short", "near"]
+    assert [v.id for v in got.videos] == ["long", "short", "tagged", "near"]
     assert got.left_out == {
         "licence does not clearly allow adaptation": 1,
         "mentions the place only in its description": 1,

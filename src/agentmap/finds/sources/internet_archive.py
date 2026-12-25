@@ -101,11 +101,19 @@ def to_views(item: dict, names: list[str]) -> list[View]:
     return [_view(meta, f, len(found), video) for f in named[:_NAMED] or found[:_UNNAMED]]
 
 
+def _same_day(written: str | None, uploaded: str | None) -> bool:
+    day, added = _fields.when(written), _fields.when((uploaded or "")[:10])
+    return bool(day and added and abs((added - day).days) <= 1)
+
+
 def _view(meta: dict, file: dict, siblings: int, video: bool) -> View:
     item, name = meta["identifier"], file["name"]
     title, author = _fields.text(meta.get("title")), _fields.text(meta.get("creator"))
     written, about = _fields.text(meta.get("date")), _fields.text(meta.get("description"))
     subject = _fields.text(meta.get("subject"))
+    uploaded = _fields.text(meta.get("addeddate") or meta.get("publicdate"))
+    if _same_day(written, uploaded):
+        written = None  # filled in with the upload; it does not say when the picture was taken
     original = f"https://archive.org/download/{item}/{quote(name)}"
     picture = f"{IIIF}/{quote(f'{item}/{name}', safe='')}/full"
     size = (
