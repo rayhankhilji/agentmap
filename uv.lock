@@ -40,6 +40,14 @@ dependencies = [
 ]
 
 [package.optional-dependencies]
+atlas = [
+    { name = "pyarrow" },
+    { name = "rasterio", version = "1.4.4", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
+    { name = "rasterio", version = "1.5.2", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
+    { name = "scipy", version = "1.17.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
+    { name = "scipy", version = "1.18.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
+    { name = "shapely" },
+]
 atmosphere = [
     { name = "numba" },
     { name = "opencv-python-headless" },
@@ -101,14 +109,18 @@ requires-dist = [
     { name = "opencv-python-headless", marker = "extra == 'recon'", specifier = ">=4.10" },
     { name = "opencv-python-headless", marker = "extra == 'street'", specifier = ">=4.10" },
     { name = "pillow", specifier = ">=10" },
+    { name = "pyarrow", marker = "extra == 'atlas'", specifier = ">=16" },
     { name = "pyarrow", marker = "extra == 'ground'", specifier = ">=16" },
     { name = "pycolmap", marker = "extra == 'recon'", specifier = ">=4.2" },
     { name = "pydantic", specifier = ">=2.7" },
     { name = "pyproj", marker = "extra == 'ground'", specifier = ">=3.6" },
+    { name = "rasterio", marker = "extra == 'atlas'", specifier = ">=1.3" },
     { name = "rasterio", marker = "extra == 'ground'", specifier = ">=1.3" },
+    { name = "scipy", marker = "extra == 'atlas'", specifier = ">=1.12" },
     { name = "scipy", marker = "extra == 'forge'", specifier = ">=1.12" },
     { name = "scipy", marker = "extra == 'ground'", specifier = ">=1.12" },
     { name = "scipy", marker = "extra == 'recon'", specifier = ">=1.13" },
+    { name = "shapely", marker = "extra == 'atlas'", specifier = ">=2" },
     { name = "shapely", marker = "extra == 'forge'", specifier = ">=2" },
     { name = "shapely", marker = "extra == 'ground'", specifier = ">=2.0" },
     { name = "tokenizers", marker = "extra == 'finds'", specifier = ">=0.20" },
