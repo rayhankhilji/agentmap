@@ -22,27 +22,34 @@ ALONE = 3.0  # a claim this many times sharper than the next decides alone
 
 
 @dataclass
-class Storeys:
-    """height = base + per_floor * n; sigma^2 = fixed^2 + (share * height)^2."""
+class Rule:
+    """height = base + slope * x, with sigma^2 = fixed^2 + (share * height)^2."""
 
     base: float
-    per_floor: float
+    slope: float
     fixed: float
     share: float
 
-    def height(self, n: float) -> tuple[float, float]:
-        h = self.base + self.per_floor * n
+    def height(self, x: float) -> tuple[float, float]:
+        h = self.base + self.slope * x
         return h, math.hypot(self.fixed, self.share * h)
 
 
-# Fitted against laser heights, see `validate.py` and the board.
-STOREYS = Storeys(base=1.5, per_floor=3.2, fixed=1.5, share=0.12)
-TAGGED = (1.0, 0.10)  # fixed and proportional sigma of a height written in a map
-EAVES_TO_TOP = (3.4, 2.5)  # roof above the gutter, for sources that only know the gutter
+# Fitted against laser heights by `validate.py`; the numbers behind them are on the board.
+STOREYS = Rule(3.7, 2.95, 2.7, 0.08)
+STOREYS_FLAT = Rule(2.4, 2.98, 2.7, 0.10)
+RECORDED = {
+    # Towns differ: some record the ridge, some imported gutter heights, hence more than reading error.
+    "openstreetmap": Rule(0.0, 1.0, 2.0, 0.10),
+    "microsoft-buildings": Rule(0.9, 1.44, 2.5, 0.15),
+    "ign-bdtopo": Rule(2.3, 0.98, 2.0, 0.08),
+}
+RECORDED_ELSE = Rule(0.0, 1.0, 2.0, 0.15)
 
 
-def from_floors(id: str, floors: float, provenance: Provenance) -> Quantity:
-    h, s = STOREYS.height(floors)
+def from_floors(id: str, floors: float, provenance: Provenance, flat: bool = False) -> Quantity:
+    r = STOREYS_FLAT if flat else STOREYS
+    h, s = r.height(floors)
     return Quantity(
         id=f"{id}/height/floors",
         what="height",
@@ -50,19 +57,27 @@ def from_floors(id: str, floors: float, provenance: Provenance) -> Quantity:
         error=round(s, 2),
         evidence=Evidence.DERIVED,
         provenance=merged([provenance], "storeys"),
-        method=f"{floors:g} floors x {STOREYS.per_floor} m + {STOREYS.base} m",
+        method=f"{floors:g} floors x {r.slope} m + {r.base} m",
+        raw=floors,
     )
 
 
-def from_tag(id: str, value: float, provenance: Provenance) -> Quantity:
+def from_record(
+    id: str, value: float, provenance: Provenance, note: str = "height recorded in the map"
+) -> Quantity:
+    """A height some database states, corrected for how that database compares with laser surveys."""
+    r = RECORDED.get(provenance.source, RECORDED_ELSE)
+    h, s = r.height(value)
+    corrected = (r.base, r.slope) != (0.0, 1.0)
     return Quantity(
         id=f"{id}/height/{provenance.source}",
         what="height",
-        value=round(value, 2),
-        error=round(math.hypot(TAGGED[0], TAGGED[1] * value), 2),
-        evidence=Evidence.OBSERVED,
+        value=round(h, 2),
+        error=round(s, 2),
+        evidence=Evidence.DERIVED if corrected else Evidence.OBSERVED,
         provenance=provenance,
-        method="height recorded in the map",
+        method=note + (f", {value:g} m, corrected to {r.base:+g} m {r.slope:g} x" if corrected else ""),
+        raw=value,
     )
 
 

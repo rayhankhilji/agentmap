@@ -369,8 +369,8 @@ class _Builder:
         if unknown + guessed:
             self.gap(
                 "building heights",
-                f"{unknown + guessed} of {len(out)} buildings have no recorded or measured height; "
-                f"{guessed} carry an assumed value from comparable buildings",
+                f"{unknown + guessed} of {len(out)} buildings have no recorded or measured height: "
+                f"{unknown} are unknown, {guessed} carry an assumed value from comparable buildings",
             )
         return out
 
@@ -403,7 +403,7 @@ class _Builder:
         return rows
 
     def _building(self, kind: str, r: dict, shape) -> Building:
-        source = _overture_provenance(r)
+        source = overture_provenance(r)
         names = r.get("names") or {}
         b = Building(
             id=r["id"],
@@ -435,9 +435,11 @@ class _Builder:
                 provenance=source,
                 method="recorded in the map",
             )
-            b.height_claims.append(heights.from_floors(b.id, r["num_floors"], source))
+            b.height_claims.append(
+                heights.from_floors(b.id, r["num_floors"], source, r.get("roof_shape") == "flat")
+            )
         if r.get("height"):
-            b.height_claims.append(heights.from_tag(b.id, r["height"], _overture_provenance(r, "height")))
+            b.height_claims.append(heights.from_record(b.id, r["height"], overture_provenance(r, "height")))
         return b
 
     def _extra_claims(self, shapes) -> list[dict]:
@@ -468,7 +470,7 @@ class _Builder:
         r = extra.get("bdtopo")
         if r and r.get("hauteur"):
             p = Provenance(source="ign-bdtopo", source_id=r["cleabs"], license=ETALAB_IGN, retrieved_at=now())
-            s = math.hypot(r.get("precision_altimetrique") or 2.5, 1.0)
+            s = r.get("precision_altimetrique") or 2.5
             b.roof.eaves = Quantity(
                 id=f"{b.id}/eaves/ign-bdtopo",
                 what="eaves",
@@ -478,18 +480,7 @@ class _Builder:
                 provenance=p,
                 method="gutter height in BD TOPO",
             )
-            add, spread = heights.EAVES_TO_TOP
-            b.height_claims.append(
-                Quantity(
-                    id=f"{b.id}/height/ign-bdtopo",
-                    what="height",
-                    value=round(r["hauteur"] + add, 2),
-                    error=round(math.hypot(s, spread), 2),
-                    evidence=Evidence.DERIVED,
-                    provenance=p,
-                    method=f"BD TOPO gutter height + {add} m of roof",
-                )
-            )
+            b.height_claims.append(heights.from_record(b.id, r["hauteur"], p, "BD TOPO gutter height"))
             if b.floors is None and r.get("nombre_d_etages"):
                 b.floors = Quantity(
                     id=f"{b.id}/floors",
@@ -586,13 +577,17 @@ class _Builder:
         b.roof = roof
 
     def _fill(self, buildings: list[Building], shapes) -> None:
-        """Buildings nobody measured: what comparable ones nearby are like, openly marked as assumed."""
+        """A few buildings nobody measured, among many that somebody did: what comparable ones are like.
+
+        Only where most buildings have evidence. Where few have, those few are the towers and landmarks somebody
+        cared to tag, and their heights say nothing about the rest. Then the height stays unknown.
+        """
         known = [
             (math.log(max(s.area, 5)), b.height.value)
             for b, s in zip(buildings, shapes, strict=True)
-            if b.height is not None and b.height.evidence != Evidence.ASSUMED
+            if b.height is not None
         ]
-        if len(known) < 8:
+        if len(known) < max(20, 0.8 * len(buildings)):
             return
         k = np.array(known)
         for b, s in zip(buildings, shapes, strict=True):
@@ -704,7 +699,7 @@ class _Builder:
                     "surface": surface[0]["value"] if len(surface) == 1 else None,
                     "level": -1 if "is_tunnel" in flags else 1 if "is_bridge" in flags else 0,
                     "width": width[0]["value"] if len(width) == 1 else None,
-                    "provenance": _overture_provenance(r),
+                    "provenance": overture_provenance(r),
                     "tags": {},
                 }
             )
@@ -933,7 +928,7 @@ class _Builder:
                         polygons=rings(g),
                         name=names.get("primary"),
                         surface=r.get("surface"),
-                        provenance=_overture_provenance(r),
+                        provenance=overture_provenance(r),
                     )
                 )
         for r in self.got.get("paris_carriageway") or []:
@@ -1064,7 +1059,7 @@ _CONTRIBUTORS = {
 }
 
 
-def _overture_provenance(r: dict, field: str = "") -> Provenance:
+def overture_provenance(r: dict, field: str = "") -> Provenance:
     """Who contributed a feature, or one of its fields, to Overture."""
     sources = r.get("sources") or []
     s = next((x for x in sources if field and x.get("property", "").strip("/").endswith(field)), None)
@@ -1090,6 +1085,17 @@ def _overture_provenance(r: dict, field: str = "") -> Provenance:
         retrieved_at=now(),
         parents=[f"overture:{r['id']}"],
     )
+
+
+def outline_heights(r: dict) -> Quantity | None:
+    """The height that map records alone give an Overture building, or None."""
+    claims = []
+    if r.get("num_floors"):
+        flat = r.get("roof_shape") == "flat"
+        claims.append(heights.from_floors(r["id"], r["num_floors"], overture_provenance(r), flat))
+    if r.get("height"):
+        claims.append(heights.from_record(r["id"], r["height"], overture_provenance(r, "height")))
+    return heights.weigh(r["id"], claims)[0]
 
 
 def _parallel(other, line, limit: float = 25) -> bool:
