@@ -13,10 +13,11 @@ import numpy as np
 from pydantic import BaseModel, Field
 
 from agentmap.core import AgentMapError, Gap, LatLon, View, Workspace, distance
+from agentmap.core.http import cache_dir
 
 from . import licenses, look, quality
 from .http import Http
-from .places import Place, fold, from_wikidata, landmarks
+from .places import Place, fold, from_geonames, from_wikidata, landmarks
 from .sources import Query, commons, internet_archive, ksamsok, loc, openverse
 
 # How much a kind of shot helps someone who wants to rebuild a place.
@@ -208,7 +209,9 @@ def glance(
     """The nearest pictures and the best for the landmarks' names, in as few requests as possible."""
 
     def known() -> list[Place]:
-        return landmarks(here.lat, here.lon, radius_m, http.hurried(8), sources=(from_wikidata,))[0]
+        return landmarks(
+            here.lat, here.lon, radius_m, http.hurried(8), sources=(from_wikidata, from_geonames)
+        )[0]
 
     near = "commons: nearest pictures"
     answers = _ask(
@@ -413,7 +416,7 @@ def _in_turn(views: list[View]) -> list[View]:
 
 def _first_look(http: Http, views: list[View], gaps: list[Gap], progress) -> dict[str, Path]:
     """Small renditions of all candidates, kept in the cache."""
-    folder, done = http.cache.parent / "small", 0
+    folder, done = cache_dir() / "small", 0
     failures: Counter[str] = Counter()
 
     def get(v: View) -> tuple[str, Path | None]:

@@ -9,7 +9,6 @@ Scores rank pictures against each other. They are not proof of what a picture sh
 
 from __future__ import annotations
 
-import os
 from collections.abc import Sequence
 from functools import cache
 from pathlib import Path
@@ -18,6 +17,7 @@ import numpy as np
 from PIL import Image, ImageOps
 
 from agentmap.core import AgentMapError
+from agentmap.core.http import cache_dir
 
 from .http import Http
 
@@ -87,9 +87,10 @@ PLACE_SHOTS = ("exterior", "street", "aerial", "courtyard")
 
 def _file(name: str) -> Path:
     """A model file, from the cache or fetched once."""
-    base = Path(os.environ.get("AGENTMAP_CACHE") or Path.home() / ".cache" / "agentmap")
     url = f"https://huggingface.co/{_MODEL}/resolve/{_REVISION}/{name}"
-    return Http(base).download(url, base / "models" / "siglip2-base-224" / Path(name).name, limit=400_000_000)
+    return Http().download(
+        url, cache_dir() / "models" / "siglip2-base-224" / Path(name).name, limit=400_000_000
+    )
 
 
 def available() -> bool:

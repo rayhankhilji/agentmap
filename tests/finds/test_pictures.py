@@ -5,7 +5,7 @@ import numpy as np
 import pytest
 from PIL import Image, ImageDraw
 
-from agentmap.core import Camera, LatLon, License, Provenance, View, Workspace
+from agentmap.core import AgentMapError, Camera, LatLon, License, Provenance, View, Workspace
 from agentmap.finds import http as h
 from agentmap.finds import look, pictures
 from agentmap.finds.places import Place
@@ -93,10 +93,19 @@ def test_a_search_keeps_open_distinct_pictures_and_reports_the_rest(tmp_path, mo
             return httpx.Response(200, json={"query": {q["list"]: [{"pageid": p["pageid"]} for p in pages]}})
         return httpx.Response(200, json={"query": {"pages": pages}})
 
-    monkeypatch.setattr(h.Http, "_lane", staticmethod(lambda host: (host, 10**6)))
+    monkeypatch.setenv("AGENTMAP_CACHE", str(tmp_path / "cache"))
+    web = httpx.Client(transport=httpx.MockTransport(answer))
+    monkeypatch.setattr(
+        h.core,
+        "download",
+        lambda url, sink, *a: (
+            sink.parent.mkdir(parents=True, exist_ok=True),
+            sink.write_bytes(web.get(url).content),
+        ),
+    )
     monkeypatch.setattr(pictures, "landmarks", lambda *a: ([FORT], ["openstreetmap: no answer"]))
     monkeypatch.setattr(look, "available", lambda: False)
-    http = h.Http(tmp_path / "cache", transport=httpx.MockTransport(answer))
+    http = h.Http(client=web)
     ws = Workspace(tmp_path / "ws")
     got = pictures.find_pictures(ws, HERE.lat, HERE.lon, http=http)
 
@@ -122,14 +131,14 @@ def test_commons_text_is_cleaned_and_positions_keep_their_meaning():
 def test_a_source_that_stops_answering_midway_leaves_what_it_gave_and_a_gap(tmp_path, monkeypatch):
     def details(http, matched):
         if 51 in matched:
-            raise h.Throttled("commons.wikimedia.org", 300)
+            raise AgentMapError("no request sent: commons.wikimedia.org asked for a pause, 300 s left")
         return [commons.to_view(page(i, f"p{i}"), m) for i, m in matched.items()]
 
     monkeypatch.setattr(commons, "near", lambda *a: list(range(1, 81)))
     monkeypatch.setattr(commons, "text", lambda *a: [])
     monkeypatch.setattr(commons, "details", details)
     gaps = []
-    views, _ = pictures.gather(h.Http(tmp_path), HERE, 500, [FORT], [], gaps)
+    views, _ = pictures.gather(h.Http(), HERE, 500, [FORT], [], gaps)
     assert len(views) == 50
     assert "30 of 80" in gaps[0].why
 
@@ -149,14 +158,14 @@ def test_renditions_come_in_standard_sizes_and_tiny_pictures_as_they_are():
 
 
 def test_details_are_asked_once_per_picture(tmp_path, monkeypatch):
-    monkeypatch.setattr(h.Http, "_lane", staticmethod(lambda host: (host, 10**6)))
+    monkeypatch.setenv("AGENTMAP_CACHE", str(tmp_path / "cache"))
     asked = []
 
     def answer(request):
         asked.append(request.url.params["pageids"])
         return httpx.Response(200, json={"query": {"pages": [page(int(i), i) for i in asked[-1].split("|")]}})
 
-    http = h.Http(tmp_path, transport=httpx.MockTransport(answer))
+    http = h.Http(client=httpx.Client(transport=httpx.MockTransport(answer)))
     assert len(commons.details(http, {1: "near", 2: "near"})) == 2
     again = commons.details(http, {2: "category", 3: "text"})
     assert asked == ["1|2", "3"]
@@ -184,6 +193,6 @@ def test_a_quick_search_needs_two_requests_and_leaves_other_archives_alone(tmp_p
     monkeypatch.setattr(commons, "glance", glance)
     monkeypatch.setattr(pictures, "landmarks", lambda *a, **kw: ([FORT], []))
     monkeypatch.setattr(pictures, "gather", refuse)
-    places, views, _ = pictures.glance(h.Http(tmp_path), HERE, 500, None, [])
+    places, views, _ = pictures.glance(h.Http(), HERE, 500, None, [])
     assert places == [FORT] and [v.id for v in views] == ["commons:1", "commons:2"]
     assert len(asked) == 2 and asked[0] is None and '"Sharjah Fort"' in asked[1]
