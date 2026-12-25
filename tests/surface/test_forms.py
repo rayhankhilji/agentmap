@@ -44,16 +44,16 @@ def test_shell(capfd):
 
 
 def test_shell_parameters():
-    look = catalog.find("look")
-    given, full = cli._parse(look, "--region 0 0,0.5 1 --paths a.jpg b.jpg --start 2 --full".split())
-    assert full and catalog.validate(look, given) == {
+    tool = catalog.find("show")
+    given, full = cli._parse(tool, "--region 0 0,0.5 1 --paths a.jpg b.jpg --start 2 --full".split())
+    assert full and catalog.validate(tool, given) == {
         "region": [0, 0, 0.5, 1], "paths": ["a.jpg", "b.jpg"], "views": [], "start": 2, "limit": 12,
     }  # fmt: skip
 
 
 def test_python(tmp_path):
     assert agentmap.slow(steps=1, step_s=0).count == 1
-    assert "look" in dir(agentmap)
+    assert "show" in dir(agentmap)
     with pytest.raises(AttributeError, match="its tools are"):
         agentmap.nothing  # noqa: B018
 
@@ -65,7 +65,7 @@ def test_import_is_light():
 
 def test_http(tmp_path):
     web = TestClient(app(), base_url="http://127.0.0.1:8765")
-    assert "look" in [t["name"] for t in web.get("/tools").json()]
+    assert "show" in [t["name"] for t in web.get("/tools").json()]
     assert web.post("/tools/slow", json={"steps": 1}).json()["count"] == 1
     assert web.get("/files/files/slow/0").text == "x"
     assert web.post("/tools/fails", json={}).status_code == 400
@@ -99,18 +99,18 @@ def test_sheets_hold_every_shape(tmp_path, count):
     assert made.width == 1568 and made.height <= 1650
 
 
-def test_look(tmp_path):
+def test_show(tmp_path):
     ws = Workspace(tmp_path)
     for i in range(15):
         ws.write("street", f"a/{i:02}.jpg", pictures.jpeg(Image.new("RGB", (2000, 1000), (i * 15, 90, 90))))
-    first = agentmap.look(paths=["files/street/**/*.jpg"])
+    first = agentmap.show(paths=["files/street/**/*.jpg"])
     assert first.count == 15 and first.next_start == 13 and first.shown[1].endswith("a/00.jpg")
-    assert agentmap.look(paths=["files/street"], start=13).next_start is None
-    cut = agentmap.look(paths=[str(tmp_path / "files/street/a/03.jpg")], region=[0, 0, 0.5, 1])
+    assert agentmap.show(paths=["files/street"], start=13).next_start is None
+    cut = agentmap.show(paths=[str(tmp_path / "files/street/a/03.jpg")], region=[0, 0, 0.5, 1])
     assert Image.open(ws.path(cut.preview)).size == (1000, 1000)
     (tmp_path / "bad.jpg").write_text("no")
     with pytest.raises(AgentMapError, match="cannot be read"):
-        agentmap.look(paths=["bad.jpg"])
+        agentmap.show(paths=["bad.jpg"])
 
 
 def test_depth_maps_can_be_seen(tmp_path):

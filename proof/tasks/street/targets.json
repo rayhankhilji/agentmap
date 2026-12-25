@@ -1,0 +1,22 @@
+{
+  "paris": {
+    "stand": "the corner of Rue Saint-Honoré and Rue de l'Arbre-Sec in Paris", "direction": "west along Rue Saint-Honoré",
+    "thing": "the carved nymph on the facade of the Fontaine du Trahoir in Paris",
+    "street": "Rue de l'Arbre-Sec in Paris", "start": "Rue de Rivoli", "end": "Rue Saint-Honoré",
+    "building": "the building with the Fontaine du Trahoir, at the corner of Rue Saint-Honoré and Rue de l'Arbre-Sec in Paris"
+  },
+  "strasbourg": {
+    "stand": "Place Benjamin Zix in Strasbourg", "direction": "west, towards Rue du Bain-aux-Plantes",
+    "thing": "the painted name on the wall of the Maison des Tanneurs in Strasbourg",
+    "street": "Rue du Bain-aux-Plantes in Strasbourg", "start": "Place Benjamin Zix", "end": "Rue des Moulins",
+    "building": "the Maison des Tanneurs, 42 Rue du Bain-aux-Plantes, Strasbourg"
+  },
+  "sharjah": {
+    "stand": "the corner with the Joyalukkas jewellery shop near Rolla Square in Sharjah (around 25.3569, 55.3885)",
+    "direction": "towards Rolla Square",
+    "thing": "the Joyalukkas shop sign near Rolla Square in Sharjah (around 25.3569, 55.3885)",
+    "street": "the street past the Joyalukkas shop near Rolla Square in Sharjah (around 25.3569, 55.3885)",
+    "start": "the shop", "end": "Rolla Square",
+    "building": "the building with the Joyalukkas jewellery shop near Rolla Square in Sharjah (around 25.3569, 55.3885)"
+  }
+}

@@ -1,7 +1,7 @@
 """The real world, usable by agents.
 
-Every tool is a function here: `agentmap.look(paths=["files/street/**/*.jpg"])`. `dir(agentmap)` lists them
-and `help(agentmap.look)` describes one. Results are complete pydantic objects. Paths in them are relative
+Every tool is a function here: `agentmap.show(paths=["files/street/**/*.jpg"])`. `dir(agentmap)` lists them
+and `help(agentmap.show)` describes one. Results are complete pydantic objects. Paths in them are relative
 to the workspace: `agentmap.Workspace().path(p)` is the file.
 """
 

@@ -33,6 +33,27 @@ Judges are fresh agents that see no arm label, tool name or run name. They are t
 they can share blind spots; survey numbers do not have this problem and win any conflict. Photos used for judging are
 chosen afterwards from those a run never downloaded.
 
+## Street View for agents
+Four short tasks in `tasks/street/`: stand somewhere and look, find a named thing, walk a street, collect every angle
+of a facade. Written on 25 December 2026, before the street tools were tested. Same footer, same two arms.
+
+| score | how it is measured | better |
+|---|---|---|
+| **success** | The picture shows what was asked, judged from the picture alone beside a known photo of the target. Saying truthfully that no open picture exists counts as success where that is so. | higher |
+| **wrong target** | Pictures delivered as the target that show something else. Counted per picture, and never hidden inside "no success". | lower |
+| **distinct views** | Usable pictures of the target from positions at least 3 m apart, or directions at least 15 degrees apart. Usable: target at least a quarter of the frame, not blocked, not blurred. | higher |
+| **found of possible** | Distinct views delivered, out of those the open sources hold there | higher |
+| **walk** | Share of the street covered without a gap over 15 m; order right; share of pictures that look along the street within 20 degrees | higher |
+| **where and when** | Stated position and date against the source record | |
+| **cost** | seconds, tool calls and tokens to the first right picture, and to the end | lower |
+
 ## Changes to the rules
 - 25 December 2026: the Paris coordinate lay 58 m south of the named corner. Corrected. The one rebuild run that had
   started with the wrong coordinate was stopped before anybody saw a result and started afresh.
+- 25 December 2026: the survey truth for the Paris building was wrong in two values and was corrected after an agent's
+  answer disagreed with it. What changed and why is in `truth/facts.json`. The scan decides, not the answer; the raw
+  returns are listed there. Answers for that building are therefore not blind to the reference any more, and it is
+  marked in the results.
+- 25 December 2026: two Strasbourg values corrected the same way (street width, lower eaves). Two first answers, two
+  corrections: a reference made by one method is not good enough. From now on a reference value needs two methods, and
+  the facts of the sealed places are fixed that way before any run there.

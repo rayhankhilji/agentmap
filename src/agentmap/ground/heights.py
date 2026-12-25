@@ -1,0 +1,261 @@
+"""How tall is a building? Every piece of evidence becomes a claim with an error, then the claims are weighed.
+
+Heights are from `ground_z`, the low end of the terrain along the outline, to the top of the roof. The top is the
+95th percentile of the surface inside the outline: chimneys, masts and cranes do not count, a real tower does.
+"""
+
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass
+
+import numpy as np
+
+from agentmap.core import Evidence, Provenance
+
+from .licenses import merged, rule
+from .model import Conflict, Quantity, Roof
+
+AGREE = 3.0  # claims further apart than this many combined sigmas are a conflict
+RANK = {Evidence.MEASURED: 0, Evidence.OBSERVED: 1, Evidence.DERIVED: 2, Evidence.ASSUMED: 3}
+ALONE = 3.0  # a claim this many times sharper than the next decides alone
+
+
+@dataclass
+class Storeys:
+    """height = base + per_floor * n; sigma^2 = fixed^2 + (share * height)^2."""
+
+    base: float
+    per_floor: float
+    fixed: float
+    share: float
+
+    def height(self, n: float) -> tuple[float, float]:
+        h = self.base + self.per_floor * n
+        return h, math.hypot(self.fixed, self.share * h)
+
+
+# Fitted against laser heights, see `validate.py` and the board.
+STOREYS = Storeys(base=1.5, per_floor=3.2, fixed=1.5, share=0.12)
+TAGGED = (1.0, 0.10)  # fixed and proportional sigma of a height written in a map
+EAVES_TO_TOP = (3.4, 2.5)  # roof above the gutter, for sources that only know the gutter
+
+
+def from_floors(id: str, floors: float, provenance: Provenance) -> Quantity:
+    h, s = STOREYS.height(floors)
+    return Quantity(
+        id=f"{id}/height/floors",
+        what="height",
+        value=round(h, 2),
+        error=round(s, 2),
+        evidence=Evidence.DERIVED,
+        provenance=merged([provenance], "storeys"),
+        method=f"{floors:g} floors x {STOREYS.per_floor} m + {STOREYS.base} m",
+    )
+
+
+def from_tag(id: str, value: float, provenance: Provenance) -> Quantity:
+    return Quantity(
+        id=f"{id}/height/{provenance.source}",
+        what="height",
+        value=round(value, 2),
+        error=round(math.hypot(TAGGED[0], TAGGED[1] * value), 2),
+        evidence=Evidence.OBSERVED,
+        provenance=provenance,
+        method="height recorded in the map",
+    )
+
+
+def _rank(c: Quantity) -> int:
+    """How direct a claim is. A vague measurement, such as a kiosk under a tree, counts no more than a rule."""
+    vague = c.error > 2 and c.error > 0.2 * abs(c.value)
+    return max(RANK[c.evidence], RANK[Evidence.DERIVED]) if vague else RANK[c.evidence]
+
+
+def weigh(id: str, claims: list[Quantity], what: str = "height") -> tuple[Quantity | None, list[Conflict]]:
+    """The best value from claims that may disagree.
+
+    Starts from the most direct claim: measured before recorded before derived, and the sharpest among equals. If
+    it is much sharper than the rest it stands alone, which also keeps its licence clean. Otherwise claims that
+    agree with it are averaged by inverse variance. A claim that disagrees is never averaged in: it becomes a
+    `Conflict`, and if it is as direct and about as sharp, the error grows to cover it.
+    """
+    claims = sorted((c for c in claims if c.error), key=lambda c: (_rank(c), c.error))
+    if not claims:
+        return None, []
+    best = claims[0]
+    agree, conflicts, against = [best], [], []
+    for c in claims[1:]:
+        apart = abs(c.value - best.value)
+        if apart > AGREE * math.hypot(c.error, best.error):
+            against.append(c)
+            conflicts.append(
+                Conflict(what=what, claims=[best.id, c.id], spread=round(apart, 2), chosen=best.id)
+            )
+        elif c.evidence != Evidence.ASSUMED:
+            agree.append(c)
+    if len(agree) == 1 or min(c.error for c in agree[1:]) > ALONE * best.error:
+        value, error, method, source, evidence = (
+            best.value,
+            best.error,
+            best.method,
+            best.provenance,
+            best.evidence,
+        )
+    else:
+        w = np.array([1 / c.error**2 for c in agree])
+        v = np.array([c.value for c in agree])
+        value = float((w * v).sum() / w.sum())
+        # Scatter beyond the stated errors means the errors were too small: widen, never narrow.
+        chi = float((w * (v - value) ** 2).sum() / max(1, len(agree) - 1))
+        error = math.sqrt(max(1.0, chi) / w.sum())
+        method = "weighted mean of " + ", ".join(c.id.rsplit("/", 1)[-1] for c in agree)
+        source = merged([c.provenance for c in agree], "weigh")
+        evidence = Evidence.MEASURED if best.evidence == Evidence.MEASURED else Evidence.DERIVED
+    for c in against:
+        if c.error < 2 * best.error and _rank(c) <= _rank(best):
+            error = max(error, abs(c.value - value) / 2)
+            method += f"; error widened because {c.id.rsplit('/', 1)[-1]} disagrees"
+    return (
+        Quantity(
+            id=f"{id}/{what}",
+            what=what,
+            value=round(value, 2),
+            error=round(error, 2),
+            evidence=evidence,
+            provenance=source,
+            method=method,
+        ),
+        conflicts,
+    )
+
+
+@dataclass
+class Patch:
+    """The part of the scene rasters around one building."""
+
+    surface: np.ndarray
+    x: np.ndarray
+    y: np.ndarray
+    step: float
+
+
+@dataclass
+class LaserResult:
+    top: float  # absolute z
+    top_error: float
+    eaves: float
+    eaves_error: float
+    roof: Roof
+    coverage: float
+
+
+def laser(outline, patch: Patch, survey_error: float) -> LaserResult | None:
+    """Roof top, roof edge and roof shape from a laser surface inside one outline.
+
+    None when too little of the roof was seen. The error covers the survey, the choice of percentile, and an
+    outline that sits up to a metre off, which is common in maps drawn from tilted aerial photos.
+    """
+    import shapely
+
+    points = shapely.points(patch.x, patch.y)
+    shapely.prepare(outline)
+    inside = shapely.contains(outline, points)
+    if inside.sum() * patch.step**2 < 4:
+        return None
+    depth = np.zeros(patch.x.shape)
+    depth[inside] = shapely.distance(outline.boundary, points[inside])
+    known = inside & np.isfinite(patch.surface)
+    coverage = known.sum() / inside.sum()
+    if coverage < 0.5:
+        return None
+
+    tops = []
+    for shrink in (0.5, 1.0, 1.5):
+        core = known & (depth >= shrink)
+        if core.sum() * patch.step**2 >= 4:
+            tops.append(np.percentile(patch.surface[core], [93, 95, 97]))
+    if not tops:
+        # Too narrow to stay clear of its own edge: walls, trees and neighbours mix in, and the error says so.
+        tops = [np.percentile(patch.surface[known], [20, 90, 100])]
+    tops = np.array(tops)
+    top = float(tops[min(1, len(tops) - 1), 1])
+    top_error = math.hypot(survey_error, float(np.ptp(tops)) / 2)
+
+    band = known & (depth >= 0.5) & (depth <= 1.75)
+    edge = patch.surface[band] if band.sum() >= 8 else patch.surface[known]
+    # Where the outline runs outside the wall, the band catches the street; those cells are not roof.
+    edge = edge[edge > top - 0.75 * (top - _floor(patch, inside))]
+    if not len(edge):
+        edge = np.array([top])
+    eaves = float(np.median(edge))
+    eaves_error = math.hypot(survey_error, float(np.subtract(*np.percentile(edge, [84, 16]))) / 2)
+    return LaserResult(top, top_error, eaves, eaves_error, _roof(patch, known, depth), float(coverage))
+
+
+def _floor(patch: Patch, inside: np.ndarray) -> float:
+    outside = patch.surface[~inside & np.isfinite(patch.surface)]
+    return float(np.percentile(outside, 5)) if outside.size else float(np.nanmin(patch.surface))
+
+
+def _roof(patch: Patch, known: np.ndarray, depth: np.ndarray) -> Roof:
+    """Roof shape from the slope of the surface. Only names a shape when the evidence is clear."""
+    from scipy.ndimage import median_filter
+
+    z = median_filter(np.where(known, patch.surface, np.nanmedian(patch.surface[known])), 3)
+    dy, dx = np.gradient(z, patch.step)
+    ok = known & (depth >= 1.0 + patch.step)
+    area = ok.sum() * patch.step**2
+    if area < 15:
+        return Roof()
+    slope = np.degrees(np.arctan(np.hypot(dx, dy)))[ok]
+    aspect = np.degrees(np.arctan2(-dx, -dy))[ok] % 360  # downhill direction, from north
+    roof = slope < 80  # steeper is a wall between two levels
+    slope, aspect = slope[roof], aspect[roof]
+    if len(slope) < 20:
+        return Roof()
+    flat = float((slope < 8).mean())
+    pitched = (slope >= 12) & (slope <= 75)
+    if flat > 0.55:
+        return Roof(shape="flat")
+    if pitched.mean() < 0.35:
+        return Roof(shape="complex")
+
+    a, s = aspect[pitched], slope[pitched]
+    # Roof planes fall in directions 90 degrees apart: find that cross, then count each arm.
+    turn = np.radians(a * 4)
+    cross = math.degrees(math.atan2(np.sin(turn).mean(), np.cos(turn).mean())) / 4 % 90
+    order = math.hypot(np.sin(turn).mean(), np.cos(turn).mean())
+    arms = np.bincount((((a - cross + 45) % 360) // 90).astype(int), minlength=4) / len(a)
+    main = 0 if arms[0] + arms[2] >= arms[1] + arms[3] else 1
+    pair, other = arms[main] + arms[main + 2], arms[1 - main] + arms[3 - main]
+    pitch = float(np.median(s))
+    spread = float(np.subtract(*np.percentile(s, [84, 16]))) / 2
+    steep, gentle = float((s > 50).mean()), float((s < 40).mean())
+    if order < 0.35:
+        shape = "complex"
+    elif steep > 0.2 and gentle > 0.2 and pair > 0.5:
+        shape = "mansard"
+    elif max(arms) > 0.8:
+        shape = "shed"
+    elif pair > 0.8 and min(arms[main], arms[main + 2]) > 0.2:
+        shape = "gabled"
+    elif other > 0.15 and min(arms[main], arms[main + 2]) > 0.2:
+        shape = "hipped"
+    else:
+        shape = "complex"
+    ridge = (cross + 90 * main + 90) % 180 if shape in ("gabled", "hipped", "mansard") else None
+    return Roof(
+        shape=shape,
+        ridge_heading=None if ridge is None else round(ridge, 1),
+        pitch_deg=Quantity(
+            id="pitch",
+            what="roof pitch",
+            value=round(pitch, 1),
+            unit="deg",
+            error=round(max(2.0, spread), 1),
+            evidence=Evidence.MEASURED,
+            provenance=rule("roof-slope"),
+            method="median slope of the laser surface where it is pitched",
+        ),
+    )

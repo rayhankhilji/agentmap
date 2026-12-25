@@ -1,0 +1,217 @@
+"""The whole path from catalogue to file, against a made-up city served from memory."""
+
+import io
+import json
+
+import httpx
+import numpy as np
+import pytest
+from PIL import Image
+
+from agentmap import street
+from agentmap.core import AgentMapError, LatLon, Workspace, discover
+from agentmap.street import api, mvt
+from agentmap.street.net import Net
+
+HERE = LatLon(lat=48.86, lon=2.341)
+N = 12
+
+
+def _varint(n):
+    out = b""
+    while True:
+        n, b = n >> 7, n & 127
+        out += bytes([b | (128 if n else 0)])
+        if not n:
+            return out
+
+
+def _field(number, payload):
+    return _varint(number << 3 | 2) + _varint(len(payload)) + payload
+
+
+def _tile(layer, features, extent=1 << 20):
+    """Encode [(properties, kind, [ring of tile pixels])], the reverse of what `mvt` reads."""
+    keys, values, body = [], [], b""
+    for props, rings in features:
+        tags = b""
+        for k, v in props.items():
+            raw = _field(1, v.encode()) if isinstance(v, str) else _varint(5 << 3) + _varint(int(v))
+            keys.append(k)
+            values.append(raw)
+            tags += _varint(len(keys) - 1) + _varint(len(values) - 1)
+        geometry, x, y = b"", 0, 0
+        for ring in rings:
+            for i, (px, py) in enumerate(ring):
+                if i == 0:
+                    geometry += _varint(1 << 3 | 1)
+                elif i == 1:
+                    geometry += _varint((len(ring) - 1) << 3 | 2)
+                for d in (px - x, py - y):
+                    geometry += _varint((d << 1) ^ (d >> 63))
+                x, y = px, py
+        body += _field(2, _field(2, tags) + _field(4, geometry))
+    body = _field(1, layer.encode()) + body
+    body += b"".join(_field(3, k.encode()) for k in keys) + b"".join(_field(4, v) for v in values)
+    return _field(3, body + _varint(5 << 3) + _varint(extent))
+
+
+def _pixel(lat, lon, z, x, y, extent=1 << 20):
+    n = 2**z
+    fx = (lon + 180) / 360 * n - x
+    fy = (1 - np.arcsinh(np.tan(np.radians(lat))) / np.pi) / 2 * n - y
+    return round(fx * extent), round(fy * extent)
+
+
+def city(request: httpx.Request) -> httpx.Response:
+    url = str(request.url)
+    ids = [f"pic{i}" for i in range(N)]
+    spots = {k: (HERE.lat + (i - N / 2) * 3 / 111_320, HERE.lon) for i, k in enumerate(ids)}
+    if url.endswith("/planet"):
+        return httpx.Response(200, json={"tiles": ["https://tiles.openfreemap.org/t/{z}/{x}/{y}.pbf"]})
+    if "/t/14/" in url:
+        x, y = mvt.tile_of(HERE.lat, HERE.lon, 14)
+        if f"/{x}/{y}.pbf" not in url:
+            return httpx.Response(204)
+        east, north = 1 / 73_250, 1 / 111_320  # degrees per metre
+
+        def ring(*metres):
+            return [_pixel(HERE.lat + n * north, HERE.lon + e * east, 14, x, y) for e, n in metres]
+
+        houses = ring((8, -30), (8, 30), (20, 30), (20, -30))  # clockwise, as tiles have it
+        return httpx.Response(
+            200,
+            content=_tile("building", [({"render_height": 12}, [houses])])
+            + _tile("transportation_name", [({"name": "Test Street"}, [ring((0, -15), (0, 15))])]),
+        )
+    if "/map/15/" in url:
+        x, y = mvt.tile_of(HERE.lat, HERE.lon, 15)
+        if f"/{x}/{y}.mvt" not in url:
+            return httpx.Response(404)
+        props = {
+            "ts": "2025-05-08 09:00:00+00",
+            "heading": 0,
+            "type": "equirectangular",
+            "h_pixel_density": 6,
+        }
+        pictures = [({"id": k, "first_sequence": "s", **props}, [[_pixel(*spots[k], 15, x, y)]]) for k in ids]
+        return httpx.Response(200, content=_tile("pictures", pictures))
+    if "/search" in url:
+        wanted = request.url.params["ids"].split(",")
+        items = []
+        for k in wanted:
+            links = {q: {"href": f"https://files.example.org/{k}-{q}.jpg"} for q in ("thumb", "sd", "hd")}
+            items.append(
+                {
+                    "id": k,
+                    "geometry": {"coordinates": [spots[k][1], spots[k][0]]},
+                    "assets": links,
+                    "collection": "s",
+                    "providers": [{"name": "City survey", "roles": ["producer"]}],
+                    "properties": {
+                        "datetime": "2025-05-08T09:00:00+00:00",
+                        "license": "etalab-2.0",
+                        "view:azimuth": 0,
+                        "exif": {"Exif.GPSInfo.GPSImgDirection": "25/100"},
+                        "pers:interior_orientation": {
+                            "field_of_view": 360,
+                            "sensor_array_dimensions": [2160, 1080],
+                        },
+                    },
+                }
+            )
+        return httpx.Response(200, content=json.dumps({"features": items}))
+    if "files.example.org" in url:
+        noise = np.random.default_rng(1).integers(0, 255, (1080, 2160, 3), np.uint8)
+        out = io.BytesIO()
+        Image.fromarray(noise).save(out, "JPEG")
+        return httpx.Response(200, content=out.getvalue())
+    return httpx.Response(404)
+
+
+@pytest.fixture
+def ws(tmp_path, monkeypatch):
+    monkeypatch.setattr(api, "net", lambda: Net(tmp_path / "cache", httpx.MockTransport(city)))
+    return Workspace(tmp_path / "ws")
+
+
+def test_walk_makes_files_with_licence_and_exact_pose(ws):
+    r = street.walk(HERE, street="test street", length_m=30, every_m=6, ws=ws)
+    assert r.count == 12 and r.licenses == {"etalab-2.0": 12}
+    v = r.views[1]
+    assert v.extra["side"] == "right" and v.camera.heading == pytest.approx(90, abs=0.5)
+    assert v.extra["wall_m"] == pytest.approx(8, abs=0.2)
+    assert v.provenance.license.attribution == "City survey, via Panoramax"
+    with Image.open(ws.path(v.path)) as im:
+        assert im.size == (1600, 1200)
+        assert "City survey, via Panoramax, etalab-2.0" == im.getexif()[0x8298]
+    assert all(ws.path(p).exists() for p in r.preview)
+
+
+def test_the_same_walk_again_makes_nothing_new(ws, monkeypatch):
+    street.walk(HERE, street="Test Street", length_m=30, every_m=10, ws=ws)
+    monkeypatch.setattr("agentmap.street.shots._take", lambda *_: pytest.fail("made again"))
+    assert street.walk(HERE, street="Test Street", length_m=30, every_m=10, ws=ws).count == 8
+
+
+def test_all_angles_on_a_facade(ws):
+    r = street.angles(LatLon(lat=HERE.lat, lon=HERE.lon + 10 / 73_250), limit=5, rectified=1, ws=ws)
+    assert r.facade_width_m == pytest.approx(60, abs=0.5)
+    assert r.count == 5 and r.seen_by == N
+    assert all(45 < v.camera.heading < 135 for v in r.views)
+    flat = r.rectified[0]
+    # As wide as the facade plus its margins, at the stated scale.
+    assert flat.width * flat.extra["metres_per_pixel"] == pytest.approx(60 * 1.08, rel=0.01)
+
+
+def test_fetch_leads_from_a_cut_view_back_to_the_whole_panorama(ws):
+    r = street.walk(HERE, street="Test Street", length_m=10, every_m=5, ws=ws)
+    (whole,) = [v for v in street.fetch(r.views[:1], ws=ws)]
+    assert whole.id == r.views[0].provenance.parents[0]
+    assert Image.open(ws.path(whole.path)).size == (2160, 1080)
+
+
+def test_an_empty_place_is_answered_with_gaps_not_errors(ws):
+    nowhere = LatLon(lat=10, lon=10)
+    assert street.coverage(nowhere).pictures == 0
+    r = street.walk(nowhere, to=LatLon(lat=10.001, lon=10), ws=ws)
+    assert r.count == 0 and r.gaps
+    assert street.angles(nowhere, ws=ws).gaps
+
+
+def test_look_stands_on_the_street_and_knows_the_ways_on(ws):
+    r = street.look("48.86,2.341", ws=ws)
+    assert r.asked_distance_m < 2 and r.street == "Test Street"
+    assert sorted(round(w.heading / 180) % 2 for w in r.ways) == [0, 1]
+    assert min(abs(r.heading), abs(r.heading - 180), abs(r.heading - 360)) < 1  # along the street
+    with Image.open(ws.path(r.preview)) as im:
+        assert im.size == (1400, 1050)
+
+
+def test_look_goes_on_from_a_view_until_pictures_end(ws):
+    first = street.look("48.86,2.341", heading=0, ws=ws)
+    then = street.look(first.id, move_m=8, ws=ws)
+    assert 6 <= then.moved_m <= 12 and then.lat > first.lat and not then.gaps
+    end = street.look(first.id, move_m=200, ws=ws)
+    assert end.moved_m < 25 and "no picture further on" in end.gaps[0].why
+
+
+def test_look_faces_a_place(ws):
+    house = LatLon(lat=HERE.lat, lon=HERE.lon + 14 / 73_250)
+    assert street.look(house, ws=ws).heading == pytest.approx(90, abs=15)
+    assert street.look("48.86,2.341", toward=house, ws=ws).heading == pytest.approx(90, abs=15)
+
+
+def test_look_where_nobody_took_a_picture(ws):
+    r = street.look("10,10", ws=ws)
+    assert r.id is None and "2 km" in r.gaps[0].why
+
+
+def test_a_place_that_is_neither_id_nor_coordinates(ws, monkeypatch):
+    monkeypatch.setitem(__import__("sys").modules, "agentmap.finds.places", None)
+    with pytest.raises(AgentMapError, match="lat,lon"):
+        street.look("somewhere nice", ws=ws)
+
+
+def test_tools_are_registered():
+    assert {"look", "collect", "street_coverage"} <= {t.name for t in discover()}
