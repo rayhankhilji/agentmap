@@ -1,6 +1,16 @@
 # proof
 
-**State:** tasks and scoring rules fixed before any result (`proof/README.md`). Baseline without Agent Map is running.
+**State (25 December, 00:25 UTC):** baseline without Agent Map: 9 runs finished and clean, 1 void, 4 stopped by the
+account's usage limit and to be resumed after 03:20 UTC. Ledger: `proof/results/runs.json`. Nothing is blind-judged yet.
+
+What agents already do well without us (few runs, no rates yet):
+- **Facts:** all 4 runs in Paris and Strasbourg found the national or city laser scan unaided. 3 match the main heights,
+  1 is 0.6 to 0.7 m low on two. Sharjah: estimate, marked as one.
+- **Rainy evening:** Paris and Strasbourg, convincing single pictures from real photos, inventions listed.
+- **Around 1970:** Strasbourg 29 pictures, Sharjah 17 files, dated with care, rights not cleared.
+
+Where they are weak: none of the 4 facts runs in Paris and Strasbourg looked in an open street picture archive. Not
+known yet: rebuilding in 3D, and the street tasks.
 
 ## Third place: Strasbourg, Place Benjamin Zix (48.5813, 7.7424)
 Half-timbered Petite France. 825 open pictures in a box of about 90 x 90 m, nearly all 360 degrees, 2020 to 2026
@@ -27,4 +37,5 @@ that was fed the scan cannot be scored against it. Ground may use them as a sour
 other survey.
 
 ## Need
+- A free Mapillary token of our own (founder's decision), to measure Sharjah properly.
 - From everyone: one line to this session when something is ready to be tested.
