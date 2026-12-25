@@ -32,6 +32,7 @@ SHOTS: dict[str, tuple[str, ...]] = {
         "a photo of a fort or tower seen from outside",
         "a photo of a mosque or church facade",
         "a photo of a monument in a square",
+        "a photo of the walls and windows of an old building",
     ),
     "street": (
         "a photo of a street with buildings",
@@ -65,7 +66,16 @@ SHOTS: dict[str, tuple[str, ...]] = {
         "a crowd at an event",
     ),
     "nature": ("a photo of an animal", "a photo of a plant or flower", "a photo of the empty sea or sky"),
-    "graphic": ("a map or floor plan", "a logo or a poster with text", "a photo of an information sign"),
+    "plan": (
+        "a scale model of a town in a museum",
+        "an information panel with floor plans",
+        "a street map of a town",
+    ),
+    "graphic": (
+        "a logo or a poster with text",
+        "a photo of an information panel with text and a picture",
+        "a map of a country or region",
+    ),
 }
 PLACE_SHOTS = ("exterior", "street", "aerial", "courtyard")
 

@@ -1,6 +1,7 @@
 import json
 import subprocess
 import sys
+from pathlib import Path
 
 import fake
 import pytest
@@ -8,7 +9,7 @@ from PIL import Image
 from starlette.testclient import TestClient
 
 import agentmap
-from agentmap.core import AgentMapError, Workspace
+from agentmap.core import AgentMapError, Camera, LatLon, License, Provenance, View, Workspace
 from agentmap.surface import catalog, cli, pictures, present
 from agentmap.surface.http import app
 
@@ -124,3 +125,24 @@ def test_our_own_tools_follow_the_guide():
     for t in catalog.tools().values():
         if t.area == "surface":
             assert not catalog.remarks(t), t.name
+
+
+def test_picture_records_are_brief_and_kept_whole(tmp_path):
+    views = [
+        View(
+            id=f"v{i}",
+            camera=Camera(position=LatLon(lat=48.86, lon=2.34), heading=90),
+            provenance=Provenance(
+                source="s", license=License(id="CC-BY-4.0", attribution="Someone"), url="x" * 900
+            ),
+            extra={"distance_m": 12.5, "camera_model": "Z"},
+        )
+        for i in range(12)
+    ]
+    shown = present.show("t", {"views": views}, Workspace(tmp_path)).data
+    assert len(shown["views"]) == 12 and shown["_cut"] == {"views": "short form"}
+    assert shown["views"][0] == {
+        "id": "v0", "lat": 48.86, "lon": 2.34, "heading": 90, "distance_m": 12.5, "license": "CC-BY-4.0",
+    }  # fmt: skip
+    whole = json.loads(Path(shown["_full"]).read_text())["views"][0]
+    assert whole["provenance"]["license"]["attribution"] == "Someone"

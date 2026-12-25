@@ -80,7 +80,7 @@ def test_output_of_libraries_does_not_reach_the_protocol(tmp_path):
     [
         ("fails", {}, "the nearest is 2 km away"),
         ("fails", {"how": "crash"}, "fault in Agent Map: KeyError"),
-        ("fails", {"how": "missing"}, "agentmap[recon]"),
+        ("fails", {"how": "missing"}, "agentmap setup"),
         ("long", {"kidn": "a"}, "no parameter 'kidn' (similar: kind)"),
         ("long", {"kind": "c"}, "'a' or 'b'"),
         ("lnog", {}, "similar: long"),

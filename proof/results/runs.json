@@ -1,0 +1,103 @@
+{
+ "note": "Up to 13 runs shared one 4-core machine, so minutes are upper bounds.",
+ "runs": [
+  {
+   "run": "facts-paris-1",
+   "arm": "without",
+   "rules": 1,
+   "status": "done",
+   "tokens": 158803,
+   "tool_calls": 26,
+   "minutes": 4.3
+  },
+  {
+   "run": "facts-paris-2",
+   "arm": "without",
+   "rules": 1,
+   "status": "done",
+   "tokens": 133630,
+   "tool_calls": 25,
+   "minutes": 3.7
+  },
+  {
+   "run": "facts-strasbourg-1",
+   "arm": "without",
+   "rules": 1,
+   "status": "done",
+   "tokens": 149041,
+   "tool_calls": 32,
+   "minutes": 6.8
+  },
+  {
+   "run": "facts-strasbourg-2",
+   "arm": "without",
+   "rules": 1,
+   "status": "done",
+   "tokens": 160187,
+   "tool_calls": 29,
+   "minutes": 7.9
+  },
+  {
+   "run": "facts-sharjah-1",
+   "arm": "without",
+   "rules": 1,
+   "status": "done",
+   "tokens": 191494,
+   "tool_calls": 56,
+   "minutes": 10.7
+  },
+  {
+   "run": "rain-strasbourg-1",
+   "arm": "without",
+   "rules": 1,
+   "status": "done",
+   "tokens": 138274,
+   "tool_calls": 37,
+   "minutes": 14.1
+  },
+  {
+   "run": "rain-paris-1",
+   "arm": "without",
+   "rules": 1,
+   "status": "done",
+   "tokens": 166228,
+   "tool_calls": 47,
+   "minutes": 17.8
+  },
+  {
+   "run": "history-sharjah-1",
+   "arm": "without",
+   "rules": 1,
+   "status": "done",
+   "tokens": 232021,
+   "tool_calls": 62,
+   "minutes": 15.0
+  },
+  {
+   "run": "rain-sharjah-1",
+   "arm": "without",
+   "rules": 1,
+   "status": "void",
+   "tokens": 191740,
+   "tool_calls": 54,
+   "minutes": 18.3,
+   "why": "read data calls that carried a website's own token"
+  },
+  {
+   "run": "rebuild-paris-1 (first start)",
+   "arm": "without",
+   "rules": 1,
+   "status": "void",
+   "why": "our coordinate was 58 m off; stopped before a result was seen"
+  },
+  {
+   "run": "history-strasbourg-1",
+   "arm": "without",
+   "rules": 1,
+   "status": "done",
+   "tokens": 263980,
+   "tool_calls": 58,
+   "minutes": 18.1
+  }
+ ]
+}

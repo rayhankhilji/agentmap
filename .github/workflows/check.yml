@@ -19,3 +19,8 @@ jobs:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
       - run: uv run --all-extras pytest -q tests/core
+      - run: uv run --all-extras pytest -q tests/surface/test_install.py
+      # As a person would: install, register, use.
+      - run: uv tool install .
+      - run: uv tool run --from . agentmap setup cursor codex
+      - run: uv tool run --from . agentmap workspace
