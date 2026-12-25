@@ -12,6 +12,7 @@ from agentmap import street
 from agentmap.core import AgentMapError, LatLon, Workspace, discover
 from agentmap.street import api, mvt
 from agentmap.street.net import Net
+from agentmap.street.sources.panoramax import Panoramax
 
 HERE = LatLon(lat=48.86, lon=2.341)
 N = 12
@@ -84,6 +85,8 @@ def city(request: httpx.Request) -> httpx.Response:
             content=_tile("building", [({"render_height": 12}, [houses])])
             + _tile("transportation_name", [({"name": "Test Street"}, [ring((0, -15), (0, 15))])]),
         )
+    if "api.kartaview.org" in url:
+        return httpx.Response(200, json={"result": {"data": []}})
     if "/map/15/" in url:
         x, y = mvt.tile_of(HERE.lat, HERE.lon, 15)
         if f"/{x}/{y}.mvt" not in url:
@@ -204,7 +207,23 @@ def test_look_faces_a_place(ws):
 
 def test_look_where_nobody_took_a_picture(ws):
     r = street.look("10,10", ws=ws)
-    assert r.id is None and "2 km" in r.gaps[0].why
+    assert r.id is None and "1 km" in r.gaps[0].why
+
+
+def test_a_picture_without_a_direction_is_shown_as_it_is(ws, monkeypatch):
+    full = Panoramax._from_item
+
+    def without(self, item):
+        view = full(self, item)
+        return view.model_copy(update={"camera": view.camera.model_copy(update={"heading": None})})
+
+    monkeypatch.setattr(Panoramax, "_from_item", without)
+    tile = Panoramax._from_tile
+    monkeypatch.setattr(Panoramax, "_from_tile", lambda self, p, at: tile(self, {**p, "heading": None}, at))
+    r = street.look("48.86,2.341", ws=ws)
+    assert r.preview and r.heading is None and "recorded none" in r.gaps[-1].why
+    everything = street.nearby(HERE, 100, ws=ws)
+    assert everything.count == N and everything.views[0].extra["distance_m"] < 2
 
 
 def test_a_place_that_is_neither_id_nor_coordinates(ws, monkeypatch):

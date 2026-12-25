@@ -104,6 +104,9 @@ class Walk(Views):
 
 class Angles(Views):
     seen_by: int = Field(default=0, description="pictures that see the target by geometry, before selection")
+    blocked: int = Field(
+        default=0, description="of those compared, pictures that show something in front of it"
+    )
     facade: list[LatLon] = Field(default_factory=list, description="left and right end, seen from outside")
     facade_width_m: float | None = None
     rectified: list[View] = Field(default_factory=list)

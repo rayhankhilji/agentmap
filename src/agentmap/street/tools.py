@@ -9,7 +9,7 @@ from pydantic import Field
 
 from agentmap.core import tool
 
-from .models import Angles, Coverage, Look, Walk
+from .models import Coverage, Look, Views
 
 Place = Annotated[str, Field(description="'lat,lon', address, landmark or view id")]
 Since = Annotated[date | None, Field(description="earliest capture date")]
@@ -29,8 +29,8 @@ def look(
 ) -> Look:
     """A street-level photo from a place in any direction, and `ways`: where the next photos are.
 
-    Passing a returned id as `place` continues from there. Without a heading it faces the place, or looks
-    along the street when standing on it. `other_dates` lists photos of the same spot from other days."""
+    A returned id as `place` continues from there. Without a heading it faces the place, or looks along the
+    street when on it."""
     from . import api
 
     return api.look(
@@ -49,30 +49,32 @@ def look(
 def collect(
     place: Place,
     what: Annotated[
-        Literal["sides", "all", "facade"],
-        Field(description="both sides along a street; also ahead and back; or one building from all angles"),
+        Literal["sides", "all", "facade", "nearby"],
+        Field(description="both sides of a street; also ahead and back; one building; every photo as taken"),
     ] = "sides",
     to: Annotated[str | None, Field(description="walk from place to here")] = None,
-    street: Annotated[str | None, Field(description="walk along this one; default: the one at place")] = None,
-    length_m: Annotated[float, Field(gt=0, le=1500, description="along a street")] = 120,
+    street: Annotated[str | None, Field(description="walk along; default: the one at place")] = None,
+    length_m: Annotated[float, Field(gt=0, le=1500)] = 120,
     every_m: Annotated[float, Field(ge=1, le=50)] = 5,
     heading: Annotated[float | None, Field(description="facade: direction one faces it in")] = None,
-    reach_m: Annotated[float, Field(gt=0, le=200, description="facade: farthest camera")] = 60,
+    reach_m: Annotated[float, Field(gt=0, le=500, description="facade, nearby: farthest camera")] = 60,
     limit: Annotated[int, Field(ge=1, le=2000)] = 200,
     since: Since = None,
     until: Until = None,
-) -> Walk | Angles:
-    """Street-level photos by the hundred, as files with pose, date and licence, and numbered contact sheets.
+) -> Views:
+    """Hundreds of street-level photos as files with pose, date and licence, and numbered contact sheets.
 
-    `facade` takes the building front nearest to the place, most useful view first, and adds rectified
-    elevations with known metres per pixel. Buildings that block a view are known, trees and vehicles are
-    not. About 1 s per new photo; the same call again continues."""
+    `facade`: the building front nearest to the place from all angles, best first, plus rectified elevations
+    in metres per pixel; `clear` false marks views probably blocked by a tree or bus. About 1 s per photo;
+    the same call again continues."""
     from . import api
 
     where, _ = api.locate(place)
     shared = {"limit": limit, "since": since, "until": until, "progress": _progress()}
     if what == "facade":
         return api.angles(where, toward=heading, reach_m=reach_m, **shared)
+    if what == "nearby":
+        return api.nearby(where, reach_m, **shared)
     sides = ("left", "right") if what == "sides" else ("left", "right", "ahead", "back")
     end = api.locate(to)[0] if to else None
     return api.walk(where, to=end, street=street, length_m=length_m, every_m=every_m, look=sides, **shared)
