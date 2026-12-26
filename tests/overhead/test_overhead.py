@@ -490,3 +490,29 @@ def test_tiles_that_are_not_there_are_not_all_asked_for(monkeypatch):
     with pytest.raises(AgentMapError):
         readers._tiles(Access(kind="tiles", url="https://example.org/{z}/{x}/{y}.png"), window)
     assert len(asked) == 5
+
+
+def test_pieces_of_a_far_file_are_asked_for_once(monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+
+    data = np.random.default_rng(1).integers(0, 256, 3_000_000, np.uint8).tobytes()
+    asked, broken = [], [True]
+
+    def ranged(url, start, size):
+        asked.append((start, size))
+        if broken[0]:
+            raise cities.AgentMapError("busy")
+        return data[start : start + size]
+
+    monkeypatch.setattr(cities, "ranged", ranged)
+    monkeypatch.setattr(cities, "tail", lambda url, size: (data[-size:], len(data)))
+    far = cities._Far("http://zip")
+    with pytest.raises(cities.AgentMapError):
+        far.part(0, 10)
+    broken[0] = False
+    asked.clear()
+    wanted = [(k * 40_000, 50_000) for k in range(74)] + [(len(data) - 100, 500)]
+    with ThreadPoolExecutor(8) as pool:
+        got = list(pool.map(lambda w: far.part(*w), wanted))
+    assert got == [data[a : a + n] for a, n in wanted]
+    assert sum(n for _, n in asked) <= len(data) and len(set(asked)) == len(asked)
