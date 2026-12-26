@@ -100,7 +100,8 @@ def shades(model, stones):
         for w in np.random.default_rng(0).dirichlet((1, 1, 1), 12):
             p, q = w[0] * a + w[1] * b + w[2] * c, w[0] * ua + w[1] * ub + w[2] * uc
             points.append(p)
-            seen.append(texture[(texture.shape[0] - q[:, 1] / PX).astype(int), (q[:, 0] / PX).astype(int), 1])
+            row, column = texture.shape[0] - q[:, 1] / paving.FINE, q[:, 0] / paving.FINE
+            seen.append(texture[row.astype(int), column.astype(int), 1])
             real.append(stones[((9 - p[:, 1]) / PX).astype(int), ((p[:, 0] + 15) / PX).astype(int), 1])
     return np.concatenate(seen).astype(float), np.concatenate(real), np.concatenate(points)
 

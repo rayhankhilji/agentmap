@@ -35,7 +35,7 @@ From facts and pictures to production-ready 3D. The agent designs, the kit makes
     5 cm picture, roofs lean 1.1 m per 10 m of height; roof edges off 146 cm before, 89 cm after (median, each building
     searched on its own, so partly noise). Ground hidden by leaning roofs is plain. 20 MB, 0.93 GB, half a minute.
   - **The street's ground:** `forge/paving.py` lays the panoramas of one drive flat on the terrain, fits them by the stones
-    they share, and joins them at 2 cm per pixel. The camera car is learned from the pictures. Cells where two pictures differ
+    they share, and joins them at 1 cm per pixel (chosen between at 2). The camera car is learned from the pictures. Cells where two pictures differ
     (cars, tables) are left out and show the aerial picture. A drive whose walls do not end where the houses stand is refused.
     - Lille 88 of 119 m, neighbours 2.4 cm apart (median); walls fit the map best at 0 m aside. Rue Mercière, Lyon: 145 of
       160 m, 26 % of the ground left out for tables. Tested on a made-up street climbing 3 %, where the truth is known.
@@ -50,9 +50,12 @@ From facts and pictures to production-ready 3D. The agent designs, the kit makes
     people covered, 2 partly. Some 620 places covered, so most are signs and goods. 1.5 s a front; whole people and plates only up to 5 m. The paving is not searched.
   - **In one call:** `forge.street.photographed(survey)` takes the named street nearest to the middle and writes one GLB with
     fronts, roofs and ground; `.said()` tells how many fronts are plain and why. As much of the
-    street inside the square as the time allows; it says how much. With the tool's 300 s, 120 m of Lille take 210 s (fronts 75, covering 35, paving
-    64, survey 20), 86 m of it paved; each step stops in time with what it has. Lille, 300 m square, no time limit:
-    350 m of street, 47 of 97 fronts, 181 m of paving, 9 minutes, 1.63 GB.
+    street inside the square as the time allows, the middle first; each step stops in time with what it has.
+    - **The same call again goes on** (`forge/pieces.py`): fronts, covers and paving stay in the workspace for 7 days (1 hour
+      where no front got a photograph). Lille, 300 m square: 116 m in 253 s, 225 m after the second call (273 s), all 350 m
+      after four; 48 of 97 fronts, 200 m of paving, 40 MB, 1.49 GB at most. 39 fronts stay plain: from 186 m on there are only
+      flat pictures that look along the street.
+    - Of 253 s: fronts 78, covering 35 to 50, paving 89, roofs 11. The lead's aim of 120 s is not reached.
     Rue Mercière 2 of 24: positions known to 4 m only.
     Without fronts (Saint-Étienne, a field) roofs and ground still come. Agents get it by `survey_place(photos=True)`.
   - **When a front stays plain:** 1.2 m off the laser, or 2.5 m where eaves explain it; if over a quarter of a street fail,
@@ -87,7 +90,7 @@ From facts and pictures to production-ready 3D. The agent designs, the kit makes
   not test how bright or warm that one is.
 - Every .glb and export names the pictures whose pixels it contains, per part, with licence, credit and whether it is
   share-alike; sources that were only measured are listed apart. `compare_model` repeats it.
-- Next: a second building of another kind, chosen by proof; roof kit on the Paris block.
+- Next: `compare_model` says which picture would settle a "cannot tell"; the wrong number of floors by name.
 
 ## Interface (`agentmap.forge.*`), extra `forge`
 Local frame everywhere: `core.Frame`, metres, x east, y north, z up. On a wall: u right, v up, w out.
@@ -115,11 +118,6 @@ Local frame everywhere: `core.Frame`, metres, x east, y north, z up. On a wall: 
   Metadata poses of the survey panoramas in Paris are already good to a few decimetres.
 - **ground:** footprint polygon, ground height, eaves and ridge height, each a `Measurement`, in one `Frame`.
 - **street:** a `View` with a local `path` at full resolution; `camera.height_above_ground_m` where known.
-
-## Found on the way (24 December 2026)
-- Panoramax in Paris has 12288 x 6144 survey panoramas (etalab-2.0) every 2 to 3 m. Rectified from metadata alone
-  they give clean elevations at 1 to 2 cm per pixel.
-- IGN LiDAR HD surface and terrain models are served as 32-bit GeoTIFF by `data.geopf.fr/wms-r` (0.5 m, open licence).
 
 ## Licences used
 embree through embreex (Apache-2.0, BSD-2), mapbox-earcut (ISC), OpenCV (Apache-2.0), SciPy and Shapely (BSD-3),

@@ -22,6 +22,7 @@ from .scene import Fact, Material, Model, Node
 
 WIDTH = 6000  # pixels of a panorama that are used; at 5 m from the camera one of them covers 1.5 cm
 PIXEL = 0.02  # metres on the ground
+FINE = 0.01  # metres per pixel of the ground as it is laid; the choice between pictures is made at PIXEL
 SIDE = 7.0  # metres to each side of the middle of the street
 TILE = 8.0  # metres of street in one texture
 MARGIN = 1.0  # metres more that are drawn, so that its ends fit the next
@@ -36,7 +37,7 @@ MOST = 10  # panoramas for one texture; more only take memory
 UNLIKE = 3.4  # grey levels between two pictures, over 1 m: more than that, and something stands there
 TRACK = 1.3  # metres beside the way of the camera that are free, since it went there
 LIFT = 0.14  # metres above the terrain at least: just above the plain street
-LAST = 25  # seconds that have to be left for the file when the next stretch is drawn
+LAST = 40  # seconds that have to be left for the file when the next stretch is drawn
 
 
 @dataclass
@@ -58,6 +59,7 @@ class Paved:
     camera_m: float | None = None  # its height, measured
     keys: list[str] = field(default_factory=list)
     why_not: str | None = None
+    cut: bool = False  # time ran out before all of it was drawn
 
 
 def _rays(camera, x, y, slope, size):
@@ -283,19 +285,25 @@ def _car_shape(z, headings, flats) -> np.ndarray:
 class _Strip:
     """The street as a picture: columns along its middle, rows from its left side to its right."""
 
-    def __init__(self, line: np.ndarray):
+    def __init__(self, line: np.ndarray, step: float = PIXEL):
         import cv2
         import shapely
 
         way = shapely.LineString(line)
         self.length = way.length
-        at = np.arange(0, way.length, PIXEL)
+        at = np.arange(0, way.length, step)
+        if step < PIXEL:  # this many small ones lie on a large one, and share its middle
+            at = np.maximum(
+                at[: round(PIXEL / step) * len(np.arange(0, way.length, PIXEL))] - (PIXEL - step) / 2, 0
+            )
         self.middle = shapely.get_coordinates(shapely.line_interpolate_point(way, at))
         along = np.gradient(self.middle, axis=0)
-        along = cv2.blur(along, (1, 151), borderType=cv2.BORDER_REPLICATE)  # bends are rounded over 3 m
+        along = cv2.blur(
+            along, (1, 2 * round(1.5 / step) + 1), borderType=cv2.BORDER_REPLICATE
+        )  # bends are rounded over 3 m
         along /= np.linalg.norm(along, axis=1, keepdims=True)
         self.left = np.column_stack([-along[:, 1], along[:, 0]])
-        self.across = np.arange(SIDE, -SIDE, -PIXEL)
+        self.across = np.arange(SIDE, -SIDE, -step) + (PIXEL - step) / 2
 
     def ground(self, columns, every: int = 1) -> np.ndarray:
         middle, left = self.middle[columns][::every], self.left[columns][::every]
@@ -315,8 +323,23 @@ def _view(lower, ground, q, heading, car):
     return m, (far < FAR) & ~car[r, c] & (m.max(-1) > 0), far
 
 
+def _sharp(views, fine):
+    """The same picture from the finer looks of the same cameras, each with the part and the tone it has in the coarse."""
+    import cv2
+
+    size = fine[0].shape[1::-1]
+    out, total = np.zeros(fine[0].shape, np.float32), np.full(fine[0].shape[:2], 1e-3, np.float32)
+    for look, share, gain in zip(fine, *views, strict=True):
+        if share.max() > 0:
+            share = cv2.resize(share, size)
+            out += look * cv2.resize(gain, size) * share[..., None]
+            total += share
+    return np.clip(out / total[..., None], 0, 255).astype(np.uint8)
+
+
 def _joined(views):
-    """One picture of the ground from several `_view`s, how many of them saw each spot, and how much they differ."""
+    """One picture of the ground from several `_view`s, how many of them saw each spot, how much they differ, and for
+    each its share in the picture and its change of tone."""
     import cv2
 
     m, seen, far = (np.array(a) for a in zip(*views, strict=True))
@@ -341,23 +364,30 @@ def _joined(views):
     common = np.take_along_axis(order, pick[None, ..., None], 0)[0]
     w = (there > 0).astype(np.float32)
     common = blur(np.where(w[..., None] > 0, common, 0), broad) / (blur(w, broad)[..., None] + 1e-2)
+    gains = []
     for a, t in zip(m, tone, strict=True):
         gain = np.clip(common / np.maximum(np.where(np.isfinite(t), t, common), 1), 0.3, 2.5)
-        a *= cv2.resize(gain.astype(np.float32), a.shape[1::-1])
+        gains.append(cv2.resize(gain.astype(np.float32), a.shape[1::-1]))
+        a *= gains[-1]
         np.clip(a, 0, 255, out=a)
     del tone, order
     fine = np.array([blur(a, 1.5) for a in m])
     fine[~seen] = np.nan
     cost = np.full(seen.shape, np.inf, np.float32)
     for k in range(len(m)):
-        unlike = np.abs(fine - fine[k]).mean(-1)
+        unlike = np.array(
+            [np.abs(f - fine[k]).mean(-1) for f in fine]
+        )  # one by one: together they take 250 MB
         unlike[k] = np.nan
         unlike = np.sort(np.where(np.isnan(unlike), 25, unlike), axis=0)[:3].mean(0).astype(np.float32)
         cost[k] = np.where(seen[k], blur(cv2.dilate(unlike, np.ones((5, 5))), 4) + 3 * far[k], np.inf)
     best = cost.argmin(0)
     # A rail or a leg that got in is unlike the median of all: there the picture nearest to the median is better.
     middle = np.zeros((*count.shape, 3), np.float32)
-    middle[some] = np.nanmedian(fine[:, some], axis=0)
+    for rows in np.array_split(np.arange(len(middle)), 8):
+        part = some[rows]
+        if part.any():
+            middle[rows[0] : rows[-1] + 1][part] = np.nanmedian(fine[:, rows][:, part], axis=0)
     away = np.array(
         [blur(np.where(s, np.abs(f - middle).mean(-1), 99), 1.5) for s, f in zip(seen, fine, strict=True)]
     )
@@ -379,11 +409,14 @@ def _joined(views):
             differ = np.where(both, np.minimum(differ, np.abs(tint[i] - tint[j]).mean(-1)), differ)
     known = np.isfinite(differ).astype(np.float32)
     differ = blur(np.where(known > 0, np.minimum(differ, 20), 0), 10) / np.maximum(blur(known, 10), 0.05)
-    return np.clip(out, 0, 255).astype(np.uint8), count, cv2.resize(differ, count.shape[::-1])
+    differ = cv2.resize(differ, count.shape[::-1])
+    return np.clip(out, 0, 255).astype(np.uint8), count, differ, share, gains
 
 
-def along(model: Model, scene, ws, ends, street: str | None, length_m: float) -> Paved:
-    """`pave` for a street of the survey `scene` that `model` was made from, with the panoramas that stand on it."""
+def along(model: Model, scene, ws, ends, street: str | None, length_m: float, only=None) -> Paved:
+    """`pave` for a street of the survey `scene` that `model` was made from, with the panoramas that stand on it.
+
+    `only` are two points (local metres) between which it is laid: pictures from further on help at the ends."""
     import shapely
 
     from agentmap.core import picture
@@ -418,13 +451,13 @@ def along(model: Model, scene, ws, ends, street: str | None, length_m: float) ->
         shapely.Polygon(np.asarray(p.outer)[:, :2]).buffer(0) for b in scene.buildings for p in b.polygons
     ]
     del vp, place
-    paved = pave(model, panos, line + moved, blocks._Ground(scene, ws), shapely.union_all(outlines))
+    paved = pave(model, panos, line + moved, blocks._Ground(scene, ws), shapely.union_all(outlines), only)
     for key in paved.keys:
         model.sources[key] = full[key].provenance
     return paved
 
 
-def pave(model: Model, panos: list[Pano], line: np.ndarray, ground, outlines) -> Paved:
+def pave(model: Model, panos: list[Pano], line: np.ndarray, ground, outlines, only=None) -> Paved:
     """Adds the ground along `line` to `model`, from the drive that shows most of it.
 
     `ground.at(xy)` gives the height of the terrain, `outlines` is where the houses stand (shapely)."""
@@ -433,7 +466,10 @@ def pave(model: Model, panos: list[Pano], line: np.ndarray, ground, outlines) ->
 
     from agentmap.core import picture as memory
 
-    strip, way = _Strip(line), shapely.LineString(line)
+    strip, fine, way = _Strip(line), _Strip(line, FINE), shapely.LineString(line)
+    start, stop = sorted(way.project(shapely.Point(p)) for p in only) if only else (0.0, way.length)
+    start, stop = round(start / PIXEL), min(round(stop / PIXEL) + 1, len(strip.middle))
+    times = round(PIXEL / FINE)
     drives = defaultdict(list)
     for p in panos:
         if p.camera.projection == Projection.EQUIRECTANGULAR and way.distance(shapely.Point(p.xy)) < SIDE:
@@ -477,8 +513,8 @@ def pave(model: Model, panos: list[Pano], line: np.ndarray, ground, outlines) ->
     fact = Fact(Evidence.OBSERVED, tuple(out.keys), "panoramas laid flat on the terrain")
     per, more, cell = round(TILE / PIXEL), round(MARGIN / PIXEL), round(0.5 / PIXEL)
     parts = []  # the columns of each texture, those that are drawn, and the cameras that see them
-    for first in range(0, len(strip.middle), per):
-        columns = np.arange(first, min(first + per + 1, len(strip.middle)))
+    for first in range(start, stop, per):
+        columns = np.arange(first, min(first + per + 1, stop))
         if len(columns) < 2 * cell:
             continue
         wider = np.arange(max(first - more, 0), min(first + per + more, len(strip.middle)))
@@ -496,26 +532,33 @@ def pave(model: Model, panos: list[Pano], line: np.ndarray, ground, outlines) ->
                 lower = _Lower(drive[i], slopes[i])
                 for j in range(k, len(parts)):
                     if i in parts[j][2]:
-                        waiting[j, i] = _view(lower, strip.ground(parts[j][1]), z[i], headings[i], car)
+                        c = parts[j][0]
+                        near = fine.ground(np.arange(times * c[0], times * (c[-1] + 1)))
+                        look = lower.at(*_unit(z[i], near))
+                        waiting[j, i] = *_view(lower, strip.ground(parts[j][1]), z[i], headings[i], car), look
         return [waiting.pop((k, i)) for i in parts[k][2]]
 
     tiles = []
     for k, (columns, wider, _) in enumerate(parts):
         if time_left() < LAST:  # what there is so far is worth more than a call that is cut off
+            out.cut = True
             break
         inner = slice(columns[0] - wider[0], columns[0] - wider[0] + len(columns))
-        picture, count, differ = (a[:, inner] for a in _joined(views(k)))
+        *seen, looks = zip(*views(k), strict=True)
+        picture, count, differ, share, gain = _joined(zip(*seen, strict=True))
+        picture, count, differ = (a[:, inner] for a in (picture, count, differ))
+        sharp = _sharp((share[:, :, inner], [g[:, inner] for g in gain]), looks)
         free = shapely.dwithin(track, shapely.points(strip.ground(columns)[::cell, ::cell]), TRACK)
         free = cv2.resize(free.astype(np.uint8), count.shape[::-1], interpolation=cv2.INTER_NEAREST) > 0
         stood = (differ > UNLIKE) & ~free
-        tiles.append((columns, picture.copy(), count.astype(np.uint8), differ[::8, ::8].copy(), stood))
+        tiles.append((columns, picture.copy(), count.astype(np.uint8), differ[::8, ::8].copy(), stood, sharp))
     if not tiles:
         return Paved(why_not="none of its panoramas shows the ground of this street")
     if not _in_place(tiles, strip, outlines):
         return Paved(why_not="its panoramas lie aside of the street: walls do not end where the houses stand")
     floor = _Floor(model, ground)
     group, ground_seen, stood_on = Node("paving", kind="paving", fact=fact), 0, 0
-    for k, (columns, picture, count, _, stood) in enumerate(tiles):
+    for k, (columns, picture, count, _, stood, sharp) in enumerate(tiles):
         made = _laid(f"paving_{k}", strip.ground(columns), count, stood, cell, floor, outlines)
         if made is None:
             continue
@@ -524,7 +567,7 @@ def pave(model: Model, panos: list[Pano], line: np.ndarray, ground, outlines) ->
         stood_on += less
         high, wide = picture.shape[:2]
         model.paint(
-            Material(f"paving_{k}", (1, 1, 1), 1.0, texture=picture, size=(wide * PIXEL, high * PIXEL), unlit=True,
+            Material(f"paving_{k}", (1, 1, 1), 1.0, texture=sharp, size=(wide * PIXEL, high * PIXEL), unlit=True,
                      pictures=tuple(out.keys), fact=fact)
         )  # fmt: skip
         group.add(Node(f"paving_{k}", geo, kind="street", fact=fact))
@@ -548,7 +591,7 @@ def _in_place(tiles, strip, outlines) -> bool:
     fits = []
     for move in moves:
         inside, outside = [], []
-        for columns, _, count, differ, _ in tiles:
+        for columns, _, count, differ, *_ in tiles:
             at = (strip.ground(columns, 8) + move * strip.left[columns][None, ::8]).reshape(-1, 2)
             near = shapely.dwithin(edge, shapely.points(at), 0.8) & (count[::8, ::8] > 1).ravel()
             within = shapely.contains_xy(outlines, at[:, 0], at[:, 1])
