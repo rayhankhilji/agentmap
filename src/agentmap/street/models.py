@@ -46,7 +46,7 @@ class Look(BaseModel):
     moved_heading: float | None = Field(default=None, description="from start to end of the move")
     target_visible: bool | None = Field(
         default=None,
-        description="no mapped building between here and `toward`; trees and traffic are unknown",
+        description="False: something hides it; null: partly hidden or not checked, see `gaps`",
     )
     below_street: str | None = Field(default=None, description="if the camera seems to be in an underpass")
     camera_car: str | None = Field(default=None, description="what was done to leave it out")
@@ -156,7 +156,9 @@ class Front(BaseModel):
     at: LatLon = Field(description="its middle, at the wall")
     facing: float = Field(description="heading of someone who looks at it squarely")
     width_m: float
+    building: str | None = Field(default=None, description="id of its building in `buildings`")
     height_m: float | None = Field(default=None, description="as mapped, often to the eaves")
+    height_from: str | None = Field(default=None, description="how that height is known, and its error")
     preview: str | None = Field(default=None, description="straightened: every metre has the same size")
     metres_per_pixel: float | None = None
     pieces: int = Field(default=1, description="cameras side by side that a long front was made from")
@@ -170,6 +172,11 @@ class Front(BaseModel):
     oblique_part: tuple[float, float] | None = Field(
         default=None, description="between which fractions of that picture's width the front lies"
     )
+    scale_measured: bool | None = Field(
+        default=None,
+        description="False: the scale rests on the camera's recorded position and can be 20 % off",
+    )
+    doubt: str | None = Field(default=None, description="why this may be another house")
     empty_parts: list[int] = Field(
         default_factory=list, description="parts, from the left, without a picture"
     )

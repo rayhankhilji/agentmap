@@ -63,10 +63,11 @@ No open archive tested has a picture of Sharjah around 1970.
 Known but not open: https://archive.org/details/elshandawily11020/page/n1485 (Al-Arabi, November 1971, no licence).
 
 ## Blockers before a release or a licence of our own
-1. The number plate model. Its author labels it MIT, but input name, module names and export mode in the file are those
-   of the original YOLOv9 code, which is GPL-3.0, and its training pictures are not named. That is strong evidence, not
-   proof. The best clean candidate measured (a D-FINE model, weights and code Apache-2.0) finds .89 instead of .92 of
-   the plates, with three times the false covers and time; the lead decides. Until a clean model is in, `finds.blur` fetches it from its author's page; it is never copied in here.
+1. Number plates: the doubtful YOLOv9 model is gone. In its place a D-FINE model, weights and code Apache-2.0, fetched
+   from its author's page. Two of its training sets (Roboflow) are CC BY 4.0 only by the word of who uploaded them.
+   Held out, old/new share covered: 113 plates worldwide .92/.94 (40 to 80 px: 1.00/.95, 21 of 22), Iran .81/1.00,
+   Morocco .97/1.00, Bangladesh .93/.90. The price: 3.6 covers instead of .5 per facade picture, 1.03 instead of .22 %
+   of its area (at worst 9 %), and 1.2 instead of .45 s per picture.
 
 ## Weak or untested
 - `place_pictures` answers in about 15 s with what it has. Views from street panoramas come first (4 to 6 s, small,
@@ -76,10 +77,13 @@ Known but not open: https://archive.org/details/elshandawily11020/page/n1485 (Al
   1 picture, then 26 at 21 s). `not_fetched` lists what was found but not fetched, nearest first.
 - Sights also come from the tiles of the street map (OpenFreeMap, one or a few files, any country), so landmarks and
   names such as "Louvre Pyramid" no longer hang on Wikimedia alone. A street named after a church is not taken for it.
-- `again_in_s` lasts until the longest pause a service asked for is over.
+- `again_in_s` lasts until the longest pause a service asked for is over, also when a few known pictures are left to fetch.
 - `resolve` with 20 landmark names in 18 cities that streets, stops or other buildings share: all within 80 m. What else
   has the name is told in `doubt`, with its position.
-- `place_pictures` at the Louvre peaks at 1.8 GB, above the limit of 1.5: full panoramas opened in `street.walk`.
+- `place_pictures` peaks at 1.15 to 1.34 GB (Louvre, its pyramid, Cologne cathedral, Domplein in Utrecht), limit 1.5.
+  Covering is in `tests/core/test_memory.py`; the whole call is not, as it needs the network.
+- For a named building, what neither names it nor looks towards it goes last. Street pictures of both sides then come
+  only if none looks towards it.
 - Wikimedia often refuses even our first request, as many share this address; we wait as long as it asks. Where
   only Commons has pictures (Nairobi Railway Station) the first answers are then empty and say so.
 - `resolve`: 5200 best known landmarks come with the package (`famous.xz`, GeoNames, CC BY 4.0). "Street, city" is
@@ -88,11 +92,12 @@ Known but not open: https://archive.org/details/elshandawily11020/page/n1485 (Al
   error instead of a guess.
 - `finds.blur`: `blur(picture)` and `blur_file(source, target)` cover faces and number plates, for any area to call;
   `place_pictures` runs it on every archive picture from 1920 on and does not keep the uncovered download.
-  0.5 s per 1280 px picture on 2 threads, `careful=True` 1.9 s, a panorama 24 to 57 s (too slow as a default).
-  Recall on pictures not used for tuning: faces 0.95 to 0.97 from 12 px height, 0.70 below; plates 0.99 from 40 px
-  width, 0.92 from 20 px, 0.68 below; Morocco 40 of 40, Bangladesh 39 of 42, Iran 29 of 36 (artificial fog).
+  1.2 s per picture on 2 threads. `careful=True` and panoramas not timed since the new plate model; before it 1.9 s
+  and 24 to 57 s, so longer now.
+  Recall on pictures not used for tuning: faces 0.95 to 0.97 from 12 px height, 0.70 below; plates 0.97
+  from 40 px width (67 of 69), 0.89 below (39 of 44).
   Not measured: Gulf plates, recall in panoramas. Missed faces were mostly profiles, masks and backs of heads.
-  False covers cost the median facade 0.3 % of its area, an auditorium 65 %.
+  False face covers once took 65 % of an auditorium; those of plates see Blockers.
   The face model learned from pictures under CC BY-NC-ND. For the plate model see Blockers.
 - Around the Louvre colonnade 7 of 24 pictures showed ordinary streets or squares, 14 landmarks, 3 neither.
   Elsewhere Commons has far fewer streets than landmarks.

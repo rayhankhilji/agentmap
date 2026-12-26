@@ -205,3 +205,14 @@ def test_a_building_behind_another_is_no_vantage():
     place = place_with([(20, -15), (40, -15), (40, 15), (20, 15)], wall, tops=[10, 40])
     vp = plan.Viewpoints([pano(place, 0, 0)], place)
     assert plan.vantage(vp, place, 0) is None
+
+
+def test_a_direction_stored_without_its_sign_is_put_right():
+    from agentmap.street.sources.panoramax import direction
+
+    assert direction(42949663.11) == (pytest.approx(350.15, abs=0.01), None)
+    assert direction(42949663)[0] == pytest.approx(350, abs=0.1)
+    assert direction(-9.85) == (pytest.approx(350.15), None) and direction(90) == (90, None)
+    assert direction(None) == (None, None)
+    heading, doubt = direction(4321.0)
+    assert heading == 1 and "4321" in doubt

@@ -48,11 +48,11 @@ class Errands:
                     return job()
                 except AgentMapError as e:
                     wait = _pause(e)
-                    if wait:
-                        self.paused[name] = time.monotonic() + wait + 1
                     if not wait or wait > 90:
                         raise
-                    self.failed[name] = str(e)  # what to say if time runs out meanwhile
+                    with self.lock:
+                        self.paused[name] = time.monotonic() + wait + 1
+                        self.failed[name] = str(e)  # what to say if time runs out meanwhile
                     time.sleep(wait + 1)
             return job()
 
@@ -62,11 +62,16 @@ class Errands:
                 with self.lock:
                     self.failed.pop(name, None)
                     done(answer)
+                    self.pending.discard(name)
             except AgentMapError as e:
-                self.failed[name] = str(e)
+                over(str(e), _pause(e))
             except Exception as e:  # nobody else sees what happens in this thread
-                self.failed[name] = f"an error in agentmap: {type(e).__name__}: {e}"[:200]
-            finally:
+                over(f"an error in agentmap: {type(e).__name__}: {e}"[:200])
+
+        def over(why: str, wait: float | None = None) -> None:
+            with self.lock:  # at once, or `resume` in between takes it for still running and never asks again
+                self.failed[name] = why
+                self.paused[name] = time.monotonic() + wait + 1 if wait else 0
                 self.pending.discard(name)
 
         self.jobs[name] = (job, done)
@@ -85,7 +90,8 @@ class Errands:
         """Seconds after which nothing waits for a pause any more; None if nothing more is to be expected."""
         now = time.monotonic()
         waits = [max(self.paused.get(name, 0) - now + 5, 15) for name in list(self.pending)]
-        waits += [end - now + 5 for name in list(self.failed) if (end := self.paused.get(name, 0)) > now]
+        # Who refused may be asked again once the pause is over; who failed for good is not worth a wait.
+        waits += [max(end - now + 5, 15) for name in list(self.failed) if (end := self.paused.get(name, 0))]
         return round(max(waits)) if waits else None
 
     def all_paused(self) -> bool:

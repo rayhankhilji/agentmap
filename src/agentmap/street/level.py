@@ -214,12 +214,15 @@ def apply(net: Net, views: Sequence[View], place: Place) -> dict[str, View]:
         return {}
 
     def one(view: View) -> tuple[str, View | None]:
-        kept = Path(net.root) / "levels" / f"{VERSION}-{view.id.replace(':', '-').replace('/', '-')}.json"
+        name = view.id.replace(":", "-").replace("/", "-")
+        kept = Path(net.root) / "levels" / f"{VERSION}-{name}-{view.camera.heading or 0:.0f}.json"
         if kept.exists():
             found = json.loads(kept.read_text())
         else:
             choices = view.extra.get("renditions") or [{"width": view.width, "url": view.remote_url}]
             r = min(choices, key=lambda r: abs((r["width"] or 1e9) - WIDTH))
+            if not r["url"]:  # only listed so far, its full record was not asked for
+                return view.id, None
             try:
                 with Image.open(net.file(r["url"], suffix=".jpg")) as im:
                     im.draft("L", (WIDTH, WIDTH // 2))

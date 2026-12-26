@@ -192,6 +192,14 @@ def framing(place: Place, building: int, eye: np.ndarray) -> Framing | None:
 
 def vantage(vp: Viewpoints, place: Place, building: int, reach: float = 90.0) -> tuple[int, Framing] | None:
     """Where to stand to see a building as a whole: far enough back, with little in between, rather squarely."""
+    best = vantages(vp, place, building, reach, 1)
+    return best[0] if best else None
+
+
+def vantages(
+    vp: Viewpoints, place: Place, building: int, reach: float = 90.0, most: int = 6
+) -> list[tuple[int, Framing]]:
+    """The best places to see a building as a whole, best first, at least ten metres or a day apart."""
     mine = place.owner == building
     walls = np.vstack([place.a[mine], (place.a[mine] + place.b[mine]) / 2])
     away = np.full(len(vp), np.inf)
@@ -199,18 +207,24 @@ def vantage(vp: Viewpoints, place: Place, building: int, reach: float = 90.0) ->
         away = np.minimum(away, np.linalg.norm(vp.xy - p, axis=1))
     use = np.flatnonzero((away < reach) & (away > 4) & vp.outside & vp.pano)
     if not len(use):
-        return None
-    use = use[varied(vp.xy[use], [vp.views[i] for i in use], 40)]
-    best, cost = None, vp.cost()
+        return []
+    use = use[varied(vp.xy[use], [vp.views[i] for i in use], 40 if most == 1 else 80)]
+    found, cost = [], vp.cost()
     for i in use:
         f = framing(place, building, vp.xy[i])
         if f is None or f.visible < 0.35 or vp.below[i]:
             continue
         # Best is a building that fills the picture and fits into it.
         value = f.visible * min(1.0, 85 / f.needed) * min(1.0, f.hfov / 55) - cost[i] / 60
-        if best is None or value > best[0]:
-            best = value, int(i), f
-    return best and best[1:]
+        found.append((value, int(i), f))
+    found.sort(key=lambda x: -x[0])
+    out: list[tuple[int, Framing]] = []
+    for _, i, f in found:
+        if len(out) < most and all(
+            np.linalg.norm(vp.xy[i] - vp.xy[k]) >= 10 or vp.day[i] != vp.day[k] for k, _ in out
+        ):
+            out.append((i, f))
+    return out
 
 
 def varied(xy: np.ndarray, views: Sequence[View], limit: int) -> list[int]:
@@ -523,13 +537,21 @@ def survey_scale(facade: Facade) -> float:
     return math.sqrt(facade.width * 1.08 * ((facade.height or 18.0) * 1.12 + 1.0) / 27_000)
 
 
-def square_on(vp: Viewpoints, facade: Facade, s: Sight, name: str, scale: float | None = None) -> Shot:
+def square_on(
+    vp: Viewpoints,
+    facade: Facade,
+    s: Sight,
+    name: str,
+    scale: float | None = None,
+    further: float | None = None,
+) -> Shot:
     """The facade as an elevation drawing: every metre on the wall has the same size in the picture.
 
     The scale follows from the mapped wall and the recorded camera position, so it is as good as those are.
-    `scale` in metres per pixel overrides the finest useful one.
+    `scale` in metres per pixel overrides the finest useful one. `further` is how much further from the wall the camera
+    was measured to stand than recorded.
     """
-    eye = vp.xy[s.index]
+    eye = vp.xy[s.index] + facade.outward * (further or 0.0)
     height = (facade.height or 18.0) * 1.12 + 1.0
     corner = facade.left - facade.along * facade.width * 0.04 - eye
     width = facade.width * 1.08
@@ -547,5 +569,8 @@ def square_on(vp: Viewpoints, facade: Facade, s: Sight, name: str, scale: float 
     facts = _facts(s) | {
         "facade_width_m": round(facade.width, 1),
         "assumed": f"camera {EYE} m above the pavement",
+        "scale_from": "recorded position" if further is None else "measured",
+        "camera_moved_m": further,
+        "position_error_m": float(vp.error[s.index]),
     }
     return Shot(vp.views[s.index], name, wall=wall, facts=facts)

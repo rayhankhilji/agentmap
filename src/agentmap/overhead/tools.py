@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from datetime import date
 from typing import Annotated
 
@@ -29,19 +30,28 @@ def look_from_above(
 ) -> Above | Flight:
     """A place from the air: straight down, slanting, or a flight around it.
 
-    Sharpest open picture, 2 cm to 10 m per pixel, in 1 to 10 s. Slanting takes 5 to 50 s, with real walls
-    where a city published them."""
+    Sharpest open picture, 2 cm to 10 m per pixel, in 1 to 10 s. Slanting takes 5 to 60 s; walls are
+    blank unless a city published them."""
     from . import api
 
-    if size_m:  # the picture is 4 by 3 and 60 degrees wide
-        height_m = min(max(size_m / 0.75 / 1.1547, 20), 20000)
+    slant = pitch if pitch > -85 or (views == 1 and to is None) else -35
+    if size_m:
+        height_m = _height(size_m, slant)
     asked = dict(height_m=height_m, heading=heading, source=source, since=since, until=until)
     if views == 1 and to is None:
         return api.look(place, pitch=pitch, **asked)
     from agentmap.surface.jobs import progress
 
-    pitch = -35 if pitch == -90 else pitch
-    return api.flight(place, to=to, pitch=pitch, count=views if views > 1 else 8, progress=progress, **asked)
+    return api.flight(place, to=to, pitch=slant, count=views if views > 1 else 8, progress=progress, **asked)
+
+
+def _height(size: float, pitch: float) -> float:
+    """From where a square of `size` metres fills a picture of 4 by 3 that is 60 degrees wide.
+
+    Slanting, the ground is foreshortened, so the width decides, with a tenth to spare."""
+    s = math.sin(math.radians(-pitch))
+    distance = size * max(1.1, s / 0.75) / (2 * math.tan(math.radians(30)))
+    return min(max(distance * s, 20), 20000)
 
 
 @tool("city_block", read_only=True)

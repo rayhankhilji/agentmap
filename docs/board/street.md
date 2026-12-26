@@ -51,7 +51,7 @@ street.fetch(views, width=None)                           # untouched source pic
   without recording it still gives a leaning picture. A walk now ends in the middle of the street named in `to`, and every
   walk writes `index.md` (`index` in the answer): file, metres, side, position, heading, pitch, date, credit, original.
   Tried on Rue de l'Arbre Sec, Rue Mouffetard, Rue de la Bourse (Lyon) and Rue Nationale (Lille): all reach the end street,
-  15 to 24 s.
+  15 to 24 s. 350 m from an empty cache take about 20 s (Toulouse 20 s, Bordeaux 22 s).
 - `collect(what="fronts")` / `street.fronts(...)`: every front on both sides of a street, straightened, with side, metres
   along the way, width, height, what hides it (`hidden`), lean and roof line, plus one drawing per side at one scale.
   Fronts over 16 m are joined from several cameras; missing parts stay grey. The drawing has a ruler in metres and
@@ -60,6 +60,13 @@ street.fetch(views, width=None)                           # untouched source pic
   mapped walls the heading; `extra["levelled"]`, `extra["recorded_heading"]`). Panoramas tilted on purpose by up to
   9 degrees were solved to about 1 degree. A front whose ledges or uprights still lean, or whose pose nothing confirms,
   is left out with the reason, and shown "from the side" if any picture has it (`oblique`, `oblique_part`).
+  Scale: `scale.py` measures how far the camera really stood from the wall by drawing two pictures of the same drive onto it.
+  Recorded positions were 0.3 to 1 m off to the side in Rue de l'Arbre Sec (Paris) and 0.5 m in Lyon, 5 to 20 % of the size;
+  measured, the houses fill their outline to within 1 to 3 % where checked by eye (six fronts). `scale_measured` is False
+  where no second picture matched or the source gives rough positions (4 m); then 20 % is possible.
+  Each front has `building` (Ground's id), `height_m` and `height_from` (the basis and its error; mostly floors, not laser).
+  Buildings at the street without a front are named in `gaps`.
+  A rough position counts against a picture the more, the narrower the house; if it is used all the same, `doubt` says so.
   Ten streets drawn at random where 360 pictures exist, judged by eye: 4 fit to show someone, 1 half, 2 not (garden walls,
   hedges), 3 have no building mapped along the road.
   The thresholds were set on those ten. Ten others drawn afterwards: 3 fit to show, 4 half, 2 not, 1 without buildings.
@@ -77,6 +84,20 @@ street.fetch(views, width=None)                           # untouched source pic
   times, or say so. Of six looked at, five were as a person would choose; Strasbourg cathedral, mapped in parts, was not.
 - Where nearly every picture looks along the street, `sides` gives the views ahead and back and says so
   (Rue Sainte-Catherine, Bordeaux: 49 views in 21 s instead of 1).
+- `building`: the best eight views of each side (five if more than two sides show), plus one of the whole if a picture shows it (Saint-Germain l'Auxerrois 34 s from
+  an empty cache). Sides broken up by
+  buttresses are taken from the box around the outline (Basilique Saint-Sernin, Toulouse: all four sides). The view of the
+  whole is the best of six by what hides the lowest eight metres; seen by eye on three churches. A name that stands for a
+  quarter ("Saint-Sernin, Toulouse") gives the nearest house, and nothing warns of that yet. Where the only drive past a side
+  met a lorry, the lorry stays.
+- Recorded directions of panoramas: a heading stored without its minus sign is put right from its value. Any other is checked
+  against the track of its drive and only doubted (in `gaps`), never turned. Turning by the track was tried and dropped: where
+  the pictures could be compared, the recorded headings were right and the car was backing up or standing. The doubt is for
+  headings askew to the track by 27 to 63 degrees from the nearest usual mounting (forwards, backwards, sideways).
+  In six French city centres it marks 18 of 14,697 panoramas; with the lost sign put back in on purpose, 5,834 of 7,429
+  (79 %). A fault of 90 or 180 degrees goes unnoticed, and so does one where the camera hardly moves.
+- `look` says `target_visible` only if neither buildings nor trees nor vehicles hide the lowest eight metres; the limits for
+  that (30 and 80 %) are set by hand, not calibrated.
 - `nearby` takes the pictures that differ most in place, direction and date.
 
 - KartaView: at most 100 requests an hour for all processes of a user, pictures included (`budget.py`), and only where

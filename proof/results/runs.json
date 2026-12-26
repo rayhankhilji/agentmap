@@ -492,6 +492,117 @@
         "longest_gap_m": 11.8
       },
       "note": "The one call's views ahead look 19 degrees up and stop 15 m before the end; the agent made them again, level, and added the last one."
+    },
+    {
+      "run": "walk-paris-6",
+      "status": "not run",
+      "note": "Planned and dropped, lead's decision of 26 December 2026, 04:10 UTC: two pairs had named the cause (views 19 degrees up, walk 15 m short), and the cause is repaired. The next test uses the repaired version on a new street."
+    },
+    {
+      "run": "walk-paris-with-9",
+      "status": "not run",
+      "note": "Planned and dropped, lead's decision of 26 December 2026, 04:10 UTC: two pairs had named the cause (views 19 degrees up, walk 15 m short), and the cause is repaired. The next test uses the repaired version on a new street."
+    },
+    {
+      "run": "walk-mulhouse 1 to 3, both sides",
+      "status": "not run",
+      "note": "Planned and dropped, lead's decision of 26 December 2026, 04:10 UTC: two pairs had named the cause (views 19 degrees up, walk 15 m short), and the cause is repaired. The next test uses the repaired version on a new street."
+    },
+    {
+      "run": "walk-lehavre-1",
+      "arm": "without",
+      "rules": 3,
+      "status": "done",
+      "tokens": 102195,
+      "tool_calls": 10,
+      "minutes": 2.4,
+      "walk": {
+        "pictures": 15,
+        "in_order": true,
+        "covered": 1.0,
+        "longest_gap_m": 10.9
+      }
+    },
+    {
+      "run": "walk-lehavre-with-1",
+      "arm": "with",
+      "rules": 3,
+      "status": "done",
+      "tool": "7c32cfc",
+      "tokens": 94391,
+      "tool_calls": 9,
+      "minutes": 1.6,
+      "walk": {
+        "pictures": 15,
+        "in_order": true,
+        "covered": 1.0,
+        "longest_gap_m": 10.9
+      },
+      "note": "The one call took 30 s. The first photo's direction is stored wrongly at the source (42949663 degrees); our tool turned it into a wrong one without saying so, the agent noticed and repaired the picture."
+    },
+    {
+      "run": "walk-lehavre-with-2",
+      "arm": "with",
+      "rules": 3,
+      "status": "done",
+      "tool": "7c32cfc",
+      "tokens": 102660,
+      "tool_calls": 15,
+      "minutes": 2.6,
+      "walk": {
+        "pictures": 15,
+        "in_order": true,
+        "covered": 1.0,
+        "longest_gap_m": 10.9
+      },
+      "note": "First photo turned the wrong way by our tool again; the agent noticed and repaired it."
+    },
+    {
+      "run": "walk-lehavre-2",
+      "arm": "without",
+      "rules": 3,
+      "status": "done",
+      "tokens": 104894,
+      "tool_calls": 15,
+      "minutes": 2.6,
+      "walk": {
+        "pictures": 15,
+        "in_order": true,
+        "covered": 1.0,
+        "longest_gap_m": 10.9
+      }
+    },
+    {
+      "run": "walk-lehavre-3",
+      "arm": "without",
+      "rules": 3,
+      "status": "done",
+      "tokens": 111650,
+      "tool_calls": 14,
+      "minutes": 2.6,
+      "walk": {
+        "pictures": 15,
+        "in_order": true,
+        "covered": 1.0,
+        "longest_gap_m": 10.9
+      }
+    },
+    {
+      "run": "walk-lehavre-with-3",
+      "arm": "with",
+      "rules": 3,
+      "status": "done",
+      "tool": "7c32cfc",
+      "tokens": 96705,
+      "tool_calls": 10,
+      "minutes": 1.4,
+      "walk": {
+        "pictures": 15,
+        "in_order": true,
+        "covered": 1.0,
+        "longest_gap_m": 10.9
+      },
+      "note": "The one call took 17 s. First photo turned the wrong way by our tool; the agent noticed, found the cause and repaired it."
     }
   ]
 }

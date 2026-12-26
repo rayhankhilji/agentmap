@@ -68,3 +68,20 @@ def test_no_heading_is_an_error_not_a_guess():
 def test_density():
     assert optics.density(Camera(projection=Projection.EQUIRECTANGULAR), 3600) == 10
     assert optics.density(Camera(hfov=90), 1600) == pytest.approx(800 * math.pi / 180)
+
+
+def test_the_fast_interpolation_gives_what_the_slow_one_gives(monkeypatch):
+    import sys
+
+    from PIL import Image
+
+    noise = np.random.default_rng(1).integers(0, 255, (30, 60, 3), np.uint8)
+    image = np.asarray(Image.fromarray(noise).resize((480, 240), Image.Resampling.BICUBIC))
+    v, u = np.mgrid[20:200:1.3, -40:500:1.7]
+    u[3, 4] = np.nan
+    fast = optics.sample(image, u, v, wrap=True).astype(float)
+    monkeypatch.setitem(sys.modules, "cv2", None)
+    slow = optics.sample(image, u, v, wrap=True).astype(float)
+    # OpenCV's cubic is a little sharper; a shift of half a pixel would give 18 instead of 3.
+    off = np.abs(fast - slow)
+    assert np.percentile(off, 99) <= 3 and off.max() <= 12 and not fast[3, 4].any()

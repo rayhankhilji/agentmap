@@ -195,3 +195,49 @@ def test_a_hedge_is_told_from_a_wall():
         for y in range(150, 440, 70):
             wall.paste((30, 30, 40), (x, y, x + 30, y + 45))
     assert facades.leafy(wall, 0.03) < 0.1
+
+
+def test_fronts_get_their_building_and_the_others_are_named():
+    from types import SimpleNamespace
+
+    from agentmap.street.models import Front
+
+    # Two houses face the way along x = 0; a third stands at an angle to it.
+    place = place_with(
+        [(4, 0), (14, 0), (14, 10), (4, 10)],
+        [(4, 10), (14, 10), (14, 20), (4, 20)],
+        [(5, 24), (12, 20.5), (14, 25), (7, 28)],
+        tops=[10, 10, 10],
+    )
+    height = SimpleNamespace(
+        value=12.34, error=2.0, evidence=SimpleNamespace(value="derived"), method="4 floors"
+    )
+    buildings = [SimpleNamespace(id=f"house {n}", height=height if n == 0 else None) for n in range(3)]
+    at = {n: place.world(np.array([4.0, 5.0 + 10 * n])) for n in (0, 1)}
+    fronts = [
+        Front(number=n, side="right", from_m=10 * n, to_m=10 * n + 10, at=at[n], facing=90, width_m=10)
+        for n in (0, 1)
+    ]
+    line = np.array([[0.0, 0.0], [0.0, 40.0]])
+    gaps = facades.name_buildings(fronts, place, line, buildings)
+    assert [f.building for f in fronts] == ["house 0", "house 1"]
+    assert fronts[0].height_m == 12.3 and fronts[0].height_from == "derived: 4 floors, ± 2.0 m"
+    assert fronts[1].height_from is None
+    assert len(gaps) == 1 and "house 2" in gaps[0].what
+
+
+def test_a_side_broken_up_by_buttresses_is_still_a_side():
+    teeth = [(x + dx, y) for x in range(0, 40, 4) for dx, y in ((0, 0), (1, 0), (1, -2), (3, -2), (3, 0))]
+    place = place_with([*teeth, (40, 0), (40, 20), (0, 20)], tops=[15])
+    sides = place.sides(np.array([20.0, 10.0]))
+    assert sorted(s.facing % 360 for s in sides) == pytest.approx([0, 90, 180, 270], abs=4)
+    south = next(s for s in sides if s.outward[1] < -0.9)
+    assert not south.flat and south.width == pytest.approx(40, abs=0.5) and south.outward[1] < -0.99
+
+
+def test_nearly_white_walls_are_drawn_apart_but_white_stays_white():
+    tones = np.repeat(np.array([[120, 200, 225, 240, 255]], np.uint8), 200, 0).repeat(40, 1)
+    image = Image.fromarray(np.stack([tones] * 3, 2))
+    before, after = (np.asarray(i, int)[-1, ::40, 0] for i in (image, facades._evened(image, 20)))
+    assert after[-1] == 255 and after[0] >= 115
+    assert after[3] - after[1] > before[3] - before[1] and (np.diff(after) > 0).all()

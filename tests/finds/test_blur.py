@@ -4,7 +4,11 @@ from __future__ import annotations
 
 import hashlib
 import io
+import lzma
 import math
+import sys
+import threading
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -205,6 +209,14 @@ def test_yunet_boxes_come_back_in_pixels_of_the_picture(monkeypatch):
     assert np.allclose(got[:4], (38, 16, 46, 28), atol=1e-3) and got.score == pytest.approx(0.81)
 
 
+def test_faces_in_a_very_large_picture_are_searched_in_parts(monkeypatch):
+    parts = []
+    monkeypatch.setattr(b, "_faces_in", lambda part: parts.append(part.shape) or [box(10, 20, 30, 40)])
+    got = b._yunet(np.zeros((1000, 3000, 3), np.uint8), 1.0)
+    assert parts == [(1000, 2560, 3)] * 2
+    assert [g[:4] for g in got] == [(10, 20, 30, 40), (450, 20, 470, 40)]
+
+
 def test_large_boxes_need_a_higher_score_and_come_from_a_smaller_scale(monkeypatch):
     answers = {
         0.5: [box(0, 0, 200, 240, 0.5), box(300, 0, 500, 240, 0.3)],
@@ -247,9 +259,9 @@ def served(monkeypatch, tmp_path):
 
     monkeypatch.setattr(b, "download", download)
     monkeypatch.setattr("onnxruntime.InferenceSession", lambda path, *a, **k: path)
-    b._session.cache_clear()
+    b._load.cache_clear()
     yield answers
-    b._session.cache_clear()
+    b._load.cache_clear()
 
 
 def test_a_wrong_model_file_is_refused(served, tmp_path):
@@ -274,28 +286,64 @@ def test_no_model_comes_without_its_licence_but_one_already_here_works_offline(s
     b._session("faces")
     next(tmp_path.rglob("*.LICENSE.txt")).unlink()
     served.clear()
-    b._session.cache_clear()
+    b._load.cache_clear()
     assert b._session("faces").endswith(".onnx")
 
 
+def test_the_graph_of_the_plate_model_reads_the_weights_of_the_entry(served, tmp_path, monkeypatch):
+    graph = lzma.decompress(Path(b.__file__).with_name(b._FILES["plates"].graph).read_bytes())
+    assert b._FILES["plates"].sha256[:16].encode() + b".safetensors" in graph and len(graph) < 2_000_000
+    sums = [hashlib.sha256(x).hexdigest() for x in (b"right", b"terms")]
+    monkeypatch.setitem(served, "a/model.safetensors", b"right")
+    entry = b._File("a/model.safetensors", sums[0], "licence", sums[1], "plates.onnx.xz")
+    monkeypatch.setitem(b._FILES, "plates", entry)
+    path = Path(b._session("plates"))
+    assert path.read_bytes() == graph and path.with_suffix(".safetensors").read_bytes() == b"right"
+    assert len(list(path.parent.iterdir())) == 3
+
+
+@pytest.mark.parametrize("missing", ["cv2", "onnxruntime"])
+def test_without_the_extra_it_says_so_and_preparing_is_quiet(monkeypatch, missing, capfd):
+    monkeypatch.setitem(sys.modules, missing, None)
+    monkeypatch.setattr(b, "download", lambda *a, **k: pytest.fail("fetched for nothing"))
+    b._load.cache_clear()
+    thread = threading.Thread(target=b.prepare)
+    thread.start()
+    thread.join()
+    assert capfd.readouterr() == ("", "")
+    for options in ({}, {"careful": True}, {"panorama": True}):
+        with pytest.raises(AgentMapError, match="agentmap\\[finds\\]"):
+            b.blur(Image.new("RGB", (400, 200)), **options)
+
+
 def test_plates_come_back_in_pixels_of_the_picture_without_tall_slivers(monkeypatch):
-    tall = box(300, 100, 340, 220)  # a letter of a sign
-    monkeypatch.setattr(b, "_plates_in", lambda tile: [box(100, 100, 140, 120), tall])
-    (got,) = b._plates(np.zeros((320, 320, 3), np.uint8))[:1]
-    assert np.allclose(got[:4], (50, 50, 70, 60)) or np.allclose(got[:4], (80, 80, 112, 96))
-    assert all(p.right - p.left > p.bottom - p.top for p in b._plates(np.zeros((320, 320, 3), np.uint8)))
+    tiles = []
+
+    def seen(tile):
+        """The first look is at the whole picture, the second at its only tile."""
+        tiles.append(tile.shape)
+        return [box(100, 100, 140, 120), box(300, 100, 320, 220)] if len(tiles) == 1 else []
+
+    monkeypatch.setattr(b, "_plates_in", seen)
+    (got,) = b._plates(np.zeros((320, 480, 3), np.uint8))
+    assert np.allclose(got[:4], (75, 50, 105, 60))  # and not the tall one
+    assert tiles == [(640, 640, 3)] * 2
 
 
-def test_the_plate_model_is_given_a_padded_tile(monkeypatch):
+def test_wide_plates_need_a_higher_score():
+    assert b._is_plate(box(0, 0, 40, 12, 0.06)) and not b._is_plate(box(0, 0, 60, 18, 0.06))
+    assert b._is_plate(box(0, 0, 60, 18, 0.12)) and not b._is_plate(box(0, 0, 200, 50, 0.12))
+
+
+def test_boxes_of_the_plate_model_come_back_in_pixels_of_its_tile(monkeypatch):
     class Session:
         def run(self, _, given):
-            tensor = given["images"]
-            assert tensor.shape == (1, 3, 640, 640) and tensor[0, 0, 0, 0] == 1
-            assert tensor[0, 0, 500, 500] == pytest.approx(114 / 255)
-            return [np.float32([[0, 10, 20, 30, 40, 0, 0.75]])]
+            assert given["images"].shape == (1, 3, 640, 640) and given["images"].max() == 1
+            return np.float32([[[0.0]]]), np.float32([[[0.5, 0.25, 0.1, 0.05]]])
 
     monkeypatch.setattr(b, "_session", lambda name: Session())
-    assert b._plates_in(np.full((100, 200, 3), 255, np.uint8)) == [box(10, 20, 30, 40, 0.75)]
+    (got,) = b._plates_in(np.full((640, 640, 3), 255, np.uint8))
+    assert np.allclose(got, (288, 144, 352, 176, 0.5), atol=1e-3)
 
 
 @pytest.mark.parametrize(

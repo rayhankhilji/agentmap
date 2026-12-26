@@ -219,9 +219,15 @@ def _tiles(a: Access, w: Window) -> Raster:
         rgb[at], valid[at] = pixels, ok
 
     jobs = [(r, c) for r in range(r0, r1 + 1) for c in range(c0, c1 + 1)]
+    rows, cols = r1 - r0 + 1, c1 - c0 + 1
+    first = {(r0 + rows * i // 4, c0 + cols * j // 4) for i, j in ((2, 2), (1, 1), (1, 3), (3, 1), (3, 3))}
+    first = first if len(jobs) > 12 else set(jobs)
     with ThreadPoolExecutor(8) as pool:
-        list(pool.map(load, jobs))
-    if len(errors) == len(jobs):
+        list(pool.map(load, first))
+        if len(errors) < len(first):  # where five tiles far apart are missing, the others are not asked for
+            list(pool.map(load, [j for j in jobs if j not in first]))
+            first = jobs
+    if len(errors) == len(first):
         raise errors[0]
     return Raster(rgb, valid, epsg, x0 + c0 * step * size, y0 - r0 * step * size, step, step)
 
@@ -285,20 +291,28 @@ def warp(raster: Raster, w: Window) -> tuple[np.ndarray, np.ndarray]:
     from agentmap.street.optics import sample
 
     x, y = w.grid()
-    lat, lon = proj.from_local(w.center, x, y)
-    px, py = proj.project(raster.epsg, lat, lon)
-    u, v = (px - raster.left) / raster.step_x, (raster.top - py) / raster.step_y
-    rgb, valid = raster.rgb, raster.valid
-    shrink = int(abs(u[u.shape[0] // 2, -1] - u[u.shape[0] // 2, 0]) / max(u.shape[1] - 1, 1) + 0.3)
+
+    def place(rows: slice) -> tuple[np.ndarray, np.ndarray]:
+        lat, lon = proj.from_local(w.center, x[rows], y[rows])
+        px, py = proj.project(raster.epsg, lat, lon)
+        return (px - raster.left) / raster.step_x, (raster.top - py) / raster.step_y
+
+    rgb, valid, n = raster.rgb, raster.valid, len(x)
+    u, _ = place(slice(n // 2, n // 2 + 1))
+    shrink = int(abs(u[0, -1] - u[0, 0]) / max(u.shape[1] - 1, 1) + 0.3)
     if shrink > 1:
         h, c = rgb.shape[0] // shrink * shrink, rgb.shape[1] // shrink * shrink
         rgb = rgb[:h, :c].reshape(h // shrink, shrink, c // shrink, shrink, 3).mean((1, 3)).astype(np.uint8)
         valid = valid[:h, :c].reshape(h // shrink, shrink, c // shrink, shrink).all((1, 3))
-        u, v = u / shrink, v / shrink
-    inside = (u >= 0) & (v >= 0) & (u < rgb.shape[1]) & (v < rgb.shape[0])
-    ui, vi = np.clip(u.astype(int), 0, rgb.shape[1] - 1), np.clip(v.astype(int), 0, rgb.shape[0] - 1)
-    out = sample(rgb, np.clip(u, 0, rgb.shape[1]), np.clip(v, 0, rgb.shape[0]), wrap=False)
-    return np.clip(np.asarray(out), 0, 255).astype(np.uint8), inside & valid[vi, ui]
+    out, ok = np.empty((*x.shape, 3), np.uint8), np.empty(x.shape, bool)
+    for top in range(0, n, 256):  # in strips: a large picture whole would take a gigabyte of coordinates
+        rows = slice(top, top + 256)
+        u, v = (c / max(shrink, 1) for c in place(rows))
+        inside = (u >= 0) & (v >= 0) & (u < rgb.shape[1]) & (v < rgb.shape[0])
+        ui, vi = np.clip(u.astype(int), 0, rgb.shape[1] - 1), np.clip(v.astype(int), 0, rgb.shape[0] - 1)
+        found = sample(rgb, np.clip(u, 0, rgb.shape[1]), np.clip(v, 0, rgb.shape[0]), wrap=False)
+        out[rows], ok[rows] = np.clip(np.asarray(found), 0, 255), inside & valid[vi, ui]
+    return out, ok
 
 
 def clouded(rgb: np.ndarray, block: int = 16) -> float:

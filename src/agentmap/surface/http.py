@@ -22,7 +22,7 @@ from starlette.requests import Request
 from starlette.responses import FileResponse, JSONResponse, Response
 from starlette.routing import Route
 
-from agentmap.core import AgentMapError, Workspace
+from agentmap.core import AgentMapError, Workspace, picture
 
 from . import catalog, jobs
 from .present import Shown
@@ -123,6 +123,7 @@ def main(argv: list[str]) -> int:
     from .cli import settle
 
     settle()
+    picture.keep_no_spare_memory()
     print(f"http://127.0.0.1:{port}/tools  workspace {Workspace().root}", file=sys.stderr)
     uvicorn.run(app(), host="127.0.0.1", port=port, log_level="warning")
     return 0
