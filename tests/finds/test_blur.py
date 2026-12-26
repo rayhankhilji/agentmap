@@ -32,7 +32,7 @@ def found(monkeypatch):
         faces: list = []
         plates: list = []
 
-    monkeypatch.setattr(b, "_faces", lambda image: Found.faces)
+    monkeypatch.setattr(b, "_faces", lambda image, below=None: Found.faces)
     monkeypatch.setattr(b, "_plates", lambda image: Found.plates)
     return Found
 
@@ -114,7 +114,7 @@ def test_a_file_can_be_replaced_and_a_failure_writes_nothing(found, tmp_path, mo
     b.blur_file(path, path)
     assert [p.name for p in tmp_path.iterdir()] == ["a.png"]
 
-    def broken(image):
+    def broken(image, below=None):
         raise AgentMapError("no detector")
 
     monkeypatch.setattr(b, "_faces", broken)
@@ -211,7 +211,7 @@ def test_yunet_boxes_come_back_in_pixels_of_the_picture(monkeypatch):
 
 def test_faces_in_a_very_large_picture_are_searched_in_parts(monkeypatch):
     parts = []
-    monkeypatch.setattr(b, "_faces_in", lambda part: parts.append(part.shape) or [box(10, 20, 30, 40)])
+    monkeypatch.setattr(b, "_faces_in", lambda part, least: parts.append(part.shape) or [box(10, 20, 30, 40)])
     got = b._yunet(np.zeros((1000, 3000, 3), np.uint8), 1.0)
     assert parts == [(1000, 2560, 3)] * 2
     assert [g[:4] for g in got] == [(10, 20, 30, 40), (450, 20, 470, 40)]
@@ -223,9 +223,21 @@ def test_large_boxes_need_a_higher_score_and_come_from_a_smaller_scale(monkeypat
         1.0: [box(600, 0, 620, 25, 0.3), box(800, 0, 1000, 240, 0.9)],
         2.0: [box(700, 0, 710, 12, 0.26), box(600, 400, 700, 520, 0.9)],
     }
-    monkeypatch.setattr(b, "_yunet", lambda image, scale: answers[scale])
+    monkeypatch.setattr(b, "_yunet", lambda image, scale, least: answers[scale])
     kept = b._faces(np.zeros((960, 1280, 3), np.uint8))
     assert sorted(k.left for k in kept) == [0, 600, 700]
+
+
+def test_from_a_row_down_less_certainty_is_enough(monkeypatch):
+    asked = []
+    answer = [box(10, 100, 20, 112, 0.15), box(40, 600, 50, 612, 0.15), box(70, 495, 80, 507, 0.15)]
+    monkeypatch.setattr(b, "_yunet", lambda image, scale, least: asked.append(least) or answer)
+    picture = np.zeros((960, 1280, 3), np.uint8)
+    assert b._faces(picture) == []
+    kept = b._faces(picture, b.Below(500))
+    assert sorted(k.left for k in kept) == [40, 70] and set(asked[-3:]) == {0.1}
+    with pytest.raises(AgentMapError, match="flat"):
+        b.blur(Image.new("RGB", (200, 100)), panorama=True, below=b.Below(50))
 
 
 def test_tiles_reach_every_pixel_and_overlap():
