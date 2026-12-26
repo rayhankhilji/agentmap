@@ -478,7 +478,9 @@ def test_a_busy_word_search_does_not_hold_back_the_surroundings_and_a_paused_fil
 
     now = time.time()
     monkeypatch.setattr(pictures._Search, "covered", paused)
-    got = ask(3)
+    really = pictures._Search.fetch
+    monkeypatch.setattr(pictures._Search, "fetch", lambda self, until: (time.sleep(0.5), really(self, until)))
+    got = ask(12)
     assert got.found == 1 and 500 < got.again_in_s <= 596
 
 

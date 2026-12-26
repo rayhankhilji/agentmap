@@ -718,7 +718,10 @@ def _look(search: _Search, looking_for: str | None, until: float, progress) -> t
         """All that is still to come has asked for a pause that ends after this answer."""
         with search.lock:
             idle = not search.fresh and len(search.files) + len(search.lost) >= len(search.taken)
-            return idle and search.all_paused()
+            if not idle or not search.all_paused():
+                return False
+            waiting = len(search.taken) < search.most and search.left() > until
+            return not waiting or all(v.id in search.taken for v in search.sort_out()[0])
 
     while not time_is_up() and not nothing_in_time():
         busy = any(w.is_alive() for w in workers)
