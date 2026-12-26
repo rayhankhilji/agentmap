@@ -113,3 +113,24 @@ def test_written_files_get_ordinary_permissions(tmp_path):
     (tmp_path / "plain").write_bytes(b"x")
     relative = ws.write("street", "a.bin", b"x")
     assert os.stat(ws.path(relative)).st_mode == os.stat(tmp_path / "plain").st_mode
+
+
+def test_no_name_is_defined_twice():
+    """The second silently replaces the first, and whoever called the first fails. The linter does not see it."""
+    import ast
+    from pathlib import Path
+
+    twice = []
+    for file in (Path(__file__).parents[2] / "src").rglob("*.py"):
+        for scope in ast.walk(ast.parse(file.read_text(encoding="utf-8"))):
+            if not isinstance(scope, ast.Module | ast.ClassDef):
+                continue
+            seen: set[str] = set()
+            for node in scope.body:
+                if (
+                    isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef)
+                    and not node.decorator_list
+                ):
+                    twice += [f"{file.name}:{node.lineno} {node.name}"] if node.name in seen else []
+                    seen.add(node.name)
+    assert not twice
