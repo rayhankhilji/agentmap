@@ -53,6 +53,7 @@ views it was developed on (`automatic.jpg` shows two).
 |---|---|---|
 | all networks, one after another, half precision | 66 to 114 s | 1.61 GB at most |
 | light, 1920 x 1080 | 89 to 160 s | 1.60 GB at most |
+
 So 3 to 4 minutes, not 60 to 90 s, and just over the 1.5 GB allowed. Half precision breaks the detector unless its last
 part stays in full. No pane was wrongly lit in the test; the rule for cold white shops has never met a real one.
 
@@ -94,14 +95,12 @@ light it was taken in, traced through that shape; multiplied by the new light wi
 - Sky, spot checks only: end of civil twilight 3.2 lux (published about 3.4), sun and clear sky at 60 degrees 104,000 lux.
 
 ## Known limits
-- One panorama gives shape up to scale. Scale is an assumed camera height of 2.5 m, which matches one known lamp.
 - What the camera could not see is only bounded by a guessed thickness; shadows from there are approximate.
 - Depth and materials need networks (minutes per panorama on a processor); they are not in the `atmosphere` extra yet.
 - Weather comes from the nearest airport, often more than 10 km away. Rain amounts are only known in the US.
 - Whether the ground was wet is derived from reports of the hours before; not checked against pictures.
 - Outside Paris, lamps rarely have a known brightness. It then stays `None`.
-
-- **Camera height sets every distance and is not settled.** In Rue Esquermoise street finds about 1.7 m (1.5 to 1.8, from
+- **Camera height sets every distance and is not settled.** 2.5 m matches one known lamp in Paris. In Rue Esquermoise street finds about 1.7 m (1.5 to 1.8, from
   24 fronts), our lanterns seen from several panoramas gave 2.1 m, `dark.py` assumes 2.2 m everywhere. If 1.7 m is right,
   our distances there are a fifth too long. To be measured per ride, not assumed.
 
