@@ -565,3 +565,21 @@ def test_outlines_of_single_pictures_name_nobody():
     told = {"geometry", "gsd_m", "captured", "kind", "license", "commercial", "programme", "box"}
     assert all(set(f) == told for f in found)
     assert all(len(f["geometry"]["coordinates"][0]) >= 4 for f in found)
+
+
+def test_a_tower_is_not_cut_off():
+    from shapely import box
+
+    from agentmap.overhead import forecast
+
+    for pitch, height in ((-35, 87), (-20, 85), (-60, 150)):
+        up = forecast.back_off(height, 125, pitch, 60)
+        back = up / np.tan(np.radians(-pitch))
+        above_axis = np.degrees(np.arctan2(125 - up, back)) - pitch
+        assert up >= height and above_axis < np.degrees(np.arctan(0.75 * np.tan(np.radians(30))))
+    assert forecast.back_off(87, 10, -35, 60) == 87  # a house changes nothing
+    assert forecast.back_off(87, 800, -35, 60) == 3 * 87
+
+    church, house = (box(-50, -20, 50, 20) - box(-25, -10, 25, 10), 125.0), (box(60, 0, 70, 10), 9.0)
+    raised = forecast.Raised(300, [], 2, 0, 1, 50, [], [church, house])
+    assert raised.top(0, 0, 5) == 125 and raised.top(66, 5) == 9 and raised.top(200, 200) == 0

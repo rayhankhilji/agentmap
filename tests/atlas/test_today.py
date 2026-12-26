@@ -61,3 +61,17 @@ def test_an_average_is_over_people_and_a_claim_stays_apart():
     assert out["aerial_1m.covered"].tolist() == [0.75, 0.0]
     assert out["aerial_1m.claimed"].tolist() == [0.25, 0.0]
     assert json.dumps(today.rows(out, lambda i: {"name": i}))
+
+
+def test_outlines_count_by_the_ground_they_cover():
+    """A drone's picture of a tenth of a square must not fill it, and two on top of each other count once."""
+    side = 1 / today.GRID
+    west, north = today.OFFSET / today.GRID + 10, 50 - today.OFFSET / today.GRID
+    square = np.array([40 * today.GRID * today.COLUMNS + 190 * today.GRID + i for i in range(3)])
+
+    def box(a, b):
+        x, y = (west + a * side, west + b * side), (north, north - side)
+        return {"type": "Polygon", "coordinates": [[(x[0], y[0]), (x[1], y[0]), (x[1], y[1]), (x[0], y[1])]]}
+
+    got = today.ground_of_outlines([box(0, 0.25), box(0, 0.25), box(0.5, 1.5)], square)
+    assert np.allclose(got, [0.75, 0.5, 0], atol=0.01)

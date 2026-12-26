@@ -820,9 +820,20 @@ def find_pictures(
 
     again = "" if not seconds else "; the same call again goes on from here"
     wait = search.next_in() if seconds and len(pictures) < limit else None
-    if not pictures and wait and wait > 30:
-        why = f"nothing yet, and a service still wants a pause: asking again before {wait} s will hardly bring more"
-        gaps.insert(0, Gap(what="pictures", why=why, where=here))
+    missing = [n for n in [*failed, *pending] if n.startswith("commons")]
+    if missing and seconds:
+        # Most pictures come from there, so this stands first and once, not beside the small archives.
+        wait = search.next_in() or 15
+        when = f"worth asking again at {time.strftime('%H:%M:%S', time.gmtime(time.time() + wait))} UTC"
+        said = next((failed[n] for n in missing if n in failed), f"no answer within {seconds:.0f} s")
+        paused = re.search(r"429|pause|waiting for", said)
+        done = (
+            "only part of it" if any(v.id.startswith("commons:") for v in views) else "nothing from there yet"
+        )
+        why = f"the best source for most places: {done}; {'it asks us to wait' if paused else said}; {when}"
+        gaps.insert(0, Gap(what="Wikimedia Commons is still missing", why=why, where=here, tried=missing))
+        failed = {n: why for n, why in failed.items() if n not in missing}
+        pending = [n for n in pending if n not in missing]
     for what, why in failed.items():
         gaps.append(
             Gap(what=what, why=f"not searched yet, so more may exist: {why}{again}", where=here, tried=[what])
@@ -858,7 +869,7 @@ def find_pictures(
         )
     if search.uncovered and own:
         gaps.append(Gap(what="covering faces and number plates", why=search.uncovered, where=here))
-    if not search.offered and not failed and not pending:
+    if not search.offered and not failed and not pending and not missing:
         asked = sorted({name.split(":")[0] for name in search.jobs} - {"landmarks"})
         why = f"asked {', '.join(asked)}: nothing found"
         gaps.append(Gap(what="pictures", why=why, where=here, tried=asked))
