@@ -81,7 +81,10 @@ Known but not open: https://archive.org/details/elshandawily11020/page/n1485 (Al
 - `resolve`: a saint's name in a city ("Saint-Sernin, Toulouse") is its church, not the quarter or street named after
   it; a town (Saint-Denis) or a large quarter of that name (St. Pauli) stays itself. 18 bare names tried, 18 as meant.
   For other bare names the exact name still wins, not the best known: "Westminster, London" is the borough.
-- Tools of ground and overhead do not pass on `doubt` yet (`street.api.doubt(place)` gives it).
+- House numbers are read before or after the street ("rue Oberkampf 100"). Only France and the USA know them; elsewhere
+  `doubt` says that the point is just somewhere on the street.
+- What a name was taken for stands in the first line of every tool (surface); called from Python, ground and overhead
+  do not say it.
 - `resolve` with 20 landmark names in 18 cities that streets, stops or other buildings share: all within 80 m. What else
   has the name is told in `doubt`, with its position.
 - `place_pictures` peaks at 1.15 to 1.34 GB (Louvre, its pyramid, Cologne cathedral, Domplein in Utrecht), limit 1.5.

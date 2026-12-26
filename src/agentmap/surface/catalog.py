@@ -156,6 +156,30 @@ def _problem(p: dict[str, Any], model: type[BaseModel]) -> str:
     )
 
 
+_NOT_A_NAME = re.compile(r"\s*(-?[\d.]+\s*,\s*-?[\d.]+|[a-z]+:\S+)\s*$")  # coordinates, or the id of a picture
+
+
+def taken_for(tool: Tool, args: dict[str, Any]) -> dict[str, str]:
+    """What the names in a call were taken for, and what else is called so. Empty for coordinates and ids."""
+    said = {}
+    for name in ("place", "toward", "to"):
+        given = args.get(name)
+        if "place" not in args or not isinstance(given, str) or not given or _NOT_A_NAME.match(given):
+            continue
+        try:
+            from agentmap.finds.places import resolve
+
+            with within(5):  # the tool has just asked the same, and the answer is remembered
+                found = resolve(given)
+        except (ImportError, AgentMapError):  # the tool understood it in a way of its own
+            continue
+        at = f"{found.position.lat:.4f},{found.position.lon:.4f}"
+        taken = f"{found.name} ({found.kind or 'place'}) at {at}"
+        doubt = found.doubt or ""
+        said[f"{name}_taken_for"] = doubt if doubt.startswith("took ") else "; ".join(filter(None, (taken, doubt)))
+    return said
+
+
 def run(tool: Tool, args: dict[str, Any]) -> Any:
     """Call a tool with validated arguments. Every failure leaves as an AgentMapError an agent can act on."""
     try:

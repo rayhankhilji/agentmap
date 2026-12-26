@@ -1,0 +1,34 @@
+# Does Agent Map make agents better at real places?
+
+Written by `proof/score/page.py` from `proof/results/runs.json`; don't edit by hand. Rules and every change to them: `proof/README.md`.
+
+**Not dramatically, so far.** The same agent gets the same task with and without Agent Map, and no hint how to solve it. Ranges are the lowest and highest run.
+
+| task | runs each | version | minutes without / with | thousand tokens without / with | result |
+|---|---|---|---|---|---|
+| Walk down a street in Paris, first version | 3 | af11b25 | 2.3 to 2.4 / 2.5 to 3.3 | 92 to 106 / 87 to 105 | Worse: same pictures, more time. |
+| The same walk, second version | 2 | 9c03e01 | 2.0 / 2.5 to 2.6 | 89 to 100 / 102 to 104 | Worse: same pictures, more time. Our views looked 19 degrees up, both agents made them again. |
+| Walk down a street drawn by lot, Le Havre | 3 | 7c32cfc | 2.4 to 2.6 / 1.4 to 2.6 | 102 to 112 / 94 to 103 | Slightly better: same pictures, less time in two of three pairs. Our first picture faced the wrong way each time; the agents repaired it. |
+| Every front of a street drawn by lot, Villeurbanne | 1 | d73b72d | 24.7 / 11.2 | 255 / 216 | Worse pictures in half the time: 63 % of the front length right without us, 51 % with us (100 % and 54 % on a milder reading). The agent with us could not use our fronts and made its own. |
+| Every front of a district, Abidjan | 1 | ea7bf39 | 7.8 / 11.6 | 191 / 179 | Worse: 94 % of what open pictures show without us, at most 80 % with us, and slower. |
+| Every front of a district, Québec | 1 | ea7bf39 | 18.9 / 16.8 | 251 / 247 | Worse in total: 61 % without us, 41 % with us. From KartaView alone 35 % and 41 %. |
+| Every front of a district, Soacha | 1 | ea7bf39 | 36.9 / 30.1 | 125 / 122 | Tie: no open street picture exists there, and both said so. |
+
+## What the table does not show
+- The same walk, second version: The third pair was dropped, because the cause was known and repaired.
+- Walk down a street drawn by lot, Le Havre: One street, where open pictures are complete.
+- Every front of a street drawn by lot, Villeurbanne: One pair. Measured blind.
+- Every front of a district, Abidjan: One pair.
+- Every front of a district, Québec: One pair. The run without us read about 6,000 numbered pages of the city's site, which our rules forbid our tools.
+- Every front of a district, Soacha: One pair.
+- Fewer than three pairs settle nothing. Until 25 December the two runs of a pair ran side by side on one machine; since then they follow each other.
+- Of the district places of the second draw, 2 of 5 are run because the others had no open pictures by our count. No figure here is an average over the world.
+- The agents with us are told that the tools exist. Whether an agent would pick them by itself is tested apart.
+
+## Runs outside the table
+- Finished, without a partner so far: facts-paris-1, facts-paris-2, facts-strasbourg-1, facts-strasbourg-2, facts-sharjah-1, rain-strasbourg-1, rain-paris-1, history-sharjah-1, history-strasbourg-1, history-paris-1, rebuild-sharjah-1, rebuild-paris-1, angles-paris-1, walk-paris-with-4
+- Void, with the reason in the ledger: rain-sharjah-1, rebuild-paris-1 (first start), rebuild-strasbourg-1, rain-sharjah-2, walk-paris-with-5, walk-paris-with-6
+- Stopped or never started, with the reason in the ledger: district-guilin-1, district-guilin-with-1, district-petersburg, walk-paris-6, walk-paris-with-9, walk-mulhouse 1 to 3, both sides, district-assiut, district-hail, district-cancun
+
+## Tests of single tools
+- `compare_model`, version 1095f2a: a wrong model passed in 15 of 63 answers. `proof/compare_model/README.md`. A second test on new houses is under way.

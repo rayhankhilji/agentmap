@@ -6,6 +6,7 @@ Each function takes a point and returns `Source`s that the ordinary readers can 
 from __future__ import annotations
 
 import functools
+import gzip
 import json
 import lzma
 import math
@@ -106,67 +107,78 @@ def events(at: LatLon) -> list[Source]:
         "intersects": {"type": "Point", "coordinates": [at.lon, at.lat]},
         "limit": 200,
     }
-    found = []
-    for f in _search(EVENTS, body, 7):
-        p, assets = f["properties"], f.get("assets") or {}
-        # Maxar states one licence for its whole programme, not in every record.
-        id = p.get("license") or ("CC-BY-NC-4.0" if f["collection"] == "maxar-opendata" else None)
-        asset = assets.get("visual") or next(
-            (
-                a
-                for a in assets.values()
-                if "tiff" in (a.get("type") or "") and "original" not in a.get("roles", [])
-            ),
-            None,
-        )
-        w, s, e, n = f["bbox"]
-        gsd = p.get("gsd") or 0
-        # Some uploads give the size in degrees, or cover half the world by mistake.
-        if id not in _CC or not asset or not 0.005 <= gsd <= 60 or e - w > 5 or n - s > 5:
-            continue
-        if p.get("oam:product_type") in ("elevation", "pseudocolor", "multispectral"):
-            continue
-        by = p.get("oam:producer_name") or "unknown"
-        told = " ".join(p.get("instruments") or []), p.get("title") or ""
-        if f["collection"] == "openaerialmap" and not credible(p.get("oam:platform_type"), by, gsd, *told):
-            continue
-        # Satellite firms release pictures without commercial use; volunteers often label the copies otherwise.
-        if re.search(_SATELLITES, by, re.I):
-            id = "CC-BY-NC-4.0"
-        url, share_alike, commercial = _CC[id]
-        programme = {
-            "openaerialmap": "OpenAerialMap",
-            "maxar-opendata": "Maxar Open Data Program",
-            "vantor-opendata": "Vantor Open Data Program",
-            "planet-opendata": "Planet disaster data",
-        }[f["collection"]]
-        platform = p.get("oam:platform_type")
-        found.append(
-            Source(
-                id=re.sub(r"[^a-z0-9]+", "-", f"{f['collection']}-{f['id']}".lower()).strip("-"),
-                name=programme,
-                publisher=by,
-                area={"type": "Polygon", "coordinates": [[[w, s], [e, s], [e, n], [w, n], [w, s]]]},
-                gsd_m=round(gsd, 3),
-                captured=_day(p),
-                kind={"satellite": "satellite", "aircraft": "aerial"}.get(platform, "drone"),
-                license=License(
-                    id=id,
-                    url=url,
-                    attribution=f"{by} / {programme}",
-                    share_alike=share_alike,
-                    commercial=commercial,
-                    derivatives=True,
-                ),
-                terms=Terms(url=url, quote=id, read=date(2026, 12, 25), store=True),
-                access=Access(kind="cog", url=_https(asset["href"])),
-                tests=[(at.lat, at.lon)],
-                notes=json.dumps({k: v for k, v in p.items() if k.startswith("view:")})
-                if "view:sun_azimuth" in p
-                else None,
-            )
-        )
-    return found
+    return [s for f in _search(EVENTS, body, 7) if (s := _event(f, at))]
+
+
+def outlines() -> list[dict]:
+    """Every picture that `events` can offer, as of `read`: the outline and what `_event` says of it.
+
+    `box`: only the corners of the picture are known, not its shape. A picture in several pieces has several rows.
+    The outline is the uploader's, and a picture can be empty towards its edges: a claim, not a proof."""
+    raw = (files(__package__) / "events.json.gz").read_bytes()
+    keys = ("geometry", "gsd_m", "captured", "kind", "license", "commercial", "programme", "box")
+    rows = [dict(zip(keys, r, strict=True)) for r in json.loads(gzip.decompress(raw))["rows"]]
+    return [{**r, "geometry": {"type": "Polygon", "coordinates": [r["geometry"]]}} for r in rows]
+
+
+def _event(f: dict, at: LatLon) -> Source | None:
+    """One record as a source, None if it is no picture that may be offered."""
+    p, assets = f["properties"], f.get("assets") or {}
+    # Maxar states one licence for its whole programme, not in every record.
+    id = p.get("license") or ("CC-BY-NC-4.0" if f["collection"] == "maxar-opendata" else None)
+    asset = assets.get("visual") or next(
+        (
+            a
+            for a in assets.values()
+            if "tiff" in (a.get("type") or "") and "original" not in a.get("roles", [])
+        ),
+        None,
+    )
+    w, s, e, n = f["bbox"]
+    gsd = p.get("gsd") or 0
+    # Some uploads give the size in degrees, or cover half the world by mistake.
+    if id not in _CC or not asset or not 0.005 <= gsd <= 60 or e - w > 5 or n - s > 5:
+        return None
+    if p.get("oam:product_type") in ("elevation", "pseudocolor", "multispectral"):
+        return None
+    by = p.get("oam:producer_name") or "unknown"
+    told = " ".join(p.get("instruments") or []), p.get("title") or ""
+    if f["collection"] == "openaerialmap" and not credible(p.get("oam:platform_type"), by, gsd, *told):
+        return None
+    # Satellite firms release pictures without commercial use; volunteers often label the copies otherwise.
+    if re.search(_SATELLITES, by, re.I):
+        id = "CC-BY-NC-4.0"
+    url, share_alike, commercial = _CC[id]
+    programme = {
+        "openaerialmap": "OpenAerialMap",
+        "maxar-opendata": "Maxar Open Data Program",
+        "vantor-opendata": "Vantor Open Data Program",
+        "planet-opendata": "Planet disaster data",
+    }[f["collection"]]
+    platform = p.get("oam:platform_type")
+    return Source(
+        id=re.sub(r"[^a-z0-9]+", "-", f"{f['collection']}-{f['id']}".lower()).strip("-"),
+        name=programme,
+        publisher=by,
+        area={"type": "Polygon", "coordinates": [[[w, s], [e, s], [e, n], [w, n], [w, s]]]},
+        gsd_m=round(gsd, 3),
+        captured=_day(p),
+        kind={"satellite": "satellite", "aircraft": "aerial"}.get(platform, "drone"),
+        license=License(
+            id=id,
+            url=url,
+            attribution=f"{by} / {programme}",
+            share_alike=share_alike,
+            commercial=commercial,
+            derivatives=True,
+        ),
+        terms=Terms(url=url, quote=id, read=date(2026, 12, 25), store=True),
+        access=Access(kind="cog", url=_https(asset["href"])),
+        tests=[(at.lat, at.lon)],
+        notes=json.dumps({k: v for k, v in p.items() if k.startswith("view:")})
+        if "view:sun_azimuth" in p
+        else None,
+    )
 
 
 # Sentinel-2 scene classes in which the ground is not seen: no data, defects, cloud shadow, clouds, cirrus.

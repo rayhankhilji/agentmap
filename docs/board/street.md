@@ -90,6 +90,16 @@ street.fetch(views, width=None)                           # untouched source pic
   whole is the best of six by what hides the lowest eight metres; seen by eye on three churches. A name that stands for a
   quarter ("Saint-Sernin, Toulouse") gives the nearest house, and nothing warns of that yet. Where the only drive past a side
   met a lorry, the lorry stays.
+- Memory: records stay in arrays until chosen. Above 25,000 in an area they are thinned evenly (whole drives, panoramas and
+  finer pictures first), and `gaps` says how many were not compared. Tests for the peak are in `tests/core/test_memory.py`.
+  Peaks measured with the server's memory setting: walk of 1,500 m on Rue de Rivoli 1.47 GB, fronts in Rue Esquermoise 1.32,
+  building Saint-Germain l'Auxerrois 1.40. Used as a library without `picture.keep_no_spare_memory()` it can be twice that.
+- `fronts` failed on a street drawn by lot (Rue Clos Poncet, Villeurbanne): the agent rebuilt all fronts by hand in ten minutes.
+  Closed since: views "from the side" that show one balcony or pavement (Rue Sainte-Catherine, Bordeaux: 6 left of 29), and
+  hedges as fronts (a picture half as green as leaves is an empty place with that reason). Open: pieces that do not fit at
+  the seams. Its one drive has positions good to 4 m and a picture every 10 to 14 m, too sparse for `scale.py`; `doubt` now
+  says so. It would take aligning all cameras of the drive to each other and to the outlines. Also open: front 4 there is
+  half empty although another drive shows that half.
 - Recorded directions of panoramas: a heading stored without its minus sign is put right from its value. Any other is checked
   against the track of its drive and only doubted (in `gaps`), never turned. Turning by the track was tried and dropped: where
   the pictures could be compared, the recorded headings were right and the car was backing up or standing. The doubt is for

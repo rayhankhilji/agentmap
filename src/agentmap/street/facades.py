@@ -153,27 +153,91 @@ def tiles(image: Image.Image, metres_per_pixel: float) -> list[Image.Image]:
 def aside(vp: plan.Viewpoints, place: Place, front: Facade, name: str) -> shots.Shot | None:
     """The best view of a front by any camera, from the side or from afar, as it is seen and not straightened.
 
-    A flat picture is used whole; `extra["part"]` says between which fractions of its width the front lies.
+    It has to hold the front from the ground to above the ground floor and nearly all of its width, or there is none:
+    a balcony is not a front. A flat picture is used whole; `extra["part"]` says between which fractions of its
+    width the front lies.
     """
+    best: tuple[float, shots.Shot] | None = None
     flat: list[tuple[float, plan.Sight, tuple[float, float]]] = []
     for s in plan.sights(vp, place, front, 60)[:25]:
         view = vp.views[s.index]
         if vp.pano[s.index]:
-            return plan.facade_shot(vp, front, s, name)
+            if (found := _whole_front(vp, front, s, name)) and (best is None or found[0] > best[0]):
+                best = found
+            continue
         if not view.camera.hfov or view.camera.heading is None:
             continue
-        ends = []
+        away = [float(np.linalg.norm(p - vp.xy[s.index])) for p in (front.left, front.right)]
+        half = math.tan(math.radians(min(view.camera.hfov, 150) / 2))
+        # Held level, it has to show the foot of the wall at the near end, and the far end as more than a sliver.
+        if max(away) > 5 * min(away) or 0.75 * half * min(away) < plan.EYE:
+            continue
+        ends, spots = [], []
         for p in (front.left, front.right):
             off = (plan.heading_of(p - vp.xy[s.index]) - view.camera.heading + 180) % 360 - 180
-            half = math.tan(math.radians(min(view.camera.hfov, 150) / 2))
             x = math.tan(math.radians(max(-80.0, min(80.0, off)))) / half
+            spots.append(0.5 + x / 2)
             ends.append(min(max(0.5 + x / 2, 0.0), 1.0))
+        if ends[1] - ends[0] < 0.7 * (spots[1] - spots[0]):  # most of the front lies outside the picture
+            continue
         flat.append((ends[1] - ends[0], s, (round(ends[0], 3), round(ends[1], 3))))
+    if best:
+        return best[1]
     wide, s, part = max(flat, key=lambda f: f[0], default=(0.0, None, None))
-    if s is None or wide < 0.12:
+    if s is None or wide < 0.2:
         return None
     shot = plan.facade_shot(vp, front, s, name)
     return replace(shot, facts=shot.facts | {"part": part})
+
+
+def mostly_wall(ws: Workspace, view: View) -> bool:
+    """Whether the part of a view from the side that is to be the front shows wall, not pavement or a lorry.
+
+    Phones do not record their tilt, so only the picture can tell. Without the model nothing is thrown away.
+    """
+    if not seen.available():
+        return True
+    with Image.open(ws.path(view.path)) as im:
+        a, b = view.extra.get("part") or (0.0, 1.0)
+        part = im.convert("RGB").crop((round(a * im.width), 0, max(round(b * im.width), 1), im.height))
+    n = max(1, min(4, round(3 * part.width / part.height)))
+    w, h = part.width / n, part.height / 3
+    cells = [
+        part.crop((round(x * w), round(y * h), round((x + 1) * w), round((y + 1) * h)))
+        for y in range(3)
+        for x in range(n)
+    ]
+    try:
+        kinds = np.array(seen.kinds(cells)).reshape(3, n)
+    except AgentMapError:
+        return True
+    # The lowest third may be street; of the rest most has to be wall.
+    return bool((kinds[:2] == "wall").mean() >= 0.7)
+
+
+def _whole_front(
+    vp: plan.Viewpoints, front: Facade, s: plan.Sight, name: str
+) -> tuple[float, shots.Shot] | None:
+    """A view from a panorama that holds a front and the ground before it, and how good it is."""
+    eye = vp.xy[s.index]
+    a, b = (float(plan.heading_of(p - eye)) for p in (front.left, front.right))
+    span = (b - a + 180) % 360 - 180
+    if not 12 < span < 90 or s.visible < 0.7:
+        return None
+    ends = [float(np.linalg.norm(p - eye)) for p in (front.left, front.right)]
+    if max(ends) > 5 * min(ends):  # the far end is a sliver
+        return None
+    hfov = max(span * 1.12, 40.0)
+    middle = a + span / 2
+    # Straight lines stay straight, so the ends of a wide view need the width of the wider half.
+    f = 0.5 / math.tan(math.radians(hfov / 2))
+    high = 2 * math.degrees(math.atan(0.375 / f))
+    ground = math.degrees(math.atan2(plan.EYE, min(ends)))
+    pitch = min(high / 2 - ground - 3, 25.0)
+    if math.tan(math.radians(pitch + high / 2)) * min(ends) + plan.EYE < 4:
+        return None
+    shot = replace(plan.facade_shot(vp, front, s, name), heading=middle % 360, pitch=pitch, hfov=hfov)
+    return span * s.visible * min(ends) / max(ends), shot
 
 
 GREEN = "trees or a hedge stand before it"
@@ -190,6 +254,7 @@ def judge(ws: Workspace, views: Sequence[View]) -> None:
         v.extra["plumb"] = slant(across)
         metre = 1 / v.extra["metres_per_pixel"]
         v.extra["seen_height_m"] = round((im.height - skyline(im, metre)[0]) / metre - 1, 1)
+        v.extra["green"] = green(im)
         v.extra["leafy"] = leafy(im, v.extra["metres_per_pixel"])
         new = tiles(im, v.extra["metres_per_pixel"])
         parts += new
@@ -204,6 +269,13 @@ def judge(ws: Workspace, views: Sequence[View]) -> None:
     for v, a, b in zip(views, ends - count, ends, strict=True):
         mine = kinds[a:b]
         v.extra["hidden"] = round(sum(k in ("vehicle", "tree") for k in mine) / len(mine), 2)
+
+
+def green(image: Image.Image) -> float:
+    """The share of a picture, without its top quarter, that is as green as leaves. House fronts had 0.27 at most."""
+    small = np.asarray(image.convert("RGB").resize((200, 200)), np.float32)[50:]
+    r, g, b = np.moveaxis(small, -1, 0)
+    return round(float(((2 * g - r - b) > 0.06 * (r + g + b)).mean()), 2)
 
 
 def leafy(image: Image.Image, metres_per_pixel: float) -> float | None:
@@ -284,7 +356,7 @@ def fault(view: View) -> tuple[float, str]:
     x = view.extra
     reasons = [
         ((x.get("hidden") or 0) * 0.9, "a lorry or tree stands before it"),
-        ((x.get("leafy") or 0) * 2, GREEN),
+        (max((x.get("leafy") or 0) * 2, 1.0 if (x.get("green") or 0) >= 0.5 else 0.0), GREEN),
         (_astray(x), "the position of the camera is too rough to tell this house from the next"),
         (abs(x.get("slant") or 0) / 3.5, "its ledges lean, so the pose of the camera is wrong"),
         (abs(x.get("plumb") or 0) / 3.5, "its edges are not upright, so the pose of the camera is wrong"),
