@@ -13,11 +13,11 @@ import json
 import math
 import zipfile
 from collections.abc import Callable
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import dataclass, field
 from functools import partial
 from importlib.resources import files
-from threading import Semaphore
+from threading import Lock, Semaphore
 from urllib.parse import urljoin, urlparse
 
 import numpy as np
@@ -27,7 +27,7 @@ from agentmap.core import AgentMapError, Frame, LatLon, License
 
 from . import gltf
 from .model import Terms
-from .net import get, ranged
+from .net import get, ranged, tail
 from .sources import covers
 
 Need = Callable[[float, float, float], float | None]
@@ -482,15 +482,56 @@ def _finest(sets: list[dict]) -> list[str]:
 
 
 class _Far(io.RawIOBase):
-    """A file on a server, or a stretch of it, read in pieces of 256 KB."""
+    """A file on a server, or a stretch of it, in pieces of 256 KB that all threads share.
 
-    PIECE = 1 << 18
+    What lies side by side in a zip is mostly wanted together, and every request costs half a second."""
+
+    PIECE, KEPT = 1 << 18, 32
 
     def __init__(self, url: str, start: int = 0, size: int | None = None):
-        from .net import client
-
         self.url, self.start, self.at = url, start, 0
-        self.size = size or int(client().head(url).headers["content-length"])
+        self.lock, self.pieces, self.end = Lock(), {}, b""
+        if size is None:
+            self.end, size = tail(url, 1 << 16)
+        self.size = size
+
+    def part(self, start: int, size: int) -> bytes:
+        stop = min(start + size, self.size)
+        if start >= self.size - len(self.end):
+            skip = start - (self.size - len(self.end))
+            return self.end[skip : skip + stop - start]
+        first, last = start // self.PIECE, (stop - 1) // self.PIECE
+        with self.lock:
+            mine = [i for i in range(first, last + 1) if i not in self.pieces]
+            self.pieces.update((i, Future()) for i in mine)
+            got = {i: self.pieces[i] for i in range(first, last + 1)}
+        runs: list[list[int]] = []
+        for i in mine:
+            if runs and runs[-1][-1] == i - 1:
+                runs[-1].append(i)
+            else:
+                runs.append([i])
+        for run in runs:
+            self._load(run, got)
+        data = b"".join(got[i].result() for i in range(first, last + 1))
+        with self.lock:
+            for i in [i for i, f in self.pieces.items() if f.done()][: -self.KEPT]:
+                del self.pieces[i]
+        return data[start - first * self.PIECE : stop - first * self.PIECE]
+
+    def _load(self, run: list[int], got: dict[int, Future]) -> None:
+        begin = run[0] * self.PIECE
+        try:
+            data = ranged(self.url, self.start + begin, min(len(run) * self.PIECE, self.size - begin))
+        except BaseException as e:
+            with self.lock:  # the next one to ask tries again
+                for i in run:
+                    self.pieces.pop(i, None)
+            for i in run:
+                got[i].set_exception(e)
+            return
+        for k, i in enumerate(run):
+            got[i].set_result(data[k * self.PIECE : (k + 1) * self.PIECE])
 
     def seekable(self):
         return True
@@ -507,16 +548,9 @@ class _Far(io.RawIOBase):
 
     def readinto(self, b):
         n = max(min(len(b), self.size - self.at), 0)
-        if not n:
-            return 0
-        first, last = self.at // self.PIECE, (self.at + n - 1) // self.PIECE
-        data = b"".join(
-            ranged(self.url, self.start + i * self.PIECE, min(self.PIECE, self.size - i * self.PIECE))
-            for i in range(first, last + 1)
-        )
-        skip = self.at - first * self.PIECE
-        b[:n] = data[skip : skip + n]
-        self.at += n
+        if n:
+            b[:n] = self.part(self.at, n)
+            self.at += n
         return n
 
 
@@ -532,7 +566,7 @@ def _reader(far: _Far) -> Callable[[str], bytes]:
         i = names[name]
         # The name and the extra field are repeated in front of the data, the latter with a length of its own.
         size = min(30 + len(name.encode()) + 256 + i.compress_size, far.size - i.header_offset)
-        raw = ranged(far.url, far.start + i.header_offset, size)
+        raw = far.part(i.header_offset, size)
         begin = 30 + int.from_bytes(raw[26:28], "little") + int.from_bytes(raw[28:30], "little")
         body = raw[begin : begin + i.compress_size]
         if i.compress_type not in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED):

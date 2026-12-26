@@ -19,10 +19,12 @@ Cyprus, Japan, Hong Kong, east Australia, New Zealand, Africa. Missing: Americas
 | slanting, Miami | 72 s | 1.2 GB | 62 s of it before the first picture, waiting for Overture; then quick survey, no laser |
 | slanting, Sharjah / Strasbourg | 13 / 18 s | 1.4 / 1.3 GB | quick survey / model tiles |
 | slanting, Paris / Tokyo Tower | 24 / 26 s | 1.2 / 1.3 GB | laser and its sums / map tiles of the distance |
-| slanting, Hong Kong Central | 47 to 78 s | 1.3 GB | 400 small reads from a slow server |
+| slanting, Hamburg | 16 s | 1.3 GB | model tiles out of one zip |
+| slanting, Hong Kong Central | 37 s | 1.3 GB | 8 s for the publisher's list, then some 200 reads of half a second |
 
 Target 15 s and 1.5 GB. Four requests at a time to one host is the project's rule. Overture's index server sometimes asks for a
-pause of 60 s (after many empty-cache runs from one address); the client obeys, and such a call takes a minute longer.
+pause of 60 s (after many empty-cache runs from one address); the client obeys, and such a call can take a minute longer; the
+forecast is given 8 s only, but ground's quick survey still waits (told Ground).
 Textures are decoded only as fine as the camera needs, and a Japanese town published at two levels is loaded once.
 
 ## Agent tools
