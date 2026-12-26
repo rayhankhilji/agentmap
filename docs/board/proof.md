@@ -6,7 +6,7 @@ One run at a time. Ledger: `proof/results/runs.json`. Nothing is blind-judged ye
 
 **Walk on a street drawn by lot (Rue Émile Renouf, Le Havre), version 7c32cfc, 3 pairs: slightly ahead.** All six runs gave 15 pictures of the whole street
 in order. Without us 2.4, 2.6 and 2.6 minutes, 102,000 to 112,000 tokens; with us 1.6, 2.6 and 1.4 minutes, 94,000 to 103,000. The call takes
-17 to 30 s. In all three runs our first picture faced the wrong way, because the source stores that photo's direction wrongly and we
+16 to 30 s. In all three runs our first picture faced the wrong way, because the source stores that photo's direction wrongly and we
 passed it on without a warning; the agents noticed and repaired it. About half of the 1,000 photos we asked for around that street carry such a
 direction. Street knows. One street where open pictures are complete; it says nothing about harder ones.
 

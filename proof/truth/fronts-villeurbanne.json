@@ -1,0 +1,169 @@
+{
+ "street": "Rue Clos Poncet, Villeurbanne",
+ "from": "Avenue Marc Sangnier",
+ "to": "Rue Pascal",
+ "length_m": 126,
+ "lat": 45.762727,
+ "lon": 4.874738,
+ "drand_round": 6760420,
+ "made": "2026-12-26, before the first run, by the rule in proof/score/fronts.md",
+ "sources": [
+  "OpenStreetMap contributors, ODbL",
+  "IGN BD TOPO, Licence Ouverte 2.0"
+ ],
+ "left_right": "walking from Avenue Marc Sangnier",
+ "total_width_m": 257.3,
+ "fronts": [
+  {
+   "id": "84590805",
+   "side": "left",
+   "at_m": 13.3,
+   "from_line_m": 4.0,
+   "width_m": 45.38,
+   "width_ign_m": 41.8,
+   "ign": "13373968",
+   "scale_scored": false
+  },
+  {
+   "id": "84590548",
+   "side": "left",
+   "at_m": 65.4,
+   "from_line_m": 18.0,
+   "width_m": 4.71,
+   "width_ign_m": 4.7,
+   "ign": "41319856",
+   "scale_scored": true
+  },
+  {
+   "id": "84590006",
+   "side": "left",
+   "at_m": 76.5,
+   "from_line_m": 4.8,
+   "width_m": 38.93,
+   "width_ign_m": 38.98,
+   "ign": "41319893 h13.8",
+   "scale_scored": true
+  },
+  {
+   "id": "84590477",
+   "side": "left",
+   "at_m": 83.2,
+   "from_line_m": 15.5,
+   "width_m": 5.96,
+   "width_ign_m": 5.92,
+   "ign": "41319763 h17.4",
+   "scale_scored": true
+  },
+  {
+   "id": "823170458",
+   "side": "left",
+   "at_m": 112.0,
+   "from_line_m": 5.1,
+   "width_m": 21.22,
+   "width_ign_m": null,
+   "ign": null,
+   "scale_scored": true
+  },
+  {
+   "id": "84591034",
+   "side": "left",
+   "at_m": 114.3,
+   "from_line_m": 18.7,
+   "width_m": 21.02,
+   "width_ign_m": 21.05,
+   "ign": "41319788 h5.9",
+   "scale_scored": true
+  },
+  {
+   "id": "84590555",
+   "side": "right",
+   "at_m": 25.1,
+   "from_line_m": 4.0,
+   "width_m": 23.46,
+   "width_ign_m": 23.4,
+   "ign": "41320202 and 41320201, one building in OpenStreetMap",
+   "scale_scored": true
+  },
+  {
+   "id": "84590713",
+   "side": "right",
+   "at_m": 45.5,
+   "from_line_m": 12.0,
+   "width_m": 7.91,
+   "width_ign_m": 7.99,
+   "ign": "41320038 h9.4",
+   "scale_scored": true
+  },
+  {
+   "id": "84590996",
+   "side": "right",
+   "at_m": 50.4,
+   "from_line_m": 6.6,
+   "width_m": 10.73,
+   "width_ign_m": 10.7,
+   "ign": "41319768",
+   "scale_scored": true
+  },
+  {
+   "id": "84590197",
+   "side": "right",
+   "at_m": 61.9,
+   "from_line_m": 2.3,
+   "width_m": 4.33,
+   "width_ign_m": 4.33,
+   "ign": "41319685 h4.2",
+   "scale_scored": true
+  },
+  {
+   "id": "84590786",
+   "side": "right",
+   "at_m": 69.2,
+   "from_line_m": 10.8,
+   "width_m": 9.93,
+   "width_ign_m": 9.92,
+   "ign": "41319851 h9.5",
+   "scale_scored": true
+  },
+  {
+   "id": "84590862",
+   "side": "right",
+   "at_m": 77.5,
+   "from_line_m": 2.2,
+   "width_m": 5.79,
+   "width_ign_m": 5.82,
+   "ign": "41319757 h10.2",
+   "scale_scored": true
+  },
+  {
+   "id": "820466252",
+   "side": "right",
+   "at_m": 89.6,
+   "from_line_m": 16.7,
+   "width_m": 17.15,
+   "width_ign_m": null,
+   "ign": null,
+   "scale_scored": true
+  },
+  {
+   "id": "820466258",
+   "side": "right",
+   "at_m": 91.6,
+   "from_line_m": 4.7,
+   "width_m": 34.0,
+   "width_ign_m": null,
+   "ign": null,
+   "scale_scored": true
+  },
+  {
+   "id": "820466253",
+   "side": "right",
+   "at_m": 106.2,
+   "from_line_m": 1.8,
+   "width_m": 6.74,
+   "width_ign_m": null,
+   "ign": null,
+   "scale_scored": true
+  }
+ ],
+ "note": "Four pairs matched by hand. Four fronts stand on the national map only as an older building; they have one width and are scored for scale all the same, as the rule says."
+}

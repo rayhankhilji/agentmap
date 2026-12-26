@@ -19,6 +19,9 @@ import sys
 import urllib.parse
 import zipfile
 
+from shapely.geometry import LineString, Point
+from shapely.ops import linemerge
+
 from agentmap.core import http
 from agentmap.core.types import AgentMapError
 
@@ -41,7 +44,7 @@ def panoramax(lat, lon, dx, dy) -> list:
 
 def overpass(query) -> list:
     """The same OpenStreetMap data from the first server that answers."""
-    for host in ("overpass-api.de", "overpass.private.coffee", "maps.mail.ru/osm/tools/overpass"):
+    for host in ("overpass.private.coffee", "maps.mail.ru/osm/tools/overpass", "overpass-api.de"):
         base = f"https://{host}/api/interpreter?data="
         try:
             return http.get_json(base + urllib.parse.quote(query))["elements"]
@@ -60,16 +63,20 @@ def along(line, step=10):
         left -= length
 
 
-def both_sides(line, houses) -> bool:
-    """At least five houses left and five right of the street, by the middle of their outline."""
-    count = {True: 0, False: 0}
-    line = [p for i, p in enumerate(line) if i == 0 or p != line[i - 1]]  # ways that join repeat their common point
-    for house in houses:
-        x, y = sum(p[0] for p in house) / len(house), sum(p[1] for p in house) / len(house)
-        (a, b), (c, d) = min(zip(line, line[1:], strict=False), key=lambda s: math.dist((x, y), s[0]) + math.dist((x, y), s[1]))
-        if min(math.dist((x, y), p) for p in along([(a, b), (c, d)], 1)) <= 25:
-            count[(c - a) * (y - b) - (d - b) * (x - a) > 0] += 1
-    return min(count.values()) >= 5
+def both_sides(lines, houses) -> bool:
+    """At least five houses left and five right of the street, by the middle of their outline, once its pieces are joined."""
+    whole = linemerge([LineString(line) for line in lines])
+    for line in getattr(whole, "geoms", [whole]):
+        count = {True: 0, False: 0}
+        for house in houses:
+            x, y = sum(p[0] for p in house) / len(house), sum(p[1] for p in house) / len(house)
+            if line.distance(Point(x, y)) <= 25:
+                at = line.project(Point(x, y))
+                a, b = line.interpolate(max(0, at - 0.5)), line.interpolate(min(line.length, at + 0.5))
+                count[(b.x - a.x) * (y - a.y) - (b.y - a.y) * (x - a.x) > 0] += 1
+        if min(count.values()) >= 5:
+            return True
+    return False
 
 
 cities = sorted((r for r in rows if int(r[14]) >= 100_000 and r[1] not in out), key=lambda r: lot(r[0]))
@@ -96,7 +103,7 @@ for tried, row in enumerate(cities, 1):
             if fronts:
                 found = overpass(f"[out:json][timeout:60];way[building](around:150,{middle[0]:.6f},{middle[1]:.6f});out geom;")
                 houses = [[((p["lon"] - lon) * kx, (p["lat"] - lat) * ky) for p in w["geometry"]] for w in found]
-                if not both_sides([p for line in ways[name] for p in line], houses):
+                if not both_sides(ways[name], houses):
                     continue
             print(json.dumps({"drand_round": number, "randomness": drawn, "city": row[1], "country": row[8], "cities_tried": tried,
                               "street": name, "length_m": len(points) * 10, "lat": round(middle[0], 6),
