@@ -553,21 +553,26 @@ def square_on(
     name: str,
     scale: float | None = None,
     further: float | None = None,
+    stand: tuple[View, np.ndarray] | None = None,
 ) -> Shot:
     """The facade as an elevation drawing: every metre on the wall has the same size in the picture.
 
     The scale follows from the mapped wall and the recorded camera position, so it is as good as those are.
     `scale` in metres per pixel overrides the finest useful one. `further` is how much further from the wall the camera
-    was measured to stand than recorded.
+    was measured to stand than recorded. `stand` replaces the record: the view with its heading and tilt, and where the
+    camera stood, with its height above the pavement.
     """
-    eye = vp.xy[s.index] + facade.outward * (further or 0.0)
+    source, eye = vp.views[s.index], vp.xy[s.index] + facade.outward * (further or 0.0)
+    above = EYE
+    if stand:
+        source, eye, above = stand[0], stand[1][:2], float(stand[1][2])
     height = (facade.height or 18.0) * 1.12 + 1.0
     corner = facade.left - facade.along * facade.width * 0.04 - eye
     width = facade.width * 1.08
     front = (eye - facade.middle) @ facade.outward
     native = front * math.radians(1) / vp.density[s.index]
     px = scale or max(native, width / 4096, height / 4096, 0.004)
-    top = height - 1.0 - EYE
+    top = height - 1.0 - above
     wall = Wall(
         (float(corner[0]), float(corner[1]), float(top)),
         (float(facade.along[0]), float(facade.along[1])),
@@ -582,4 +587,10 @@ def square_on(
         "camera_moved_m": further,
         "position_error_m": float(vp.error[s.index]),
     }
-    return Shot(vp.views[s.index], name, wall=wall, facts=facts)
+    if stand:
+        facts |= {
+            "scale_from": "measured",
+            "camera_moved_m": round(float(np.linalg.norm(eye - vp.xy[s.index])), 1),
+            "position_error_m": 1.0,
+        }
+    return Shot(source, name, wall=wall, facts=facts)

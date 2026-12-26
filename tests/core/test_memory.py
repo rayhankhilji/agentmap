@@ -103,6 +103,10 @@ found = panoramax.Panoramax(net).index(Area(center=LatLon(lat=48.86, lon=2.34), 
 assert len(found.views) == MANY and found.listed == n
 """,
     ),
+    "views along a street, after a survey that left 0.9 GB": (
+        1.5,
+        "left = bytearray(b'x') * (9 * 2**30 // 10)\n" + WALK + "walk('after')",
+    ),
     "close-ups, which need every pixel": (1.5, WALK + "walk('near', 30)"),
     "four walks at once": (
         3.0,

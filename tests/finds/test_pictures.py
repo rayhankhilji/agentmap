@@ -9,6 +9,7 @@ import pytest
 from PIL import Image, ImageDraw
 
 from agentmap.core import AgentMapError, Camera, LatLon, License, Provenance, View, Workspace
+from agentmap.core.http import HttpError
 from agentmap.finds import blur, look, pictures
 from agentmap.finds import http as h
 from agentmap.finds.errands import Errands
@@ -457,3 +458,24 @@ def test_two_names_of_a_building_are_one_search_that_knows_its_local_name(tmp_pa
     assert all(f'"{n}"' in words for n in ("St. Marien zu Lübeck", "Marienkirche", "St.-Marien-Kirche"))
     ask(4, name=second[1][0], names=second[1][1:])
     assert sum(w is not None and "Marien" in w for w in asked) == 1
+
+
+def test_a_busy_word_search_does_not_hold_back_the_surroundings_and_a_paused_file_server_is_told(
+    tmp_path, monkeypatch
+):
+    page_ = globals()["page"]
+
+    def glance(http, lat, lon, radius_m, words=None, page=0):
+        if words:
+            raise AgentMapError("the service answered with an error: cirrussearch-too-busy-error")
+        return [commons.to_view(page_(1, "Sharjah Fort gate"), "near")] if not page else []
+
+    ask = search(tmp_path, monkeypatch, glance, name="Sharjah Fort")
+
+    def paused(*a, **k):
+        raise HttpError("no request sent: upload.wikimedia.org asked for a pause, 590 s left", 429, now + 590)
+
+    now = time.time()
+    monkeypatch.setattr(pictures._Search, "covered", paused)
+    got = ask(3)
+    assert got.found == 1 and 500 < got.again_in_s <= 596

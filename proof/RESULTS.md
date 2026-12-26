@@ -31,4 +31,5 @@ Written by `proof/score/page.py` from `proof/results/runs.json`; don't edit by h
 - Stopped or never started, with the reason in the ledger: district-guilin-1, district-guilin-with-1, district-petersburg, walk-paris-6, walk-paris-with-9, walk-mulhouse 1 to 3, both sides, district-assiut, district-hail, district-cancun
 
 ## Tests of single tools
-- `compare_model`, version 1095f2a: a wrong model passed in 15 of 63 answers. `proof/compare_model/README.md`. A second test on new houses is under way.
+- `compare_model`, first test, version 1095f2a: a wrong model passed in 15 of 63 answers about single photos.
+- `compare_model`, second test, version 9590f82, three new houses: 0 of 26 wrong models passed, but 0 of 3 right models did either, and one of them was rejected. It can object, it can't confirm yet. `proof/compare_model/README.md`.

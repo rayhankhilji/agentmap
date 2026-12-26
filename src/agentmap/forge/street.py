@@ -29,6 +29,7 @@ COVERED = (
     0.2  # share of the ground floor behind hedges, trees or lorries: more, and it is no picture of the front
 )
 EAVES = 1.2  # metres that eaves may stand out from a wall; from a near camera they then seem much higher
+STEEPEST = 2.0  # metres that a roof may rise in half a metre, a mansard included
 BEHIND = (0.5, 1.0, 1.5, 2.5, 4.0)  # metres behind the wall where the laser surface is read
 LIGHT = "The photographs carry the light of their day and are marked unlit. What stood before a house is in its picture."
 
@@ -241,13 +242,17 @@ class _Laser:
         s, out = self.surface, []
         side = wall.along * np.linspace(-0.4, 0.4, 13)[:, None] * wall.width
         for d in BEHIND:
-            q = wall.middle + wall.inward * d + side
+            # Two rows, so that it matters less how the grid happens to lie to the wall.
+            q = np.vstack([wall.middle + wall.inward * (d + off) + side for off in (0, 0.25)])
             c, r = np.round((q - (s.x0, s.y0)) / s.step).astype(int).T
             ok = (c >= 0) & (r >= 0) & (c < self.grid.shape[1]) & (r < self.grid.shape[0])
             z = self.grid[r[ok], c[ok]]
             if not np.isfinite(z).any():
                 return None
             out.append(float(np.nanmedian(z)) - wall.foot)
+        for k in (1, 0):  # no roof rises like this: the nearer reading still fell on the street
+            if out[k + 1] - out[k] > STEEPEST:
+                out[k] = out[k + 1]
         return np.array(out)
 
 
@@ -564,10 +569,15 @@ class Photographed:
     def said(self) -> str:
         """What is on the model and what is not, in a few lines for an agent."""
         out = [
-            f"{self.with_photo} of {self.fronts} fronts of {self.street or 'the street'} have their photograph"
+            f"{self.with_photo} of {self.fronts} fronts along {self.length_m:.0f} m of {self.street or 'the street'} have their photograph"
         ]
         if self.plain:
-            out[0] += "; plain: " + ", ".join(f"{n} ({why})" for why, n in self.plain.items())
+            why, most = next(iter(self.plain.items()))
+            others = sum(self.plain.values()) - most
+            out[0] += f"; {most} are plain because {why}" + (
+                f", {others} for other reasons" if others else ""
+            )
+            out[0] += f" (all in {self.credits})"
         if self.median_misfit_cm is not None:
             out.append(f"Roof edges in the photographs are {self.median_misfit_cm} cm off the laser (median)")
         if why := self.from_above.get("why_not"):
@@ -585,7 +595,7 @@ def photographed(
     scene, ws: Workspace | None = None, *, length_m: float = 120, name: str | None = None
 ) -> Photographed:
     """One GLB of a surveyed place: the street nearest to its centre with its real fronts, roofs and ground from above."""
-    from agentmap.core import Gap
+    from agentmap.core import Gap, picture
     from agentmap.street import api
 
     from . import above
@@ -596,7 +606,9 @@ def photographed(
         fronts = api.fronts(ends[0], to=ends[1], street=street_name, length_m=length_m, ws=ws)
     except AgentMapError as e:  # roofs and ground are worth having without
         fronts = api.Fronts(count=0, gaps=[Gap(what="photographs of fronts", why=str(e))])
+    picture.forget()  # the panoramas, before more pictures come
     model, placed = street(scene, fronts, ws)
+    picture.forget()
     laid = above.lay(model, scene, ws)
     model.root.extra["from_above"] = above.facts(laid)
     glb, text = save(model, placed, ws, name or scene.id)

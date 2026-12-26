@@ -23,7 +23,7 @@ import httpx
 from agentmap.core import AgentMapError
 from agentmap.core import http as core
 
-from .door import guard
+from .door import guard, guarded
 
 _DAY = 86400
 _DEAD_FOR_S = 120
@@ -102,7 +102,8 @@ class Http:
             try:
                 return self._ask(url, call)
             except _TryLater:
-                if attempt == 2 or 5 * (attempt + 1) > self.patience:
+                # Wikimedia grants so few requests that the next one had better be another question.
+                if attempt == 2 or 5 * (attempt + 1) > self.patience or guarded(url):
                     raise
                 time.sleep(5 * (attempt + 1))
 

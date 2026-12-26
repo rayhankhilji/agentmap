@@ -135,7 +135,7 @@ def test_photographs_hang_where_they_were_taken(place):
 def test_walls_without_a_fitting_photograph_stay_plain_and_say_why(place):
     ws, survey, fronts = place
     model, (_, _, other, bare) = street(survey, fronts, ws)
-    assert "roof edge" in other.plain and other.misfit_cm > 500
+    assert "roof edge" in other.plain and other.misfit_cm > 450
     assert bare.plain == "the nearest panorama is more than 30 m away"
     assert {n.name for n in model.root.find("fronts").children} == {"front_000 [h0]", "front_001 [h1]"}
     assert "more than 30 m" in model.root.find("building [h3]").extra["front"]
@@ -194,9 +194,11 @@ def test_one_call_takes_the_street_nearest_to_the_middle(place, monkeypatch):
         2,
     ) and made_of.share_alike
     assert (
-        "2 of 4 fronts of Rue" in made_of.said()
+        "2 of 4 fronts along" in made_of.said()
+        and "m of Rue have" in made_of.said()
         and "Roofs and ground plain: no open picture" in made_of.said()
     )
+    assert "1 are plain because" in made_of.said() and "1 for other reasons" in made_of.said()
     assert load_glb(ws.path(made_of.model_glb)).root.find("front_000 [h0]")
 
 
@@ -207,3 +209,14 @@ def test_a_place_without_streets_still_gives_its_blocks(place, monkeypatch):
     assert got.fronts == 0 and "no named street" in got.said() and ws.path(got.model_glb).exists()
     with pytest.raises(AgentMapError, match="nothing to save"):
         photographed(survey.model_copy(update={"buildings": []}), ws)
+
+
+def test_half_a_metre_behind_the_wall_may_still_be_street(place):
+    ws, survey, fronts = place
+    z = np.load(ws.path("ground/surface.npy"))
+    z[(np.arange(101) * 0.5 - 25 >= 0) & (np.arange(101) * 0.5 - 25 < 1)] = (
+        0  # the grid lies badly to the walls
+    )
+    np.save(ws.path("ground/surface.npy"), z)
+    _, placed = street(survey, fronts, ws)
+    assert not placed[0].plain and placed[0].edge_laser_m == pytest.approx(EAVES + 0.8, abs=0.3)

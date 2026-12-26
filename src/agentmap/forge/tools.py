@@ -75,7 +75,8 @@ def compare_model(
 ) -> ModelComparison:
     """Whether a 3D model (.glb) of a building agrees with street photos of it, and where not, in cm.
 
-    Wrong models have passed. "agrees" takes two photos."""
+    It objects well and seldom confirms: "cannot tell" is usual for right models too, and goods in a shop window can
+    make it object. Wrong models have passed. "agrees" takes two photos."""
     from pathlib import Path
 
     from . import check
