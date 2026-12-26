@@ -30,17 +30,40 @@ def get(
 
 def ranged(url: str, start: int, size: int) -> bytes:
     """`size` bytes of a file from `start`; fewer where the file ends."""
-    key = hashlib.sha256(f"{url} {start} {size}".encode()).hexdigest()
+
+    def fetch() -> bytes:
+        r = client().get(url, headers={"Range": f"bytes={start}-{start + size - 1}"})
+        if r.status_code == 200:
+            return r.content[start : start + size]
+        return _part(r)
+
+    return _kept(f"{url} {start} {size}", fetch)
+
+
+def tail(url: str, size: int) -> tuple[bytes, int]:
+    """The last `size` bytes of a file, and how long all of it is."""
+
+    def fetch() -> bytes:
+        r = client().get(url, headers={"Range": f"bytes=-{size}"})
+        data = _part(r)
+        return int(r.headers["content-range"].rsplit("/", 1)[1]).to_bytes(8, "big") + data
+
+    kept = _kept(f"{url} tail {size}", fetch)
+    return kept[8:], int.from_bytes(kept[:8], "big")
+
+
+def _part(r) -> bytes:
+    if r.status_code != 206:
+        raise AgentMapError(f"{r.url.host} answered {r.status_code} for a part of {r.url.path}")
+    return r.content
+
+
+def _kept(name: str, fetch) -> bytes:
+    key = hashlib.sha256(name.encode()).hexdigest()
     path = http.cache_dir() / "ranges" / key[:2] / key
     with contextlib.suppress(OSError):
         return path.read_bytes()
-    r = client().get(url, headers={"Range": f"bytes={start}-{start + size - 1}"})
-    if r.status_code == 200:
-        data = r.content[start : start + size]
-    elif r.status_code == 206:
-        data = r.content
-    else:
-        raise AgentMapError(f"{r.url.host} answered {r.status_code} for {r.url.path}")
+    data = fetch()
     with contextlib.suppress(OSError):
         path.parent.mkdir(parents=True, exist_ok=True)
         part = path.with_name(f"{path.name}.{uuid.uuid4().hex}")
