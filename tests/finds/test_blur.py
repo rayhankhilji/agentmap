@@ -8,6 +8,7 @@ import lzma
 import math
 import sys
 import threading
+from functools import cache
 from pathlib import Path
 
 import numpy as np
@@ -288,6 +289,31 @@ def test_a_weak_face_let_in_from_below_does_not_uncover_a_head(monkeypatch):
     faces, _ = b._detect(np.zeros((960, 1280, 3), np.uint8), True, b.Below(400, 0.1))
     assert len(faces) == 3 and sorted(f.left for f in faces)[1] == 107  # two faces and one whole head
     assert [f.left for f in faces][-1] == 100
+
+
+def test_people_and_plates_are_looked_for_from_a_row_down_and_never_fill_a_front(monkeypatch):
+    seen = []
+    monkeypatch.setattr(b, "_yunet", lambda image, scale: [box(110, 510, 120, 522, 0.6)])
+    monkeypatch.setattr(
+        b,
+        "_people",
+        lambda image: seen.append(image.shape) or [box(100, 100, 150, 300), box(0, 0, 1280, 560)],
+    )
+    monkeypatch.setattr(b, "_plates", lambda image: [box(300, 10, 340, 20), box(0, 0, 1280, 500)])
+    picture = np.zeros((960, 1280, 3), np.uint8)
+    faces, plates = b._detect(picture, True, b.Below(700, people_from=400))
+    assert seen == [(560, 1280, 3)]
+    assert len(faces) == 1 and [(p.top, p.bottom) for p in plates] == [(407.5, 422.5)]
+    assert len(b._detect(picture, True)[1]) == 2  # a picture that is no front stays as careful as it was
+
+
+def test_release_lets_the_detectors_go(monkeypatch):
+    b._load.cache_clear()
+    monkeypatch.setattr(b, "_load", cache(lambda name: object()))
+    first = b._session("faces")
+    assert b._session("faces") is first
+    b.release()
+    assert b._session("faces") is not first
 
 
 def test_a_wrong_model_file_is_refused(served, tmp_path):
