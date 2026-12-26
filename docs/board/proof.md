@@ -7,7 +7,8 @@ Blind-judged so far: the fronts pair only. All comparisons on one page: `proof/R
 **District task, Medellín, drawn by lot, version 55abbbb, 1 pair: worse.** 29 % of the front length shown without us, 25 % with us; the only open 360-degree
 ride there could show 31 %. 16.2 minutes and 253,000 tokens without us, 19.6 and 275,000 with us. Our street tools found nothing: the ride is on Wikimedia
 Commons, and both agents found it there by themselves. `street_coverage` and `collect` had their answers within 3 s, but the command never ended; about 4.5
-minutes went by with waiting. In six of six repeats with an empty cache it hangs, also in bb1d177. In our favour: the agent saw that the ride's
+minutes went by with waiting. In six of six repeats with an empty cache it hung, also in bb1d177; repaired by Atlas in 0f35472, seven of seven calls
+ended after 5 to 7 s. In our favour: the agent saw that the ride's
 recorded positions lag by 13 m and put them right; without us they were taken over. No wrong direction on either side.
 
 **District task, Turin, drawn by lot, version 0336aab, 1 pair: near tie, slightly worse.** 31 % of the front length shown without us, 29 % with us; all open
