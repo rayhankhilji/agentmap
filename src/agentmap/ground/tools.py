@@ -70,9 +70,10 @@ def _find(place: str) -> LatLon:
 
 
 def _height(b) -> str:
-    from .heights import DOUBT
+    from .heights import DOUBT, JUTS, SLOPE
 
-    return _say(b.height) + (f"; {DOUBT}" if b.height and DOUBT in (b.height.method or "") else "")
+    method = (b.height.method or "") if b.height else ""
+    return "; ".join([_say(b.height), *(why for why in (DOUBT, JUTS, SLOPE) if why in method)])
 
 
 def _say(q, digits: int = 1) -> str:
