@@ -798,6 +798,7 @@ def fronts(
         full, gone = _detailed(client, list(wanted.values()))
         solved = level.apply(client, [s.source for s in full], place)
         full = [replace(s, source=solved.get(s.source.id, s.source)) for s in full]
+        full = _standing(vp, full)
         names = {s.id: s.name for s in full}
         views, problems = take(client, ws, full, name, progress)
         lost += gone + problems
@@ -854,6 +855,7 @@ def fronts(
     full, gone = _detailed(client, list(asides.values()))
     solved = level.apply(client, [s.source for s in full], place)
     full = [replace(s, source=solved.get(s.source.id, s.source)) for s in full]
+    full = _standing(vp, full)
     names = {s.id: s.name for s in full}
     side_views, problems = take(client, ws, full, name, progress)
     lost += gone + problems
@@ -1008,6 +1010,20 @@ def _looked(
     return (use, *found) if found else None
 
 
+def _standing(vp: plan.Viewpoints, shots: list[Shot]) -> list[Shot]:
+    """The shots with the position `_settled` found, so that the pictures state it; the recorded one stays beside it."""
+    out = []
+    for s in shots:
+        camera, moved = s.source.camera, vp.moved.get(s.source.id)
+        if moved and "recorded_position" not in s.source.extra:
+            was = {"lat": camera.position.lat, "lon": camera.position.lon, "error_m": camera.position_error_m}
+            camera = camera.model_copy(update={"position": moved[0], "position_error_m": moved[1]})
+            extra = s.source.extra | {"recorded_position": was}
+            s = replace(s, source=s.source.model_copy(update={"camera": camera, "extra": extra}))
+        out.append(s)
+    return out
+
+
 def _settled(client: Net, vp: plan.Viewpoints, place: Place, line: np.ndarray) -> list[Gap]:
     """Move the panoramas of each ride along the way to where the corners of the houses say they were taken.
 
@@ -1068,6 +1084,8 @@ def _settled(client: Net, vp: plan.Viewpoints, place: Place, line: np.ndarray) -
         vp.error[ride] = np.where(
             move.any(1), np.interp(long, at, off[sure])[close], np.minimum(vp.error[ride], 2.0)
         )
+        for i in (i for i, m in zip(ride, move, strict=True) if m.any()):
+            vp.moved[vp.views[i].id] = place.world(vp.xy[i]), round(float(vp.error[i]), 1)
         far = float(np.median(np.linalg.norm(move, axis=1)))
         if far >= 1:
             why = f"{said} the pictures were taken about {far:.0f} m from there; used so"
@@ -1216,6 +1234,7 @@ def _joined(
                     )
                 )
             plans[n] = met, [b - a for a, b in pairwise(ends)]
+        shots = _standing(vp, shots)
         views, _ = take(client, ws, shots, name)
         facades.judge(ws, views)
         key_of = {s.id: (int(s.name[:3]), int(s.name[4:-1])) for s in shots}

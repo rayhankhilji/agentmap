@@ -7,7 +7,9 @@ import numpy as np
 from test_drift import seen
 from test_plan import place_with
 
-from agentmap.street import facades, skyline
+from agentmap.core import Camera, LatLon, Provenance, View
+from agentmap.street import api, facades, skyline
+from agentmap.street.shots import Shot
 
 
 def town():
@@ -114,3 +116,20 @@ def test_the_street_goes_on_before_and_after_the_stretch():
     part = np.array([[0.0, 200], [0.0, 100]])
     whole = skyline.beyond(place, part)
     assert whole[0][1] > 300 and whole[-1][1] < 0  # still the same way round
+
+
+def test_a_picture_states_where_it_really_stood():
+    where = {"position": LatLon(lat=50.0, lon=4.0), "position_error_m": 4.0, "heading": 0.0}
+    source = View(
+        id="panoramax:a",
+        camera=Camera(**where),
+        provenance=Provenance(source="panoramax", license="CC-BY-SA-4.0"),
+    )
+    vp = SimpleNamespace(moved={"panoramax:a": (LatLon(lat=50.0001, lon=4.0), 1.5)})
+    shot = Shot(source, "front", heading=90.0)
+    (now,) = api._standing(vp, [shot])
+    assert now.source.camera.position.lat == 50.0001 and now.source.camera.position_error_m == 1.5
+    assert now.source.extra["recorded_position"] == {"lat": 50.0, "lon": 4.0, "error_m": 4.0}
+    assert now.id != shot.id  # one made before must not come back from the store with the old position
+    assert api._standing(vp, [now]) == [now]
+    assert api._standing(SimpleNamespace(moved={}), [shot]) == [shot]

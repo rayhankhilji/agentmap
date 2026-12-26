@@ -63,6 +63,9 @@ class Shot:
         if self.source.extra.get("levelled") and (self.heading is not None or self.wall):
             c = self.source.camera
             text += repr((c.heading, c.pitch, c.roll))
+        if "recorded_position" in self.source.extra:
+            p = self.source.camera.position
+            text += repr((round(p.lat, 7), round(p.lon, 7), self.source.camera.position_error_m))
         return f"street:{self.source.id}:{hashlib.sha256(text.encode()).hexdigest()[:10]}"
 
     @property
@@ -176,6 +179,8 @@ def _take(net: Net, ws: Workspace, shot: Shot, folder: str) -> View:
         "heading_from": src.extra.get("heading_from", "the picture's own record, not checked"),
         "heading_error_deg": src.extra.get("heading_error_deg"),
     }
+    if "recorded_position" in src.extra:
+        extra["recorded_position"] = src.extra["recorded_position"]
     if shot.wall:
         wall = shot.wall
         w, h = round(wall.width_m / wall.px_m), round(wall.height_m / wall.px_m)

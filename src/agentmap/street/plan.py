@@ -12,7 +12,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from agentmap.core import Projection, View
+from agentmap.core import LatLon, Projection, View
 
 from .place import Facade, Place
 from .shots import Shot, Wall
@@ -45,6 +45,7 @@ class Viewpoints:
         self.outside = ~place.inside(self.xy) if len(views) else np.zeros(0, bool)
 
         self.below = place.below_street(self.xy)
+        self.moved: dict[str, tuple[LatLon, float]] = {}  # by id, where a picture stood after all
 
     def __len__(self) -> int:
         return len(self.views)

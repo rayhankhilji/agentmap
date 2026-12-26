@@ -181,6 +181,7 @@ worse. The 3 m rule is unchanged.
   5 m sideways. A fit one house off looked right to the eye; the shops showed that it was not.
 - Two streets abroad drawn by lot (Kurpfalzstrasse, Mannheim; Rua 4A, Brasilia): nothing was moved in either, so they gain nothing
   and show only that it holds back. The twenty streets, Lille and Toulouse are unchanged. The gain is so far shown in one street.
+- The views of `fronts` state the corrected position and its error; `extra.recorded_position` keeps what the record said.
 - Weak: heights are guessed (14 m) where the map has none, which was 86 percent of the walls in Leuven; it needs side streets or
   roofs of different heights. It adds up to about 10 s to a call. `look` and `sides` do not use it yet.
 
