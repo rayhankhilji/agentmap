@@ -279,11 +279,22 @@ def read(source: Source, w: Window) -> tuple[np.ndarray, np.ndarray]:
         rgb, valid = warp(raster, w)
     if a.paints_gaps and a.kind != "custom":  # the others say themselves where they hold nothing
         valid = valid & ~blank(rgb)
+    if a.clip:
+        valid = valid & _within(source.area, w)
     rgb = np.where(valid[..., None], rgb, 0).astype(np.uint8)
     large = w.width > 5 * source.gsd_m
     if valid.mean() < 0.02 or (large and (rgb[valid].reshape(-1, 3).std(0) < 1.0).all()):
         raise AgentMapError(f"{source.name} has no picture here, only an empty one")
     return rgb, valid
+
+
+def _within(area: dict, w: Window) -> np.ndarray:
+    from shapely import contains_xy
+    from shapely.geometry import shape
+
+    x, y = w.grid()
+    lat, lon = proj.from_local(w.center, x, y)
+    return contains_xy(shape(area), lon, lat)
 
 
 def warp(raster: Raster, w: Window) -> tuple[np.ndarray, np.ndarray]:

@@ -119,6 +119,15 @@ def finely(line: np.ndarray) -> np.ndarray:
     return np.stack([np.interp(at, along, line[:, k]) for k in (0, 1)], axis=1)
 
 
+def off_line(xy: np.ndarray, line: np.ndarray) -> np.ndarray:
+    """How far each point is from a line, to within half a metre."""
+    points = finely(line)
+    out = np.full(len(xy), np.inf)
+    for part in range(0, len(points), 50):
+        out = np.minimum(out, np.linalg.norm(xy[:, None] - points[None, part : part + 50], axis=2).min(1))
+    return out
+
+
 def resample(line: np.ndarray, every: float) -> np.ndarray:
     along = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(line, axis=0), axis=1))])
     at = np.arange(0, along[-1] + every * 0.02, every)  # a hair short still counts as arriving

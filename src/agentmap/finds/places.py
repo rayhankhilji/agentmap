@@ -618,13 +618,24 @@ def _only_named_after(kinds: set[str], m: Match) -> bool:
         return bool(kinds - _kinds_in(m.name))
     if said.startswith("place or district"):
         return bool(kinds - _kinds_in(m.name))
-    stop = said.startswith(("subway", "station", "mtro", "railway station", "metro"))
-    return stop and bool(kinds) and "station" not in kinds
+    return _is_stop(m) and bool(kinds) and "station" not in kinds
+
+
+def _is_stop(m: Match) -> bool:
+    return fold(m.kind or "").startswith(("subway", "station", "mtro", "railway station", "metro"))
+
+
+def _is_street(m: Match) -> bool:
+    return bool(re.match(r"(street|address|road|square|rda?\b|st\b|sqr\b)", (m.kind or "").lower()))
 
 
 def _judged(asked: str, hits: list[tuple[float, Match]]) -> list[tuple[float, Match]]:
     """Less for a street or a stop where none was asked for: it is often only named after what was."""
     head = fold(asked.split(",")[0])
+    if _house_number(asked):  # a house in a street, not the station named after it
+        return [(s if _is_street(m) else min(s, 0.65), m) for s, m in hits]
+    if _STREET.search(head) and not _kinds_in(head):
+        return [(min(s, 0.65) if _is_stop(m) else s, m) for s, m in hits]
     if _STREET.search(head) or re.search(r"\d", head):
         return hits
     judged, kinds = [], _kinds_in(head)
@@ -774,7 +785,22 @@ def _by_photos(http: Http, asked: str) -> list[tuple[float, Match]]:
     return [(0.9, Match(name=asked, position=middle, kind=kind, provenance=provenance))]
 
 
+def _house_number(asked: str) -> str | None:
+    """The 100 of "100 rue X, Paris", "rue X 100, Paris" or "X-Straße 100, Berlin"; not that of "Pier 39"."""
+    head = fold(asked.split(",")[0])
+    number = re.search(r"^\d+\s?(?:bis|ter|[a-z]\b)?(?=\s)|(?<=\s)\d+\s?(?:bis|ter|[a-z])?$", head)
+    return number[0].strip() if number and _STREET.search(head) else None
+
+
+def _number_first(asked: str) -> str:
+    """ "rue X 100, Paris" as "100 rue X, Paris", the only order that the French and American services read."""
+    head, *rest = asked.split(",")
+    last = re.fullmatch(r"\s*(\D.*?)\s+(\d+\s?(?:bis|ter|[a-z])?)\s*", head, re.I)
+    return ",".join([f"{last[2]} {last[1]}", *rest]) if last and _house_number(asked) else asked
+
+
 def _by_french_address(http: Http, asked: str) -> list[tuple[float, Match]]:
+    asked = _number_first(asked)
     answer = http.json("https://data.geopf.fr/geocodage/search", {"q": asked, "limit": 5})
     open_licence = License(
         id="etalab-2.0", attribution="IGN, Base Adresse Nationale", commercial=True, derivatives=True
@@ -801,6 +827,10 @@ def _apart(points: list[tuple[float, float]], town: LatLon) -> list[LatLon]:
         length = max(distance(middle, p) for p in street)
         streets.append((length / (2000 + distance(middle, town)), middle))
     return [middle for _, middle in sorted(streets, key=lambda s: -s[0])]
+
+
+def _digits(text: str) -> list[str]:
+    return re.findall(r"\d+", text)  # 2nd Street is not 42nd Street
 
 
 def _by_street_map(http: Http, asked: str) -> list[tuple[float, Match]]:
@@ -841,7 +871,12 @@ def _by_street_map(http: Http, asked: str) -> list[tuple[float, Match]]:
             wanted
             if wanted in streets
             else next(
-                iter(difflib.get_close_matches(wanted, [k for k in streets if streets[k]], 1, 0.88)), None
+                iter(
+                    difflib.get_close_matches(
+                        wanted, [k for k in streets if streets[k] and _digits(k) == _digits(wanted)], 1, 0.88
+                    )
+                ),
+                None,
             )
         )
         if near and streets[near]:
@@ -900,6 +935,7 @@ def _by_sights(http: Http, asked: str) -> list[tuple[float, Match]]:
 
 
 def _by_us_address(http: Http, asked: str) -> list[tuple[float, Match]]:
+    asked = _number_first(asked)
     url = "https://geocoding.geo.census.gov/geocoder/locations/onelineaddress"
     answer = http.json(url, {"address": asked, "benchmark": "Public_AR_Current", "format": "json"})
     public = License(id="public-domain", attribution="US Census Bureau", commercial=True, derivatives=True)
@@ -1057,8 +1093,11 @@ def resolve(place: str, http: Http | None = None, *, _quick: bool = False) -> Re
         if away(best) > _IN_CITY:
             nearest = min(named, key=lambda c: distance(best.position, c.at))
             doubts.append(f"{best.name} is {away(best) / 1000:.0f} km from {nearest.name}")
-        if score < 0.75:
+        if score < 0.75 and not _house_number(asked):
             doubts.append(f"the name agrees only in part with {best.name!r}")
+        number = _house_number(asked)
+        if number and not re.search(rf"\b{number}\b", fold(best.name)):
+            doubts.append(f"house number {number} is not known; this is a point on {best.name}")
         kinds = _kinds_in(asked.split(",")[0])
         if _only_named_after(kinds, best):
             what = best.kind.split(",")[0]

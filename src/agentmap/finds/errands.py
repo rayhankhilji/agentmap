@@ -74,6 +74,7 @@ class Errands:
                 self.paused[name] = time.monotonic() + wait + 1 if wait else 0
                 self.pending.discard(name)
 
+        self.paused.pop(name, None)  # an old pause would end the answer before this attempt is over
         self.jobs[name] = (job, done)
         self.pending.add(name)
         threading.Thread(target=work, daemon=True, name=name).start()

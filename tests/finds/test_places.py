@@ -238,3 +238,31 @@ def test_what_else_has_the_name_is_told_with_its_position(monkeypatch):
     got = resolve("X", Fake())
     assert got.name == "Église X"
     assert got.doubt == "took Église X (church); also named so: Rue X (street) at 48.8630,2.3400"
+
+
+@pytest.mark.parametrize(
+    ("asked", "number", "turned"),
+    [
+        ("rue Oberkampf 100, Paris", "100", "100 rue Oberkampf, Paris"),
+        ("12 bis rue X, Paris", "12 bis", "12 bis rue X, Paris"),
+        ("Hauptstraße 5a, Freiburg", "5a", "5a Hauptstraße, Freiburg"),
+        ("Pier 39, San Francisco", None, "Pier 39, San Francisco"),
+        ("42nd Street, New York", None, "42nd Street, New York"),
+        ("Louvre, Paris", None, "Louvre, Paris"),
+    ],
+)
+def test_a_house_number_is_read_in_either_order(asked, number, turned):
+    assert places._house_number(asked) == number and places._number_first(asked) == turned
+
+
+def test_a_house_number_that_is_not_known_is_told(monkeypatch):
+    about = Provenance(source="t", license=License(id="CC0-1.0"))
+    at = LatLon(lat=52.52, lon=13.38)
+    street = Match(name="X-Straße", kind="street", position=at, provenance=about)
+    station = Match(name="Bahnhof X-Straße", kind="railway station, DE", position=at, provenance=about)
+    for quiet in ("_by_french_address", "_by_us_address", "_by_sights", "_by_gazetteer"):
+        monkeypatch.setattr(places, quiet, lambda http, asked: [])
+    monkeypatch.setattr(places, "_by_street_map", lambda http, asked: [(1.0, station), (0.7, street)])
+    monkeypatch.setattr(places, "_cities_named", lambda asked, silent: [])
+    got = resolve("X-Straße 100, Berlin", Fake())
+    assert got.name == "X-Straße" and "house number 100 is not known" in got.doubt
