@@ -14,3 +14,5 @@
   Changed: straightened, cut along the roof line, placed on the walls.
 - Blocks, streets, terrain, trees: IGN (LiDAR HD, BD TOPO), etalab-2.0; © OpenStreetMap contributors, ODbL-1.0;
   Microsoft Building Density & Height (TEMPO) and WSF3D (DLR), CC-BY-4.0 and CDLA-Permissive-2.0.
+- Roofs and ground: PCRS raster régional Hauts-de-France, 2021/2023, Geo2France, etalab-2.0; put on the roofs where they
+  stand, plain grey where a leaning house hides the ground.
