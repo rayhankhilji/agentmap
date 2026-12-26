@@ -177,8 +177,12 @@ def _lean(rgb: np.ndarray, wide: float, scene, ws, ground):
         a = across[sel]
         return np.abs(ex[r, c] * a[:, :1] + ey[r, c] * a[:, 1:]).sum(1)
 
+    few = slice(
+        None, None, max(1, len(points) // 4000)
+    )  # enough to tell, and seconds instead of half a minute
+
     def score(lean) -> float:
-        return float(found(points + _shift(points, up, lean)).mean())
+        return float(found(points[few] + _shift(points[few], up[few], lean), few).mean())
 
     steps = np.arange(-0.3, 0.301, 0.02)
     best = max((score((e, n, m)), e, n, m) for m in (0.0, 0.0004, 0.0008) for e in steps for n in steps)[1:]

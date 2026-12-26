@@ -132,12 +132,12 @@ def _tallest(s, ws, many: int = 5) -> list[str]:
 
 
 @tool("survey_place", read_only=True, within_s=300)
-def survey_place(place: str, size_m: float = 500) -> SurveySummary:
+def survey_place(place: str, size_m: float = 500, photos: bool = False) -> SurveySummary:
     """Heights of buildings, widths of streets, terrain and trees of a place in metres, and a 3D file (.glb) of it.
 
     `place` is an address or name, 'lat,lon', or the id of a street view; the square around it is size_m wide, 20 to
-    2000. Returns a summary with errors and sources; writes the scene as JSON, GeoJSON and GLB, two pictures and
-    height grids. Takes 15 seconds to 2 minutes. No shops or interiors.
+    2000. Returns errors and sources; writes JSON, GeoJSON, GLB, two pictures, height grids. 15 s to 2 minutes.
+    photos=True (up to 500 m, a minute more) puts photographs on the nearest street's fronts, roofs and ground.
     """
     import shapely
 
@@ -146,12 +146,28 @@ def survey_place(place: str, size_m: float = 500) -> SurveySummary:
     from .local import shape_of
     from .render import oblique, plan
 
+    if photos and size_m > 500:
+        raise AgentMapError(
+            "photos=True works up to size_m=500: survey a smaller square, or leave photos out"
+        )
     ws = Workspace()
     s = survey(_find(place), size_m, workspace=ws)
+    share_alike = s.share_alike
     try:
         block_model, placed = blocks.save(s, ws), blocks.PLACED
     except AgentMapError as e:
         block_model, placed = None, f"no 3D file: {e}"
+    if photos and block_model:
+        from agentmap.core import picture
+        from agentmap.forge.street import photographed
+
+        picture.forget()  # photographs need over 1 GB by themselves
+        try:
+            p = photographed(s, ws)
+            block_model, placed = p.model_glb, f"{blocks.PLACED}. {p.said()}"
+            share_alike |= p.share_alike
+        except AgentMapError as e:
+            placed += f". Without photographs: {e}"
     known = [b for b in s.buildings if b.height]
     errors = sorted(b.height.error for b in known)
     streets = {}
@@ -185,7 +201,7 @@ def survey_place(place: str, size_m: float = 500) -> SurveySummary:
         streets=[text for _, text in list(streets.values())[:20]],
         gaps=[f"{g.what}: {g.why}" for g in s.gaps][:20],
         licenses=sorted({f"{x.id}: {x.attribution}" for x in s.licenses}),
-        share_alike=s.share_alike,
+        share_alike=share_alike,
     )
 
 
