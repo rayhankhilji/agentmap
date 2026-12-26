@@ -65,14 +65,19 @@ def summary(rows) -> dict:
         miss = np.array([abs(r[4] - r[k]) for r in said])
         cover[name] = [round(float(np.mean(miss <= f * error)), 3) for f in (1, 2)]
     one = max(c[0] for c in cover.values())
-    gross = float(np.mean((miss > 3) & (error < 1.5)))
+    gross = {limit: float(np.mean((miss > 3) & (error < limit))) for limit in (1, 1.5, 2)}
+    wide = miss[error >= 1.5]
     return out | {
         "measured": len(said),
         "middle_stated_m": round(float(np.median(error)), 2),
         "within_1_and_2_stated": cover,
         "ordinary_error": "too small" if one < 0.60 else "too wide" if one > 0.78 else "right",
-        "over_3m_without_warning": round(gross, 3),
-        "gross_errors": "warned of" if gross <= 0.02 else "not warned of",
+        "over_3m": round(float(np.mean(miss > 3)), 3),
+        "over_3m_without_warning": round(gross[1.5], 3),
+        "the_same_with_a_limit_of_1_and_2_m": [round(gross[1], 3), round(gross[2], 3)],
+        "with_a_warning": round(len(wide) / len(said), 3),
+        "of_these_over_1.5m_off": round(float(np.mean(wide > 1.5)), 3) if len(wide) else None,
+        "gross_errors": "warned of" if gross[1.5] <= 0.02 else "not warned of",
     }
 
 

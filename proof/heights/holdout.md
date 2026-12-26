@@ -13,3 +13,7 @@ least ten minutes after that commit is pushed decides. The draw was tried with a
 
 **Known before.** ff32b21 on the trial places: ordinary error right (69 %), gross errors 4.8 %, not warned of. The limits above were set after seeing that, and before any later version was scored.
 Houses built or pulled down between the flights count as errors, for every version alike. If a square turns out to have fewer than 50 buildings to compare, that is reported, not replaced.
+
+**Named before the draw** (26 December, 11:28 UTC). The version is 3f1017b. A house at risk has a stated error of at least 1.5 m and the words "small, with several levels or against a taller
+house: 1 in 5 such heights is over 1.5 m off". Its maker had read limit 2 above before choosing 1.5 m and says so; so the share of gross errors is also given with limits of 1 and 2 m, and
+the "1 in 5" is checked. Whether more than 15 % of the heights carry the warning is reported as "too many warned".
