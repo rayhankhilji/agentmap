@@ -60,7 +60,7 @@ renderer.outputColorSpace = T.LinearSRGBColorSpace
 renderer.setClearColor(0xdce2e4)
 const scene = new T.Scene(), camera = new T.PerspectiveCamera(60, 1, 0.12, 420)
 camera.rotation.order = 'YXZ'
-let dirty = true
+let dirty = true, moved = true // to be drawn again; to be asked which sharp pictures are near
 const none = new T.DataTexture(new Uint8Array([120, 120, 120, 255]), 1, 1)
 none.needsUpdate = true
 const shared = { black: { value: 0 } }, seen = D.fronts.length > 0 // without one photograph in the street, black would be all there is
@@ -128,10 +128,10 @@ const shrink = (im, k) => {
   return c
 }
 const load = (name) => new Promise((done, fail) => new T.TextureLoader().load(file(name), (t) => {
-  if (name.includes('-near') && small.matches) t.image = shrink(t.image, .7)
+  if (name.includes('-near') && !name.startsWith('paving') && small.matches) t.image = shrink(t.image, .7)
   if (name.includes('-plain')) { t.image = shrink(t.image, .5); t.format = T.RedFormat }
   t.flipY = false
-  t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy())
+  t.anisotropy = Math.min(name.startsWith('paving') ? 16 : 8, renderer.capabilities.getMaxAnisotropy())
   t.generateMipmaps = true
   t.minFilter = T.LinearMipmapLinearFilter
   done(t)
@@ -178,7 +178,7 @@ function look(v) {
   camera.rotation.set(v.pitch, v.yaw, 0)
   // Black in the street, where it reads as a gap; light grey from above, where black would cut the roofs to pieces.
   shared.black.value = !seen ? 0 : 1 - T.MathUtils.smoothstep(v.up, 5, 26)
-  dirty = true
+  dirty = moved = true
 }
 const turn = (a) => Math.atan2(Math.sin(a), Math.cos(a))
 function go(to, seconds = 1.6) {
@@ -223,7 +223,7 @@ function frame(now) {
     if (trip.t === 1) trip = null
   }
   walk(dt)
-  if (now - checked > 300 && dirty) { checked = now; sharpen() }
+  if (moved && now - checked > 300) { checked = now; moved = false; sharpen() } // kept until done: the last step counts too
   if (!dirty) return
   dirty = false
   renderer.render(scene, camera)
@@ -534,7 +534,12 @@ function start() {
         const from = Math.max(5, u[0]), to = Math.min(60, u[1])
         if (to > from && Math.abs(v) < 12) side[v > 0 ? 1 : 0] += Math.log(to / from) // as wide as it looks
       }
-      const score = Math.min(...side)
+      // The road fills the lower half of the picture: of equal places, the one with the sharper stones before one's feet.
+      const road = !D.paving ? [1] : [3, 6, 9, 12].map((k) => {
+        const p = D.paving.pieces.find((p) => Math.hypot(p.at[0] - x - dx * k, p.at[1] - z - dz * k) < 5)
+        return p ? p.detail : 0
+      })
+      const score = Math.min(...side) * (.3 + .7 * road.reduce((a, b) => a + b) / road.length / (D.paving ? Math.max(...D.paving.pieces.map((p) => p.detail), 1e-6) : 1))
       if (score > best.score) best = { score, x, z, yaw: Math.atan2(-dx, -dz) }
     }
   }

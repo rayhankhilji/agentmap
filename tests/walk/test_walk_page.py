@@ -146,6 +146,8 @@ def test_shapes_stay_where_they_were(half):
 def test_the_ground_from_panoramas_is_there_with_its_credit():
     data, files = bake(place(paving=True))
     assert data["layout"]["paving_0"]["uv"] and {"paving_0-far", "paving_0-near"} <= set(files)
+    piece = data["paving"].pop("pieces")
+    assert len(piece) == 1 and piece[0]["at"] == [0, 0] and piece[0]["detail"] > 0
     assert data["paving"] == {"length_m": 8.0, "pictures": 1, "off_cm": 3.1}
     assert "© driver" in {s["credit"] for s in data["sources"]}
     assert bake(place())[0]["paving"] is None

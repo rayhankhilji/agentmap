@@ -66,9 +66,10 @@ with the real call on Lille and Ghent, 26 December):
 - **Faces in Lille:** made anew after da2089b (forge) the cyclist and all passers-by are covered. In the file of 22
   fronts and 12 paving pictures the lower 45 % of every front and all paving was looked at: no uncovered face or plate
   seen. Upper parts and other places were not looked at. Every new run chooses other photographs: look again before
-  showing one. Files made before da2089b are shown to nobody. The two board pictures are from the older, looked through
-  file with 22 fronts.
-- The street's ground from panoramas (`paving`) is drawn, sharp when near, and credited. One call takes about 130 m of
+  showing one. Files made before da2089b are shown to nobody. The two board pictures show this file.
+- The street's ground from panoramas (`paving`) is drawn, sharp when near, and credited. The first page kept the coarse copies until one
+  walked: a check for sharp pictures was dropped when a frame was drawn first. Fixed. Its road was also packed too hard, and
+  the first view stood on the softest piece; it now prefers the sharper ones. Near the crossing the panoramas are soft. One call takes about 130 m of
   street in its 300 s, and with a second call beside it no paving came: "no time was left".
 - Lyon with 1 of 30 fronts and Ghent with 0 of 27 stay test cases (`street-less.jpg`).
 - Seen in the file, for forge: jagged white rims of sky on top of some fronts; cars flat on the ground and on fronts;
