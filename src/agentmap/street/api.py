@@ -7,8 +7,9 @@ import math
 import re
 import unicodedata
 from collections import Counter
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager, suppress
 from dataclasses import replace
 from datetime import date
 
@@ -29,7 +30,7 @@ from agentmap.core import (
     time_left,
 )
 
-from . import agreement, car, district, facades, level, motion, plan, seen
+from . import agreement, car, district, facades, level, motion, optics, plan, seen
 from .models import (
     Angles,
     Coverage,
@@ -295,6 +296,38 @@ def _detailed(client: Net, shots: list[Shot]) -> tuple[list[Shot], list[str]]:
     return [replace(s, source=full[s.source.id]) for s in shots if s.source.id in full], problems
 
 
+def _needed_width(shot: Shot) -> int:
+    """How wide the source file has to be for the picture asked for, as `shots` reckons it."""
+    if shot.heading is None and not shot.wall:
+        return shot.width
+    if shot.wall:
+        # Pixels per degree where the wall is closest to the camera; further out the source is the limit.
+        x, y, _ = shot.wall.corner
+        wanted = abs(x * shot.wall.along[1] - y * shot.wall.along[0]) * math.radians(1) / shot.wall.px_m
+    else:
+        wanted = optics.density(Camera(position=shot.source.camera.position, hfov=shot.hfov), shot.width)
+    full = shot.source.width or 4096
+    return min(full, math.ceil(full * wanted / optics.density(shot.source.camera, full)))
+
+
+@contextmanager
+def _ahead(client: Net, shots: Sequence[Shot]) -> Iterator[None]:
+    """Fetch the files the shots need while something else runs; what fails here is reported where it is used."""
+    needs = {s.source.id: s for s in shots if s.source.provenance.source != KartaView.name}
+
+    def fetch(shot: Shot) -> None:
+        with suppress(AgentMapError):
+            source_file(client, shot.source, _needed_width(shot))
+
+    pool = ThreadPoolExecutor(6)
+    try:
+        for s in needs.values():
+            pool.submit(fetch, s)
+        yield
+    finally:
+        pool.shutdown(wait=False, cancel_futures=True)
+
+
 LEVEL_HFOV = 75.0  # a level view is not made narrower than this to leave the camera car out
 
 
@@ -492,12 +525,14 @@ def walk(
         shots = shots[:limit]
     under = {v.id: b for v, b in zip(vp.views, vp.below, strict=True) if b}
     shots = [replace(s, facts=s.facts | {"below_street": under.get(s.source.id)}) for s in shots]
-    shots = _without_car(client, shots, vp.views)
     shots, lost = _detailed(client, shots)
+    with _ahead(client, shots):
+        shots = _without_car(client, shots, vp.views)
     # Another walk along the same street gets its own folder, so its numbers mean its own steps.
     options = repr((line.round(1).tolist(), every_m, tuple(look), since, until, no_share_alike))
     name = f"walk_{slug(street or '') or _at(start)}_{hashlib.sha256(options.encode()).hexdigest()[:4]}"
-    views, problems = take(client, ws, shots, name, progress)
+    with _ahead(client, shots):
+        views, problems = take(client, ws, shots, name, progress)
     length = float(np.linalg.norm(np.diff(line, axis=0), axis=1).sum())
     end = place.xy(to) if to and not along else None
     if end is not None and (short := float(np.linalg.norm(line[-1] - end))) > 20:
