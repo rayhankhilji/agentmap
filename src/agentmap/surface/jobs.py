@@ -211,6 +211,7 @@ class Job:
 
     def _work(self, tool, args) -> None:
         reporting(self._report)
+        ended = "done"
         try:
             if tool.area != "surface":
                 _turns.take(self, tool.within_s > LONG_S)
@@ -220,13 +221,12 @@ class Job:
             if self.cancelled:
                 self._report(0, None, "")
             self.shown = show(self.tool, result, self.ws, first=catalog.taken_for(tool, args))
-            self.state["state"] = "done"
         except Cancelled as e:
-            self.error, self.state["state"] = e, "cancelled"
+            self.error, ended = e, "cancelled"
         except AgentMapError as e:
-            self.error, self.state["state"] = e, "failed"
+            self.error, ended = e, "failed"
         except Exception as e:  # presenting failed, not the tool
-            self.error, self.state["state"] = AgentMapError(f"{type(e).__name__}: {e}"), "failed"
+            self.error, ended = AgentMapError(f"{type(e).__name__}: {e}"), "failed"
         finally:
             _turns.give(self)
             if tool.area != "surface":
@@ -234,7 +234,8 @@ class Job:
         from . import journal
 
         journal.record(tool, catalog.chosen(tool, self.given, args), self.began, self.shown, self.ws)
-        with self._guard:
+        with self._guard:  # only now: tidying up takes seconds, and "done" means that the result can be had
+            self.state["state"] = ended
             self.finished.set()
             if self.visible:
                 self._write()
@@ -290,7 +291,9 @@ def start(tool: str, given: dict[str, Any], ws: Workspace | None = None) -> Job:
 
 
 def hand_over(job: Job) -> dict[str, Any]:
-    """The agent stops waiting: from now on the job is on disk, and marked as alive by its lock."""
+    """The agent stops waiting: from now on the job is on disk, and marked as alive by its lock.
+
+    It may end at this very moment, so look at `finished` after this and not before."""
     if not job.lock:
         lock = _Lock(job.file.with_suffix(".lock"))
         if lock.take():

@@ -105,3 +105,15 @@ print(before, jobs._in_use() - before)
     assert done.returncode == 0, done.stderr
     before, more = map(int, done.stdout.split())
     assert before > 10 * 2**20 and more > 80 * 2**20
+
+
+def test_a_call_is_not_called_done_before_its_result_can_be_had(add, monkeypatch):
+    """Giving memory back after the work can take seconds; who asks meanwhile must not hear "done" and get nothing."""
+    tidying, go = threading.Event(), threading.Event()
+    add("glance", seconds=0)
+    monkeypatch.setattr(jobs.picture, "forget", lambda: (tidying.set(), go.wait(30)))
+    job = jobs.start("glance", {})
+    assert tidying.wait(30)
+    assert jobs.hand_over(job)["state"] == "running"
+    go.set()
+    assert job.finished.wait(30) and jobs.hand_over(job)["state"] == "done" and job.shown
