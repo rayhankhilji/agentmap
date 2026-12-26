@@ -476,6 +476,8 @@ def test_a_busy_word_search_does_not_hold_back_the_surroundings_and_a_paused_fil
     def paused(*a, **k):
         raise HttpError("no request sent: upload.wikimedia.org asked for a pause, 590 s left", 429, now + 590)
 
+    for archive in (pictures.internet_archive, pictures.loc):  # nothing else is on its way
+        monkeypatch.setattr(archive, "search", lambda *a, **k: [])
     now = time.time()
     monkeypatch.setattr(pictures._Search, "covered", paused)
     really = pictures._Search.fetch
