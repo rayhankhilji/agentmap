@@ -1,6 +1,6 @@
 # site
 
-**State: 26 December 2026. A street to walk through, second version.** Front page and explorer
+**State: 26 December 2026. The street to walk through is part of the package.** Front page and explorer
 work locally on real data. Nothing is deployed or linked from anywhere. Pictures: `docs/board/pics/site/`.
 
     python web/serve.py [workspace]        # http://localhost:8420, standard library only, read only, localhost only
@@ -29,31 +29,40 @@ Three directions were built from the same real data before choosing:
 Outlines moved to their own laser hits (165 of 189 walls, median shift 0.27 m), laser surface for roofs and ground,
 one photograph per patch of 4 m, ray-cast visibility, one exposure gain per photograph. Metadata poses were enough.
 
-## The street (`web/street/`, first version)
-Rue Esquermoise, Lille, from one call of `survey_place(photos=True)`. Walk (keys, mouse, touch), rise to 40 m, click a
-wall: photograph, date, source, licence, misfit in cm drawn on the wall, or why it has none. All text is copied from the
-file, its credits and the recorded call.
+## The street to walk through: `src/agentmap/walk/` (extra `walk`: opencv)
+GLB of a surveyed place in, one HTML file out, beside it. Surface calls it from `survey_place(photos=True)`:
 
-    AGENTMAP_HOME=WS agentmap survey_place --place "Rue Esquermoise, Lille" --size_m 240 --photos true --full > OUT.json
-    python web/bake/street.py WS OUT.json web/demo/lille --typed "THE COMMAND"     # 4 s; then /street/ of serve.py
+    from agentmap import walk
+    path = walk.save(scene, "files/forge/<id>.glb", ws, title="Rue Esquermoise, Lille",
+                     call={"tool": "survey_place", "arguments": {...}, "seconds": 156})   # -> "files/forge/<id>.html"
+    text = walk.page(glb_bytes, credits=text, scene=scene)                                # the same without a workspace
 
-- **One file:** `python web/bake/onefile.py web/demo/lille OUT.html` puts all of it into one page of 9.2 MB that opens
-  offline with a double click (tested from `file://` with the network off: no outside requests). This is what
-  `survey_place` can write beside the .glb. Open with surface: where the code lives in the package, and the format.
-- It fetches nothing, not even `data:` addresses, so it also runs in a sandboxed frame with a strict policy.
-- `web/demo/lille` is **not in the repository** (lead, 26 December); `bake/street.py` makes it. The file of 20.1 MB
-  becomes 2.4 MB up to the first picture, code and fonts included; sharp pictures follow for what is near.
-- What nobody photographed is black in the street and fades to a shaded light grey as one rises. The visitor starts where both sides are photographed. A small map, and
-  "What is real here" with the numbers of the call.
-- Load, for judging a phone: 44 000 triangles, 36 draw calls, textures 94 MB in the street and 82 MB at 40 m on a phone
-  (169 and 180 MB on a desktop), computed from picture sizes with mipmaps. Draws only when something moves.
-- Faces and plates: the lower 40 % of the 22 photographs was looked at; three people and one plate, all blurred.
+- Walk (keys, mouse, touch), rise to 40 m, click a wall: photograph, date, source, licence, misfit in cm drawn on the
+  wall, or why it has none. All text is copied from the file and its credits. The licences of every source are in it.
+- Opens offline with a double click. It fetches nothing, not even `data:` addresses, so a sandboxed frame shows it too.
+- What nobody photographed is black in the street and grey from above. Where no front at all is photographed it is grey
+  at eye height as well: black would be everything.
+- `call` is shown as given. It is for the person who made the call: an address in it goes wherever the file goes.
+- `title`, `call` and `scene` may be missing. Without `scene` the line of the street is unknown: the map then does not
+  mark fronts without a photograph.
+
+| place, 26 December | GLB | page | time |
+|---|---|---|---|
+| Rue Esquermoise, Lille, whole street, 35 of 78 fronts | 24.6 MB | 11.3 MB | 3.7 s |
+| Rue Mercière, Lyon, 1 of 30 fronts | 12.7 MB | 5.8 MB | 2.4 s |
+| Voldersstraat, Ghent, 0 of 27 fronts | 4.3 MB | 2.0 MB | 0.7 s |
+| Lane near Ghent, no buildings | 1.6 MB | 1.2 MB | 0.5 s |
+| Open field near Chartres, no street | 0.6 MB | 0.9 MB | 0.2 s |
+
+- Memory: fronts, model and page in one process, Lille: peak 1.42 GB, reached before the page; the page adds nothing to
+  it. By itself it takes 0.5 GB.
+- `tests/walk/`: places with and without fronts, buildings, aerial picture; no outside address; every source credited;
+  positions; memory with 40 fronts. They do not open a browser. By hand in Chromium with software rendering, offline:
+  all five places, on Lille also keys, walls stop you, touch, all 78 fronts.
+- Not tested: a real phone, frame rate, Safari, Firefox, a screen reader. The longer Lille street takes 170 to 220 MB of
+  texture memory on a desktop.
 - Seen in the file, for forge: jagged white rims of sky on top of some fronts; cars flat on the ground and on fronts;
   black slits between neighbouring fronts.
-- The recorded call has no address, because `journal.py` keeps only text that the reply repeats. The page says so and
-  shows the typed command beside it.
-- Tested in Chromium with software rendering: keys, clicks, walls stop you, touch walking while looking, all 37 fronts.
-  Not tested: a real phone, frame rate, Safari, Firefox, a screen reader.
 
 ## Next, in this order (lead's review, 25 December)
 1. The agent walking a street by itself opens the page: a real recorded run, sharp photographs at full size, its calls
@@ -75,7 +84,7 @@ another place where many heights are assumed to show that look.
   answers byte ranges.
 - **Not tested:** a real phone or graphics card (only software rendering in Chromium), frame rate, Safari, Firefox,
   a screen reader, keyboard use end to end, live updates while an agent writes, the install commands on the page
-  (they need the repository to be public). There are no automated tests for `web/`.
+  (they need the repository to be public). There are no automated tests for `web/`, only for `src/agentmap/walk/`.
 - `js/sun.js` was not compared with atmosphere's sun yet.
 
 ## Wanted
