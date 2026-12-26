@@ -47,7 +47,7 @@ file, its credits and the recorded call.
   "What is real here" with the numbers of the call.
 - Load, for judging a phone: 44 000 triangles, 36 draw calls, textures 162 MB in the street and 184 MB at 40 m on a phone
   (205 and 228 MB on a desktop), computed from picture sizes with mipmaps. Draws only when something moves.
-- Faces and plates in the 22 photographs were looked at one by one: those in sight are blurred.
+- Faces and plates: the lower 40 % of the 22 photographs was looked at; three people and one plate, all blurred.
 - Seen in the file, for forge: jagged white rims of sky on top of some fronts; cars flat on the ground and on fronts;
   black slits between neighbouring fronts.
 - The recorded call has no address, because `journal.py` keeps only text that the reply repeats. The page says so and
