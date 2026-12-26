@@ -202,19 +202,26 @@ def _one_motion(p: Pose, q: Pose, a: np.ndarray, b: np.ndarray) -> np.ndarray:
     x = x[(np.abs(x[:, 0]) < np.radians(10)) & (np.linalg.norm(x[:, 1:], axis=1) < 0.5)]
     if not len(x):
         return np.zeros(len(a), bool)
-    c, s, t = motion(x)
-    normal = np.cross(t[:, None], turned(c, s, a[None]))
-    fits = np.abs((normal * b).sum(2)) < 0.006 * np.linalg.norm(normal, axis=2)
-    return fits[fits.sum(1).argmax()]
+    best = np.zeros(len(a), bool)
+    for part in np.array_split(x, len(x) // 250 + 1):  # all at once takes a gigabyte
+        c, s, t = motion(part)
+        normal = np.cross(t[:, None], turned(c, s, a[None]))
+        fits = np.abs((normal * b).sum(2)) < 0.006 * np.linalg.norm(normal, axis=2)
+        most = fits[fits.sum(1).argmax()]
+        best = most if most.sum() > best.sum() else best
+    return best
 
 
-def _directions(poses: list[Pose], walls: list[Facade], pool: ThreadPoolExecutor) -> list[tuple]:
+def _directions(poses: list[Pose], walls: list[Facade], until: float) -> list[tuple]:
     """For neighbouring cameras the directions of points that both see and one motion explains."""
     spots = [(i, w) for i in range(len(poses)) for w in range(len(walls))]
-    points = dict(zip(spots, pool.map(lambda k: _points(poses[k[0]], walls[k[1]]), spots), strict=True))
+    with ThreadPoolExecutor(2) as few:  # finding points in a long wall takes much memory
+        points = dict(zip(spots, few.map(lambda k: _points(poses[k[0]], walls[k[1]]), spots), strict=True))
 
     def pair(ij: tuple[int, int]) -> tuple | None:
         i, j = ij
+        if time.monotonic() > until:
+            return None
         a, b = [], []
         for w, wall in enumerate(walls):
             if (one := points[i, w]) and (two := points[j, w]):
@@ -286,9 +293,14 @@ def solve(
     x = np.zeros(6 * n + 2 * m)
     now, planes = poses, walls
     kept_out = None
+    took = 0.0
     with ThreadPoolExecutor(4) as pool:
-        for _ in range(TWICE):  # drawn from better cameras, more points are found
-            seen = _directions(now, planes, pool)
+        for turn in range(TWICE):  # drawn from better cameras, more points are found
+            began = time.monotonic()
+            if turn and began + took > until:
+                break
+            seen = _directions(now, planes, until)
+            took = time.monotonic() - began
             if not seen:
                 break
             x = _least(x, poses, drive, error, walls, seen, *(np.zeros((0, 3), int), *[np.zeros((0, 3))] * 2))

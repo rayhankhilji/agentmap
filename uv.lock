@@ -97,6 +97,9 @@ recon = [
 street = [
     { name = "opencv-python-headless" },
 ]
+walk = [
+    { name = "opencv-python-headless" },
+]
 
 [package.dev-dependencies]
 dev = [
@@ -129,6 +132,7 @@ requires-dist = [
     { name = "opencv-python-headless", marker = "extra == 'forge'", specifier = ">=4.9" },
     { name = "opencv-python-headless", marker = "extra == 'recon'", specifier = ">=4.10" },
     { name = "opencv-python-headless", marker = "extra == 'street'", specifier = ">=4.10" },
+    { name = "opencv-python-headless", marker = "extra == 'walk'", specifier = ">=4.10" },
     { name = "pillow", specifier = ">=10" },
     { name = "psutil", specifier = ">=5.9" },
     { name = "pyarrow", marker = "extra == 'atlas'", specifier = ">=16" },
@@ -149,7 +153,7 @@ requires-dist = [
     { name = "shapely", marker = "extra == 'overhead'", specifier = ">=2.1" },
     { name = "tokenizers", marker = "extra == 'finds'", specifier = ">=0.20" },
 ]
-provides-extras = ["atlas", "overhead", "street", "finds", "ground", "recon", "forge", "atmosphere", "surface"]
+provides-extras = ["atlas", "overhead", "street", "finds", "ground", "recon", "forge", "atmosphere", "surface", "walk"]
 
 [package.metadata.requires-dev]
 dev = [
