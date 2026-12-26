@@ -101,6 +101,10 @@ light it was taken in, traced through that shape; multiplied by the new light wi
 - Whether the ground was wet is derived from reports of the hours before; not checked against pictures.
 - Outside Paris, lamps rarely have a known brightness. It then stays `None`.
 
+- **Camera height sets every distance and is not settled.** In Rue Esquermoise street finds about 1.7 m (1.5 to 1.8, from
+  24 fronts), our lanterns seen from several panoramas gave 2.1 m, `dark.py` assumes 2.2 m everywhere. If 1.7 m is right,
+  our distances there are a fifth too long. To be measured per ride, not assumed.
+
 ## Licences
 | used | licence |
 |---|---|
