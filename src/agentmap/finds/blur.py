@@ -38,6 +38,7 @@ import importlib
 import lzma
 import math
 import os
+import threading
 import time
 import uuid
 from functools import cache
@@ -50,6 +51,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from agentmap.core import AgentMapError
 from agentmap.core.http import cache_dir, download
+from agentmap.core.picture import picture as shared_picture
 
 Picture = str | Path | Image.Image
 
@@ -107,6 +109,13 @@ _TILE, _OVERLAP = 640, 64
 _FACE_TILE = 2560
 
 
+_DETECTING = 200 * 2**20  # bytes the detectors take while they run
+_one_at_a_time = (
+    threading.Lock()
+)  # taken after the picture is open, so nobody waits for room while holding it
+_loading = threading.Lock()
+
+
 class Blurred(BaseModel):
     """A covered picture and what was done. `faces` and `plates` count covers, false ones included."""
 
@@ -134,15 +143,34 @@ def prepare() -> None:
             _session(name)
 
 
-def blur(picture: Picture, *, panorama: bool | None = None, careful: bool = False) -> Blurred:
+def blur(
+    picture: Picture, *, panorama: bool | None = None, careful: bool = False, width: int | None = None
+) -> Blurred:
     """The picture with every detected face and number plate covered.
 
     `panorama` says that it is a full 360 x 180 degree picture; left out, any picture exactly twice as wide as high
     and at least 2000 pixels wide is taken for one. `careful` also covers the heads of people whose face was not
-    found, for one more large model and about four times the time.
+    found, for one more large model and about four times the time. `width` is how many pixels across are enough: a
+    larger JPEG file is then opened at a half or a quarter of its size.
     """
     start = time.perf_counter()
-    image, icc = _open(picture)
+    if isinstance(picture, Image.Image):
+        image, icc = _open(picture)
+        with _one_at_a_time:
+            return _blurred(image, icc, panorama, careful, start)
+    try:
+        with Image.open(picture) as f:
+            icc = f.info.get("icc_profile")
+            room = f.width * f.height * 6 + _DETECTING
+    except (OSError, ValueError, SyntaxError, Image.DecompressionBombError) as e:
+        raise AgentMapError(f"cannot read {Path(picture).name}: {e}") from e
+    with shared_picture(picture, width, room=room) as opened, _one_at_a_time:
+        return _blurred(np.array(opened), icc, panorama, careful, start)
+
+
+def _blurred(
+    image: np.ndarray, icc: bytes | None, panorama: bool | None, careful: bool, start: float
+) -> Blurred:
     height, width = image.shape[:2]
     if panorama is None:
         panorama = width >= 2000 and abs(width - 2 * height) <= 2
@@ -169,7 +197,12 @@ def blur(picture: Picture, *, panorama: bool | None = None, careful: bool = Fals
 
 
 def blur_file(
-    source: str | Path, target: str | Path, *, panorama: bool | None = None, careful: bool = False
+    source: str | Path,
+    target: str | Path,
+    *,
+    panorama: bool | None = None,
+    careful: bool = False,
+    width: int | None = None,
 ) -> Blurred:
     """`blur()` from file to file; the two may be the same. The target appears complete and covered, or not at all.
 
@@ -180,7 +213,7 @@ def blur_file(
     kind = formats.get(target.suffix.lower())
     if kind is None:
         raise AgentMapError(f"cannot write {target.name}: use .jpg, .png or .webp")
-    result = blur(source, panorama=panorama, careful=careful)
+    result = blur(source, panorama=panorama, careful=careful, width=width)
     part = target.with_name(f".{uuid.uuid4().hex}{target.suffix}")  # holds covered pixels only
     try:
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -194,17 +227,12 @@ def blur_file(
     return result
 
 
-def _open(picture: Picture) -> tuple[np.ndarray, bytes | None]:
+def _open(picture: Image.Image) -> tuple[np.ndarray, bytes | None]:
     try:
-        if isinstance(picture, Image.Image):
-            image = ImageOps.exif_transpose(picture)
-            return np.array(image.convert("RGB")), image.info.get("icc_profile")
-        with Image.open(picture) as f:
-            image = ImageOps.exif_transpose(f)
-            return np.array(image.convert("RGB")), f.info.get("icc_profile")
+        image = ImageOps.exif_transpose(picture)
+        return np.array(image.convert("RGB")), image.info.get("icc_profile")
     except (OSError, ValueError, SyntaxError, Image.DecompressionBombError) as e:
-        name = "the picture" if isinstance(picture, Image.Image) else Path(picture).name
-        raise AgentMapError(f"cannot read {name}: {e}") from e
+        raise AgentMapError(f"cannot read the picture: {e}") from e
 
 
 # Detection. Every function takes RGB bytes and answers in pixels of what it was given.
@@ -217,8 +245,13 @@ def _needed(module: str):
         raise AgentMapError("covering faces needs the extra: pip install 'agentmap[finds]'") from e
 
 
-@cache
 def _session(name: str):
+    with _loading:  # two threads would load the same model twice
+        return _load(name)
+
+
+@cache
+def _load(name: str):
     onnxruntime, _ = _needed("onnxruntime"), _needed("cv2")
     file = _FILES[name]
     weights = cache_dir() / "models" / "blur" / f"{file.sha256[:16]}{Path(file.url).suffix}"

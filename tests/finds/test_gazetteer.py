@@ -41,10 +41,8 @@ def files(tmp_path, monkeypatch):
     for name, rows in content.items():
         with zipfile.ZipFile(tmp_path / "geonames" / f"{name}.zip", "w") as z:
             z.writestr(f"{name}.txt", "\n".join(rows))
-    gazetteer._text.cache_clear()
     gazetteer._cities.cache_clear()
     yield
-    gazetteer._text.cache_clear()
     gazetteer._cities.cache_clear()
 
 
