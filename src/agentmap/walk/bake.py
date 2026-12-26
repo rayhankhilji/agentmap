@@ -15,7 +15,7 @@ from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageFilter
 
 from agentmap.core import AgentMapError
 
@@ -193,6 +193,17 @@ def bake(raw: bytes, *, credits: str = "", lines: list | None = None) -> tuple[d
         for m, xyz, _, index in g.parts(x):
             pile(m["name"]).add(xyz, None, index, k, step)
 
+    pieces = []
+    for x in g.inside("paving"):  # the street's ground from its panoramas, in textures of its own
+        for m, xyz, uv, index in g.parts(x):
+            if uv is not None:
+                pictures[m["name"]] = m
+                mid = (xyz.min(0) + xyz.max(0)) / 2
+                pieces.append(
+                    {"at": [round(float(v), 1) for v in mid[[0, 2]]], "detail": _detail(g.picture(m))}
+                )
+            pile(m["name"]).add(xyz, uv, index, 0, step)
+
     fronts = []
     for x in g.inside("fronts"):
         e = dict(about(x))
@@ -246,6 +257,11 @@ def bake(raw: bytes, *, credits: str = "", lines: list | None = None) -> tuple[d
         elif name == "roofs":
             files["roofs-far"] = _webp(im, 0.35, 52)
             files["roofs-near"] = _webp(im, min(1.0, 2048 / max(im.size)), 72)
+        elif name.startswith("paving"):
+            files[f"{name}-far"] = _webp(im, 0.5, 70)
+            files[f"{name}-near"] = _webp(
+                im, 1, 92
+            )  # stones differ little from their joints: less would smear them
         else:
             files[f"{name}-far"] = _webp(im, 0.5, 66)
             files[f"{name}-near"] = _webp(im, 1, 80)
@@ -259,8 +275,12 @@ def bake(raw: bytes, *, credits: str = "", lines: list | None = None) -> tuple[d
         above = above | dict(photographs=[_source(g.sources[k]) for k in keys if k in g.sources])
     else:
         above = None
+    paved = about(g.root).get("paving") or {}
+    paved = {k: paved.get(k) for k in ("length_m", "pictures", "off_cm")} if pieces else None
+    if paved:
+        paved["pieces"] = pieces
     return dict(
-        name=g.name, step=step, layout=layout, tones=tones, wide=wide, tiles=boxes, floor=floor, fronts=fronts,
+        paving=paved, name=g.name, step=step, layout=layout, tones=tones, wide=wide, tiles=boxes, floor=floor, fronts=fronts,
         line=[[[round(x, 2), round(-y, 2)] for x, y, *_ in line] for line in lines or []], plain=plain, above=above,
         buildings=buildings, known=dict(known), trees=len(g.inside("trees")), sources=_sources(g.sources), file_bytes=len(raw),
     ), files  # fmt: skip
@@ -282,6 +302,13 @@ def _sources(sources: dict) -> list[dict]:
         share = bool((s.get("license") or {}).get("share_alike"))
         out.setdefault((x["license"], x["credit"]), dict(license=x["license"], license_url=x["license_url"], credit=x["credit"], share_alike=share))  # fmt: skip
     return [out[k] for k in sorted(out)]
+
+
+def _detail(im: Image.Image) -> float:
+    """How much fine structure the middle of a picture has: grey levels, after what is broader than a joint is taken off."""
+    grey = im.convert("L").crop((0, im.height // 3, im.width, im.height * 2 // 3))
+    fine = np.asarray(grey, float) - np.asarray(grey.filter(ImageFilter.GaussianBlur(3)), float)
+    return round(float(fine.std()), 1)
 
 
 def _webp(im: Image.Image, scale: float, quality: int) -> bytes:

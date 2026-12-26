@@ -1,5 +1,6 @@
 """A made-up street of three houses, photographed by a camera that stood lower, and further aside, than recorded."""
 
+import math
 from types import SimpleNamespace
 
 import numpy as np
@@ -21,7 +22,7 @@ from agentmap.core import (
 from agentmap.forge.above import Laid  # noqa: E402
 from agentmap.forge.load import load_glb
 from agentmap.forge.paving import Paved
-from agentmap.forge.street import credits, photographed, save, street
+from agentmap.forge.street import _stretch, _whole_way, credits, photographed, save, street
 from agentmap.ground.model import Building, Polygon, Quantity, Raster, Road
 from agentmap.ground.model import Scene as Survey
 from agentmap.street.models import Front, Fronts
@@ -61,7 +62,7 @@ def finder(monkeypatch):
     asked = []
 
     def blur(picture, *, panorama, careful, below):
-        asked.append((picture.size, panorama, careful, below.row))
+        asked.append((picture.size, panorama, careful, below))
         out = np.array(picture)
         out[-120:-100, 60:80] = 0
         return SimpleNamespace(picture=Image.fromarray(out), faces=1, plates=0)
@@ -227,6 +228,30 @@ def test_one_call_takes_the_street_nearest_to_the_middle(place, monkeypatch):
     assert abs(b[0] - a[0]) == pytest.approx(49, abs=0.1)
 
 
+def test_a_square_in_pieces_is_taken_whole_and_not_its_tram_or_nearest_stub(place):
+    _, survey, _ = place
+    pieces = [((0, -20), (0, 0)), ((0, 0), (0, 22)), ((0, 0), (-6, 1))]
+    roads = [road("Market", *p) for p in pieces]
+    tram = road("Market", (1, -24), (1, 24)).model_copy(update={"kind": "rail:tram"})
+    ends, name, long = _stretch(survey.model_copy(update={"roads": [roads[2], tram, *roads[:2]]}), math.inf)
+    assert name == "Market" and long == pytest.approx(42, abs=0.5)
+    assert abs(survey.frame.to_local(ends[0])[0]) < 0.1
+    ways = [_whole_way(survey.model_copy(update={"roads": r}))[0] for r in (roads, roads[::-1])]
+    assert list(ways[0].coords) == list(ways[1].coords)
+
+
+def test_no_front_at_all_is_said_in_words(place, monkeypatch):
+    ws, survey, fronts = place
+    none = fronts.model_copy(
+        update={"count": 0, "fronts": [], "gaps": [Gap(what="building fronts", why="none mapped")]}
+    )
+    monkeypatch.setattr("agentmap.street.api.fronts", lambda *a, **k: none)
+    monkeypatch.setattr("agentmap.forge.above.lay", lambda *_: Laid(why_not="no open picture"))
+    survey = survey.model_copy(update={"roads": [road("Rue", (-25, -4), (25, -4))]})
+    said = photographed(survey, ws).said()
+    assert said.startswith("No front has a photograph: no house stands within 30 m") and "0 of 0" not in said
+
+
 def test_a_place_without_streets_still_gives_its_blocks(place, monkeypatch):
     ws, survey, _ = place
     monkeypatch.setattr("agentmap.forge.above.lay", lambda *_: Laid(why_not="no open picture"))
@@ -262,7 +287,8 @@ def test_no_photograph_hangs_that_was_not_looked_through_for_people(place, finde
     model, placed = street(survey, fronts, ws)
     assert [p.covered for p in placed] == [1, 1, 0, 0] and len(finder) == 2
     (_, height), panorama, careful, row = finder[0]
-    assert careful and not panorama and (height - row) * PX == pytest.approx(FOOT + 3, abs=0.1)
+    assert careful and not panorama and (height - row.row) * PX == pytest.approx(FOOT + 3, abs=0.1)
+    assert (height - row.people_from) * PX == pytest.approx(FOOT + 5, abs=0.1)
     assert (model.materials["front_000"].texture[-115, 70] == 0).all()
     assert "Faces, heads and number plates" in credits(model, placed)
 
@@ -279,3 +305,12 @@ def test_no_photograph_hangs_that_was_not_looked_through_for_people(place, finde
     monkeypatch.setattr("agentmap.finds.blur.blur", everywhere)
     model, placed = street(survey, fronts, ws)
     assert "front_000" not in model.materials and "most of it" in placed[0].plain
+
+
+def test_a_call_that_runs_out_of_time_keeps_what_it_has(place, monkeypatch):
+    ws, survey, fronts = place
+    left = iter([200, 10])
+    monkeypatch.setattr("agentmap.forge.street.time_left", lambda: next(left))
+    model, placed = street(survey, fronts, ws)
+    assert not placed[0].plain and "no time was left" in placed[1].plain
+    assert "front_000" in model.materials and "front_001" not in model.materials

@@ -1,0 +1,187 @@
+{
+ "altered": true,
+ "is_an_observation": false,
+ "what": "views the method was improved on: they show what it can do, not how often",
+ "networks": {
+  "Depth Anything 3 Mono Large": "how far each pixel is, and where the sky is",
+  "EoMT Large (ADE20K)": "which material each area is",
+  "Grounding DINO tiny": "where panes and lamps are",
+  "SAM 2.1 Hiera Base Plus": "their outlines"
+ },
+ "assumed": [
+  "every lamp burns: 2700 K, 3500 lumens, 8000 for flat heads above 6.5 m",
+  "camera 2.2 m above the ground",
+  "clear night sky"
+ ],
+ "views": [
+  {
+   "town": "Tarbes",
+   "panoramax_id": "8fd48361-2658-4e18-8ecf-63db204c85b9",
+   "licence": "CC-BY-SA-4.0",
+   "attribution": [
+    "luppano"
+   ],
+   "taken": "2026-10-23T14:31:25+00:00",
+   "shown_as": "2026-10-23T18:19:40.358371+00:00",
+   "lamps": [
+    {
+     "p": [
+      7.039999961853027,
+      -11.069999694824219,
+      1.3600000143051147
+     ],
+     "how": "two panoramas",
+     "size": 0.44642146480616585,
+     "score": 0.36854238510131837,
+     "cam": "r4",
+     "lm": 3500.0
+    },
+    {
+     "p": [
+      15.350000381469727,
+      8.539999961853027,
+      9.449999809265137
+     ],
+     "how": "two panoramas",
+     "size": 0.6586679618226355,
+     "score": 0.4266742169857025,
+     "cam": "view",
+     "lm": 3500.0
+    },
+    {
+     "p": [
+      1.7999999523162842,
+      22.18000030517578,
+      5.070000171661377
+     ],
+     "how": "two panoramas",
+     "size": 0.8821462663524646,
+     "score": 0.38930177688598633,
+     "cam": "view",
+     "lm": 3500.0
+    },
+    {
+     "p": [
+      44.40999984741211,
+      -3.9000000953674316,
+      9.779999732971191
+     ],
+     "how": "two panoramas",
+     "size": 1.080677850997881,
+     "score": 0.33313542902469634,
+     "cam": "r3",
+     "lm": 8000.0
+    },
+    {
+     "p": [
+      -50.15999984741211,
+      19.639999389648438,
+      8.229999542236328
+     ],
+     "how": "two panoramas",
+     "size": 0.7722662972271706,
+     "score": 0.3298273801803589,
+     "cam": "r7",
+     "lm": 3500.0
+    }
+   ]
+  },
+  {
+   "town": "Quimper",
+   "panoramax_id": "808c2fcc-3bc4-48b1-8249-6afb09c32e74",
+   "licence": "CC-BY-SA-4.0",
+   "attribution": [
+    "geo-visit"
+   ],
+   "taken": "2026-02-25T16:36:40.812000+00:00",
+   "shown_as": "2026-02-25T19:16:26.957240+00:00",
+   "lamps": [
+    {
+     "p": [
+      -3.9000000953674316,
+      3.819999933242798,
+      2.25
+     ],
+     "how": "two panoramas",
+     "size": 1.0198572173570084,
+     "score": 0.26319900155067444,
+     "cam": "r4",
+     "lm": 3500.0
+    },
+    {
+     "p": [
+      7.360000133514404,
+      -9.0600004196167,
+      4.289999961853027
+     ],
+     "how": "two panoramas",
+     "size": 1.3758119913519287,
+     "score": 0.25484105944633484,
+     "cam": "view",
+     "lm": 3500.0
+    }
+   ]
+  },
+  {
+   "town": "Leuven",
+   "panoramax_id": "b2be1ef9-50f1-41a8-a475-17599e644a44",
+   "licence": "CC-BY-SA-4.0",
+   "attribution": [
+    "Mizuna"
+   ],
+   "taken": "2025-03-24T12:33:59+00:00",
+   "shown_as": "2025-03-24T19:31:11.801208+00:00",
+   "lamps": [
+    {
+     "p": [
+      2.4100000858306885,
+      6.360000133514404,
+      5.110000133514404
+     ],
+     "how": "two panoramas",
+     "size": 0.8597644725498987,
+     "score": 0.34311994910240173,
+     "cam": "view",
+     "lm": 8000.0
+    },
+    {
+     "p": [
+      -7.909999847412109,
+      26.0,
+      3.2300000190734863
+     ],
+     "how": "two panoramas",
+     "size": 0.8366902240247283,
+     "score": 0.36468803882598877,
+     "cam": "view",
+     "lm": 3500.0
+    }
+   ]
+  },
+  {
+   "town": "Laval",
+   "panoramax_id": "06253ac0-d526-4ba4-8d55-28db70774116",
+   "licence": "etalab-2.0",
+   "attribution": [
+    "territoire d'energie mayenne"
+   ],
+   "taken": "2024-04-20T09:35:32+00:00",
+   "shown_as": "2024-04-20T20:33:03.634887+00:00",
+   "lamps": [
+    {
+     "p": [
+      6.619999885559082,
+      -16.959999084472656,
+      7.539999961853027
+     ],
+     "how": "two panoramas",
+     "size": 0.7792962923960581,
+     "score": 0.4058936536312103,
+     "cam": "view",
+     "lm": 8000.0
+    }
+   ]
+  }
+ ],
+ "made_with": "Four states of the method on 26 December, all before the tested one (77eb6bf). Not made again with that one. Its lamp step was run again on Tarbes and Quimper and refused neither; Leuven and Laval were not checked."
+}
