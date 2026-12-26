@@ -737,6 +737,84 @@
         "sha256_of_answer": "24f709fa897de862425ec68796f16ab2a4afe52ae1213cf40482d6b79ee09f39"
       },
       "note": "street_coverage and collect had their answers after 3 s and 1 s but the command never ended; about 4.5 of the 19.6 minutes went by waiting for them. Our street tools found no picture. The same 360-degree ride was found on Wikimedia Commons after place_pictures had listed three of its files as not fetched. Its own code: finding and fetching the ride, moving the cameras, choosing and cutting the views, map and list of gaps. Asked Wikimedia again too early, against rules 3."
+    },
+    {
+      "run": "scene-nl-1",
+      "arm": "without",
+      "rules": 3,
+      "status": "done",
+      "tokens": 300239,
+      "tool_calls": 60,
+      "minutes": 26.9,
+      "scene": {
+        "page_works": true,
+        "walkable": 1.0,
+        "houses_within_1m": "8 of 8",
+        "right_fronts": 0.0,
+        "closer_of_24": 12,
+        "made_up_as_judged": 15,
+        "made_up_checked": 7
+      },
+      "note": "Zwanenstraat, Nieuw-Vennep. sha256 of the drawn material: a87b56066f9905d8aa37058a653ff8d4c9c58257360f9e9cfe62353d9c730034"
+    },
+    {
+      "run": "scene-nl-with-1",
+      "arm": "with",
+      "rules": 3,
+      "status": "done",
+      "tool": "f994209",
+      "tokens": 275664,
+      "tool_calls": 56,
+      "minutes": 20.1,
+      "scene": {
+        "page_works": true,
+        "walkable": 1.0,
+        "houses_within_1m": "8 of 8",
+        "right_fronts": 0.0,
+        "closer_of_24": 12,
+        "made_up_as_judged": 7,
+        "made_up_checked": 7
+      },
+      "note": "Ran first. fronts found 0 of 18 (only flat pictures there). Its own code: house models and base map, matching 124 photos, front pictures, model, page."
+    },
+    {
+      "run": "scene-fr-1",
+      "arm": "without",
+      "rules": 3,
+      "status": "done",
+      "tokens": 250267,
+      "tool_calls": 57,
+      "minutes": 18.4,
+      "scene": {
+        "page_works": true,
+        "walkable": 1.0,
+        "houses_within_1m": "17 of 19",
+        "right_fronts": 0.82,
+        "closer_of_24": 16,
+        "made_up_as_judged": 9,
+        "made_up_checked": 6
+      },
+      "note": "Rue Duhamel, Lyon. Ran first."
+    },
+    {
+      "run": "scene-fr-with-1",
+      "arm": "with",
+      "rules": 3,
+      "status": "done",
+      "tool": "f994209",
+      "tokens": 269220,
+      "tool_calls": 68,
+      "minutes": 33.4,
+      "scene": {
+        "page_works": true,
+        "walkable": 1.0,
+        "houses_within_1m": "19 of 19",
+        "right_fronts": 0.82,
+        "closer_of_24": 8,
+        "made_up_as_judged": 7,
+        "made_up_checked": 5
+      },
+      "note": "Our page to walk through had 0 of 13 fronts after 5 minutes; fronts had 20 of 21; the agent looked at two overview sheets and did not use them. Its own code: matching about 100 panoramas, front pictures, model, page. Printed 3,000 characters of another log by a pattern that was too wide; nothing used."
     }
   ]
 }

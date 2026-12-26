@@ -1,0 +1,138 @@
+"""Draw the two streets of "a street to walk through" (proof/score/scene.md). Sealed until the result is out.
+
+    uv run python draw_scene.py <drand round> <fr|nl>
+
+fr: French places of at least 15,000 people (GeoNames cities15000) within 12 km of the middle of Lyon (45.7578, 4.8320);
+    second flight: Metropole de Lyon 2018, beside the national LiDAR HD. Lille has a second flight too, but its server refuses our location.
+nl: places of at least 15,000 people in the Netherlands; second flight: AHN4, beside AHN5 or AHN6.
+Order of places: SHA-256(random number + id). The first with at least 300 Panoramax pictures in a box of 1 km around its middle, and there the
+first named street of 100 to 250 m, in the order of SHA-256(random number + name), that has a picture of any camera within 15 m of every 10 m
+and at least five buildings on each side. A place without such a street is passed over. Streets are left out whose name stands anywhere in this
+repository together with that city's name, and the two streets of the trial draws (round 6760450), and every
+street with its middle in or within 100 m of the two squares of 700 m whose heights an owner was told while repairing. The reference must have points on the whole street; if not, the next street counts, by hand, and is noted.
+Which side goes first: with us first in France if the last hex digit of the random number is even, else in the Netherlands.
+"""
+
+import hashlib
+import io
+import json
+import math
+import subprocess
+import sys
+import urllib.parse
+import zipfile
+
+from shapely.geometry import LineString, Point
+from shapely.ops import linemerge
+
+from agentmap.core import http
+from agentmap.core.types import AgentMapError
+
+number, where = int(sys.argv[1]), sys.argv[2]
+near, fronts = 15, True
+drawn = http.get_json(f"https://api.drand.sh/public/{number}")["randomness"]
+frame = http.get("https://download.geonames.org/export/dump/cities15000.zip")
+rows = [r.split("\t") for r in zipfile.ZipFile(io.BytesIO(frame)).read("cities15000.txt").decode().splitlines()]
+
+
+def lot(what) -> str:
+    return hashlib.sha256(f"{drawn}{what}".encode()).hexdigest()
+
+
+def panoramax(lat, lon, dx, dy) -> list:
+    box = f"{lon - dx:.6f},{lat - dy:.6f},{lon + dx:.6f},{lat + dy:.6f}"
+    return http.get_json(f"https://api.panoramax.xyz/api/search?bbox={box}&limit=1000")["features"]
+
+
+def overpass(query) -> list:
+    """The same OpenStreetMap data from the first server that answers."""
+    for host in ("overpass.private.coffee", "maps.mail.ru/osm/tools/overpass", "overpass-api.de"):
+        base = f"https://{host}/api/interpreter?data="
+        try:
+            return http.get_json(base + urllib.parse.quote(query))["elements"]
+        except AgentMapError as e:
+            print(host, "did not answer:", str(e)[:120], file=sys.stderr)
+    raise SystemExit("no OpenStreetMap server answered; run again, the lot stays the same")
+
+
+def along(line, step=10):
+    left = 0.0
+    for (a, b), (c, d) in zip(line, line[1:], strict=False):
+        length = math.hypot(c - a, d - b)
+        while left < length:
+            yield a + (c - a) * left / length, b + (d - b) * left / length
+            left += step
+        left -= length
+
+
+def both_sides(lines, houses) -> bool:
+    """At least five houses left and five right of the street, by the middle of their outline, once its pieces are joined."""
+    whole = linemerge([LineString(line) for line in lines])
+    for line in getattr(whole, "geoms", [whole]):
+        count = {True: 0, False: 0}
+        for house in houses:
+            x, y = sum(p[0] for p in house) / len(house), sum(p[1] for p in house) / len(house)
+            if line.distance(Point(x, y)) <= 25:
+                at = line.project(Point(x, y))
+                a, b = line.interpolate(max(0, at - 0.5)), line.interpolate(min(line.length, at + 0.5))
+                count[(b.x - a.x) * (y - a.y) - (b.y - a.y) * (x - a.x) > 0] += 1
+        if min(count.values()) >= 5:
+            return True
+    return False
+
+
+def close(r) -> bool:
+    lat, lon = float(r[4]), float(r[5])
+    return any(math.hypot((lat - a) * 111.2, (lon - b) * 111.32 * math.cos(math.radians(a))) <= 12 for a, b in ((45.7578, 4.8320),))
+
+
+def used(street, city) -> bool:
+    if street in {"Rue des Archers", "Tweede Bloemdwarsstraat"}:
+        return True
+    found = subprocess.run(["git", "-C", "/home/user/agentmap", "grep", "-l", "-F", "-e", street], capture_output=True, text=True).stdout.split()
+    return any(city.split()[0] in open(f"/home/user/agentmap/{f}", errors="ignore").read() for f in found)
+
+
+def told(middle) -> bool:
+    """In a square where an owner got results against the second flight."""
+    return any(max(abs(middle[0] - a) * 111200, abs(middle[1] - b) * 111320 * math.cos(math.radians(a))) <= 450
+               for a, b in ((45.759516, 4.833092), (45.7745, 4.8320)))
+
+
+cities = sorted((r for r in rows if int(r[14]) >= 15_000 and (r[8] == "FR" and close(r) if where == "fr" else r[8] == "NL")), key=lambda r: lot(r[0]))
+print(len(cities), "places in the frame", file=sys.stderr)
+for tried, row in enumerate(cities, 1):
+    lat, lon = float(row[4]), float(row[5])
+    ky, kx = 111200, 111320 * math.cos(math.radians(lat))
+    if len(panoramax(lat, lon, 500 / kx, 500 / ky)) < 300:
+        continue
+    box = f"{lat - 500 / ky:.6f},{lon - 500 / kx:.6f},{lat + 500 / ky:.6f},{lon + 500 / kx:.6f}"
+    query = f"[out:json][timeout:60];way[highway~'^(residential|tertiary|secondary|living_street|unclassified)$'][name]({box});out geom;"
+    ways = {}
+    for way in overpass(query):
+        ways.setdefault(way["tags"]["name"], []).append([((p["lon"] - lon) * kx, (p["lat"] - lat) * ky) for p in way["geometry"]])
+    for name in sorted(ways, key=lot):
+        points = [p for line in ways[name] for p in along(line)]
+        if not 10 <= len(points) <= 25:
+            continue
+        x, y = [p[0] for p in points], [p[1] for p in points]
+        middle = lat + (min(y) + max(y)) / 2 / ky, lon + (min(x) + max(x)) / 2 / kx
+        if told(middle):
+            continue
+        found = panoramax(*middle, ((max(x) - min(x)) / 2 + 10) / kx, ((max(y) - min(y)) / 2 + 10) / ky)
+        seen = [((f["geometry"]["coordinates"][0] - lon) * kx, (f["geometry"]["coordinates"][1] - lat) * ky) for f in found
+                if fronts or f["properties"].get("pers:interior_orientation", {}).get("field_of_view") == 360]
+        if all(any(math.dist(p, s) <= near for s in seen) for p in points):
+            if fronts:
+                found = overpass(f"[out:json][timeout:60];way[building](around:150,{middle[0]:.6f},{middle[1]:.6f});out geom;")
+                houses = [[((p["lon"] - lon) * kx, (p["lat"] - lat) * ky) for p in w["geometry"]] for w in found]
+                if not both_sides(ways[name], houses):
+                    continue
+            if used(name, row[1]):
+                print('used before:', row[1], name, file=sys.stderr)
+                continue
+            print(json.dumps({"starts": "with" if (int(drawn[-1], 16) % 2 == 0) == (where == "fr") else "without", "drand_round": number, "randomness": drawn, "city": row[1], "country": row[8], "cities_tried": tried,
+                              "street": name, "length_m": len(points) * 10, "lat": round(middle[0], 6),
+                              "lon": round(middle[1], 6)}, indent=1, ensure_ascii=False))
+            sys.exit()
+sys.exit("no street fits")

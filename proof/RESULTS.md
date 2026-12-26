@@ -4,7 +4,7 @@ Written by `proof/score/page.py` from `proof/results/runs.json`; don't edit by h
 
 **Not dramatically, so far.** The same agent gets the same task with and without Agent Map, and no hint how to solve it. Ranges are the lowest and highest run.
 
-**Every scored pair under the rules in force since 25 December: quality better with us in 0, equal in 6, worse in 3; shorter with us in 5, as long in 1, longer in 3; together 110 minutes without us and 89 with us, 1,395,000 and 1,411,000 tokens.** With the earlier rules, all scored pairs: quality better with us in 0, equal in 9, worse in 5; shorter with us in 6, as long in 1, longer in 7; together 144 minutes without us and 126 with us, 2,131,000 and 2,119,000 tokens. Nearly all the time saved comes from two pairs: Villeurbanne, where our pictures were worse, and Soacha, where Wikimedia made the run without us wait ten minutes. A near tie to our disadvantage counts as worse. Pairs of different tasks are not of equal weight, so this is a count, not a rate.
+**Every scored pair under the rules in force since 25 December: quality better with us in 1, equal in 7, worse in 3; shorter with us in 6, as long in 1, longer in 4; together 155 minutes without us and 142 with us, 1,945,000 and 1,956,000 tokens.** With the earlier rules, all scored pairs: quality better with us in 1, equal in 10, worse in 5; shorter with us in 7, as long in 1, longer in 8; together 189 minutes without us and 179 with us, 2,681,000 and 2,664,000 tokens. Nearly all the time saved comes from two pairs: Villeurbanne, where our pictures were worse, and Soacha, where Wikimedia made the run without us wait ten minutes. A near tie to our disadvantage counts as worse. Pairs of different tasks are not of equal weight, so this is a count, not a rate.
 
 | task | runs each | version | minutes without / with | thousand tokens without / with | result |
 |---|---|---|---|---|---|
@@ -17,6 +17,8 @@ Written by `proof/score/page.py` from `proof/results/runs.json`; don't edit by h
 | Every front of a district, Soacha | 1 | ea7bf39 | 36.9 / 30.1 | 125 / 122 | Tie: no open street picture exists there, and both said so. |
 | Every front of a district, Turin | 1 | 0336aab | 20.4 / 17.1 | 255 / 297 | Near tie, slightly worse: 31 % of the front length shown without us, 29 % with us; the open 360-degree photos could show 34 %. Directions wrong by more than 25 degrees: 3 of 110 without us, 16 of 119 with us. Our call for this task crashed; the agent repaired it and then made its own cut-outs. |
 | Every front of a district, Medellín | 1 | 55abbbb | 16.2 / 19.6 | 253 / 275 | Worse: 29 % of the front length shown without us, 25 % with us; the one open 360-degree ride there could show 31 %. Our street tools found no picture, and two of our calls never ended. Better with us: the agent noticed that the ride's recorded positions lag by 13 m and moved them; without us they were taken over. |
+| A street to walk through, drawn by lot, Nieuw-Vennep | 1 | f994209 | 26.9 / 20.1 | 300 / 276 | Equal: both sides built a street one can walk through; closer to the photos 12 : 12 of 24 blind judgements, heights alike, on neither side a front that is right as a whole. Our fronts tool found 0 of 18 there, both agents made their own. |
+| A street to walk through, drawn by lot, Lyon | 1 | f994209 | 18.4 / 33.4 | 250 / 269 | Better by our rule, and only just: 19 of 19 houses within 1 m of the survey with us, 17 without, because of two courtyards nobody sees from the street. Right fronts 82 % on both sides. Closer to the photos: 8 of 24 with us, 16 without (17 would have won the item). And 15 minutes slower. Our own page had 0 of 13 fronts after 5 minutes; the agent built its own. |
 
 ## What the table does not show
 - The same walk, second version: The third pair was dropped, because the cause was known and repaired.
@@ -27,6 +29,8 @@ Written by `proof/score/page.py` from `proof/results/runs.json`; don't edit by h
 - Every front of a district, Soacha: One pair.
 - Every front of a district, Turin: One pair. The measure was written after the runs and repaired once, for both sides alike. Whether a front is hidden by trees or cars is not measured.
 - Every front of a district, Medellín: One pair. Both agents found the same ride on Wikimedia Commons, which our count of open pictures had missed. Both asked Wikimedia again too early.
+- A street to walk through, drawn by lot, Nieuw-Vennep: One pair. Hedges hide the ground floors, so "right fronts" could not tell the two sides apart. Equal rests on my own check of what was made up; by the judges' raw count (15 things without us, 7 with us) it would be better with us. `proof/scene/README.md`.
+- A street to walk through, drawn by lot, Lyon: One pair. Someone walking there would not call ours the better one.
 - Fewer than three pairs settle nothing. Until 25 December the two runs of a pair ran side by side on one machine; since then they follow each other.
 - Of the district places of the second draw, 2 of 5 are run because the others had no open pictures by our count, which did not look at Wikimedia Commons and is to be repeated. No figure here is an average over the world.
 - The agents with us are told that the tools exist. Whether an agent would pick them by itself is tested apart.

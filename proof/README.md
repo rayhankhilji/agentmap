@@ -221,3 +221,5 @@ A difference is only quoted with at least three runs on each side.
 - 26 December 2026, 09:22 UTC: task and rule for "a street to walk through" written before the draw, the runs and our own page for it: `proof/tasks/scene.md`,
   `proof/score/scene.md`, scripts `scene.py` and `scene_view.js`. The draw is sealed there; its drand round is the first one at least ten minutes after
   our version for the test is pushed. It was chosen because we expect to do well at it, and says so.
+- 26 December 2026, 18:16 UTC: the scene test is opened with its result, in `proof/scene/`. What was added after the first run, and why "made up without saying so" has two
+  numbers, is said there. The rule itself was not changed.

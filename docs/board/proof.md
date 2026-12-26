@@ -1,8 +1,13 @@
 # proof
 
-**State (26 December, 08:49 UTC):** without Agent Map: 27 runs finished. With it: 15. Next: a new street by lot once
+**State (26 December, 18:16 UTC):** without Agent Map: 29 runs finished. With it: 17. Next: the recognition test for the four scenes, then a new street by lot once
 Street's fronts are repaired. Three district places were drawn and not run (`proof/RESULTS.md`). Guilin and Saint Petersburg are not tested, legal question open. One run at a time. Ledger: `proof/results/runs.json`.
-Blind-judged so far: the fronts pair only. All comparisons on one page: `proof/RESULTS.md`.
+Blind-judged so far: the fronts pair and the two scene pairs. All comparisons on one page: `proof/RESULTS.md`.
+
+**A street to walk through, two streets drawn by lot, version f994209, 1 pair each: one equal, one better by the smallest of margins.** Nieuw-Vennep: closer to the photos
+12 : 12, all else alike, 26.9 minutes without us, 20.1 with us. Lyon: 19 against 17 of 19 houses within 1 m, because of two courtyards nobody sees; closer to the photos 8 with us,
+16 without; 18.4 minutes without us, 33.4 with us. Nobody used our own page: it had 0 of 13 fronts after 5 minutes, while `fronts` found 20 of 21 on the same street.
+Not dramatic. What would change it, and what is weak in this test: `proof/scene/README.md`.
 
 **District task, Medellín, drawn by lot, version 55abbbb, 1 pair: worse.** 29 % of the front length shown without us, 25 % with us; the only open 360-degree
 ride there could show 31 %. 16.2 minutes and 253,000 tokens without us, 19.6 and 275,000 with us. Our street tools found nothing: the ride is on Wikimedia

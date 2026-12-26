@@ -66,3 +66,5 @@ squares of 700 m and repaired with them. Streets in or within 100 m of those squ
 **Drawn** (26 December, 15:49 UTC). Version f994209, its check started on GitHub at 15:31:51 UTC, so drand round 6762290 (15:42:00) decides. The streets are named with the result. Fixed
 before the first run: the list of fronts (19 and 8; on the second street open pictures show the houses on one side only), the reference photos and the six standpoints on each street, SHA-256 of
 all of it `a87b56066f9905d8aa37058a653ff8d4c9c58257360f9e9cfe62353d9c730034`. The second flight is older than the one our tool takes on both streets.
+
+**Opened** (26 December). Zwanenstraat in Nieuw-Vennep and Rue Duhamel in Lyon. Result, draw script and all judgements: `proof/scene/`.

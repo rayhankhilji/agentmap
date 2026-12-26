@@ -85,6 +85,25 @@ PAIRS = [
         "One pair. Both agents found the same ride on Wikimedia Commons, which our count of open pictures had missed. Both asked Wikimedia again too early.",
         "worse",
     ),
+    (
+        "A street to walk through, drawn by lot, Nieuw-Vennep",
+        ["scene-nl-1"],
+        ["scene-nl-with-1"],
+        "Equal: both sides built a street one can walk through; closer to the photos 12 : 12 of 24 blind judgements, heights alike, on neither side a front that is right as a whole. "
+        "Our fronts tool found 0 of 18 there, both agents made their own.",
+        "One pair. Hedges hide the ground floors, so \"right fronts\" could not tell the two sides apart. Equal rests on my own check of what was made up; by the judges' "
+        "raw count (15 things without us, 7 with us) it would be better with us. `proof/scene/README.md`.",
+        "equal",
+    ),
+    (
+        "A street to walk through, drawn by lot, Lyon",
+        ["scene-fr-1"],
+        ["scene-fr-with-1"],
+        "Better by our rule, and only just: 19 of 19 houses within 1 m of the survey with us, 17 without, because of two courtyards nobody sees from the street. Right fronts 82 % on both sides. "
+        "Closer to the photos: 8 of 24 with us, 16 without (17 would have won the item). And 15 minutes slower. Our own page had 0 of 13 fronts after 5 minutes; the agent built its own.",
+        "One pair. Someone walking there would not call ours the better one.",
+        "better",
+    ),
 ]
 
 
