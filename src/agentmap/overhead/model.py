@@ -158,6 +158,8 @@ class Offer(BaseModel):
 class Above(BaseModel):
     """One picture from above."""
 
+    # First, so that nobody reads through everything else before learning that the picture shows too little.
+    gaps: list[Gap] = Field(default_factory=list)
     preview: str | None = None
     id: str | None = Field(default=None, description="this view; accepted wherever a place is")
     lat: float | None = Field(default=None, description="the place in the middle of the picture")
@@ -191,8 +193,9 @@ class Above(BaseModel):
         default=None, description="may everything in it be used commercially; None: a licence does not say"
     )
     attribution: str | None = None
-    others: list[Offer] = Field(default_factory=list, description="other pictures of this place")
-    gaps: list[Gap] = Field(default_factory=list)
+    others: list[Offer] = Field(
+        default_factory=list, description="other pictures of this place that show something at this width"
+    )
 
 
 class Flight(BaseModel):
