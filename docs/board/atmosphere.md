@@ -9,7 +9,8 @@ night, then the same wet; no tool until the pictures have been seen.**
 | Sky radiance, HDR environment (`sky.py`), `.hdr`/`.exr` files (`hdr.py`) | runs; `sky.py` has no tests or full validation yet |
 | Relighting a street view: golden hour | works on one Paris view at 3840 x 2160, see `tests/atmosphere/lab/paris_golden_hour.jpg` |
 | Clean material colour (light removed) for forge | falls out of relighting (`Picture`, `Place.albedo`); for dull skies only, not packaged |
-| Night (`night.py`), wet ground (`wet.py`) | written, **no picture made yet** |
+| Night | one Lille view, `tests/atmosphere/lab/lille_night.jpg`, with its record beside it; still lab scripts |
+| Wet ground (`wet.py`) | written, **no picture made yet** |
 | Full panoramas, haze, dust, fog, falling rain, snow, recipes, agent tools | not started |
 
 **Paris golden hour, faults worked through on 26 December:**
@@ -22,7 +23,18 @@ night, then the same wet; no tool until the pictures have been seen.**
 - Left as they are: windows still reflect the old sky, a smeared patch at the upper left, no clouds. Peak memory 3.9 GB
   at 3840 x 2160, far over the 1.5 GB a tool may take.
 
-**Next:** Lille by night, Lille wet; then whole panoramas, recipe and "altered" mark in every file, one tool.
+**Lille by night, 26 December.** Lanterns measured from neighbouring panoramas (nearest within 11 cm; OpenStreetMap has none
+on this street), shop light in cd/m2 from the photo, light on the ground 18 lux in the middle.
+- Can one tell? At screen size perhaps not at once; at full size yes: shadows of the bollards start beside their feet, window
+  edges at the upper left are ragged, the far end of the street is muddy, the shop floor has coloured noise.
+- By hand: outlines of four lit panes and of one lamp compartment. The detector finds panes but not yet which are lit.
+- Cost: networks about 10 minutes and 2.4 GB on this processor, once per panorama; after that 1 minute to take the view
+  apart (1.44 GB) and 1.5 minutes per light (1.58 GB): the limit of 1.5 GB is not met yet.
+- For **street**: the Lille panoramas of 23 September 2026 carry times two hours early (04:33Z shows an 8 degree sun, which
+  stood there at 06:33Z). For everyone: depth from one panorama was 15 to 25 % too large here with a camera height of
+  2.5 m; two neighbouring panoramas give the scale.
+
+**Next:** Lille wet; then whole panoramas, recipe and "altered" mark in every file, one tool.
 
 ## Interface (Python)
 ```python
