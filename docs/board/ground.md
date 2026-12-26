@@ -45,8 +45,12 @@ Needs `agentmap[ground]`, for the GLB also `[forge]`. `model.py` defines the typ
 - **Rasters:** `raster(scene, "terrain")`, `raster(scene, "surface")`. With a laser survey `surface` is 0.5 m and
   holds the real roofs.
 - **Files:** `files/ground/<id>/scene.json` (every key present, `null` where unknown), `buildings.geojson` (degrees), `terrain.npy`, `surface.npy`, `plan.png`, `oblique.png`,
-  `blocks.glb` (`ground.blocks`): terrain, one object per building, streets; flat roofs, no trees. Metres, x east, y up, -z north, origin at `center`,
-  also inside the file. Materials `height_measured`, `height_recorded`, `height_guessed` (see-through). 2 km of Paris: 33 MB, peak 1.44 GB.
+  `blocks.glb` (`ground.blocks`): terrain, one object per building, streets, trees with a known height.
+  Roofs up to 1 km: planes fitted to the laser (`ground.roofs`), else a flat lid; each building says which (`roof`, `roof_error_m`). Tuned on
+  Strasbourg only, then six other cities: 3 of 4 measured buildings get planes; laser cells kept out of the fit lie within 0.14 m (68 %, median
+  building), 1.81 m with a lid. Ridges of 60 random roofs: median miss 0.06 m, 90 % within 0.29 m, worst 0.71 m; only roofs where planes held.
+  Metres, x east, y up, -z north, origin at `center`,
+  also inside the file. Materials `height_measured`, `height_recorded`, `height_guessed` (see-through). 400 m: 4 to 5 MB; 1 km of Paris: 12 MB; 2 km: 33 MB, peak 1.44 GB.
 - **Agent tools:** `survey_place(place, size_m)`, `measure_place`. **Share-alike:** `scene.licenses`, `scene.share_alike`.
 
 ## Measured height error
@@ -97,10 +101,8 @@ surveyed buildings: the sites above, Sao Paulo, Rio and Manhattan. Each country 
 you draw them, and read the ones that matter off a photo. No surveyed site in Africa: Cape Town, Durban and Johannesburg have
 heights in the map for 8 to 27 % of buildings only, mostly towers, which cannot test a range.
 
-**Orbital laser, a check on a neighbourhood and no source for a city:** `python: ground.neighbours.gather(center)`, ICESat-2, CC0. It crosses
-about one building in a hundred and takes over ten minutes, so it is no longer a tool. Against airborne laser in Paris, 55 crossings:
-73 % within 3 m, median -0.4 m; most others crossed only a low wing and read 5 to 22 m low. Houston: too few crossings.
-No data from it is in this repository.
+**Orbital laser** (`python: ground.neighbours.gather(center)`, ICESat-2, CC0) checks a neighbourhood, not a city: it crosses one building in a
+hundred and takes over ten minutes. In Paris, 55 crossings: 73 % within 3 m of airborne laser, median -0.4 m. No data from it is in this repository.
 
 ## Floors
 Counting rows of windows beats any guess from height. Blind test: 42 square-on facades in Paris, Lyon and Nice, counted by eye before the
@@ -110,9 +112,6 @@ Against the map's floors: 57 % exactly right and 83 % within one, floors in the 
 From laser height over many buildings: 28 % exact on 1,360 with floors in OpenStreetMap, 45 % on 3,138 in the French national data.
 The map itself errs: one building of five floors and an attic is recorded with one. `measure_place` says when a count does not fit the height.
 No tool of its own. One counter, few buildings, France only.
-
-## Wanted from others
-Nothing open.
 
 ## Sources and licences
 Overture and OpenStreetMap (ODbL), Copernicus GLO-30 (free with attribution), ICESat-2 (CC0), 3D-GloBFP (CC BY 4.0 on

@@ -178,3 +178,62 @@ def test_curtains_cover_the_sides_and_keep_the_glass_area():
     both = area(dressed.geo, "glass") + area(dressed.geo, "curtain")
     assert both == pytest.approx(area(plain.geo, "glass"), rel=1e-6)
     assert 0.3 < area(dressed.geo, "curtain") / both < 0.7
+
+
+def front(rows, wide: float = 14.0, bays=(1.5, 4.1, 7.0, 10.3, 12.6)) -> Model:
+    """A plain wall whose windows repeat, as on most streets, but not at quite equal distances."""
+    f = Facade.box(wide, 12, "stone", "front")
+    w = window(1.2, 1.7, rows=(1.1,)).plus(surround(opening(1.2, 1.7), 0.15, 0.05))
+    for v in rows:
+        f.place(w, np.array(bays), v)
+    return Model("front", f.node(Plane.between((0, 0), (wide, 0)))).paint(
+        Material("stone", (0.78, 0.7, 0.6), 0.9), Material("frame", (0.9, 0.9, 0.88), 0.6), Material("glass", (0.1, 0.12, 0.15), 0.1)
+    )  # fmt: skip
+
+
+@pytest.fixture(scope="module")
+def street() -> Shot:
+    pose = Pose((6.0, -12, 1.8), 4, 14, 0.5, 900, 675, hfov=85)
+    return Shot(pose, _pixels=Scene(front((1, 4.5, 8))).render(pose, Light(150, 40), sky_rays=4).color)
+
+
+def test_a_row_of_windows_the_photo_does_not_have_is_said_in_words(street):
+    right = compare(front((1, 4.5, 8)), street, width=800)
+    assert right.unsupported < 0.05 and right.lacking_m < 0.1 and not right.notes and not right.against
+    wrong = compare(front((1, 3.6, 6.2, 8.8)), street, width=800)
+    assert wrong.unsupported > 0.3
+    assert "no better where they are" in wrong.against[0] and "the model has 4 rows" in wrong.against[0]
+    lowest = [p for p in wrong.pieces if p.part == "window" and p.middle[2] < 2.8]
+    assert lowest and all(p.supported for p in lowest)  # that row is right
+
+
+def test_a_row_of_windows_the_model_forgot_is_measured(street):
+    for width in (600, 1000):  # the measure does not depend on the size of the picture
+        c = compare(front((1, 8)), street, width=width)
+        assert c.unsupported < 0.1 and c.lacking_m == pytest.approx(0.48, abs=0.06)
+
+
+def test_scattered_offsets_give_no_shift():
+    from agentmap.forge.compare import _solve
+
+    rng = np.random.default_rng(0)
+    a = rng.uniform(0, np.pi, 400)
+    n = np.column_stack([np.cos(a), np.sin(a)])
+    assert _solve(n, rng.normal(0, 6, 400)) is None or np.hypot(*_solve(n, rng.normal(0, 6, 400))) < 1.5
+    assert _solve(n, n @ (5, -3) + rng.normal(0, 0.5, 400)) == pytest.approx((5, -3), abs=0.2)
+    flat = np.column_stack([np.full(400, 0.05), np.ones(400)])
+    assert (
+        _solve(flat, rng.normal(3, 1, 400)) is None
+    )  # only level lines: nothing is known about right and left
+
+
+def test_a_roof_that_stands_in_the_open_sky_is_too_high(street):
+    pose, tall = replace(street.pose, pitch=24), Facade.box(14, 13.5, "stone", "front")
+    photo = Shot(pose, _pixels=Scene(front((1, 4.5, 8))).render(pose, Light(150, 40), sky_rays=4).color)
+    model = Model("tall", tall.node(Plane.between((0, 0), (14, 0)))).paint(
+        Material("stone", (0.78, 0.7, 0.6), 0.9)
+    )
+    assert any(
+        "1.4 m too high" in r or "1.5 m too high" in r for r in compare(model, photo, width=800).against
+    )
+    assert not any("too high" in r for r in compare(front((1, 4.5, 8)), photo, width=800).against)

@@ -93,3 +93,72 @@ def test_errors_say_what_is_wrong(place, tmp_path):
     (tmp_path / "cut.glb").write_bytes(raw[: len(raw) // 2])
     with pytest.raises(AgentMapError, match="damaged"):
         load_glb(tmp_path / "cut.glb")
+
+
+def test_one_photo_is_not_enough_to_agree(place):
+    from agentmap.forge.check import _verdict
+    from agentmap.forge.tools import ViewComparison
+
+    ws, model, _ = place
+    got = against_views("house.glb", ["street:test:1"], ws=ws)
+    assert got.verdict == "cannot tell" and got.views[0].speaks_for and "wrong models have passed" in got.why
+    here = ws.all("views", View)[0]
+    where = model.frame.to_world((9, -9, 0))
+    there = here.model_copy(update={"camera": here.camera.model_copy(update={"position": where})})
+    good = ViewComparison(view="a", camera_found=True, speaks_for=True)
+    bad = ViewComparison(view="b", camera_found=True, contradicts=["roof 3 m too high"])
+    assert _verdict([good, good], [here, here], model.frame)[0] == "cannot tell"  # twice from one place
+    assert _verdict([good, good], [here, there], model.frame)[0] == "agrees"
+    assert _verdict([good, good, bad], [here, there, here], model.frame)[0] == "contradicts"
+
+
+def test_a_wrongly_recorded_heading_is_searched_for(place):
+    ws, _, _ = place
+    view = ws.all("views", View)[0]
+    turned = view.model_copy(
+        update={"id": "turned", "camera": view.camera.model_copy(update={"heading": 18.5})}
+    )
+    v = against_views("house.glb", [turned], ws=ws).views[0]
+    assert v.camera_found and v.camera["heading"] == pytest.approx(8, abs=0.4)
+    assert v.camera_moved["heading"] == pytest.approx(-10.5, abs=0.5)
+
+
+def test_what_a_model_file_calls_assumed_is_in_the_answer(place, tmp_path):
+    from agentmap.core import Evidence
+    from agentmap.forge.scene import Fact, Material
+
+    ws, _, _ = place
+    model = house()
+    model.frame = Frame(origin=ORIGIN)
+    model.paint(Material("glass", (0.1, 0.12, 0.15), 0.1, fact=Fact(Evidence.ASSUMED, (), "colour made up")))
+    save_glb(model, ws.root / "guessed.glb")
+    assert against_views("guessed.glb", ["street:test:1"], ws=ws).made_up == ["glass: colour made up"]
+
+
+def test_metal_and_roughness_pictures_are_read(tmp_path):
+    from agentmap.forge.ops import box
+    from agentmap.forge.scene import Material, Model, Node
+
+    orm = np.full((8, 8, 3), (255, 204, 0), np.uint8)
+    normal = np.full((8, 8, 3), (128, 128, 255), np.uint8)
+    model = Model("m", Node("m", box((1, 1, 1), "plaster")))
+    model.paint(Material("plaster", (0.8, 0.8, 0.8), orm=orm, normal=normal))
+    back = load_glb(save_glb(model, tmp_path / "m.glb")).materials["plaster"]
+    assert back.metallic < 0.01 and back.roughness == pytest.approx(0.8, abs=0.01)
+    assert b'"TANGENT"' in (tmp_path / "m.glb").read_bytes()
+
+
+def test_solved_cameras_become_shots(place):
+    from agentmap.forge.camera import solved
+    from agentmap.recon.scene import CameraFit
+
+    ws, _, _ = place
+    for width, model, params in (
+        (720, "SIMPLE_RADIAL", [196.4, 180, 135, 0.02]),
+        (4000, "EQUIRECTANGULAR", []),
+    ):
+        fit = CameraFit(view_id="a", path="files/street/1.png", width=width, height=width * 3 // 4, model=model,
+                        params=params, solved_width=360, rotation=TRUE.rotation.tolist(), centre=list(TRUE.position),
+                        points=9, reprojection_error=0.5)  # fmt: skip
+        pose = solved(type("Scene", (), {"cameras": [fit]}), ws)["a"].pose
+        assert np.allclose(pose.rotation, TRUE.rotation) and np.allclose(pose.position, TRUE.position)

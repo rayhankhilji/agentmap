@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import math
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import Future, ThreadPoolExecutor
+from contextvars import copy_context
 from dataclasses import dataclass
+from threading import Thread
 
 import numpy as np
 
@@ -43,6 +45,23 @@ class Raised:
         from .solids import stamp
 
         return stamp([s for s, _, _ in self.solids], self.half, STEP, [top for _, _, top in self.solids])
+
+
+def soon(at: LatLon, half: float, wait_s: float = 8) -> Raised | None:
+    """`raised`, or None if it takes longer: a look can do without it, and the index can ask for a minute's pause."""
+    done: Future = Future()
+
+    def work() -> None:
+        try:
+            done.set_result(raised(at, half))
+        except BaseException as e:
+            done.set_exception(e)
+
+    Thread(target=copy_context().run, args=(work,), daemon=True).start()
+    try:
+        return done.result(wait_s)
+    except TimeoutError:
+        return None
 
 
 def raised(at: LatLon, half: float) -> Raised | None:

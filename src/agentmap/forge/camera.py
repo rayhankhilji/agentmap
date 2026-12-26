@@ -71,6 +71,19 @@ class Pose:
             cam.hfov or 360.0,
         )
 
+    @classmethod
+    def from_rotation(
+        cls, position, rotation, width: int, height: int, projection=Projection.PERSPECTIVE, **lens
+    ) -> Pose:
+        """From a camera given as a matrix, world to camera with x right, y down, z forward."""
+        r = np.asarray(rotation, float)
+        x, y, z = r[2]
+        heading = math.degrees(math.atan2(x, y)) % 360
+        right = np.array([math.cos(math.radians(heading)), -math.sin(math.radians(heading)), 0])
+        roll = math.degrees(math.atan2(r[0] @ np.cross(r[2], right), r[0] @ right))
+        pitch = math.degrees(math.asin(np.clip(z, -1, 1)))
+        return cls(tuple(map(float, position)), heading, pitch, roll, width, height, projection, **lens)
+
     @property
     def rotation(self) -> np.ndarray:
         return rotation(self.heading, self.pitch, self.roll)
@@ -155,6 +168,7 @@ class Shot:
     path: Path | str | None = None
     id: str = ""
     _pixels: np.ndarray | None = field(default=None, repr=False)
+    _levels: dict = field(default_factory=dict, repr=False)  # smaller copies; `replace` hands them on
 
     @property
     def pixels(self) -> np.ndarray:
@@ -176,7 +190,7 @@ class Shot:
         s = np.array([img.shape[1] / self.pose.width, img.shape[0] / self.pose.height])
         level = max(0, int(math.log2(max(shrink * s[0], 1))))
         if level:
-            cache = self.__dict__.setdefault("_levels", {})
+            cache = self._levels
             if level not in cache:
                 cache[level] = cv2.resize(
                     img, None, fx=0.5**level, fy=0.5**level, interpolation=cv2.INTER_AREA
@@ -205,3 +219,25 @@ class Shot:
         """A perspective picture cut from this one, aimed at a world point."""
         pose = self.pose.look(target, hfov, width, height)
         return Shot(pose, None, self.id, self.seen_from(pose))
+
+
+def solved(scene, ws) -> dict[str, Shot]:
+    """The cameras of a scene from `agentmap.recon.solve.solve`, by view id, ready for `rectify`, `compare` and the rest.
+
+    A scene stands in its own frame: for a model in another one, move the model, or solve with `frame=model.frame`."""
+    out = {}
+    for c in scene.cameras:
+        lens: dict = {"projection": Projection.EQUIRECTANGULAR}
+        if c.model != "EQUIRECTANGULAR":
+            k = c.width / c.solved_width
+            known = {"SIMPLE_PINHOLE": 0, "SIMPLE_RADIAL": 0, "PINHOLE": 1}
+            if c.model not in known:
+                raise AgentMapError(
+                    f"camera {c.view_id} has the lens model {c.model}, which a Pose cannot hold"
+                )
+            f, (x, y) = c.params[0] * k, (p * k for p in c.params[1 + known[c.model] :][:2])
+            bend = c.params[3] if c.model == "SIMPLE_RADIAL" else 0.0
+            lens = {"hfov": math.degrees(2 * math.atan(c.width / 2 / f)), "centre": (x, y), "k1": bend}
+        pose = Pose.from_rotation(c.centre, c.rotation, c.width, c.height, **lens)
+        out[c.view_id] = Shot(pose, ws.path(c.path), c.view_id)
+    return out
