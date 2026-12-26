@@ -160,8 +160,8 @@ def survey_place(place: str, size_m: float = 500, photos: bool = False) -> Surve
 
     `place` is an address or name, 'lat,lon', or the id of a street view; the square around it is size_m wide, 20 to
     2000. Returns errors and sources; writes JSON, GeoJSON, GLB, two pictures, height grids. 15 s to 2 minutes.
-    photos=True (up to 500 m, 3 to 5 minutes in all) puts photographs on the nearest street's fronts, roofs and
-    ground, and adds a page to walk through it (.html).
+    photos=True (up to 500 m, 3 to 5 minutes in all) adds a page to walk through (.html) and photographs: open aerial ones
+    on roofs and ground; on the nearest street's fronts mostly only in French cities that survey their streets.
     """
     import time
 
