@@ -1,6 +1,7 @@
 """Many calls at once, as agents send them."""
 
-import os
+import subprocess
+import sys
 import threading
 import time
 
@@ -92,7 +93,15 @@ def test_a_call_waits_while_the_process_is_full(monkeypatch, tmp_path):
 
 
 def test_the_memory_in_use_is_known_on_every_system():
-    before = jobs._in_use()
-    block = os.urandom(200 * 2**20)  # macOS would compress a repeated letter
-    assert before > 10 * 2**20 and jobs._in_use() - before > 80 * 2**20
-    del block
+    # In a process of its own: here the new bytes could fit into what earlier tests have freed.
+    code = """
+import os
+from agentmap.surface import jobs
+before = jobs._in_use()
+block = os.urandom(200 * 2**20)  # macOS would compress a repeated letter
+print(before, jobs._in_use() - before)
+"""
+    done = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=60)
+    assert done.returncode == 0, done.stderr
+    before, more = map(int, done.stdout.split())
+    assert before > 10 * 2**20 and more > 80 * 2**20
