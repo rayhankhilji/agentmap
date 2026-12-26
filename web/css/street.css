@@ -27,11 +27,14 @@ aside pre { background: var(--card); color: var(--white); padding: 13px 14px 11p
 aside details { margin-top: 12px }
 summary { cursor: pointer; font-weight: 700 }
 aside details p, aside details li { font-size: .9rem }
-#real { margin-top: 2px }
-#real summary { background: var(--card); color: var(--white); padding: 13px 14px 10px; line-height: 1; list-style: none; text-align: center }
-#real summary::-webkit-details-marker { display: none }
-#real summary:hover { background: #2c3337 }
-#real dt { font-weight: 700; margin-top: 12px }
+#ask { position: absolute; left: 0; top: 0 }
+#real { border: 0; padding: 0; margin: auto; width: min(620px, 100%); max-width: none; max-height: 100%; background: var(--white); color: var(--ink); font-size: 1rem; line-height: 1.42 }
+#real::backdrop { background: #101214b3 }
+#real h2 { font-size: 1.9rem; padding: 26px 28px 4px }
+#real dl { padding: 0 28px 24px }
+#real dt { font-weight: 700; margin-top: 14px }
+#real form { position: sticky; bottom: 0 }
+#real form button { width: 100% }
 #credits { max-height: 50vh; overflow: auto; font-size: .74rem }
 #legend { font-weight: 700 }
 #legend i { display: inline-block; width: 1.5em; height: 1em; margin-right: .45em; vertical-align: -.1em; background: linear-gradient(90deg, var(--card) 50%, #c3c8ca 50%) }
@@ -56,6 +59,10 @@ aside details p, aside details li { font-size: .9rem }
   #move { left: 0 }
   #move button { flex: 1; padding: 19px 8px 16px; user-select: none; -webkit-user-select: none }
   #walk { display: block; touch-action: none }
+  #real { height: 100%; max-height: none; margin: 0; width: 100% }
+  #real[open] { display: flex; flex-direction: column }
+  #real form { margin-top: auto }
+  #ask { padding: 14px 14px 11px; font-size: .95rem }
   aside { overflow: visible }
   aside section { padding: 20px 20px 20px }
   #wall > *:not(figure) { margin-left: 20px; margin-right: 20px }

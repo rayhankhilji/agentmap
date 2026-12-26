@@ -13,6 +13,7 @@
   <canvas id="view" tabindex="0" aria-label="Rue Esquermoise in three dimensions. Arrow keys walk and turn, R rises to 40 metres, Enter asks about the wall in the middle, N and P go from front to front." aria-describedby="keys"></canvas>
   <p id="wait" role="status">Loading the street</p>
   <div id="pin" hidden></div>
+  <button id="ask" type="button" aria-haspopup="dialog">What is real here</button>
   <canvas id="map" role="img" aria-label="Map of the street, north up, with your place on it"></canvas>
   <p id="keys"><b>Drag</b> to look, <b>arrows</b> or <b>WASD</b> to walk, <b>click</b> a wall to ask about it, the ground to go there</p>
   <div id="move">
@@ -21,6 +22,12 @@
   </div>
 </main>
 
+<dialog id="real" aria-labelledby="realname">
+  <h2 id="realname">What is real here</h2>
+  <dl></dl>
+  <form method="dialog"><button>Back to the street</button></form>
+</dialog>
+
 <aside id="facts">
   <section id="wall" aria-live="polite" hidden></section>
   <section id="place">
@@ -28,7 +35,6 @@
     <p id="sum"></p>
     <p id="legend"><i></i> not photographed</p>
     <div class="turn"><button type="button" id="prev">Previous front</button><button type="button" id="next">Next front</button></div>
-    <details id="real"><summary>What is real here</summary><dl></dl></details>
   </section>
   <section id="call">
     <h2>The call that made it</h2>

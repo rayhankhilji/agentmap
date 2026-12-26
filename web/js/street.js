@@ -113,7 +113,19 @@ for (const [name, l] of Object.entries(D.layout)) {
   scene.add(mesh)
 }
 
+// A phone gets the sharp pictures at 0.7 of their width: half the memory, and still more pixels than its screen shows.
+const shrink = (im, k) => {
+  const c = document.createElement('canvas')
+  c.width = Math.round(im.width * k)
+  c.height = Math.round(im.height * k)
+  const g = c.getContext('2d')
+  g.imageSmoothingQuality = 'high'
+  g.drawImage(im, 0, 0, c.width, c.height)
+  return c
+}
 const load = (name) => new Promise((done, fail) => new T.TextureLoader().load(file(name), (t) => {
+  if (name.includes('-near') && small.matches) t.image = shrink(t.image, .7)
+  if (name.includes('-plain')) { t.image = shrink(t.image, .5); t.format = T.RedFormat }
   t.flipY = false
   t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy())
   t.generateMipmaps = true
@@ -131,8 +143,9 @@ function sharpen() {
     s.d = k === 'roofs' ? (up > 6 ? 0 : 999) : box.distanceToPoint(p)
   }
   const reach = small.matches ? 22 : 45
-  for (const s of sharp) if (s.state === 'on' && s.d > reach * 1.7 + 15) {
+  for (const s of sharp) if (s.state === 'on' && s.d > reach + 15) {
     const u = s.mesh.material.uniforms
+    u.far.value = s.far
     u.sharp.value = 0
     u.near.value.dispose()
     u.near.value = none
@@ -143,7 +156,10 @@ function sharpen() {
     loading++
     s.state = 'loading'
     load(`${s.mesh.name}-near.webp`).then((t) => {
-      s.mesh.material.uniforms.near.value = t
+      const u = s.mesh.material.uniforms
+      u.near.value = t
+      s.far = u.far.value
+      if (s.mesh.userData.kind !== 'ground') { u.far.value = none; s.far.dispose() } // comes back by itself when it is drawn again
       s.mesh.material.uniforms.sharp.value = 1
       s.state = 'on'
       dirty = true
@@ -380,7 +396,7 @@ canvas.addEventListener('pointerup', up)
 canvas.addEventListener('pointercancel', up)
 const KEYS = /^(Arrow(Up|Down|Left|Right)|Key[WASDQE]|Shift(Left|Right))$/
 addEventListener('keydown', (e) => {
-  if (e.ctrlKey || e.metaKey || e.altKey || (e.target.matches('input') && e.code.startsWith('Arrow'))) return
+  if (e.ctrlKey || e.metaKey || e.altKey || $('real').open || (e.target.matches('input') && e.code.startsWith('Arrow'))) return
   if (KEYS.test(e.code)) { held.add(e.code); if (e.code.startsWith('Arrow')) e.preventDefault() }
   else if (e.repeat) return
   else if (e.code === 'KeyR') rise()
@@ -397,6 +413,7 @@ w.addEventListener('contextmenu', (e) => e.preventDefault())
 w.addEventListener('keydown', (e) => { if (e.code === 'Space' || e.code === 'Enter') { held.add('walk'); e.preventDefault() } })
 w.addEventListener('keyup', () => held.delete('walk'))
 $('rise').addEventListener('click', rise)
+$('ask').addEventListener('click', () => { $('real').showModal(); $('real').scrollTop = 0 })
 $('next').addEventListener('click', () => visit(1))
 $('prev').addEventListener('click', () => visit(-1))
 
@@ -466,8 +483,28 @@ $('answered').textContent = D.reply.model_placed
 $('sources').append(...[...new Set(D.fronts.flatMap((f) => f.photographs.map((p) => `${p.license}: ${p.credit}`))), `${above.license}: ${above.credit}, ${above.picture}, ${above.captured}`, ...D.reply.licenses].map((t) => el('li', t)))
 
 // ---- first picture
-const START = { x: 17.5, z: 5.7, yaw: 0, pitch: .1, up: 0 }
-{ const s = onStreet(START.x, START.z); Object.assign(view, START, { x: s.x, z: s.z, yaw: Math.atan2(s.dx, s.dz) }); if (Math.cos(view.yaw - Math.PI / 3) < 0) view.yaw += Math.PI }
+// Begin where both sides ahead are photographed, looking along the street.
+function start() {
+  const spans = D.fronts.map((f) => span(f.name))
+  let best = { score: -1 }
+  for (const l of D.line) for (let i = 1; i < l.length; i++) {
+    const [ax, az] = l[i - 1], n = Math.hypot(l[i][0] - ax, l[i][1] - az)
+    for (let t = 0; t < n; t += 2) for (const way of [1, -1]) {
+      const dx = (l[i][0] - ax) / n * way, dz = (l[i][1] - az) / n * way, x = ax + dx * way * t, z = az + dz * way * t
+      if (blocked(x, z)) continue
+      const side = [0, 0]
+      for (const s of spans) {
+        const u = [s.a, s.b].map(([px, pz]) => (px - x) * dx + (pz - z) * dz).sort((a, b) => a - b), v = (s.mid[0] - x) * dz - (s.mid[1] - z) * dx
+        const from = Math.max(5, u[0]), to = Math.min(60, u[1])
+        if (to > from && Math.abs(v) < 12) side[v > 0 ? 1 : 0] += Math.log(to / from) // as wide as it looks
+      }
+      const score = Math.min(...side)
+      if (score > best.score) best = { score, x, z, yaw: Math.atan2(-dx, -dz) }
+    }
+  }
+  return { x: best.x, z: best.z, yaw: best.yaw, pitch: .1, up: 0 }
+}
+Object.assign(view, start())
 look(view)
 const first = [load('ground-plain.webp').then((t) => { for (const m of Object.values(meshes)) if (m.userData.kind === 'ground') m.material.uniforms.hidden.value = t })]
 for (const n of ['ground', 'roofs']) first.push(load(`${n}-far.webp`).then((t) => { for (const m of Object.values(meshes)) if (m.userData.kind === n) m.material.uniforms.far.value = t }))
@@ -476,4 +513,4 @@ await Promise.all(first)
 $('wait').remove()
 canvas.dataset.ready = 1
 requestAnimationFrame(frame)
-window.street = { view, go, look, visit, ask, state: () => ({ trip: !!trip, loading, sharp: sharp.filter((s) => s.state === 'on').length, calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, texture_MB: +(sharp.flatMap((s) => [s.mesh.material.uniforms.far.value, s.mesh.material.uniforms.near.value, s.mesh.material.uniforms.hidden.value]).filter((t, i, a) => t.image && a.indexOf(t) === i).reduce((a, t) => a + t.image.width * t.image.height * 4 * 4 / 3, 0) / 1e6).toFixed(0) }) }
+window.street = { view, go, look, visit, ask, state: () => ({ trip: !!trip, loading, sharp: sharp.filter((s) => s.state === 'on').length, calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, texture_MB: +(sharp.flatMap((s) => [s.mesh.material.uniforms.far.value, s.mesh.material.uniforms.near.value, s.mesh.material.uniforms.hidden.value]).filter((t, i, a) => t.image && a.indexOf(t) === i).reduce((a, t) => a + t.image.width * t.image.height * (t.format === T.RedFormat ? 1 : 4) * 4 / 3, 0) / 1e6).toFixed(0) }) }
