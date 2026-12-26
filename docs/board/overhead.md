@@ -17,15 +17,13 @@ Cyprus, Japan, Hong Kong, east Australia, New Zealand, Africa. Missing: Americas
 | slanting, Midtown New York / Chicago | 13 / 13 s | 1.4 GB | outlines with recorded heights, no laser |
 | refused (Times Square, 220 m, -35) | 5 s | 0.5 GB | forecast from outlines, then from above |
 | slanting, Miami | 72 s | 1.2 GB | 62 s of it before the first picture, waiting for Overture; then quick survey, no laser |
-| slanting, Sharjah / Strasbourg | 13 / 18 s | 1.4 / 1.3 GB | quick survey / model tiles |
+| slanting, Sharjah / Strasbourg / Hamburg | 13 / 18 / 16 s | 1.4 / 1.3 / 1.3 GB | quick survey / model tiles / model tiles out of one zip |
 | slanting, Paris / Tokyo Tower | 24 / 26 s | 1.2 / 1.3 GB | laser and its sums / map tiles of the distance |
-| slanting, Hamburg | 16 s | 1.3 GB | model tiles out of one zip |
 | slanting, Hong Kong Central | 37 s | 1.3 GB | 8 s for the publisher's list, then some 200 reads of half a second |
 | slanting, Toronto, by laser | 78 s | 1.65 GB | over the limit; only when the forecast of heights is late, else 1.2 GB |
 
-Target 15 s and 1.5 GB. Four requests at a time to one host is the project's rule. Overture's index server sometimes asks for a
-pause of 60 s (after many empty-cache runs from one address); the client obeys, and such a call can take a minute longer; the
-forecast is given 8 s only, but ground's quick survey still waits (told Ground).
+Target 15 s and 1.5 GB, four requests at a time to one host. Miami waited for a pause that Overture's index server asked for;
+since then the forecast waits 8 s at most and ground's survey 5 s (not measured again).
 Textures are decoded only as fine as the camera needs, and a Japanese town published at two levels is loaded once.
 
 ## Agent tools
@@ -79,9 +77,8 @@ overhead.picture(overhead.Window(LatLon(...), width=400, height=400, step=0.2)) 
 | Bogotá | 10 m | 2017 is served at 30 cm tiles. OpenStreetMap's list says CC BY 4.0; the publisher's page is gone (404) and the portal is down (500). 1998 and 2009 are said to be NC |
 | Johannesburg | 10 m | city pictures are marked copyright; the state's 25 cm (NGI) has no licence in the maker's words, only hearsay of CC BY |
 | London | 10 m | Environment Agency, OGL: 40 cm (2008) and 20 cm at night (2012), only as ECW, which we cannot read. Ask for GeoTIFF |
-| Istanbul, Jakarta, Bandung | 10 m | one search each country: no open picture service of the city or state found |
+| Istanbul, Jakarta, Bandung, Ho Chi Minh City, Kuala Lumpur | 10 m | one or two searches, the last two in one shared search: nothing open found |
 | Manila, Dhaka, Dar es Salaam, Lagos, Luanda | 8 cm to 1 m at the centre | single OpenAerialMap or Satellogic pictures, not the whole city; nothing open from the state found. Dhaka and Dar es Salaam NC |
-| Ho Chi Minh City, Kuala Lumpur | 10 m | one shared search only, nothing found |
 
 ## Fifty places
 `python -m agentmap.overhead.trial --out DIR` asks for fifty places on every continent, among them 78 degrees north, the
