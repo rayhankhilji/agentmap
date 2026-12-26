@@ -15,7 +15,7 @@ from anyio import to_thread
 from mcp import types
 from mcp.server.lowlevel import NotificationOptions, Server
 
-from agentmap.core import AgentMapError
+from agentmap.core import AgentMapError, picture
 from agentmap.core.store import workspace_in
 
 from . import catalog, feedback, jobs, pictures
@@ -239,6 +239,8 @@ def serve() -> None:
     os.dup2(quiet, 0)
     os.dup2(2, 1)
     sys.stdout = sys.stderr
+
+    picture.keep_no_spare_memory()
 
     async def main() -> None:
         server = build()

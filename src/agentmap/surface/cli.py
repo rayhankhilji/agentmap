@@ -243,6 +243,8 @@ def _parse(tool, rest: list[str]) -> tuple[dict[str, Any], bool]:
 
 
 def _call(name: str, rest: list[str]) -> int:
+    from agentmap.core import picture
+
     from . import catalog, jobs, journal
     from .present import LIMIT, show
 
@@ -259,6 +261,7 @@ def _call(name: str, rest: list[str]) -> int:
     given, full = _parse(tool, rest)
     args = catalog.validate(tool, given)
 
+    picture.keep_no_spare_memory()
     # Libraries print to stdout as they please; an agent parses it. Keep the real one for the result.
     real = os.fdopen(os.dup(1), "w", encoding="utf-8")
     sys.stdout.flush()

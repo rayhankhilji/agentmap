@@ -39,6 +39,9 @@ Tests live in `tests/<area>/`. In `pyproject.toml` you may edit only the extra n
 - Your public Python functions are your interface to other areas. List them on your board with signatures.
 - Offer agent tools with `@tool` in `src/agentmap/<area>/tools.py`. Few, deep tools beat many shallow ones: every
   tool costs the agent attention. Long text and images go to files in the workspace, with paths in the result.
+- A call takes at most 1.5 GB of memory, four at once at most 3 GB, whatever the size of the pictures; a call that
+  would need more works smaller or waits its turn. Open large pictures with `agentmap.core.picture`: threads share one
+  copy, unpacked no larger than needed. `tests/core/test_memory.py` measures it; add a case for what you open.
 - The base install stays small and works without a graphics card or an account. Heavy things are optional extras.
 
 ## Git
