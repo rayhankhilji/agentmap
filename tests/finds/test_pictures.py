@@ -495,6 +495,7 @@ def test_a_picture_from_the_tower_is_not_one_of_the_tower():
     assert says("Marienkirche from the market.jpg") == "subject"
     assert says("Blue Mosque from Aya Sofya 2009.jpg") == "seen from it"
     assert says("Blick vom Turm der Marienkirche.jpg") == "seen from it"
+    assert says("Lübeck, Blick vom Dach der Marienkirche nach Norden.jpg") == "seen from it"
     assert says("IMG 1.jpg", categories=["Views from St. Marien"]) == "seen from it"
     assert says("Holstentor, Marienkirche.jpg") == says("Marienkirche und Holstentor.jpg") == "one of several"
     assert says("IMG 1.jpg") == "only mentioned" and says("Holstentor.jpg") == "beside another"

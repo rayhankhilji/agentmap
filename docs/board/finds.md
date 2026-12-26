@@ -42,7 +42,9 @@ A video that states only where it began does not place its frames; that point is
 
 ### What a View from an archive carries
 Keys are listed in `finds/sources/__init__.py`. `extra.shows` names the landmarks and the grounds: `stated` (filed
-under it), `named` (in its text), `matched` (shares details with such a picture), `nearby` (camera position only). `extra.shot` is what a small vision model takes
+under it), `named` (in its text), `matched` (shares details with such a picture), `nearby` (camera position only).
+`extra.role` is what the building asked for is to the picture, from its text: `subject`, `one of several`, `only
+mentioned`, `beside another`, `seen from it` or `perhaps seen from it`; the last two are not views of it and come last. `extra.shot` is what a small vision model takes
 it for: a ranking aid, not a fact.
 
 ## Sources and access, measured 24 and 25 December 2026
@@ -123,6 +125,9 @@ Known but not open: https://archive.org/details/elshandawily11020/page/n1485 (Al
   spacing in COLMAP on two videos; what we have now places as many (51 of 51, 60 of 60), not more.
 - `extra.same_subject` ties pictures that share details, checked by geometry: 18 ties among 40 Paris pictures, all
   right. It misses many: no tie says nothing. Only in a thorough search, and with OpenCV installed.
+- Ranking by a description, ten buildings, best pictures chosen beforehand by one person from shuffled sheets: of the
+  first three, 23 of 28 possible are right, 18 before the change. The rules were made with these ten, so expect less
+  elsewhere. "Whole" is hardly understood: pictures cut at the edge still come first.
 - The wording behind `extra.shot` was tuned on 61 pictures of one place and not yet measured on another.
 - Footage: heading checked on one real GoPro file; a full street walk is being tested now.
 - `finds/http.py` duplicates `core/http.py` until core has what is listed in the message to surface.
