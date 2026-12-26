@@ -17,6 +17,8 @@ SMALLEST = 5.0  # square metres of the smallest plane worth drawing: below that 
 PLANES = 12
 STEEPEST = 2.5  # rise over run; a wall seen at an angle is not a roof
 SLACK = 0.7  # metres a corner may lie beyond the dozen cells nearest to it
+COURT = 2.5  # metres: a narrower low strip is an outline that lies a little off
+WRONG = 2.0  # metres: more is a missed court or tower, not a rough roof
 SLIVER = 1.4  # metres: a narrower piece is no roof of its own
 HOLDS = 1.0  # metres: with a larger error the planes are not the roof
 
@@ -30,6 +32,7 @@ class Roof:
     error: float  # 68 % of the cells that were kept out of the fit lie closer than this
     top: float  # highest point of the faces
     draped: bool = False  # triangles along the laser surface, not planes of the roof
+    wrong: float = 0.0  # share of the laser cells that lie more than `WRONG` off
     bent: bool = False  # some faces had to be cut into triangles to stay at the laser surface
 
     def z(self, i: int, xy: np.ndarray) -> np.ndarray:
@@ -51,7 +54,8 @@ def fit(shape, x, y, z, step: float, floor: float, lid: float, covered=None) -> 
         return None
     ox, oy = x[0, 0], y[0, 0]  # small numbers keep the squares below exact
     x, y, shape = x - ox, y - oy, shapely.transform(shape, lambda p: p - (ox, oy))
-    inside = shapely.contains_xy(shape.buffer(-0.75), x, y) & np.isfinite(z) & (z > floor)
+    inside = shapely.contains_xy(shape.buffer(-0.75), x, y) & np.isfinite(z)
+    inside &= (z > floor) | _courts(inside, z, floor, step)
     if covered is not None:
         inside &= ~shapely.contains_xy(covered, x + ox, y + oy)
     if inside.sum() * step**2 < 2 * SMALLEST:
@@ -84,13 +88,20 @@ def fit(shape, x, y, z, step: float, floor: float, lid: float, covered=None) -> 
     corners, planes = _held(
         corners, planes, of, votes, cells, z[inside], where[np.argsort(cell)], np.sort(cell)
     )
-    error, real = _error(corners, planes, x, y, z, kept_out)
+    error, wrong, real = _error(corners, planes, x, y, z, kept_out)
     if error is None:
         return None
     if error > HOLDS or error > np.percentile(abs(lid - real), 68):
         return None
     planes = planes - np.outer(planes @ (ox, oy, 0), (0, 0, 1))
-    roof = Roof([[q + (ox, oy) for q in p] for p in corners], planes, error, 0.0, bent=len(corners) != whole)
+    roof = Roof(
+        [[q + (ox, oy) for q in p] for p in corners],
+        planes,
+        error,
+        0.0,
+        wrong=wrong,
+        bent=len(corners) != whole,
+    )
     roof.top = float(max(roof.z(i, np.vstack(p)).max() for i, p in enumerate(roof.faces)))
     return roof
 
@@ -98,10 +109,12 @@ def fit(shape, x, y, z, step: float, floor: float, lid: float, covered=None) -> 
 def find(*seen) -> Roof | None:
     """The best roof for what the laser saw, given as to `fit`: few planes, else more of them, else triangles."""
     few = fit(*seen)
-    if few and not few.bent:
+    if few and not few.bent and few.wrong < 0.02:
         return few
     more = split(*seen)
-    if few and (not more or more.error > 1.5 * few.error + 0.1):
+    if few and (
+        not more or more.error > 1.5 * few.error + 0.1 or (not few.bent and more.wrong > 0.7 * few.wrong)
+    ):
         return few
     return more or drape(*seen)
 
@@ -119,7 +132,7 @@ def split(shape, x, y, z, step: float, floor: float, lid: float, covered=None) -
 
     ox, oy = x[0, 0], y[0, 0]
     x, y, shape = x - ox, y - oy, shapely.transform(shape, lambda p: p - (ox, oy))
-    inside = _roof_cells(shape, x, y, z, ox, oy, floor, lid, covered)
+    inside = _roof_cells(shape, x, y, z, ox, oy, floor, lid, covered, step)
     rows, cols = np.indices(z.shape)
     odd = (rows + cols) % 2 == 1
     use, test = inside & ~odd, inside & odd
@@ -176,16 +189,16 @@ def split(shape, x, y, z, step: float, floor: float, lid: float, covered=None) -
     corners, planes = _held(
         corners, np.array(planes), of, votes, p, h, where[np.argsort(cell)], np.sort(cell), bend=False
     )
-    error, real = _error(corners, planes, x, y, z, test)
+    error, wrong, real = _error(corners, planes, x, y, z, test)
     if error is None or error > HOLDS or error > np.percentile(abs(lid - real), 68):
         return None
     planes = planes - np.outer(planes @ (ox, oy, 0), (0, 0, 1))
-    roof = Roof([[q + (ox, oy) for q in c] for c in corners], planes, error, 0.0)
+    roof = Roof([[q + (ox, oy) for q in c] for c in corners], planes, error, 0.0, wrong=wrong)
     roof.top = float(max(roof.z(i, np.vstack(c)).max() for i, c in enumerate(roof.faces)))
     return roof
 
 
-def _roof_cells(shape, x, y, z, ox, oy, floor, lid, covered):
+def _roof_cells(shape, x, y, z, ox, oy, floor, lid, covered, step):
     """Which cells show this roof."""
     import shapely
 
@@ -195,8 +208,18 @@ def _roof_cells(shape, x, y, z, ox, oy, floor, lid, covered):
     inside = shapely.contains_xy(core, x, y) & np.isfinite(z)
     if covered is not None:
         inside &= ~shapely.contains_xy(covered, x + ox, y + oy)
-    # Where the outline runs outside the wall, cells show the street.
-    return inside & (z > floor + 0.25 * (lid - floor))
+    # Where the outline runs outside the wall, a strip of cells shows the street.
+    return inside & (
+        (z > floor + 0.25 * (lid - floor)) | _courts(inside, z, floor + 0.25 * (lid - floor), step)
+    )
+
+
+def _courts(inside, z, below: float, step: float) -> np.ndarray:
+    """Cells of courts and low annexes: patches of low cells at least `COURT` wide."""
+    from scipy.ndimage import binary_opening
+
+    n = round(COURT / step)
+    return binary_opening(inside & (z <= below), np.ones((n, n), bool)) if n > 1 else np.zeros(z.shape, bool)
 
 
 def _plane(p, h, robust=True) -> tuple[np.ndarray, float]:
@@ -266,7 +289,7 @@ def drape(shape, x, y, z, step: float, floor: float, lid: float, covered=None) -
 
     ox, oy = x[0, 0], y[0, 0]
     x, y, shape = x - ox, y - oy, shapely.transform(shape, lambda p: p - (ox, oy))
-    inside = _roof_cells(shape, x, y, z, ox, oy, floor, lid, covered)
+    inside = _roof_cells(shape, x, y, z, ox, oy, floor, lid, covered, step)
     rows, cols = np.indices(z.shape)
     odd = (rows + cols) % 2 == 1
     use, test = inside & ~odd, inside & odd
@@ -306,13 +329,15 @@ def drape(shape, x, y, z, step: float, floor: float, lid: float, covered=None) -
                 break
     known = {tuple(p): v for p, v in zip(every, height(behind), strict=True)}
     planes = np.array([_upright(c[0], [known[tuple(p)] for p in c[0]], seen, tree) for c in corners])
-    error, real = _error(corners, planes, x, y, z, test)
+    error, wrong, real = _error(corners, planes, x, y, z, test)
     if error is None:
         return None
     if error > np.percentile(abs(lid - real), 68):
         return None
     planes = planes - np.outer(planes @ (ox, oy, 0), (0, 0, 1))
-    return Roof([[c[0] + (ox, oy)] for c in corners], planes, error, max(known.values()), draped=True)
+    return Roof(
+        [[c[0] + (ox, oy)] for c in corners], planes, error, max(known.values()), draped=True, wrong=wrong
+    )
 
 
 def _through(corners, heights) -> np.ndarray:
@@ -336,16 +361,17 @@ def _upright(corner, heights, z, tree) -> np.ndarray:
 
 
 def _error(corners, planes, x, y, z, test):
-    """How far 68 % of the `test` cells lie from the drawn roof, and the heights of those cells."""
+    """How far 68 % of the `test` cells lie from the drawn roof, the share that lies over `WRONG` off, and their heights."""
     import shapely
 
     faces = shapely.STRtree([shapely.Polygon(c[0], c[1:]) for c in corners])
     cell, face = faces.query(shapely.points(x[test], y[test]), predicate="intersects")
     if not len(cell):
-        return None, None
+        return None, None, None
     real = z[test][cell]
     drawn = planes[face, 0] * x[test][cell] + planes[face, 1] * y[test][cell] + planes[face, 2]
-    return float(np.percentile(abs(drawn - real), 68)), real
+    off = abs(drawn - real)
+    return float(np.percentile(off, 68)), float((off > WRONG).mean()), real
 
 
 def _held(corners, planes, of, votes, cells, z, where, cell, bend=True):
