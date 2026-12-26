@@ -1,7 +1,7 @@
 # site
 
-**State: paused on the lead's request (budget), 25 December 2026.** Front page and explorer work locally on real
-data. Not deployed, not linked from anywhere. Pictures: `docs/board/pics/site/`.
+**State: 26 December 2026. A street to walk through, first version, waits for the lead's look.** Front page and explorer
+work locally on real data. Nothing is deployed or linked from anywhere. Pictures: `docs/board/pics/site/`.
 
     python web/serve.py [workspace]        # http://localhost:8420, standard library only, read only, localhost only
 
@@ -29,6 +29,25 @@ Three directions were built from the same real data before choosing:
 Outlines moved to their own laser hits (165 of 189 walls, median shift 0.27 m), laser surface for roofs and ground,
 one photograph per patch of 4 m, ray-cast visibility, one exposure gain per photograph. Metadata poses were enough.
 
+## The street (`web/street/`, first version)
+Rue Esquermoise, Lille, from one call of `survey_place(photos=True)`. Walk (keys, mouse, touch), rise to 40 m, click a
+wall: photograph, date, source, licence, misfit in cm drawn on the wall, or why it has none. All text is copied from the
+file, its credits and the recorded call.
+
+    AGENTMAP_HOME=WS agentmap survey_place --place "Rue Esquermoise, Lille" --size_m 240 --photos true --full > OUT.json
+    python web/bake/street.py WS OUT.json web/demo/lille --typed "THE COMMAND"     # 4 s; then /street/ of serve.py
+
+- `web/demo/lille` (6.1 MB) is **not in the repository** until the lead decides. The file of 20.1 MB becomes 2.4 MB up to
+  the first picture, code and fonts included; sharp pictures follow for what is near and are given back afterwards.
+- **Black against beige** (`?walls=beige`, or the switch): black looks meant at eye level. From 40 m the roofs, cut
+  into many small faces, look like shards in black; beige is calmer there but looks like a real colour.
+- Seen in the file, for forge: jagged white rims of sky on top of some fronts; cars flat on the ground and on fronts;
+  black slits between neighbouring fronts.
+- The recorded call has no address, because `journal.py` keeps only text that the reply repeats. The page says so and
+  shows the typed command beside it.
+- Tested in Chromium with software rendering: keys, clicks, walls stop you, touch walking while looking, all 37 fronts.
+  Not tested: a real phone, frame rate, Safari, Firefox, a screen reader.
+
 ## Next, in this order (lead's review, 25 December)
 1. The agent walking a street by itself opens the page: a real recorded run, sharp photographs at full size, its calls
    beside them. The pictures are the product, the model is the supporting act.
@@ -44,7 +63,7 @@ another place where many heights are assumed to show that look.
 - **The lead's new centre is not built:** an agent moving down a real street by itself, its calls beside what it
   sees. First thing to do on return: record a real run with `look` and `collect` and play it back, never staged.
 - Hero text touches the far roof at about 1440 px. Buses and cars smear on the ground. Roofs are speckled points.
-- No documentation pages. The hour slider lights the survey model only. No weather. No GLB from forge.
+- No documentation pages. The hour slider lights the survey model only. No weather.
 - `web/demo/paris` is 11 MB; `points.bin` (5.7 MB) should be halved. A phone loads about 3 MB of it, if the host
   answers byte ranges.
 - **Not tested:** a real phone or graphics card (only software rendering in Chromium), frame rate, Safari, Firefox,
