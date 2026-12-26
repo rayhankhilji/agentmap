@@ -12,6 +12,7 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager, suppress
 from dataclasses import replace
 from datetime import date
+from functools import partial
 
 import numpy as np
 from PIL import Image
@@ -277,6 +278,10 @@ def coverage(
         drives=drives,
         gaps=gaps,
     )
+
+
+def _records(client: Net, views: list[View]) -> dict[str, View]:
+    return {s.source.id: s.source for s in _detailed(client, [Shot(v, "") for v in views])[0]}
 
 
 def _detailed(client: Net, shots: list[Shot]) -> tuple[list[Shot], list[str]]:
@@ -672,7 +677,7 @@ def fronts(
         for j, c in enumerate(cams)
     }
     progress(0, len(stretches), "measuring how far the cameras stood from the walls")
-    further = scale.measure(client, vp, place, list(seen_from.values()))
+    further = scale.measure(client, vp, place, list(seen_from.values()), partial(_records, client))
     for n, w in enumerate(stretches):
         pieces, sights = w.pieces, standing[n]
         natural = [
@@ -993,6 +998,7 @@ def angles(
     ws: Workspace | None = None,
     progress: Progress = lambda *_: None,
     _side: tuple[LatLon, LatLon, float | None] | None = None,  # left end, right end, height
+    _known: tuple[list[Found], Place, plan.Viewpoints] | None = None,
 ) -> Angles:
     """Every useful view of the facade nearest to a point: all directions, distances and dates.
 
@@ -1001,9 +1007,12 @@ def angles(
     """
     ws, client = ws or Workspace(), net()
     client.no_share_alike = no_share_alike
-    found, place = _around(client, target, reach_m + 40, since, until, quick=False)
-    vp = plan.Viewpoints([v for f in found for v in f.views], place)
-    gaps = _source_gaps(found, target) + place.gaps
+    if _known:
+        (found, place, vp), gaps = _known, []
+    else:
+        found, place = _around(client, target, reach_m + 40, since, until, quick=False)
+        vp = plan.Viewpoints([v for f in found for v in f.views], place)
+        gaps = _source_gaps(found, target) + place.gaps
     tried = [f.source for f in found if not f.problem]
     if not len(vp):
         gaps.append(Gap(what="views of this place", why="no source lists one", where=target, tried=tried))
@@ -1043,7 +1052,7 @@ def angles(
     drives = {vp.sequence[s.index] for s in flat}
     more = [s for s in sights if vp.pano[s.index] and abs(s.side) < 40 and vp.sequence[s.index] in drives]
     standing = {s.index: scale.Seen(facade, "left", 0.0, s.index) for s in [*flat, *more[:10]]}
-    further = scale.measure(client, vp, place, list(standing.values()))
+    further = scale.measure(client, vp, place, list(standing.values()), partial(_records, client))
     shots += [
         plan.square_on(vp, facade, s, f"rectified-{i}", further=further.get(standing[s.index]))
         for i, s in enumerate(flat)
@@ -1051,7 +1060,8 @@ def angles(
     shots, gone = _detailed(client, shots)
     lost += gone
     name = f"facade_{_at(target)}" + (f"_{facade.facing:03.0f}" if _side else "")
-    views, problems = take(client, ws, shots, name, progress)
+    with _ahead(client, shots):
+        views, problems = take(client, ws, shots, name, progress)
     square = [v for v in views if v.extra.get("rectified")]
     progress(len(shots), len(shots), "looking for vehicles and trees in front")
     views = _with_kinds(ws, [v for v in views if not v.extra.get("rectified")])
@@ -1101,7 +1111,7 @@ def around(
     target: LatLon,
     *,
     reach_m: float = 60,
-    limit: int = 80,
+    limit: int | None = None,
     rectified: int = 1,
     since: date | None = None,
     until: date | None = None,
@@ -1109,7 +1119,10 @@ def around(
     ws: Workspace | None = None,
     progress: Progress = lambda *_: None,
 ) -> Views:
-    """Every side of the building at a point, one after the other, and a gap for each side without a picture."""
+    """Every side of the building at a point, one after the other, and a gap for each side without a picture.
+
+    Without a `limit` each side gets its best eight views.
+    """
     ws, client = ws or Workspace(), net()
     client.no_share_alike = no_share_alike
     reach = reach_m + 100  # the far side of a large building is that much further away
@@ -1135,7 +1148,7 @@ def around(
         else:
             gaps.append(missing(side, f"no picture within {reach_m:.0f} m has a clear line to it"))
     views, sheets, flats = [], [], []
-    each = max(4, limit // max(len(visible), 1))
+    each = max(4, limit // max(len(visible), 1)) if limit else 8
     for n, side in enumerate(visible):
         r = angles(
             place.world(side.middle),
@@ -1150,6 +1163,7 @@ def around(
                 n * 100 + min(done * 100 // max(all, 1), 100), len(visible) * 100, what
             ),
             _side=(place.world(side.left), place.world(side.right), side.height),
+            _known=(found, place, vp),
         )
         facts = {"side_facing": round(side.facing)}
         views += [v.model_copy(update={"extra": v.extra | facts}) for v in r.views]

@@ -7,7 +7,7 @@ wall is put at its true distance. How far the drive went between them is known m
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 
@@ -41,8 +41,17 @@ class Seen:
     compare: bool = True  # otherwise only what the other walls say about the drive is used
 
 
-def measure(net: Net, vp: Viewpoints, place: Place, seen: Sequence[Seen]) -> dict[Seen, float]:
-    """Metres to add to the recorded distance between camera and wall. What cannot be measured is absent."""
+def measure(
+    net: Net,
+    vp: Viewpoints,
+    place: Place,
+    seen: Sequence[Seen],
+    records: Callable[[list[View]], dict[str, View]],
+) -> dict[Seen, float]:
+    """Metres to add to the recorded distance between camera and wall. What cannot be measured is absent.
+
+    `records` gives the full records, with files, of listed pictures.
+    """
     try:
         import cv2  # noqa: F401
     except ImportError:
@@ -50,11 +59,12 @@ def measure(net: Net, vp: Viewpoints, place: Place, seen: Sequence[Seen]) -> dic
     ready: dict[int, tuple[View, np.ndarray] | None] = {}
     pairs = {s: _neighbours(vp, s) if s.compare else [] for s in seen}
     wanted = {i for s, near in pairs.items() if near for i in (s.index, *near)}
-    solved = level.apply(net, [vp.views[i] for i in wanted], place)
+    full = records([vp.views[i] for i in wanted])
+    solved = level.apply(net, list(full.values()), place)
 
     def read(i: int) -> tuple[int, tuple[View, np.ndarray] | None]:
-        view = vp.views[i]
-        picture = _picture(net, view)
+        view = full.get(vp.views[i].id)
+        picture = view and _picture(net, view)
         return i, None if picture is None else (solved.get(view.id, view), picture)
 
     def compare(s: Seen) -> np.ndarray | None:
