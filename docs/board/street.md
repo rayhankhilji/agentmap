@@ -60,6 +60,11 @@ street.fetch(views, width=None)                           # untouched source pic
   mapped walls the heading; `extra["levelled"]`, `extra["recorded_heading"]`). Panoramas tilted on purpose by up to
   9 degrees were solved to about 1 degree. A front whose ledges or uprights still lean, or whose pose nothing confirms,
   is left out with the reason, and shown "from the side" if any picture has it (`oblique`, `oblique_part`).
+  Scale: `scale.py` measures how far the camera really stood from the wall by drawing two pictures of the same drive onto it.
+  Recorded positions were 0.3 to 1 m off to the side in Rue de l'Arbre Sec (Paris) and 0.5 m in Lyon, 5 to 20 % of the size;
+  measured, the houses fill their outline to within 1 to 3 % where checked by eye (six fronts). `scale_measured` is False
+  where no second picture matched or the source gives rough positions (4 m); then 20 % is possible.
+  A rough position counts against a picture the more, the narrower the house; if it is used all the same, `doubt` says so.
   Ten streets drawn at random where 360 pictures exist, judged by eye: 4 fit to show someone, 1 half, 2 not (garden walls,
   hedges), 3 have no building mapped along the road.
   The thresholds were set on those ten. Ten others drawn afterwards: 3 fit to show, 4 half, 2 not, 1 without buildings.

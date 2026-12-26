@@ -170,6 +170,11 @@ class Front(BaseModel):
     oblique_part: tuple[float, float] | None = Field(
         default=None, description="between which fractions of that picture's width the front lies"
     )
+    scale_measured: bool | None = Field(
+        default=None,
+        description="False: the scale rests on the camera's recorded position and can be 20 % off",
+    )
+    doubt: str | None = Field(default=None, description="why this may be another house")
     empty_parts: list[int] = Field(
         default_factory=list, description="parts, from the left, without a picture"
     )

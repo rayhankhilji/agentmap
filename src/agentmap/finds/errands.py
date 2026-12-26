@@ -48,11 +48,11 @@ class Errands:
                     return job()
                 except AgentMapError as e:
                     wait = _pause(e)
-                    if wait:
-                        self.paused[name] = time.monotonic() + wait + 1
                     if not wait or wait > 90:
                         raise
-                    self.failed[name] = str(e)  # what to say if time runs out meanwhile
+                    with self.lock:
+                        self.paused[name] = time.monotonic() + wait + 1
+                        self.failed[name] = str(e)  # what to say if time runs out meanwhile
                     time.sleep(wait + 1)
             return job()
 
@@ -62,11 +62,17 @@ class Errands:
                 with self.lock:
                     self.failed.pop(name, None)
                     done(answer)
+                    self.pending.discard(name)
             except AgentMapError as e:
-                self.failed[name] = str(e)
+                over(str(e), _pause(e))
             except Exception as e:  # nobody else sees what happens in this thread
-                self.failed[name] = f"an error in agentmap: {type(e).__name__}: {e}"[:200]
-            finally:
+                over(f"an error in agentmap: {type(e).__name__}: {e}"[:200])
+
+        def over(why: str, wait: float | None = None) -> None:
+            with self.lock:  # at once, or `resume` in between takes it for still running and never asks again
+                self.failed[name] = why
+                if wait:
+                    self.paused[name] = time.monotonic() + wait + 1
                 self.pending.discard(name)
 
         self.jobs[name] = (job, done)

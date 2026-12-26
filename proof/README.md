@@ -155,3 +155,9 @@ A difference is only quoted with at least three runs on each side.
   `proof/tasks/street/draw_street.py <round> fronts`.
 - 25 December 2026, 23:30 UTC: the repaired walk (one call, views ahead only) is tested on a third street, drawn like the second with drand round
   6760450, which falls at 00:22 UTC. If the lot gives a street already used, the next one in the list counts.
+- 26 December 2026, 04:15 UTC: the third street, by drand round 6760450, is Rue Émile Renouf in Le Havre (142 m; 49.489364, 0.102966). It is tested
+  with version 7c32cfc, three pairs. From here on the two runs of a pair follow each other instead of starting together, because
+  the weekly allowance is shared; which side goes first changes from pair to pair. The district lot (round 6760430) gave Assiut,
+  Ha'il, Turin, Cancún and again Soacha.
+- 26 December 2026: the third Paris pair and the three Mulhouse pairs on 9c03e01 were planned and dropped before they started: two pairs had
+  named the cause, and it is repaired. The two finished pairs stay as they are.

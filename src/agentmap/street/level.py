@@ -220,6 +220,8 @@ def apply(net: Net, views: Sequence[View], place: Place) -> dict[str, View]:
         else:
             choices = view.extra.get("renditions") or [{"width": view.width, "url": view.remote_url}]
             r = min(choices, key=lambda r: abs((r["width"] or 1e9) - WIDTH))
+            if not r["url"]:  # only listed so far, its full record was not asked for
+                return view.id, None
             try:
                 with Image.open(net.file(r["url"], suffix=".jpg")) as im:
                     im.draft("L", (WIDTH, WIDTH // 2))

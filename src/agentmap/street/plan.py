@@ -523,13 +523,21 @@ def survey_scale(facade: Facade) -> float:
     return math.sqrt(facade.width * 1.08 * ((facade.height or 18.0) * 1.12 + 1.0) / 27_000)
 
 
-def square_on(vp: Viewpoints, facade: Facade, s: Sight, name: str, scale: float | None = None) -> Shot:
+def square_on(
+    vp: Viewpoints,
+    facade: Facade,
+    s: Sight,
+    name: str,
+    scale: float | None = None,
+    further: float | None = None,
+) -> Shot:
     """The facade as an elevation drawing: every metre on the wall has the same size in the picture.
 
     The scale follows from the mapped wall and the recorded camera position, so it is as good as those are.
-    `scale` in metres per pixel overrides the finest useful one.
+    `scale` in metres per pixel overrides the finest useful one. `further` is how much further from the wall the camera
+    was measured to stand than recorded.
     """
-    eye = vp.xy[s.index]
+    eye = vp.xy[s.index] + facade.outward * (further or 0.0)
     height = (facade.height or 18.0) * 1.12 + 1.0
     corner = facade.left - facade.along * facade.width * 0.04 - eye
     width = facade.width * 1.08
@@ -547,5 +555,8 @@ def square_on(vp: Viewpoints, facade: Facade, s: Sight, name: str, scale: float 
     facts = _facts(s) | {
         "facade_width_m": round(facade.width, 1),
         "assumed": f"camera {EYE} m above the pavement",
+        "scale_from": "recorded position" if further is None else "measured",
+        "camera_moved_m": further,
+        "position_error_m": float(vp.error[s.index]),
     }
     return Shot(vp.views[s.index], name, wall=wall, facts=facts)

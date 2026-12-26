@@ -13,7 +13,7 @@ from PIL import Image, ImageDraw, ImageFilter
 
 from agentmap.core import AgentMapError, Gap, View, Workspace
 
-from . import plan, seen, sheet, shots
+from . import plan, scale, seen, sheet, shots
 from .models import Front
 from .place import Facade, Place
 
@@ -263,6 +263,12 @@ def slant(image: Image.Image) -> float | None:
     return float(steps[best]) if score[best] > 1.6 * np.median(score) else None
 
 
+def _astray(x: dict) -> float:
+    """How likely a picture shows the neighbour: a rough position, against the width of the front."""
+    error = x.get("position_error_m") or 0
+    return min(0.95, 1.2 * error / max(x.get("facade_width_m") or 1, 1)) if error > scale.ROUGH else 0.0
+
+
 def _doubt(x: dict) -> float:
     """How little is known about where the camera faced: ledges that run level, or edges that fit the map."""
     level, found = x.get("slant") is not None, x.get("levelled") or {}
@@ -279,6 +285,7 @@ def fault(view: View) -> tuple[float, str]:
     reasons = [
         ((x.get("hidden") or 0) * 0.9, "a lorry or tree stands before it"),
         ((x.get("leafy") or 0) * 2, GREEN),
+        (_astray(x), "the position of the camera is too rough to tell this house from the next"),
         (abs(x.get("slant") or 0) / 3.5, "its ledges lean, so the pose of the camera is wrong"),
         (abs(x.get("plumb") or 0) / 3.5, "its edges are not upright, so the pose of the camera is wrong"),
         (1.0 if x.get("seen_height_m", 9) < 2.2 else 0.0, "nothing as high as a house stands there"),
