@@ -141,6 +141,22 @@ def test_a_heading_that_is_only_the_line_of_travel_is_called_that():
     assert not any("heading_from" in v.extra for v in motion.doubted(compass, compass))
 
 
+def test_a_heading_where_the_walker_turned_round_is_doubted():
+    drive = panoramas([90, 93, 88, 90, 45, 3, 357, 0, 2, 0], bend=True)
+    near = [
+        v.model_copy(
+            update={
+                "camera": v.camera.model_copy(
+                    update={"position": LatLon(lat=v.camera.position.lat / 2, lon=v.camera.position.lon / 2)}
+                )
+            }
+        )
+        for v in drive
+    ]
+    doubts = [v.extra.get("heading_doubt") for v in motion.doubted(near, near)]
+    assert doubts.count(motion.TURNED) == 1 and doubts.index(motion.TURNED) in (4, 5)
+
+
 def test_headings_askew_to_the_track_are_doubted_not_turned():
     drive = panoramas([90] * 6 + [217.0] * 6)
     found = motion.doubted(drive, drive)
