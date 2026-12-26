@@ -193,6 +193,12 @@ def bake(raw: bytes, *, credits: str = "", lines: list | None = None) -> tuple[d
         for m, xyz, _, index in g.parts(x):
             pile(m["name"]).add(xyz, None, index, k, step)
 
+    for x in g.inside("paving"):  # the street's ground from its panoramas, in textures of its own
+        for m, xyz, uv, index in g.parts(x):
+            if uv is not None:
+                pictures[m["name"]] = m
+            pile(m["name"]).add(xyz, uv, index, 0, step)
+
     fronts = []
     for x in g.inside("fronts"):
         e = dict(about(x))
@@ -246,6 +252,9 @@ def bake(raw: bytes, *, credits: str = "", lines: list | None = None) -> tuple[d
         elif name == "roofs":
             files["roofs-far"] = _webp(im, 0.35, 52)
             files["roofs-near"] = _webp(im, min(1.0, 2048 / max(im.size)), 72)
+        elif name.startswith("paving"):
+            files[f"{name}-far"] = _webp(im, 0.35, 55)
+            files[f"{name}-near"] = _webp(im, 1, 72)
         else:
             files[f"{name}-far"] = _webp(im, 0.5, 66)
             files[f"{name}-near"] = _webp(im, 1, 80)
@@ -259,8 +268,10 @@ def bake(raw: bytes, *, credits: str = "", lines: list | None = None) -> tuple[d
         above = above | dict(photographs=[_source(g.sources[k]) for k in keys if k in g.sources])
     else:
         above = None
+    paved = about(g.root).get("paving") or {}
+    paved = {k: paved.get(k) for k in ("length_m", "pictures", "off_cm")} if g.inside("paving") else None
     return dict(
-        name=g.name, step=step, layout=layout, tones=tones, wide=wide, tiles=boxes, floor=floor, fronts=fronts,
+        paving=paved, name=g.name, step=step, layout=layout, tones=tones, wide=wide, tiles=boxes, floor=floor, fronts=fronts,
         line=[[[round(x, 2), round(-y, 2)] for x, y, *_ in line] for line in lines or []], plain=plain, above=above,
         buildings=buildings, known=dict(known), trees=len(g.inside("trees")), sources=_sources(g.sources), file_bytes=len(raw),
     ), files  # fmt: skip

@@ -56,7 +56,6 @@ with the real call on Lille and Ghent, 26 December):
 | Lane near Ghent, no buildings | 1.6 MB | 1.2 MB | 0.5 s |
 | Open field near Chartres, no street | 0.6 MB | 0.9 MB | 0.2 s |
 
-- After 11706db (street) the same call gives Lille 7 of 80 fronts instead of 35 of 78: nearly all black.
 - Memory: fronts, model and page in one process, Lille: peak 1.42 GB, reached before the page; the page adds nothing to
   it. By itself it takes 0.5 GB.
 - `tests/walk/`: places with and without fronts, buildings, aerial picture; no outside address; every source credited;
@@ -64,10 +63,13 @@ with the real call on Lille and Ghent, 26 December):
   all five places, on Lille also keys, walls stop you, touch, all 78 fronts.
 - Not tested: a real phone, frame rate, Safari, Firefox, a screen reader. The longer Lille street takes 170 to 220 MB of
   texture memory on a desktop.
-- **The long Lille street is shown to nobody** (lead, 26 December), no file and no picture, until forge covers a face:
-  the cyclist on front 26, in profile, about 20 pixels, in the photograph inside the .glb. The lower 35 % of all 35
-  photographs was looked at: no other uncovered face or plate seen. Upper parts and other places were not looked at.
-  `street-desktop.jpg` and `street-phone.jpg` show the older file with 22 fronts, which the lead looked through.
+- **Faces in Lille:** made anew after da2089b (forge) the cyclist and all passers-by are covered. In the file of 22
+  fronts and 12 paving pictures the lower 45 % of every front and all paving was looked at: no uncovered face or plate
+  seen. Upper parts and other places were not looked at. Every new run chooses other photographs: look again before
+  showing one. Files made before da2089b are shown to nobody. The two board pictures are from the older, looked through
+  file with 22 fronts.
+- The street's ground from panoramas (`paving`) is drawn, sharp when near, and credited. One call takes about 130 m of
+  street in its 300 s, and with a second call beside it no paving came: "no time was left".
 - Lyon with 1 of 30 fronts and Ghent with 0 of 27 stay test cases (`street-less.jpg`).
 - Seen in the file, for forge: jagged white rims of sky on top of some fronts; cars flat on the ground and on fronts;
   black slits between neighbouring fronts.

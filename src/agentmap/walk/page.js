@@ -99,7 +99,7 @@ const TONE = { terrain: .92, street: .7, street_width_guessed: .78, tree: .74, t
 const meshes = [], looks = {}
 for (const [piece, l] of Object.entries(D.layout)) {
   const name = piece.split('#')[0]
-  const kind = /^ground\d+$/.test(name) ? 'ground' : name === 'roofs' ? 'roofs' : name.startsWith('front_') ? 'front' : 'solid'
+  const kind = /^ground\d+$/.test(name) ? 'ground' : name === 'roofs' ? 'roofs' : name.startsWith('front_') ? 'front' : l.uv && name.startsWith('paving') ? 'paving' : 'solid'
   if (!looks[name]) {
     const m = material(kind === 'solid' ? { SOLID: 1 } : kind === 'ground' ? { GROUND: 1, WIDE: D.wide.toFixed(3) } : {})
     if (kind === 'solid') { m.uniforms.tone.value = TONE[name] || 1; m.polygonOffset = true; m.polygonOffsetFactor = 1; m.polygonOffsetUnits = 2 }
@@ -338,7 +338,7 @@ function ask(x, y) {
   if (!hit) return
   const k = hit.object.userData.kind, name = hit.object.name
   if (k === 'front') front(D.fronts.find((f) => f.name === name))
-  else if (k === 'ground' || /^(terrain|street)/.test(name)) { if (view.up < 5 && !blocked(hit.point.x, hit.point.z)) go({ x: hit.point.x, z: hit.point.z }, Math.min(4, .6 + hit.distance / 9)) }
+  else if (k === 'ground' || /^(terrain|street|paving)/.test(name)) { if (view.up < 5 && !blocked(hit.point.x, hit.point.z)) go({ x: hit.point.x, z: hit.point.z }, Math.min(4, .6 + hit.distance / 9)) }
   else if (name.startsWith('height')) building(hit.object.geometry.userData.tag[hit.face.a], hit.point)
   else other(k === 'roofs' ? 'roofs' : 'tree', hit)
 }
@@ -483,7 +483,9 @@ map.addEventListener('click', (e) => {
 
 // ---- what the page says, from the files
 const roofed = meshes.some((m) => m.userData.kind === 'roofs'), top = [roofed && 'Roofs', D.wide && (roofed ? 'ground' : 'The ground')].filter(Boolean).join(' and ')
-const flownText = above ? ` ${top} ${roofed && D.wide || !D.wide ? 'are' : 'is'} photographed from above.` : ''
+const laid = D.paving ? ` ${Math.round(D.paving.length_m)} m of the street's ground come from panoramas.` : ''
+const rest = D.paving ? top.replace('ground', 'the other ground') : top
+const flownText = laid + (above ? ` ${rest} ${roofed && D.wide || !D.wide ? 'are' : 'is'} photographed from above.` : '')
 const outside = beyond ? ` ${beyond} ${beyond === 1 ? 'lies' : 'lie'} outside the model.` : ''
 document.body.classList.toggle('nofront', !order.length)
 document.body.classList.toggle('nophoto', !seen && !above || !meshes.some((m) => m.userData.kind === 'solid'))
@@ -498,7 +500,8 @@ $('sum').textContent = seen
   const said = []
   if (seen) said.push(['Fronts', `${D.fronts.length} of ${all} ${D.fronts.length === 1 ? 'is a photograph, hung flat at its' : 'are photographs, hung flat at their'} own scale. Balconies and door niches are only in the picture.${off.length ? ` At the roof edge ${off.length === 1 ? 'it is' : 'they are'} ${Math.round((off[(off.length - 1) >> 1] + off[off.length >> 1]) / 2)} cm off the laser survey${off.length === 1 ? '' : ' (median)'}.` : ''}`])
   if (c) said.push(['Heights of buildings', `Of ${c} buildings: ${Object.entries(D.known).map(([k, n]) => `${n} ${k}`).join(', ')}.`])
-  if (above) said.push([top, `The picture was taken from above${above.captured ? ` in ${above.captured}` : ''}, ${(above.metres_per_pixel * 100).toFixed(1)} cm per pixel, so paving is blurred when you stand on it. Cars in it lie flat.`])
+  if (D.paving) said.push(['Ground of the street', `${Math.round(D.paving.length_m)} m of it are ${D.paving.pictures} panoramas laid flat${D.paving.off_cm == null ? '' : `, ${D.paving.off_cm} cm off each other (median)`}. It is left out where cars or tables stood. Rails and people can leave flat traces.`])
+  if (above) said.push([rest, `The picture was taken from above${above.captured ? ` in ${above.captured}` : ''}, ${(above.metres_per_pixel * 100).toFixed(1)} cm per pixel, so it is blurred when you stand on it. Cars in it lie flat.`])
   if (D.trees) said.push(['Trees', 'Place and height come from the survey. The shape is a stand-in.'])
   if (seen) said.push(['People and cars on the walls', 'They stood in front when the photograph was taken.'])
   said.push([seen ? 'Black, and grey from above' : 'Grey', 'Nobody photographed it, or its photograph did not fit and was left out.'])
@@ -562,7 +565,7 @@ const kinds = (k) => sharp.filter((l) => l.kind === k)
 await Promise.all([
   put('ground-plain', (t) => { for (const l of kinds('ground')) l.material.uniforms.hidden.value = t }),
   ...['ground', 'roofs'].map((n) => put(`${n}-far`, (t) => { for (const l of kinds(n)) l.material.uniforms.far.value = t })),
-  ...kinds('front').map((l) => put(`${l.name}-far`, (t) => { l.material.uniforms.far.value = t })),
+  ...[...kinds('front'), ...kinds('paving')].map((l) => put(`${l.name}-far`, (t) => { l.material.uniforms.far.value = t })),
 ])
 $('wait').remove()
 canvas.dataset.ready = 1

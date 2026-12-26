@@ -45,7 +45,7 @@ def house(x0, x1, y0, y1, tall):
     return Geo.of("height_measured", v, np.array(f))
 
 
-def place(half=30.0, above=True, buildings=True, front=True):
+def place(half=30.0, above=True, buildings=True, front=True, paving=False):
     noise = np.random.default_rng(1).integers(0, 255, (400, 400, 3), np.uint8)
     model = Model(name="Rue", root=Node(name="place"))
     model.sources["laser"] = made("laser", "etalab-2.0", False)
@@ -76,6 +76,16 @@ def place(half=30.0, above=True, buildings=True, front=True):
         fronts = Node(name="fronts")
         model.root.add(fronts)
         fronts.add(Node(name="front_000 [a]", kind="front", geo=wall, extra=extra, fact=fact))  # fmt: skip
+    if paving:
+        model.sources["panoramax:1"] = made("driver")
+        fact = Fact(Evidence.OBSERVED, ("panoramax:1",), "")
+        model.paint(Material("paving_0", (1, 1, 1), 1.0, texture=noise, size=(8, 8), unlit=True, fact=fact))
+        v = np.array([[-4, -4, 0.2], [4, -4, 0.2], [4, 4, 0.2], [-4, 4, 0.2]], float)
+        ground = Geo.of("paving_0", v, np.array([[0, 1, 2], [0, 2, 3]]), v[:, :2] + 4)
+        group = Node(name="paving", kind="paving", fact=fact)
+        group.add(Node(name="paving_0", kind="street", geo=ground))
+        model.root.add(group)
+        model.root.extra["paving"] = {"length_m": 8.0, "pictures": 1, "off_cm": 3.1, "covered": 0.0}
     return glb(model)
 
 
@@ -131,6 +141,14 @@ def test_shapes_stay_where_they_were(half):
     assert max(np.abs(numbers(data, files, x["at"], 3) * data["step"]).max() for x in ground) == pytest.approx(half, abs=0.02)  # fmt: skip
     assert data["wide"] == pytest.approx(2 * half + 20, rel=1e-3)
     assert "ground-far" in files and all(f"{k}-near" in files for k in data["tiles"])
+
+
+def test_the_ground_from_panoramas_is_there_with_its_credit():
+    data, files = bake(place(paving=True))
+    assert data["layout"]["paving_0"]["uv"] and {"paving_0-far", "paving_0-near"} <= set(files)
+    assert data["paving"] == {"length_m": 8.0, "pictures": 1, "off_cm": 3.1}
+    assert "© driver" in {s["credit"] for s in data["sources"]}
+    assert bake(place())[0]["paving"] is None
 
 
 def test_a_building_is_in_the_way_and_the_street_is_not():
