@@ -253,3 +253,14 @@ def test_what_agents_naturally_write_is_understood():
     assert catalog.validate(tool, {"address": "Louvre", "half_m": "50"})["radius_m"] == 50
     with pytest.raises(AgentMapError, match="no parameter 'size_m'"):  # two that disagree are not guessed at
         catalog.validate(tool, {"place": "Louvre", "size_m": 400, "radius_m": 100})
+
+
+def test_what_was_made_on_the_way_is_not_among_the_results(tmp_path):
+    from agentmap.surface import tools
+
+    ws = Workspace(tmp_path)
+    for name in ("walk/0.jpg", "walk/made/1.jpg"):
+        ws.write("street", name, b"x")
+    assert tools._expand(ws, "files/street") == ["files/street/walk/0.jpg"]
+    assert tools._expand(ws, "files/street/walk/made") == ["files/street/walk/made/1.jpg"]
+    assert tools.workspace().files == {"street": 1}
