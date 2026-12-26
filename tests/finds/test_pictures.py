@@ -1,6 +1,7 @@
 import threading
 import time
 from datetime import UTC, datetime
+from pathlib import Path
 from types import SimpleNamespace
 
 import httpx
@@ -479,3 +480,40 @@ def test_a_busy_word_search_does_not_hold_back_the_surroundings_and_a_paused_fil
     monkeypatch.setattr(pictures._Search, "covered", paused)
     got = ask(3)
     assert got.found == 1 and 500 < got.again_in_s <= 596
+
+
+def test_a_picture_from_the_tower_is_not_one_of_the_tower():
+    church = Place(
+        id="a", name="St. Marien", names={"": ["Marienkirche", "Aya Sofya"]}, position=HERE, distance_m=0
+    )
+    gate = Place(id="b", name="Holstentor", position=HERE, distance_m=0)
+
+    def says(title, **extra):
+        return pictures.role(view("x", title, **extra), church, [church, gate])[0]
+
+    assert says("Lübeck, Marienkirche 0478.jpg") == "subject"
+    assert says("Marienkirche from the market.jpg") == "subject"
+    assert says("Blue Mosque from Aya Sofya 2009.jpg") == "seen from it"
+    assert says("Blick vom Turm der Marienkirche.jpg") == "seen from it"
+    assert says("IMG 1.jpg", categories=["Views from St. Marien"]) == "seen from it"
+    assert says("Holstentor, Marienkirche.jpg") == says("Marienkirche und Holstentor.jpg") == "one of several"
+    assert says("IMG 1.jpg") == "only mentioned" and says("Holstentor.jpg") == "beside another"
+
+
+def test_a_description_moves_pictures_down_but_drops_none(tmp_path, monkeypatch):
+    def glance(http, lat, lon, radius_m, words=None, page=0):
+        titles = ["Sharjah Fort gate", "Sharjah Fort wall", "Sharjah Fort tower"]
+        return [] if page else [commons.to_view(make(n, t), "near") for n, t in enumerate(titles, 1)]
+
+    make = globals()["page"]
+    ask = search(tmp_path, monkeypatch, glance, name="Sharjah Fort")
+    monkeypatch.setattr(look, "available", lambda: True)
+    fits = iter([[1.0, 0.0], [0.6, 0.8], [0.0, 1.0]])
+    monkeypatch.setattr(
+        look, "embed", lambda images: np.array([next(fits)] if isinstance(images[0], Path) else [[0.0, 0.0]])
+    )
+    monkeypatch.setattr(look, "encode", lambda *a: np.array([[1.0, 0.0]]))
+    monkeypatch.setattr(look, "classify", lambda v: np.eye(len(look.SHOTS))[np.zeros(len(v), int)])
+    got = ask(6, looking_for="the gate")
+    assert len(got.pictures) == 3 and got.pictures[0].extra["fits_description"] == 1.0
+    assert all(v.extra["role"] == "subject" for v in got.pictures)

@@ -5,7 +5,7 @@ import pytest
 import shapely
 
 from agentmap.ground import blocks
-from agentmap.ground.roofs import _held, drape, fit, split
+from agentmap.ground.roofs import _held, drape, find, fit, split
 
 pytest.importorskip("mapbox_earcut")
 STEP = 0.5
@@ -78,10 +78,10 @@ def test_a_roof_no_plane_describes_follows_the_laser_and_its_walls_end_at_the_ea
 
 
 def test_no_corner_shoots_up_where_a_low_wing_leaves_a_steep_roof():
-    for find, half in ((fit, 2), (drape, 1.25)):  # half the width of a low wing beside a gable
+    for how, half in ((fit, 2), (drape, 1.25)):  # half the width of a low wing beside a gable
         shape = shapely.box(0, 0, 12, 10) | shapely.box(12, 5 - half, 24, 5 + half)
         x, y, z = seen(shape, lambda x, y: np.where(x < 12, 14 - 1.4 * abs(y - 5), 5.0))
-        roof = find(shape, x, y, z, STEP, 1.0, 13.0)
+        roof = how(shape, x, y, z, STEP, 1.0, 13.0)
         wing = [roof.z(i, p[None])[0] for i, f in enumerate(roof.faces) for r in f for p in r if p[0] > 14]
         assert wing and max(wing) < 6.5
         assert max(roof.z(i, np.vstack(f)).max() for i, f in enumerate(roof.faces)) < 14.8
@@ -147,3 +147,22 @@ def test_a_wall_between_two_levels_is_no_steep_roof():
     assert np.hypot(*roof.planes[:, :2].T).max() < 2.5
     middles = {round(float(roof.z(i, f[0].mean(0)[None])[0])) for i, f in enumerate(roof.faces)}
     assert min(middles) == 5 and max(middles) == 14
+
+
+def test_a_court_inside_the_outline_stays_open_and_a_strip_of_street_does_not_lower_the_wall():
+    shape = shapely.box(0, 0, 24, 20)
+
+    def seen_from_above(x, y):
+        court = (abs(x - 12) < 4) & (abs(y - 10) < 3)
+        return np.where(court | (y < 1.5), 0.5, 14.0)  # the outline reaches 1.5 m into the street
+
+    x, y, z = seen(shape, seen_from_above)
+    roof = find(shape, x, y, z, STEP, 1.8, 14.0, None)
+    faces = [shapely.Polygon(f[0], f[1:]) for f in roof.faces]
+
+    def drawn(at):
+        i = int(shapely.STRtree(faces).nearest(shapely.Point(at)))
+        return roof.z(i, np.array([at], float))[0]
+
+    assert drawn((12, 10)) < 2 and drawn((3, 10)) == pytest.approx(14, abs=0.3)
+    assert drawn((5, 0.2)) == pytest.approx(14, abs=0.3)
