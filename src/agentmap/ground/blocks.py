@@ -3,7 +3,7 @@
 Written with forge's `Model`, so names, evidence and sources read like every other model here. Each building is an
 object of its own that stands on its own origin. The colour says how its height is known, and so does the name of the
 material: `height_measured`, `height_recorded` or `height_guessed`, which is see-through. Roofs are planes fitted to the
-laser surface where there is one, or triangles along that surface where no few planes hold; elsewhere a flat lid. Each
+laser surface where there is one, or triangles along that surface where no planes hold; elsewhere a flat lid. Each
 building says which, and its error, and how high its free walls stand.
 """
 
@@ -91,7 +91,7 @@ def model(scene: Scene, workspace: Workspace | None = None):
         extra["roof"] = (
             "flat lid at the height"
             if not roof
-            else "follows the laser surface: no few planes hold"
+            else "follows the laser surface: no planes hold"
             if roof.draped
             else f"{len(roof.faces)} faces fitted to the laser surface"
         )
@@ -171,7 +171,7 @@ def _roofs(scene: Scene, ws: Workspace) -> tuple[dict[str, Roof], dict[str, tupl
     import shapely
 
     from .local import shape_of
-    from .roofs import drape, fit
+    from .roofs import find
 
     s = scene.surface
     if s is None or s.native_step > 2 or scene.size_m[0] > DETAILED:
@@ -201,7 +201,7 @@ def _roofs(scene: Scene, ws: Workspace) -> tuple[dict[str, Roof], dict[str, tupl
         ground = b.ground_z or 0.0
         z, top = z.astype(float), ground + b.height.value
         seen = (shape, x, y, z, s.step, ground + max(b.base, 1.8), top, covered)
-        roof = fit(*seen) or drape(*seen)
+        roof = find(*seen)
         if roof:
             out[b.id] = roof
         rim = shapely.points(shapely.get_coordinates(shapely.segmentize(shape.buffer(1.0), 1.0)))

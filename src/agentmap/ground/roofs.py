@@ -17,6 +17,7 @@ SMALLEST = 5.0  # square metres of the smallest plane worth drawing: below that 
 PLANES = 12
 STEEPEST = 2.5  # rise over run; a wall seen at an angle is not a roof
 SLACK = 0.7  # metres a corner may lie beyond the dozen cells nearest to it
+SLIVER = 1.4  # metres: a narrower piece is no roof of its own
 HOLDS = 1.0  # metres: with a larger error the planes are not the roof
 
 
@@ -29,6 +30,7 @@ class Roof:
     error: float  # 68 % of the cells that were kept out of the fit lie closer than this
     top: float  # highest point of the faces
     draped: bool = False  # triangles along the laser surface, not planes of the roof
+    bent: bool = False  # some faces had to be cut into triangles to stay at the laser surface
 
     def z(self, i: int, xy: np.ndarray) -> np.ndarray:
         a, b, c = self.planes[i]
@@ -78,6 +80,7 @@ def fit(shape, x, y, z, step: float, floor: float, lid: float, covered=None) -> 
 
     corners = [[_ring(r) for r in (f.exterior, *f.interiors)] for f in map(shapely.normalize, faces)]
     cells = np.column_stack([x[inside], y[inside]])
+    whole = len(corners)
     corners, planes = _held(
         corners, planes, of, votes, cells, z[inside], where[np.argsort(cell)], np.sort(cell)
     )
@@ -87,9 +90,166 @@ def fit(shape, x, y, z, step: float, floor: float, lid: float, covered=None) -> 
     if error > HOLDS or error > np.percentile(abs(lid - real), 68):
         return None
     planes = planes - np.outer(planes @ (ox, oy, 0), (0, 0, 1))
-    roof = Roof([[q + (ox, oy) for q in p] for p in corners], planes, error, 0.0)
+    roof = Roof([[q + (ox, oy) for q in p] for p in corners], planes, error, 0.0, bent=len(corners) != whole)
     roof.top = float(max(roof.z(i, np.vstack(p)).max() for i, p in enumerate(roof.faces)))
     return roof
+
+
+def find(*seen) -> Roof | None:
+    """The best roof for what the laser saw, given as to `fit`: few planes, else more of them, else triangles."""
+    few = fit(*seen)
+    if few and not few.bent:
+        return few
+    more = split(*seen)
+    if few and (not more or more.error > 1.5 * few.error + 0.1):
+        return few
+    return more or drape(*seen)
+
+
+SMOOTH = 0.3  # metres: root mean square of a piece that needs no further cut
+TILTS = np.radians([0, 90, 45, 135, 22.5, 67.5, 112.5, 157.5])  # of a cut, against the longest walls
+
+
+def split(shape, x, y, z, step: float, floor: float, lid: float, covered=None) -> Roof | None:
+    """The roof cut in two, and each piece again, until one plane holds on each.
+
+    For roofs with many parts, where the lines of `fit`, which run right through the outline, cut too much.
+    """
+    import shapely
+
+    ox, oy = x[0, 0], y[0, 0]
+    x, y, shape = x - ox, y - oy, shapely.transform(shape, lambda p: p - (ox, oy))
+    inside = _roof_cells(shape, x, y, z, ox, oy, floor, lid, covered)
+    rows, cols = np.indices(z.shape)
+    odd = (rows + cols) % 2 == 1
+    use, test = inside & ~odd, inside & odd
+    if use.sum() < 6 or not test.any():
+        return None
+    ring = shapely.get_coordinates(shape.simplify(0.2).exterior)
+    walls = np.diff(ring, axis=0)
+    length, turn = np.hypot(*walls.T), np.arctan2(walls[:, 1], walls[:, 0])
+    main = turn[length.argmax()] % (np.pi / 2)
+    p, h = np.column_stack([x[use], y[use]]), z[use]
+    pieces, cuts, planes = [(shape, np.arange(len(h)))], [], []
+    done = []
+    while pieces:
+        piece, mine = pieces.pop()
+        rough = _plane(p[mine], h[mine], robust=False)[1]
+        cut = None
+        if rough > SMOOTH and len(pieces) + len(done) < 60:
+            cut = _cut(p[mine], h[mine], main + TILTS, rough, step)
+        if cut is None:
+            done.append(piece)
+            planes.append(_plane(p[mine], h[mine])[0])
+            continue
+        n, d = cut
+        left = p[mine] @ n < d
+        # Two planes that meet near the cut meet in a ridge: cut there.
+        a, b = (_plane(p[mine][k], h[mine][k], robust=False)[0] for k in (left, ~left))
+        lean = np.hypot(*(a - b)[:2])
+        if lean > 0.15:
+            m, e = (a - b)[:2] / lean, -(a - b)[2] / lean
+            if m @ n < 0:
+                m, e = -m, -e
+            moved = p[mine] @ m < e
+            if (moved != left).mean() < 0.1 and 3 < moved.sum() < len(mine) - 3:
+                n, d, left = m, e, moved
+        foot, way = n * d, np.array([-n[1], n[0]])
+        line = shapely.LineString([foot - 1e4 * way, foot + 1e4 * way])
+        cuts.append(line.intersection(piece))
+        half = shapely.Polygon(
+            [foot - 1e4 * way, foot + 1e4 * way, foot + 1e4 * way + 1e4 * n, foot - 1e4 * way + 1e4 * n]
+        )
+        for part, k in ((piece.intersection(half), ~left), (piece.difference(half), left)):
+            if part.area > 0.05:
+                pieces.append((part, mine[k]))
+    # Pieces share their corners once all cuts are laid over each other.
+    faces = _faces(shape, cuts)
+    if not faces:
+        return None
+    middles = shapely.points([f.representative_point().coords[0] for f in faces])
+    of = shapely.STRtree(done).query_nearest(middles, all_matches=False)[1]
+    corners = [[_ring(r) for r in (f.exterior, *f.interiors)] for f in map(shapely.normalize, faces)]
+    where, cell = shapely.STRtree(faces).query(shapely.points(p), predicate="intersects")[::-1]
+    votes = np.zeros((len(faces), len(planes)), int)
+    votes[np.arange(len(faces)), of] = 1
+    corners, planes = _held(
+        corners, np.array(planes), of, votes, p, h, where[np.argsort(cell)], np.sort(cell), bend=False
+    )
+    error, real = _error(corners, planes, x, y, z, test)
+    if error is None or error > HOLDS or error > np.percentile(abs(lid - real), 68):
+        return None
+    planes = planes - np.outer(planes @ (ox, oy, 0), (0, 0, 1))
+    roof = Roof([[q + (ox, oy) for q in c] for c in corners], planes, error, 0.0)
+    roof.top = float(max(roof.z(i, np.vstack(c)).max() for i, c in enumerate(roof.faces)))
+    return roof
+
+
+def _roof_cells(shape, x, y, z, ox, oy, floor, lid, covered):
+    """Which cells show this roof."""
+    import shapely
+
+    # The outermost cells are often half neighbour or half street.
+    core = shape.buffer(-0.6)
+    core = core if core.area > 0.4 * shape.area else shape.buffer(-0.25)
+    inside = shapely.contains_xy(core, x, y) & np.isfinite(z)
+    if covered is not None:
+        inside &= ~shapely.contains_xy(covered, x + ox, y + oy)
+    # Where the outline runs outside the wall, cells show the street.
+    return inside & (z > floor + 0.25 * (lid - floor))
+
+
+def _plane(p, h, robust=True) -> tuple[np.ndarray, float]:
+    """A plane that chimneys and dormers do not lift, and the root mean square of the plain best plane."""
+    middle = p.mean(0)
+    q = np.column_stack([p - middle, np.ones(len(p))])
+    level = np.array([0, 0, np.median(h)])
+    if len(p) < 6 or np.linalg.det(q.T @ q) < len(p):
+        return level, float(np.sqrt(np.mean((h - level[2]) ** 2)))
+    m = np.linalg.lstsq(q, h, rcond=None)[0]
+    rough = float(np.sqrt(np.mean((h - q @ m) ** 2)))
+    for _ in range(5 if robust else 0):
+        w = 1 / np.sqrt(np.maximum(abs(h - q @ m), 0.05))
+        m = np.linalg.lstsq(q * w[:, None], h * w, rcond=None)[0]
+    if np.hypot(*m[:2]) > STEEPEST:
+        m = level
+    return np.array([m[0], m[1], m[2] - m[:2] @ middle]), rough
+
+
+def _cut(p, h, turns, rough, step):
+    """The straight cut, as normal and distance, that leaves the least misfit of one plane on either side."""
+    n, least = len(h), max(6, round(3 / (2 * step**2)))  # half of the cells are here: 3 square metres
+    if n < 2 * least:
+        return None
+    middle = p.mean(0)
+    q = np.column_stack([p - middle, np.ones(n), h - h.mean()])
+    products = q[:, :, None] * q[:, None, :]
+    best = None
+    for turn in turns:
+        normal = np.array([-np.sin(turn), np.cos(turn)])
+        along = p @ normal
+        order = np.argsort(along)
+        far = along[order]
+        at = np.arange(least, n - least + 1)
+        at = at[far[at] - far[at - 1] > 0.2 * step]
+        at = at[(far[at] - far[0] > SLIVER) & (far[-1] - far[at] > SLIVER)]
+        if not len(at):
+            continue
+        sums = np.cumsum(products[order], axis=0)
+        misfit = sum(_misfit(m) for m in (sums[at - 1], sums[-1] - sums[at - 1]))
+        k = misfit.argmin()
+        if best is None or misfit[k] < 0.97 * best[0]:  # earlier turns, along the walls, go first
+            best = misfit[k], normal, (far[at[k]] + far[at[k] - 1]) / 2
+    if best is None or best[0] > 0.8 * n * rough**2:
+        return None
+    return best[1], best[2]
+
+
+def _misfit(m):
+    """Sum of squares that the best plane leaves, from sums of products of x, y, 1 and height."""
+    a = m[:, :3, :3] + 1e-6 * np.eye(3)
+    b = m[:, :3, 3]
+    return np.maximum(0, m[:, 3, 3] - (b * np.linalg.solve(a, b[..., None])[..., 0]).sum(1))
 
 
 RINGS = (1.5, 3.5, 6.5, 10.5, 16.0, 24.0)  # metres from the wall
@@ -106,14 +266,7 @@ def drape(shape, x, y, z, step: float, floor: float, lid: float, covered=None) -
 
     ox, oy = x[0, 0], y[0, 0]
     x, y, shape = x - ox, y - oy, shapely.transform(shape, lambda p: p - (ox, oy))
-    # The outermost cells are often half neighbour or half street.
-    core = shape.buffer(-0.6)
-    core = core if core.area > 0.4 * shape.area else shape.buffer(-0.25)
-    inside = shapely.contains_xy(core, x, y) & np.isfinite(z)
-    if covered is not None:
-        inside &= ~shapely.contains_xy(covered, x + ox, y + oy)
-    # Where the outline runs outside the wall, cells show the street.
-    inside &= z > floor + 0.25 * (lid - floor)
+    inside = _roof_cells(shape, x, y, z, ox, oy, floor, lid, covered)
     rows, cols = np.indices(z.shape)
     odd = (rows + cols) % 2 == 1
     use, test = inside & ~odd, inside & odd
@@ -152,7 +305,7 @@ def drape(shape, x, y, z, step: float, floor: float, lid: float, covered=None) -
                 behind[i] = shapely.get_coordinates(shapely.shortest_line(core, shapely.Point(every[i])))[0]
                 break
     known = {tuple(p): v for p, v in zip(every, height(behind), strict=True)}
-    planes = np.array([_through(c[0], [known[tuple(p)] for p in c[0]]) for c in corners])
+    planes = np.array([_upright(c[0], [known[tuple(p)] for p in c[0]], seen, tree) for c in corners])
     error, real = _error(corners, planes, x, y, z, test)
     if error is None:
         return None
@@ -165,6 +318,21 @@ def drape(shape, x, y, z, step: float, floor: float, lid: float, covered=None) -
 def _through(corners, heights) -> np.ndarray:
     """The plane through three corners."""
     return np.linalg.solve(np.column_stack([corners, np.ones(3)]), heights)
+
+
+def _upright(corner, heights, z, tree) -> np.ndarray:
+    """The plane through three corners, or a level one where that is steeper than a roof.
+
+    Such a triangle spans a wall between two levels. It takes the level that the laser saw most of; the wall is drawn at
+    its edge.
+    """
+    plane = _through(corner, heights)
+    if np.hypot(*plane[:2]) < STEEPEST:
+        return plane
+    middle = corner.mean(0)
+    _, k = tree.query(middle, k=min(9, len(z)))
+    seen = np.median(z[k])
+    return np.array([0, 0, heights[int(np.argmin(abs(np.asarray(heights) - seen)))]])
 
 
 def _error(corners, planes, x, y, z, test):
@@ -180,17 +348,24 @@ def _error(corners, planes, x, y, z, test):
     return float(np.percentile(abs(drawn - real), 68)), real
 
 
-def _held(corners, planes, of, votes, cells, z, where, cell):
+def _held(corners, planes, of, votes, cells, z, where, cell, bend=True):
     """Faces and one plane for each, none of which leaves the laser surface at a corner.
 
     A plane that shoots up or down between the last cells and a corner gives way to the next best one that does not. If
-    there is none, the face is cut into triangles whose corners lie at the height of the nearest cells of that face.
+    there is none, the face is cut into triangles whose corners lie at the height of the nearest cells of that face, or
+    with `bend` off it is level. A sliver is no roof of its own and goes on with a neighbour.
     """
     import shapely
     from scipy.spatial import cKDTree
 
     tree, faces, out = cKDTree(cells), [], []
+    shapes = [shapely.Polygon(c[0], c[1:]) for c in corners]
+    thin = [shapely.buffer(s, -SLIVER / 2, quad_segs=1).is_empty for s in shapes]
+    if all(thin):
+        thin = [False] * len(thin)
     for i, rings in enumerate(corners):
+        if thin[i]:
+            continue
         p = np.vstack(rings)
         far, k = tree.query(p, k=min(12, len(z)))
         high, low = z[k].max(1) + SLACK, z[k].min(1) - SLACK
@@ -209,6 +384,11 @@ def _held(corners, planes, of, votes, cells, z, where, cell):
             continue
         mine = cell[where == i]
         mine = mine if len(mine) >= 3 else np.arange(len(z))
+        if not bend:
+            faces.append(rings)
+            level = np.median(z[mine] if len(mine) < len(z) else z[k])
+            out.append(np.array([0, 0, min(level, high.min())]))
+            continue
         own = cKDTree(cells[mine])
         for t in shapely.get_parts(
             shapely.constrained_delaunay_triangles(shapely.Polygon(rings[0], rings[1:]))
@@ -218,7 +398,31 @@ def _held(corners, planes, of, votes, cells, z, where, cell):
                 continue
             h = np.median(z[mine][own.query(c, k=min(5, len(mine)))[1]], axis=1)
             faces.append([c])
-            out.append(_through(c, h))
+            out.append(_upright(c, h, z[mine], own))
+    left = [i for i, t in enumerate(thin) if t]
+    while left:
+        beside = shapely.STRtree([shapely.Polygon(c[0], c[1:]) for c in faces])
+        rest = []
+        for i in left:
+            near = beside.query(shapes[i], predicate="dwithin", distance=0.02)
+            near = [n for n in near if shapes[i].buffer(0.02).intersection(beside.geometries[n]).area > 0.004]
+            if not near:
+                rest.append(i)
+                continue
+            p = np.vstack(corners[i])
+            _, k = tree.query(p, k=min(12, len(z)))
+            ends = [p @ out[n][:2] + out[n][2] for n in near]
+            off = [max((e - z[k].max(1)).max(), (z[k].min(1) - e).max()) for e in ends]
+            faces.append(corners[i])
+            level = np.array([0, 0, min(np.median(z[k]), z[k].max(1).min() + SLACK)])
+            out.append(out[near[int(np.argmin(off))]] if min(off) < SLACK else level)
+        if len(rest) == len(left):  # touches nothing: level at the laser
+            for i in rest:
+                _, k = tree.query(np.vstack(corners[i]), k=min(5, len(z)))
+                faces.append(corners[i])
+                out.append(np.array([0, 0, np.median(z[k])]))
+            break
+        left = rest
     return faces, np.array(out)
 
 

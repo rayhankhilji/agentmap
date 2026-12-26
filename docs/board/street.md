@@ -95,17 +95,20 @@ street.fetch(views, width=None)                           # untouched source pic
   Peaks measured with the server's memory setting: walk of 1,500 m on Rue de Rivoli 1.47 GB, fronts in Rue Esquermoise 1.32,
   building Saint-Germain l'Auxerrois 1.40. Used as a library without `picture.keep_no_spare_memory()` it can be twice that.
 - `fronts` failed on a street drawn by lot (Rue Clos Poncet, Villeurbanne): the agent rebuilt all fronts by hand in ten minutes.
-  Closed since: views "from the side" that show one balcony or pavement (Rue Sainte-Catherine, Bordeaux: 6 left of 29), and
-  hedges as fronts (a picture half as green as leaves is an empty place with that reason). Open: pieces that do not fit at
-  the seams. Its one drive has positions good to 4 m and a picture every 10 to 14 m, too sparse for `scale.py`; `doubt` now
-  says so. It would take aligning all cameras of the drive to each other and to the outlines. Also open: front 4 there is
-  half empty although another drive shows that half.
-- Experiment, not in the product: all 15 panoramas of that drive solved together against the outlines (tilt held, walls free
-  by 25 cm, wall patches of 3 by 2 m that must agree on one shift, seams put where neighbours agree). Aim set before: median
-  10 cm or less at a seam, never above 15. Result: 13 seams, 10 measurable, median 6 cm, 9 within 15, one 22; 3 had too few
-  patches to measure. So the aim was missed at one seam. 35 s, 0.7 GB. On a dense drive (Rue Esquermoise, Lille) it did not
-  finish in 280 s. What misled it before: matches of single points also fit when they take one window for the next, and with
-  walls free by a metre the whole drive shrank by a fifth while every residual looked better.
+  Closed since: views "from the side" that show one balcony or pavement, hedges as fronts, the half-empty front 4, and most
+  of the seams, by putting the cameras of a drive right together (`align.py`).
+- `align.py`: the seams of long fronts are measured with the recorded cameras first. Where one misses by more than 15 cm, or a
+  piece was refused, up to 30 panoramas of one drive, 4 m apart, are solved together against the outlines, in 30 s at most;
+  after that the recorded values stay. `seams` gives the misfit of each; above 15 cm or with too little to compare a line in
+  the picture marks it and `doubt` names it.
+  An experiment before had an aim set in advance: median 10 cm at most, never above 15. It reached a median of 6 cm, but one
+  of 10 measurable seams had 22, and 3 of 13 could not be measured. The aim was missed. Building it in with a limit for each
+  seam was decided after seeing that.
+  In the product: Villeurbanne 6 of 8 seams joined (one before), 38 s, 1.4 GB; Rue Mouffetard, Paris 1 of 7, 51 s: its two
+  60 m "fronts" are several houses in a bend and not one wall. How many join depends a little on chance: with other random
+  draws 7 or 8 of 9 (Villeurbanne, bench). Tuned on these two streets, so they prove nothing about others. Patches kept out
+  of the fit miss each other by 5 to 8 cm. A drive may shrink or stretch by some 3 % in this, more in Rue Mouffetard (7 m).
+  Rue Esquermoise, Lille needs none of it: its 11 missing fronts have no photograph.
 - Recorded directions of panoramas: a heading stored without its minus sign is put right from its value. Any other is checked
   against the track of its drive and only doubted (in `gaps`), never turned. Turning by the track was tried and dropped: where
   the pictures could be compared, the recorded headings were right and the car was backing up or standing. The doubt is for
