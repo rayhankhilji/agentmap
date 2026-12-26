@@ -142,7 +142,26 @@ def soft_light(points, normal, sky, glow, place: Place, count: int = 128, part: 
     light, _ = gather(p, n, sky, glow, *place.far, count, 5)
     low = _guides(p, n)
     light = upsample(light, low, low, [0.04, 0.2, 0.2, 0.2], reach=3)
-    return upsample(light, low, _guides(points, normal), [0.04, 0.2, 0.2, 0.2], reach=2)
+    fine = upsample(light, low, _guides(points, normal), [0.04, 0.2, 0.2, 0.2], reach=2)
+    # A post covers less than one cell of the coarse map, so rays from it land on what it stands before: thin
+    # things get the calm light of their surroundings instead.
+    around = np.stack([cv2.medianBlur(light[..., i], 5) for i in range(3)], -1)
+    around = cv2.resize(cv2.blur(around, (5, 5)), (w, h), interpolation=cv2.INTER_LINEAR)
+    share = _slim(points)[..., None]
+    return fine + (around - fine) * share
+
+
+def _slim(points: np.ndarray) -> np.ndarray:
+    """Share 0 to 1 by which each pixel belongs to something much narrower than what lies behind it."""
+    h, w = points.shape[:2]
+    d = np.log(np.clip(np.linalg.norm(points, axis=-1), 0.5, 1e3)).astype(np.float32)
+    small = cv2.resize(d, (w // 6, h // 6), interpolation=cv2.INTER_NEAREST)
+    size = max(9, w // 6 // 28) | 1
+    scaled = np.clip(small * 30, 0, 255).astype(np.uint8)
+    middle = cv2.medianBlur(scaled, size).astype(np.float32) / 30
+    behind = cv2.resize(middle, (w, h), interpolation=cv2.INTER_LINEAR)
+    nearer = (d < behind - 0.12).astype(np.uint8)
+    return cv2.GaussianBlur(cv2.dilate(nearer, np.ones((5, 5))).astype(np.float32), (0, 0), 1.5)
 
 
 def take_apart(photo, camera: Camera, place: Place, dist: np.ndarray, kind: np.ndarray) -> Picture:
