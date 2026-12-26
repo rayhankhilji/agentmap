@@ -2,12 +2,11 @@
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import io
 import math
-import threading
-from collections import OrderedDict
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Iterator
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -15,16 +14,17 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
-from PIL import Image, ImageOps
+from PIL import Image
 
 from agentmap.core import AgentMapError, Camera, Projection, View, Workspace
+from agentmap.core.picture import picture
 
 from . import optics, quality
 from .net import Net
 
 KIND = "views"
+BYTES = 40  # that drawing a view takes for each of its pixels
 COVER = ("kartaview",)  # sources that do not blur faces and number plates reliably
-Image.MAX_IMAGE_PIXELS = 400_000_000  # a survey panorama has 75 million
 
 
 @dataclass(frozen=True)
@@ -86,29 +86,15 @@ def source_file(net: Net, view: View, width: int | None = None) -> Path:
     return net.file(rendition(view, width)["url"], suffix=".jpg")
 
 
-class _Decoded:
-    """The last few source pictures, since many shots share one panorama."""
-
-    def __init__(self, keep: int = 3):
-        self.keep = keep
-        self.items: OrderedDict[Path, Image.Image] = OrderedDict()
-        self.lock = threading.Lock()
-
-    def open(self, path: Path) -> Image.Image:
-        with self.lock:
-            if path in self.items:
-                self.items.move_to_end(path)
-                return self.items[path]
-        try:
-            image = ImageOps.exif_transpose(Image.open(path)).convert("RGB")
-        except OSError as e:
+@contextlib.contextmanager
+def _opened(path: Path, width: int, room: int) -> Iterator[Image.Image]:
+    try:
+        with picture(path, width, room=room) as image:
+            yield image
+    except AgentMapError as e:
+        if isinstance(e.__cause__, OSError):  # fetch it again next time
             path.unlink(missing_ok=True)
-            raise AgentMapError(f"a downloaded picture was damaged: {e}") from e
-        with self.lock:
-            self.items[path] = image
-            while len(self.items) > self.keep:
-                self.items.popitem(last=False)
-        return image
+        raise
 
 
 def take(
@@ -139,10 +125,9 @@ def take(
         if s.id not in done:
             by_source.setdefault(s.source.id, []).append(s)
     problems: list[str] = []
-    decoded = _Decoded()
 
     def work(group: list[Shot]) -> list[View]:
-        return [_take(net, ws, s, folder, decoded) for s in group]
+        return [_take(net, ws, s, folder) for s in group]
 
     count = len(done)
     with ThreadPoolExecutor(4) as pool:
@@ -178,7 +163,7 @@ def _covered(image: Image.Image) -> tuple[Image.Image, dict[str, Any]]:
     return found.picture, facts
 
 
-def _take(net: Net, ws: Workspace, shot: Shot, folder: str, decoded: _Decoded) -> View:
+def _take(net: Net, ws: Workspace, shot: Shot, folder: str) -> View:
     src, cam = shot.source, shot.source.camera
     extra: dict[str, Any] = {
         "camera_model": src.extra.get("camera_model"),
@@ -223,14 +208,15 @@ def _take(net: Net, ws: Workspace, shot: Shot, folder: str, decoded: _Decoded) -
         rays, camera, wanted = None, cam, 0.0
 
     if rays is None:
-        image = decoded.open(source_file(net, src, shot.width)).copy()
-        image.thumbnail((shot.width, shot.width), Image.Resampling.LANCZOS)
+        with _opened(source_file(net, src, shot.width), shot.width, 0) as source:
+            size = min(1.0, shot.width / max(source.size))
+            image = source.resize([max(1, round(n * size)) for n in source.size], Image.Resampling.LANCZOS)
     else:
         full = src.width or 4096
         needed = min(full, math.ceil(full * wanted / optics.density(cam, full)))
-        source = decoded.open(source_file(net, src, needed))
-        extra["source_px_per_degree"] = round(optics.density(cam, source.width), 1)
-        image = optics.reproject(source, cam, rays, wanted)
+        with _opened(source_file(net, src, needed), needed, w * h * BYTES) as source:
+            extra["source_px_per_degree"] = round(optics.density(cam, source.width), 1)
+            image = optics.reproject(source, cam, rays, wanted)
     w, h = image.size
     extra["quality"] = quality.measure(image)
     covered = ""

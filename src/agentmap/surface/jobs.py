@@ -9,8 +9,6 @@ tools skip what they find in the workspace, so work goes on from where it stoppe
 from __future__ import annotations
 
 import contextvars
-import ctypes
-import gc
 import hashlib
 import json
 import math
@@ -23,7 +21,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from agentmap.core import AgentMapError, Workspace
+from agentmap.core import AgentMapError, Workspace, picture
 from agentmap.core.deadline import Allotted, within
 
 from . import catalog
@@ -108,17 +106,7 @@ class _Turns:
             self.free.notify_all()
             idle = not self.holding
         if idle:
-            _hand_back_memory()
-
-
-def _hand_back_memory() -> None:
-    """The C library keeps freed memory for later, more than 1 GB after a large call; a server runs for days."""
-    if sys.platform == "linux":
-        gc.collect()
-        try:
-            ctypes.CDLL(None).malloc_trim(0)
-        except (OSError, AttributeError):  # another C library
-            pass
+            picture.forget()
 
 
 _turns = _Turns()
