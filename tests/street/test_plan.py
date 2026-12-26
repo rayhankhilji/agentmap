@@ -233,3 +233,13 @@ def test_very_many_pictures_are_thinned_evenly_and_drives_stay_whole(monkeypatch
     assert np.diff(first).max() <= 10  # nowhere a hole
     monkeypatch.setattr(base, "MANY", 5000)
     assert base.thinned(lat, lon, np.zeros(5000), pano, drive, density).all()
+
+
+def test_a_tower_shows_above_the_houses_before_it():
+    def behind(tower):
+        near, far = [(-5, 10), (5, 10), (5, 20), (-5, 20)], [(-5, 60), (5, 60), (5, 70), (-5, 70)]
+        return plan.rises(place_with(near, far, tops=[10, tower]), 1, np.zeros(2))
+
+    assert behind(80) == 80
+    assert behind(12) is None
+    assert behind(np.inf) == np.inf  # not mapped

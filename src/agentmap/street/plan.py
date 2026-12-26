@@ -157,6 +157,17 @@ class Framing:
     visible: float  # share of its walls on this side with a clear line, by the width they take up
 
 
+def rises(place: Place, building: int, eye: np.ndarray) -> float | None:
+    """How high the building is if its top shows above what stands before it; inf if its height is not mapped, else None."""
+    mine = place.owner == building
+    middle, top = (place.a[mine] + place.b[mine]) / 2, place.top[mine]
+    known = np.isfinite(top)
+    if not known.any():
+        return math.inf
+    seen = place.clear(eye, np.column_stack([middle[known], top[known] - 0.5]), EYE, 2.0)
+    return float(top[known][seen].max()) if seen.any() else None
+
+
 def framing(place: Place, building: int, eye: np.ndarray) -> Framing | None:
     """The direction, tilt and width of a 4:3 view that holds a whole building, seen from a point outside it."""
     mine = place.owner == building
