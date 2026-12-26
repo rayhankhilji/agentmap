@@ -62,9 +62,11 @@ GLB of a surveyed place in, one HTML file out, beside it. Surface calls it from 
   all five places, on Lille also keys, walls stop you, touch, all 78 fronts.
 - Not tested: a real phone, frame rate, Safari, Firefox, a screen reader. The longer Lille street takes 170 to 220 MB of
   texture memory on a desktop.
-- **A face is not covered:** the cyclist on front 26 in Lille (Nespresso), in profile, about 20 pixels. It comes with the
-  photograph in the .glb. Do not show that street to others before it is covered. The lower 35 % of all 35 photographs
-  was looked at: no other uncovered face or plate seen. Upper parts and the other places were not looked at.
+- **The long Lille street is shown to nobody** (lead, 26 December), no file and no picture, until forge covers a face:
+  the cyclist on front 26, in profile, about 20 pixels, in the photograph inside the .glb. The lower 35 % of all 35
+  photographs was looked at: no other uncovered face or plate seen. Upper parts and other places were not looked at.
+  `street-desktop.jpg` and `street-phone.jpg` show the older file with 22 fronts, which the lead looked through.
+- Lyon with 1 of 30 fronts and Ghent with 0 of 27 stay test cases (`street-less.jpg`).
 - Seen in the file, for forge: jagged white rims of sky on top of some fronts; cars flat on the ground and on fronts;
   black slits between neighbouring fronts.
 
