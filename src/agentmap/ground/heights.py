@@ -248,6 +248,10 @@ def laser(outline, patch: Patch, survey_error: float) -> LaserResult | None:
     tops = np.array(tops)
     top = float(tops[min(1, len(tops) - 1), 1])
     top_error = math.hypot(survey_error, float(np.ptp(tops)) / 2)
+    if (
+        len(tops) == 1
+    ):  # nothing further in confirms it: what reaches so high may belong to the house next door
+        top_error = max(top_error, (top - float(np.median(patch.surface[known]))) / 2)
 
     band = known & (depth >= 0.5) & (depth <= 1.75)
     edge = patch.surface[band] if band.sum() >= 8 else patch.surface[known]
@@ -260,32 +264,37 @@ def laser(outline, patch: Patch, survey_error: float) -> LaserResult | None:
     return LaserResult(top, top_error, eaves, eaves_error, _roof(patch, known, depth), float(coverage))
 
 
-RIM = 2.0  # metres: a narrower high strip along an outline is the wall of a taller neighbour
+RIM = 2.5  # metres: a narrower high strip along an outline is the wall of a taller neighbour
 OVER = 3.0  # metres that it stands above the roof beside it
+CORE = 1.5  # square metres of roof further in that are enough to compare with
 
 
 def _rim(patch: Patch, known: np.ndarray, depth: np.ndarray) -> np.ndarray:
     """Cells where a taller neighbour reaches over the outline: a low house in a court is not as high as its walls.
 
-    Such a strip is narrow, stands well above the roof beside it, and goes on outside the outline as high.
+    Such a strip is narrow, stands well above the roof beside it, and goes on outside the outline as high. It lies
+    along one side: what is high from side to side, over the middle line of the outline too, is the house's own.
     """
-    from scipy.ndimage import binary_propagation, grey_opening
+    from scipy.ndimage import binary_propagation, distance_transform_edt, grey_opening, maximum_filter
 
     none = np.zeros(known.shape, bool)
     n, core, deep = round(RIM / patch.step), known & (depth >= 0.5), known & (depth >= 1.0)
-    if n < 2 or deep.sum() * patch.step**2 < 3:
+    if n < 2 or deep.sum() * patch.step**2 < CORE:
         return none
     # What a square of that width can stand on inside the outline; where none fits, the roof further in.
     wide = grey_opening(np.where(core, patch.surface, -1e6), (n, n))
     wide = np.where(wide > -1e5, wide, np.median(patch.surface[deep]))
-    high = known & (depth < RIM + 0.5) & (patch.surface > wide + OVER)
+    tall = known & (patch.surface > wide + OVER)
+    middle = deep & (depth >= maximum_filter(depth, 3) - 1e-6)
+    beside = distance_transform_edt(~middle, return_distances=False, return_indices=True)
+    high = tall & (depth < RIM + 0.5) & ~tall[tuple(beside)]
     if not high.any():
         return none
     outside = (
         np.isfinite(patch.surface) & (depth == 0) & (patch.surface > np.median(patch.surface[deep]) + OVER)
     )
     rim = binary_propagation(outside, structure=np.ones((3, 3)), mask=outside | high) & high
-    return rim if (deep & ~rim).sum() * patch.step**2 >= 3 else none
+    return rim if (deep & ~rim).sum() * patch.step**2 >= CORE else none
 
 
 def _floor(patch: Patch, inside: np.ndarray) -> float:

@@ -99,3 +99,8 @@ def test_a_low_house_in_a_court_is_not_as_high_as_the_walls_around_it():
         (x > 0) & (x < 7) & (y > 0) & (y < 6), np.where(x > 5.4, 9.0, 4.0), 0.0
     )  # its own tall end
     assert heights.laser(annex, heights.Patch(alone, x, y, 0.5), 0.1).top > 8
+
+    # A narrow house whose tall half leans on a taller neighbour is as high as that half.
+    narrow = box(0, 0, 12, 3.5)
+    half = np.where(y > 3.5, 12.0, np.where((x > 0) & (x < 12) & (y > 0), np.where(x > 7, 10.0, 3.0), 0.0))
+    assert heights.laser(narrow, heights.Patch(half, x, y, 0.5), 0.1).top > 9
