@@ -119,6 +119,17 @@ def available(
     return sorted((s for s in found if fits(s)), key=lambda s: cost(s, step))
 
 
+def credited(s: Source, at: LatLon) -> Source:
+    """With the year of this place in the credit, for publishers who ask for it as `{year}`."""
+    said = s.license.attribution or ""
+    if "{year}" not in said:
+        return s
+    years = _years(dates.lookup(s, at)[0]) or _years(s.captured)
+    year = "-".join(map(str, dict.fromkeys(years))) if years else ""
+    said = said.replace("{year}", year).rstrip(", ")
+    return s.model_copy(update={"license": s.license.model_copy(update={"attribution": said})})
+
+
 def picture(
     window: Window,
     *,
@@ -166,7 +177,7 @@ def picture(
         new = valid & (out.layer == 0)
         if out.sources and new.mean() < 0.005:
             return False
-        out.sources.append(s)
+        out.sources.append(credited(s, at))
         out.rgb[new], out.layer[new] = rgb[new], len(out.sources)
         return bool((out.layer > 0).mean() > 0.995)
 
@@ -555,6 +566,10 @@ def _shoot(at, shots, source, since, until, pixels, ws, folder, problems, progre
             for p, up, h, c, f in shots
         ]
         eyes, nearest, near, width = _eyes(at, shots, pixels)
+        if (
+            quick.towers and quick.half < near
+        ):  # from farther away more of the town is needed, still without laser
+            quick = forecast.soon(at, near) or quick
     half = min(known[0].reach_m, max(math.hypot(e.x, e.y) + e.far for e in eyes)) if known else 0
     detail = 2 * nearest * math.tan(math.radians(shots[0][4]) / 2) / pixels
     if quick:

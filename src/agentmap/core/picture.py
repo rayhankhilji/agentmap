@@ -14,6 +14,7 @@ from __future__ import annotations
 import contextlib
 import ctypes
 import gc
+import os
 import sys
 import threading
 import time
@@ -107,8 +108,10 @@ def forget() -> None:
 def keep_no_spare_memory() -> None:
     """For our own processes, at their start: large blocks go back to the system as soon as they are freed.
 
-    By itself the C library of Linux learns to keep them, and then holds up to twice as much as is in use.
+    By itself the C library of Linux learns to keep them, and then holds up to twice as much as is in use. Arrow keeps
+    some 400 MB in a pool of its own unless told, before it is imported, to use the system's.
     """
+    os.environ.setdefault("ARROW_DEFAULT_MEMORY_POOL", "system")
     if libc := _glibc():
         libc.mallopt(-3, 4 * 2**20)  # M_MMAP_THRESHOLD
 

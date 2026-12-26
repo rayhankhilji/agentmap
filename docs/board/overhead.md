@@ -14,7 +14,7 @@ Cyprus, Japan, Hong Kong, east Australia, New Zealand, Africa. Missing: Americas
 | view | time | peak memory | what takes it |
 |---|---|---|---|
 | straight down | 1 to 10 s | 0.4 GB | the picture service; satellite pictures are put in place |
-| slanting, New York 500 m / Chicago; refused at 220 m | 13 / 13 s; 5 s | 1.4 GB | outlines with recorded heights, no laser |
+| slanting, New York 500 m / Chicago; Philadelphia backed away; refused at 220 m | 13 / 13 s; 20 s (outlines on disk); 5 s | 1.4 GB | recorded heights, no laser: roof shapes and trees are lost |
 | slanting, Sharjah / Strasbourg / Hamburg | 13 / 18 / 16 s | 1.4 / 1.3 / 1.3 GB | quick survey / model tiles / model tiles out of one zip |
 | slanting, Paris / Tokyo Tower | 24 / 26 s | 1.2 / 1.3 GB | laser and its sums / map tiles of the distance |
 | slanting, Hong Kong Central | 37 s | 1.3 GB | 8 s for the publisher's list, then some 200 reads of half a second |

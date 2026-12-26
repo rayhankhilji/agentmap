@@ -305,7 +305,7 @@ def drape(shape, x, y, z, step: float, floor: float, lid: float, covered=None) -
                 behind[i] = shapely.get_coordinates(shapely.shortest_line(core, shapely.Point(every[i])))[0]
                 break
     known = {tuple(p): v for p, v in zip(every, height(behind), strict=True)}
-    planes = np.array([_through(c[0], [known[tuple(p)] for p in c[0]]) for c in corners])
+    planes = np.array([_upright(c[0], [known[tuple(p)] for p in c[0]], seen, tree) for c in corners])
     error, real = _error(corners, planes, x, y, z, test)
     if error is None:
         return None
@@ -318,6 +318,21 @@ def drape(shape, x, y, z, step: float, floor: float, lid: float, covered=None) -
 def _through(corners, heights) -> np.ndarray:
     """The plane through three corners."""
     return np.linalg.solve(np.column_stack([corners, np.ones(3)]), heights)
+
+
+def _upright(corner, heights, z, tree) -> np.ndarray:
+    """The plane through three corners, or a level one where that is steeper than a roof.
+
+    Such a triangle spans a wall between two levels. It takes the level that the laser saw most of; the wall is drawn at
+    its edge.
+    """
+    plane = _through(corner, heights)
+    if np.hypot(*plane[:2]) < STEEPEST:
+        return plane
+    middle = corner.mean(0)
+    _, k = tree.query(middle, k=min(9, len(z)))
+    seen = np.median(z[k])
+    return np.array([0, 0, heights[int(np.argmin(abs(np.asarray(heights) - seen)))]])
 
 
 def _error(corners, planes, x, y, z, test):
@@ -383,7 +398,7 @@ def _held(corners, planes, of, votes, cells, z, where, cell, bend=True):
                 continue
             h = np.median(z[mine][own.query(c, k=min(5, len(mine)))[1]], axis=1)
             faces.append([c])
-            out.append(_through(c, h))
+            out.append(_upright(c, h, z[mine], own))
     left = [i for i, t in enumerate(thin) if t]
     while left:
         beside = shapely.STRtree([shapely.Polygon(c[0], c[1:]) for c in faces])
