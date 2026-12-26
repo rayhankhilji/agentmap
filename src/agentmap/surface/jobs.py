@@ -219,7 +219,7 @@ class Job:
                 result = catalog.run(tool, args)
             if self.cancelled:
                 self._report(0, None, "")
-            self.shown = show(self.tool, result, self.ws)
+            self.shown = show(self.tool, result, self.ws, first=catalog.taken_for(tool, args))
             self.state["state"] = "done"
         except Cancelled as e:
             self.error, self.state["state"] = e, "cancelled"
