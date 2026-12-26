@@ -130,11 +130,12 @@ async def _wait(server: Server, job: jobs.Job) -> types.CallToolResult:
                 await context.session.send_progress_notification(
                     token, now[0], job.state.get("total"), now[1]
                 )
+    told = None if job.finished.is_set() else jobs.hand_over(job)
     if job.finished.is_set():
         if job.error:
             return _failure(str(job.error))
         return _answer(await to_thread.run_sync(lambda: job.shown))
-    return types.CallToolResult(content=[types.TextContent(type="text", text=dumps(jobs.hand_over(job)))])
+    return types.CallToolResult(content=[types.TextContent(type="text", text=dumps(told))])
 
 
 async def _job(server: Server, id: str | None = None, cancel: bool = False) -> types.CallToolResult:
