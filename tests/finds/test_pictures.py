@@ -583,3 +583,24 @@ def test_with_plenty_at_hand_nobody_waits_for_the_rest(tmp_path, monkeypatch):
     got = ask(6)
     assert len(got.pictures) >= 2 and got.again_in_s is None
     assert got.gaps[0].what != "Wikimedia Commons is still missing"
+
+
+def test_the_place_asked_for_comes_before_its_neighbours_and_nobody_waits_for_those(tmp_path, monkeypatch):
+    make = globals()["page"]
+    beside = Place(id="b", name="Old Souk", names={"": ["Old Souk"]}, position=HERE, distance_m=50)
+    titles = [*(f"Old Souk {n}" for n in range(6)), "Sharjah Fort door", "Sharjah Fort from the south"]
+
+    def glance(http, lat, lon, radius_m, words=None, page=0):
+        return [] if page else [commons.to_view(make(n + 1, t), "near") for n, t in enumerate(titles)]
+
+    ask = search(tmp_path, monkeypatch, glance)
+    monkeypatch.setattr(pictures, "landmarks", lambda *a, **k: ([beside], []))
+    ask(6, name="Sharjah Fort", looking_for="seen from the south")
+    going = next(iter(pictures._going.values()))
+    order = [v.extra["title"] for v in going.sort_out()[0]]
+    assert "from the south" in order[0] and "door" in order[1] and "Souk" in order[2]
+    good = going.sort_out()[0]
+    going.pending.clear(), going.failed.clear(), going.lost.clear()
+    assert going.worth_waiting(good, {v.id for v in good[:2]}, False, False)[0] is None
+    going.known = None  # as at a first answer
+    assert "1 pictures" in going.worth_waiting(good, {good[0].id}, False, False)[1]

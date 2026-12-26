@@ -152,7 +152,7 @@ def test_saved_beside_the_model_with_the_call_and_the_line_of_the_street(tmp_pat
     )
     call = {
         "tool": "survey_place",
-        "arguments": {"place": "Rue", "size_m": 60, "photos": True},
+        "arguments": {"place": "Rue", "size_m": 60.0, "photos": True},
         "seconds": 80.4,
     }
     out = walk.save(scene, path, ws, call=call)

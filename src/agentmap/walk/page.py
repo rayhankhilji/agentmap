@@ -53,7 +53,13 @@ def _lines(scene, credits: str) -> tuple[list, str]:
 def _said(call: dict | None) -> str:
     if not call:
         return ""
-    given = ", ".join(f"{k}={json.dumps(v, ensure_ascii=False) if isinstance(v, str) else v}" for k, v in call.get("arguments", {}).items())  # fmt: skip
+
+    def written(v) -> str:
+        if isinstance(v, str):
+            return json.dumps(v, ensure_ascii=False)
+        return str(int(v)) if isinstance(v, float) and v.is_integer() else str(v)
+
+    given = ", ".join(f"{k}={written(v)}" for k, v in call.get("arguments", {}).items())
     return f"{call['tool']}({given})"
 
 
