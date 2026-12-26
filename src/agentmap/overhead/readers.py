@@ -219,9 +219,15 @@ def _tiles(a: Access, w: Window) -> Raster:
         rgb[at], valid[at] = pixels, ok
 
     jobs = [(r, c) for r in range(r0, r1 + 1) for c in range(c0, c1 + 1)]
+    rows, cols = r1 - r0 + 1, c1 - c0 + 1
+    first = {(r0 + rows * i // 4, c0 + cols * j // 4) for i, j in ((2, 2), (1, 1), (1, 3), (3, 1), (3, 3))}
+    first = first if len(jobs) > 12 else set(jobs)
     with ThreadPoolExecutor(8) as pool:
-        list(pool.map(load, jobs))
-    if len(errors) == len(jobs):
+        list(pool.map(load, first))
+        if len(errors) < len(first):  # where five tiles far apart are missing, the others are not asked for
+            list(pool.map(load, [j for j in jobs if j not in first]))
+            first = jobs
+    if len(errors) == len(first):
         raise errors[0]
     return Raster(rgb, valid, epsg, x0 + c0 * step * size, y0 - r0 * step * size, step, step)
 

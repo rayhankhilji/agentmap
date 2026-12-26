@@ -459,3 +459,34 @@ def test_a_picture_is_cut_to_what_is_used():
     for old, new in zip(uv, part.uv, strict=True):
         a = image[round(old[1] * 100), round(old[0] * 200)]
         assert (a == part.image[round(new[1] * h), round(new[0] * w)]).all()
+
+
+def test_a_look_does_not_wait_for_a_slow_forecast(monkeypatch):
+    import time
+
+    from agentmap.overhead import forecast
+
+    at = LatLon(lat=1, lon=1)
+    monkeypatch.setattr(forecast, "raised", lambda at, half: time.sleep(1))
+    start = time.monotonic()
+    assert forecast.soon(at, 100, wait_s=0.05) is None and time.monotonic() - start < 0.5
+    monkeypatch.setattr(forecast, "raised", lambda at, half: "heights")
+    assert forecast.soon(at, 100) == "heights"
+
+
+def test_tiles_that_are_not_there_are_not_all_asked_for(monkeypatch):
+    from agentmap.core import AgentMapError
+    from agentmap.overhead import readers
+    from agentmap.overhead.model import Access
+
+    asked = []
+
+    def missing(url, *a, **k):
+        asked.append(url)
+        raise AgentMapError("404")
+
+    monkeypatch.setattr(readers, "get", missing)
+    window = readers.Window(LatLon(lat=35, lon=139), 4000, 4000, 4.9)
+    with pytest.raises(AgentMapError):
+        readers._tiles(Access(kind="tiles", url="https://example.org/{z}/{x}/{y}.png"), window)
+    assert len(asked) == 5
