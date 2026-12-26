@@ -213,6 +213,22 @@ def test_a_row_of_windows_the_model_forgot_is_measured(street):
         assert c.unsupported < 0.1 and c.lacking_m == pytest.approx(0.48, abs=0.06)
 
 
+def test_goods_in_a_shop_window_neither_object_nor_confirm():
+    def shot(low, high):  # a pattern like lettering, painted on the wall between two heights
+        m = front((1, 4.5, 8))
+        x, z = np.meshgrid(np.arange(1400), np.arange(1200)[::-1])
+        ink = (x % 30 < 15) & (z % 30 < 15) & (z > 100 * low) & (z < 100 * high)
+        paper = np.where(ink[..., None], 20, (225, 214, 200)).astype(np.uint8)
+        m.paint(Material("stone", (1, 1, 1), 0.9, texture=paper, size=(14.0, 12.0)))
+        pose = Pose((6.0, -12, 1.8), 4, 14, 0.5, 900, 675, hfov=85)
+        return Shot(pose, _pixels=Scene(m).render(pose, Light(150, 40), sky_rays=4).color)
+
+    c = compare(front((1, 4.5, 8)), shot(0.2, 4.0), width=800)
+    assert not c.against and any("ground floor" in n for n in c.notes)
+    c = compare(front((1, 4.5, 8)), shot(5.0, 11.0), width=800)
+    assert any("clear lines" in a for a in c.against)
+
+
 def test_scattered_offsets_give_no_shift():
     from agentmap.forge.compare import _solve
 
