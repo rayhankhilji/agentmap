@@ -164,8 +164,26 @@ than 1.5 m; made-up terraces of equal houses are never moved by a whole house.
   panorama within 30 m.
 - The twenty streets, judged by eye by the one who built it: 84 fronts shown, 55 with a warning; of the 29 without, 22 useful,
   5 partly, 2 wrong (roofs behind a hedge in Avenue Pierre Mendes France). It was tuned on these, so this is no fresh test.
-- Weak: it needs 16 pictures of one ride and houses close by; wide streets, squares and gardens stay as recorded. The first call
+- Weak: it needs 16 pictures of one ride (for fewer see below) and houses close by; wide streets, squares and gardens stay as recorded. The first call
   on a street loads for up to 20 s, a second gets further.
+
+#### Rides with few pictures (`skyline.py`)
+
+Volunteers often leave 10 to 20 m between two pictures, too few for the corners alone. Then each panorama is compared as a whole: how
+high the roofs stand against the sky in every direction, side streets included, and where one house front gives way to the next.
+The map says what both would look like up to 18 m along and 8 m beside the recorded spot. A ride of 10 or more pictures is moved
+only if roofs alone and walls alone agree within 1.5 m, odd and even pictures agree, and every place more than 2.5 m away fits clearly
+worse. The 3 m rule is unchanged.
+- Set on Lille, Toulouse, Lyon and Leuven. Pieces of these rides laid 50 or 65 m from where they were taken: 0 of 330 accepted. Left
+  in place: 129 of 165 accepted, none wrong where the right place is known. The pieces overlap, so these are not independent.
+- Bondgenotenlaan, Leuven, 120 m: 20 of 20 fronts shown, 1 with a doubt; before all pictures had one. Signs against OpenStreetMap,
+  read by the one who built it: 12 right, 0 wrong, 8 cannot be told. The record says 4 m; the two rides stand 9 to 12 m off, one also
+  5 m sideways. A fit one house off looked right to the eye; the shops showed that it was not.
+- Two streets abroad drawn by lot (Kurpfalzstrasse, Mannheim; Rua 4A, Brasilia): nothing was moved in either, so they gain nothing
+  and show only that it holds back. The twenty streets, Lille and Toulouse are unchanged. The gain is so far shown in one street.
+- The views of `fronts` state the corrected position and its error; `extra.recorded_position` keeps what the record said.
+- Weak: heights are guessed (14 m) where the map has none, which was 86 percent of the walls in Leuven; it needs side streets or
+  roofs of different heights. It adds up to about 10 s to a call. `look` and `sides` do not use it yet.
 
 A front whose ledges lean by 2.5 to 12 degrees is made again with the camera turned by that much, and kept if it is then level
 (five of six in Toulouse). Comparing neighbours no longer lowers the stated position error: it tells the distance to the wall,
