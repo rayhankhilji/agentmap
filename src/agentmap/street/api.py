@@ -709,6 +709,7 @@ def fronts(
     The way is given as for `walk`. Fronts wider than one camera shows well are joined from several.
     """
     ws, client = ws or Workspace(), net()
+    began = time.monotonic()
     client.no_share_alike = no_share_alike
     vp, place, line, street, start, _, _, tried, gaps = _way(
         client, start, begin, to, street, length_m, since, until
@@ -784,6 +785,8 @@ def fronts(
             if key not in best or facades.fault(v)[0] < facades.fault(best[key])[0]:
                 best[key] = v
                 stood[key] = standing[key[0]][key[1]][attempt].index
+    for n, w in enumerate(stretches):
+        facades.vouch([best[n, k] for k in range(len(w.pieces)) if (n, k) in best])
     for key, v in list(best.items()):
         grade, why = facades.fault(v)
         if grade >= facades.WORST:
@@ -792,12 +795,15 @@ def fronts(
 
     progress(0, 1, "comparing where the pieces of long fronts meet")
     widths = {n: [p.width for p in w.pieces] for n, w in enumerate(stretches)}
-    seams = _joined(client, ws, vp, place, line, stretches, standing, stood, best, verdicts, widths, name)
+    stop = max(time.monotonic() + ALIGN_SECONDS / 2, min(time.monotonic() + ALIGN_SECONDS, began + 55))
+    seams = _joined(
+        stop, client, ws, vp, place, line, stretches, standing, stood, best, verdicts, widths, name
+    )
 
     # Where nothing stands squarely before a front, or nothing good, a view from the side is better than none.
     bare = [n for n, w in enumerate(stretches) if not any((n, k) in best for k in range(len(w.pieces)))]
     # A hedge that hides a front hides it from the side too.
-    green = {n for (n, _), why in verdicts.items() if why == facades.GREEN}
+    green = {n for (n, _), why in verdicts.items() if why in facades.UNSEEN}
     bare = [n for n in bare if n not in green]
     # What the camera saw is not turned into a picture of the front if it shows only a corner of it.
     asides = {n: s for n in bare if (s := facades.aside(vp, place, stretches[n].facade, f"{n:03d}-aside"))}
@@ -895,6 +901,7 @@ def fronts(
 
 
 def _joined(
+    until: float,
     client: Net,
     ws: Workspace,
     vp: plan.Viewpoints,
@@ -917,7 +924,7 @@ def _joined(
         import cv2  # noqa: F401
     except ImportError:
         return {}
-    until = time.monotonic() + min(ALIGN_SECONDS, time_left() / 2)
+    until = min(until, time.monotonic() + time_left() / 2)
     poses: dict[int, align.Pose | None] = {}
 
     def recorded(wanted: list[int]) -> None:
@@ -964,7 +971,12 @@ def _joined(
     ]
     # Short fronts that were refused may only have had a wrong camera; plants stay where they are.
     for n in range(len(stretches)):
-        if n not in out and (n, 0) not in best and any(standing[n]) and verdicts.get((n, 0)) != facades.GREEN:
+        if (
+            n not in out
+            and (n, 0) not in best
+            and any(standing[n])
+            and verdicts.get((n, 0)) not in facades.UNSEEN
+        ):
             poor.append(n)
             out[n] = []
     if not poor:
@@ -1034,6 +1046,7 @@ def _joined(
         made = {key_of[v.id]: v for v in views}
         for n, (met, wide) in plans.items():
             keys = [(n, k) for k in range(len(wide))]
+            facades.vouch([made[key] for key in keys if key in made])
             good = {key for key in keys if key in made and facades.fault(made[key])[0] < facades.WORST}
             seams = [_seam(s.at, s.cm) for s in met]
             before = sum(key in best for key in keys), sum(s.joined for s in out[n])

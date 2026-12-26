@@ -6,6 +6,7 @@ import io
 import math
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
+from functools import partial
 from itertools import pairwise
 
 import numpy as np
@@ -21,6 +22,10 @@ DEEP = 30.0  # metres from the centreline within which a wall belongs to the str
 PIECE = 16.0  # metres of wall one camera shows without smearing the ends
 FAULT = 0.5  # from here on another camera is tried
 WORST = 1.0  # from here on an empty place is better
+# Share of wall in the best two of the four lowest rows. Judged by eye: with `bare`, of 21 wrong fronts of ten random
+# streets 3 remain; 2 of their 37 good ones go, and none of 49 in Lille, Lyon and Villeurbanne. Set on these.
+WALLED = 0.4
+OPEN = 0.8  # with this much wall nothing hides it
 # How much better "lorry" has to fit than "shop front". In 98 tiles of one Paris street vans reached 0.036 and more,
 # plain shop fronts 0.032 at most. In 99 tiles of another city it found a van's side, missed three vans that were
 # half in the picture, and was wrong once.
@@ -240,12 +245,29 @@ def _whole_front(
     return span * s.visible * min(ends) / max(ends), shot
 
 
+BARE = "hardly any wall is seen where it should stand"
 GREEN = "trees or a hedge stand before it"
+UNSEEN = (BARE, GREEN)  # another camera pose or a view from the side does not help
 
 
 def judge(ws: Workspace, views: Sequence[View]) -> None:
-    """Note on each straightened view how much a lorry or tree hides, and whether it leans."""
-    parts, count = [], []
+    """Note on each straightened view whether it leans, shows a wall at all, and how much a lorry or tree hides."""
+    looked = seen.available()
+
+    def told(asked: Sequence[View], cells, sure: float = 0.0) -> list[tuple[View, list[str]]]:
+        """What the pieces of each of these pictures show, all asked at once."""
+        parts, ends = [], [0]
+        for v in asked:
+            with Image.open(ws.path(v.path)) as im:
+                parts += cells(im.convert("RGB"), v.extra["metres_per_pixel"])
+            ends.append(len(parts))
+        kinds = seen.kinds(parts, sure) if parts else []
+        return [(v, kinds[a:b]) for v, (a, b) in zip(asked, pairwise(ends), strict=True)]
+
+    def rows(kinds: list[str]) -> list[float]:
+        half = len(kinds) // 2
+        return [kinds[:half].count("wall") / half, kinds[half:].count("wall") / half]
+
     for v in views:
         with Image.open(ws.path(v.path)) as im:
             im = im.convert("RGB")
@@ -256,19 +278,56 @@ def judge(ws: Workspace, views: Sequence[View]) -> None:
         v.extra["seen_height_m"] = round((im.height - skyline(im, metre)[0]) / metre - 1, 1)
         v.extra["green"] = green(im)
         v.extra["leafy"] = leafy(im, v.extra["metres_per_pixel"])
-        new = tiles(im, v.extra["metres_per_pixel"])
-        parts += new
-        count.append(len(new))
-    if not views or not seen.available():
+    if not looked:
         return
     try:
-        kinds = seen.kinds(parts, SURE)
+        walls = {
+            v.id: (v, rows(k))
+            for v, k in told([v for v in views if fault(v)[0] < WORST], partial(rows_of, start=0.5))
+        }
+        # Shop windows and garage doors do not look like a wall; what is above them does.
+        plain = [v for v, r in walls.values() if sum(r) / 2 < 0.5]
+        for v, k in told(plain, partial(rows_of, start=4.5)):
+            walls[v.id][1].extend(rows(k))
+        for v, r in walls.values():
+            v.extra["wall"] = round(sum(sorted(r)[-2:]) / 2, 2)
+            v.extra["wall_low"] = round(sum(r[:2]) / 2, 2)
+            if v.extra["wall_low"] >= OPEN:
+                v.extra["hidden"] = 0.0
+        # Nothing of any size stands before a front that is nearly all wall.
+        rest = [v for v, _ in walls.values() if "hidden" not in v.extra and fault(v)[0] < WORST]
+        for v, k in told(rest, tiles, SURE):
+            v.extra["hidden"] = round(sum(x in ("vehicle", "tree") for x in k) / len(k), 2)
     except AgentMapError:  # the model could not be fetched
         return
-    ends = np.cumsum(count)
-    for v, a, b in zip(views, ends - count, ends, strict=True):
-        mine = kinds[a:b]
-        v.extra["hidden"] = round(sum(k in ("vehicle", "tree") for k in mine) / len(mine), 2)
+
+
+def rows_of(image: Image.Image, metres_per_pixel: float, start: float) -> list[Image.Image]:
+    """Two rows of pieces of 2 m, the lower one from `start` metres above the pavement; at most three in a row."""
+    metre = 1 / metres_per_pixel
+    n = max(2, round(image.width / metre / 2))
+    cells = []
+    for low in (start, start + 2):  # the pavement is a metre above the lower edge
+        top, bottom = (max(0, round(image.height - (h + 1) * metre)) for h in (low + 2, low))
+        for k in range(n) if n <= 3 else np.linspace(0, n - 1, 3).round().astype(int):
+            a, b = round(k * image.width / n), round((k + 1) * image.width / n)
+            cells.append(image.crop((a, top, b, max(bottom, top + 1))))
+    return cells
+
+
+def vouch(pieces: Sequence[View]) -> None:
+    """A plain piece without greenery is wall if another piece of the same front shows one."""
+    if any(not bare(v.extra) and v.extra.get("wall", 0) > WALLED for v in pieces):
+        for v in pieces:
+            if bare(v.extra) and v.extra.get("green", 0) < 0.15:
+                v.extra["wall"] = round(WALLED + 0.01, 2)
+
+
+def bare(x: dict) -> bool:
+    """Whether a picture shows hardly any wall. A high front without greenery may be plain, or all shop windows."""
+    if x.get("wall", 1) > WALLED:
+        return False
+    return not (x.get("seen_height_m", 0) >= 20 and x["wall_low"] >= 0.1 and x.get("green", 0) < 0.15)
 
 
 def green(image: Image.Image) -> float:
@@ -357,8 +416,9 @@ def fault(view: View) -> tuple[float, str]:
     reasons = [
         ((x.get("hidden") or 0) * 0.9, "a lorry or tree stands before it"),
         (max((x.get("leafy") or 0) * 2, 1.0 if (x.get("green") or 0) >= 0.5 else 0.0), GREEN),
+        (1.0 if bare(x) else 0.0, BARE),
         (_astray(x), "the position of the camera is too rough to tell this house from the next"),
-        (abs(x.get("slant") or 0) / 3.5, "its ledges lean, so the pose of the camera is wrong"),
+        (abs(x.get("slant") or 0) / 2.5, "its ledges lean, so the pose of the camera is wrong"),
         (abs(x.get("plumb") or 0) / 3.5, "its edges are not upright, so the pose of the camera is wrong"),
         (1.0 if x.get("seen_height_m", 9) < 2.2 else 0.0, "nothing as high as a house stands there"),
         (_doubt(x), "neither the picture nor its ledges confirm that the camera faced this wall"),
