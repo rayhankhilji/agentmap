@@ -30,6 +30,7 @@ class Raised:
     known: float  # share of the built ground whose height somebody recorded
     mean: float  # height, over the built ground
     used: list[Provenance]
+    whole: list[tuple]  # (outline, highest top) of every building, its parts taken together
 
     @property
     def towers(self) -> bool:
@@ -39,6 +40,18 @@ class Raised:
     def enough(self) -> bool:
         """Whether these heights will do as they are; otherwise ground's survey estimates the missing ones."""
         return self.known >= KNOWN
+
+    def top(self, x: float, y: float, within: float = 20) -> float:
+        """Height of the building at a point, or of the nearest one `within` metres; 0 if there is none.
+
+        A courtyard belongs to its building."""
+        from shapely import Point, Polygon
+
+        here = Point(x, y)
+        filled = ((Polygon(p.exterior), top) for g, top in self.whole for p in getattr(g, "geoms", [g]))
+        near = [(p.distance(here), -top) for p, top in filled]
+        far, top = min(near, default=(math.inf, 0.0))
+        return -top if far <= within else 0.0
 
     def map(self) -> np.ndarray:
         """Heights on a grid, row 0 in the south."""
@@ -94,9 +107,10 @@ def raised(at: LatLon, half: float) -> Raised | None:
         if height(r) and not r.get("is_underground"):
             split.setdefault(r["building_id"], []).append(r)
     move = lambda c: np.column_stack(proj.to_local(at, c[:, 1], c[:, 0]))  # noqa: E731
-    solids = []
+    solids, highest = [], []
     for r, h in zip(whole, heights, strict=True):
         pieces = split.get(r["id"], [])
+        highest.append(max([h or typical, *(height(p) for p in pieces)]))
         if sum(p["geometry"].area for p in pieces) < 0.8 * r["geometry"].area:  # parts that leave a hole
             solids.append((r["geometry"], 0.0, min([h or typical, *(height(p) for p in pieces)])))
         solids += [(p["geometry"], p.get("min_height") or 0.0, height(p)) for p in pieces]
@@ -116,7 +130,19 @@ def raised(at: LatLon, half: float) -> Raised | None:
         float(areas[there].sum() / areas.sum()),
         float((areas * tops).sum() / areas.sum()),
         [Provenance(source="overture", license=license)],
+        [(transform(r["geometry"], move), top) for r, top in zip(whole, highest, strict=True)],
     )
+
+
+def back_off(height: float, top: float, pitch: float, hfov: float, most: float = 3) -> float:
+    """The camera height from which something `top` metres high at the subject fits below the upper edge.
+
+    The angle stays; the camera goes at most `most` times as far away."""
+    p = math.radians(-pitch)
+    edge = math.atan(0.75 * math.tan(math.radians(hfov) / 2)) - p - math.radians(1.5)
+    # The top is in the picture from the distance d on, if top - d sin p <= d cos p tan(edge).
+    rise = math.sin(p) + math.cos(p) * math.tan(edge)
+    return max(height, min(top / rise * math.sin(p), most * height))
 
 
 def walls(heights: np.ndarray, half: float, eye, pitch: float, hfov: float) -> float:
