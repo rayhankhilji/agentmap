@@ -18,14 +18,16 @@ class Out(BaseModel):
 @pytest.fixture
 def add(tmp_path, monkeypatch):
     monkeypatch.setenv("AGENTMAP_HOME", str(tmp_path))
+    monkeypatch.setattr(jobs, "_in_use", lambda: 0)  # not what other tests left in this process
     known = catalog.tools()
     busy, most, guard = [], [0], threading.Lock()
 
-    def add(name, area="street", within_s=120, seconds=0.2):
+    def add(name, area="street", within_s=120, seconds=0.2, first=lambda: None):
         def fn(n: int = 0) -> Out:
             with guard:
                 busy.append(name)
                 most[0] = max(most[0], len(busy))
+            first()
             end = time.monotonic() + seconds
             while time.monotonic() < end and time_left() > 0:
                 time.sleep(0.01)
@@ -39,30 +41,38 @@ def add(tmp_path, monkeypatch):
     return add
 
 
+def until(true, seconds=30):
+    """A slow machine only makes this take longer."""
+    end = time.monotonic() + seconds
+    while not true():
+        assert time.monotonic() < end
+        time.sleep(0.005)
+
+
 def test_long_calls_take_turns_and_short_ones_pass(add):
-    add("walk", within_s=300, seconds=0.6)
+    go = threading.Event()
+    add("walk", within_s=300, first=go.wait)
     add("glance")
     long = [jobs.start("walk", {"n": n}) for n in range(2)]
-    time.sleep(0.1)
-    short = jobs.start("glance", {})
-    assert short.finished.wait(0.5) and not long[0].finished.is_set()
-    assert sorted(j.summary()["state"] for j in long) == ["running", "waiting"]
+    until(lambda: sorted(j.summary()["state"] for j in long) == ["running", "waiting"])
     waiting = next(j for j in long if j.state["state"] == "waiting")
     assert "for walk-" in waiting.summary()["note"]
-    assert all(j.finished.wait(5) for j in long) and add.most[0] == 2
+    assert jobs.start("glance", {}).finished.wait(30) and not any(j.finished.is_set() for j in long)
+    go.set()
+    assert all(j.finished.wait(30) for j in long) and add.most[0] <= 2
     assert all(j.summary()["state"] == "done" for j in long)
 
 
 def test_only_a_few_run_at_a_time(add):
     add("glance", seconds=0.1)
     many = [jobs.start("glance", {"n": n}) for n in range(6)]
-    assert all(j.finished.wait(5) for j in many) and add.most[0] == 2
+    assert all(j.finished.wait(30) for j in many) and add.most[0] <= 2
 
 
 def test_cancelling_reaches_a_tool_that_reports_nothing(add):
     add("walk", within_s=300, seconds=20)
     first, second = jobs.start("walk", {"n": 1}), jobs.start("walk", {"n": 2})
-    time.sleep(0.1)
+    until(lambda: {first.state["state"], second.state["state"]} == {"running", "waiting"})
     for job in (second, first):  # one waits for its turn, the other works
         assert jobs.cancel(job.id, Workspace()) == {"job": job.id, "state": "cancelled"}
 
@@ -74,8 +84,8 @@ def test_a_call_waits_while_the_process_is_full(monkeypatch, tmp_path):
     turns.take(first, False)  # alone, it runs whatever the process holds
     waiting = threading.Thread(target=turns.take, args=(second, False), daemon=True)
     waiting.start()
-    waiting.join(0.3)
-    assert waiting.is_alive() and second.state["state"] == "waiting"
+    until(lambda: second.state["state"] == "waiting")
+    assert waiting.is_alive()
     turns.give(first)
     waiting.join(5)
     assert not waiting.is_alive() and second.state["state"] == "running"

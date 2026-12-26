@@ -136,3 +136,9 @@ def test_a_city_with_its_state_is_no_landmark_of_that_name(monkeypatch):
     with monkeypatch.context() as patch:
         patch.setattr(gazetteer, "_cities", lambda: {"san francisco": [city]})
         assert gazetteer._split("San Francisco, California") == []
+
+
+def test_towns_of_one_name_are_told_apart_by_state_and_country():
+    line = "\t".join(["1", "Springfield", "Springfield", "", "42.1", "-72.5", "P", "PPLA2", "US", "", "MA"])
+    entry = gazetteer._entry(line + "\t\t\t\t155000")
+    assert places._from_gazetteer(1.0, entry)[1].kind == "place or district, MA, US"
