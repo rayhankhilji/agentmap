@@ -343,7 +343,8 @@ def test_every_front_of_a_street_in_one_call(ws, monkeypatch):
     assert doubtful.count == 0 and any(
         "confirm" in g.why for g in doubtful.gaps
     )  # the drawn walls have no ledges
-    assert any(f.oblique for f in doubtful.fronts)
+    # Sixty metres of wall eight metres away fit into no picture, and a piece of it is not offered as the front.
+    assert not any(f.oblique for f in doubtful.fronts if f.width_m > 50)
     monkeypatch.setattr(facades, "WORST", 3.0)
     r = street.fronts(HERE, street="Test Street", length_m=40, ws=ws)
     assert r.fronts and r.count == sum(f.preview is not None for f in r.fronts) > 0

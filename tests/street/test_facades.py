@@ -1,11 +1,15 @@
 """The fronts of a street: which walls count, from where they are seen, and how they are drawn."""
 
+from types import SimpleNamespace
+
 import numpy as np
 import pytest
 from PIL import Image, ImageDraw
 from test_plan import pano, place_with
 
+from agentmap.core import Workspace
 from agentmap.street import facades, plan
+from agentmap.street.place import Facade
 
 LINE = np.array([[0.0, 0.0], [0.0, 60.0]])  # northwards
 
@@ -95,8 +99,6 @@ def test_a_wall_partly_behind_another_is_shown_where_it_is_free():
 
 def test_a_picture_is_refused_with_the_reason():
     def told(**extra):
-        from types import SimpleNamespace
-
         return facades.fault(SimpleNamespace(extra=extra))
 
     sure = {"agree": 0.7, "clear": 0.5}
@@ -119,8 +121,6 @@ def test_a_flat_picture_says_where_in_it_the_front_is():
 
 
 def test_one_gap_names_all_fronts_with_the_same_reason():
-    from types import SimpleNamespace
-
     fs = [SimpleNamespace(number=i, at=None) for i in range(3)]
     gaps = facades.missing([(fs[0], "far", ""), (fs[1], "lorry", "1 of 2 parts"), (fs[2], "far", "")])
     assert [g.what for g in gaps] == ["2 fronts: 0, 2", "front 1 (1 of 2 parts)"]
@@ -172,8 +172,6 @@ def test_a_wall_in_a_bend_takes_no_more_of_the_street_than_its_width():
 
 
 def test_names_are_written_with_letters_the_font_has(monkeypatch):
-    from types import SimpleNamespace
-
     from agentmap.street import sheet
 
     monkeypatch.setattr(sheet, "_font", lambda _: SimpleNamespace(getname=lambda: ("Aileron", "Regular")))
@@ -198,8 +196,6 @@ def test_a_hedge_is_told_from_a_wall():
 
 
 def test_fronts_get_their_building_and_the_others_are_named():
-    from types import SimpleNamespace
-
     from agentmap.street.models import Front
 
     # Two houses face the way along x = 0; a third stands at an angle to it.
@@ -241,3 +237,40 @@ def test_nearly_white_walls_are_drawn_apart_but_white_stays_white():
     before, after = (np.asarray(i, int)[-1, ::40, 0] for i in (image, facades._evened(image, 20)))
     assert after[-1] == 255 and after[0] >= 115
     assert after[3] - after[1] > before[3] - before[1] and (np.diff(after) > 0).all()
+
+
+def test_a_view_from_the_side_holds_the_front_from_the_ground_up():
+    def aside(width, *spots):
+        place = place_with([(0, 0), (0, -10), (width, -10), (width, 0)], tops=[12])
+        front = Facade(np.array([float(width), 0.0]), np.array([0.0, 0.0]), 12.0)
+        vp = plan.Viewpoints([pano(place, x, y, f"p{x}") for x, y in spots], place)
+        return facades.aside(vp, place, front, "000-aside")
+
+    shot = aside(12, (20, 12))
+    assert shot and shot.hfov < 101
+    half = np.degrees(np.arctan(np.tan(np.radians(shot.hfov / 2)) * 0.75))
+    assert shot.pitch - half < -np.degrees(np.arctan(2.5 / 14)) and shot.pitch + half > 10
+    assert aside(45, (20, 5)) is None  # forty-five metres of wall from five metres: one balcony
+
+
+def test_plants_are_told_by_their_colour():
+    leaves, stone = (Image.new("RGB", (300, 300), c) for c in ((40, 75, 30), (170, 160, 150)))
+    assert facades.green(leaves) > 0.9 and facades.green(stone) == 0
+    x = {"slant": 0, "plumb": 0, "levelled": {"clear": 0.2, "agree": 0.9}, "seen_height_m": 9}
+    assert facades.fault(SimpleNamespace(extra=x | {"green": 0.65}))[0] >= facades.WORST
+    assert facades.fault(SimpleNamespace(extra=x | {"green": 0.27}))[0] < facades.WORST
+
+
+def test_a_side_view_of_pavement_is_not_a_front(tmp_path, monkeypatch):
+    ws = Workspace(tmp_path)
+    path = ws.write("street", "x.jpg", b"")
+    Image.new("RGB", (400, 300)).save(ws.path(path))
+    view = SimpleNamespace(path=path, extra={"part": (0.2, 0.8)})
+    monkeypatch.setattr(facades.seen, "available", lambda: True)
+    for upper, good in (("wall", True), ("other", False)):
+        monkeypatch.setattr(
+            facades.seen,
+            "kinds",
+            lambda cells, u=upper: [u] * (len(cells) * 2 // 3) + ["other"] * (len(cells) // 3),
+        )
+        assert facades.mostly_wall(ws, view) is good
