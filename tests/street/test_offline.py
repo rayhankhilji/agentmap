@@ -185,13 +185,15 @@ def test_all_angles_on_a_facade(ws):
 
 def test_every_side_of_a_building_is_shown_or_named_as_missing(ws):
     r = street.around(LatLon(lat=HERE.lat, lon=HERE.lon + 14 / 73_250), limit=8, ws=ws)
-    facing = {round(v.extra["side_facing"] / 90) % 4 for v in r.views}
+    sides = [v for v in r.views if v.extra.get("side") != "whole"]
+    assert len(r.views) - len(sides) == (0 if any("as a whole" in g.what for g in r.gaps) else 1)
+    facing = {round(v.extra["side_facing"] / 90) % 4 for v in sides}
     missing = [g.what for g in r.gaps if g.what.startswith("the side")]
     # The wall is 8 m from the cameras, whichever point of the house was named.
-    assert min(v.extra["distance_m"] for v in r.views) == pytest.approx(8, abs=0.5)
+    assert min(v.extra["distance_m"] for v in sides) == pytest.approx(8, abs=0.5)
     assert 1 in facing and len(facing) + len(missing) == 4
     assert any("facing 270" in m and "60 m wide" in m for m in missing)  # the back
-    for v in r.views:
+    for v in sides:
         if v.extra.get("rectified"):
             assert v.camera.heading == pytest.approx(v.extra["side_facing"], abs=1) and v.camera.pitch == 0
 
