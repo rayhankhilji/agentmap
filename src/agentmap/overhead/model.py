@@ -131,6 +131,11 @@ class Source(BaseModel):
         min_length=1, description="lat, lon of places where a real picture came back; make them built-up"
     )
     notes: str | None = Field(default=None, description="what someone relying on it must know")
+    shift_m: tuple[float, float] | None = Field(
+        default=None,
+        description="measured: metres east and north by which its pictures lie off; taken out on reading",
+    )
+    position_error_m: float | None = Field(default=None, description="what is left after that")
 
 
 class Offer(BaseModel):
@@ -161,13 +166,20 @@ class Above(BaseModel):
     pitch: float | None = None
     hfov: float | None = None
     width_m: float | None = Field(default=None, description="from the left to the right edge at the place")
+    depth_m: float | None = Field(
+        default=None, description="from the top to the bottom edge, straight down only"
+    )
+    position_error_m: float | None = Field(
+        default=None,
+        description="how far a point may lie off, measured here; None: as the publisher surveyed it",
+    )
     evidence: str | None = Field(
         default=None,
         description="same picture in classes: white seen from above, grey painted wall, black sky",
     )
     gsd_m: float | None = Field(default=None, description="metres per pixel as published by the source")
     captured: str | None = Field(default=None, description="day or period of the flight")
-    captured_at: datetime | None = None
+    captured_at: datetime | None = Field(default=None, description="only where the hour is known")
     source: str | None = None
     license: str | None = None
     commercial: bool | None = Field(
