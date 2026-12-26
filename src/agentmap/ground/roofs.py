@@ -27,6 +27,7 @@ class Roof:
     planes: np.ndarray  # [faces, 3]: z = a x + b y + c
     error: float  # 68 % of the cells that were kept out of the fit lie closer than this
     top: float  # highest point of the faces
+    draped: bool = False  # triangles along the laser surface, not planes of the roof
 
     def z(self, i: int, xy: np.ndarray) -> np.ndarray:
         a, b, c = self.planes[i]
@@ -92,6 +93,79 @@ def fit(shape, x, y, z, step: float, floor: float, lid: float, covered=None) -> 
     roof = Roof([[q + (ox, oy) for q in p] for p in corners], planes, error, 0.0)
     roof.top = float(max(roof.z(i, np.vstack(p)).max() for i, p in enumerate(roof.faces)))
     return roof
+
+
+RINGS = (1.5, 3.5, 6.5, 10.5, 16.0, 24.0)  # metres from the wall
+SPACING = 3.0  # metres between corners along a ring
+
+
+def drape(shape, x, y, z, step: float, floor: float, lid: float, covered=None) -> Roof | None:
+    """The roof as triangles between rings that follow the wall, each corner at the laser surface.
+
+    For roofs that no few planes describe. It takes what `fit` takes, and the kept-out cells tell its error too.
+    """
+    import shapely
+    from scipy.spatial import cKDTree
+
+    ox, oy = x[0, 0], y[0, 0]
+    x, y, shape = x - ox, y - oy, shapely.transform(shape, lambda p: p - (ox, oy))
+    inside = shapely.contains_xy(shape.buffer(-0.25), x, y) & np.isfinite(z)
+    if covered is not None:
+        inside &= ~shapely.contains_xy(covered, x + ox, y + oy)
+    # Where the outline runs outside the wall, cells show the street.
+    inside &= z > floor + 0.25 * (lid - floor)
+    rows, cols = np.indices(z.shape)
+    odd = (rows + cols) % 2 == 1
+    use, test = inside & ~odd, inside & odd
+    if use.sum() < 6 or not test.any():
+        return None
+    cells, seen = np.column_stack([x[use], y[use]]), z[use]
+    tree = cKDTree(cells)
+
+    def height(p):
+        far, k = tree.query(p, k=5)
+        near = far <= np.maximum(far[:, :1] + step, 1.6 * step)
+        return np.nanmedian(np.where(near, seen[k], np.nan), axis=1)
+
+    outer, triangles = shapely.segmentize(shape, SPACING), []
+    known: dict[tuple[float, float], float] = {}
+    for depth in (*RINGS, None):
+        inner = None
+        if depth is not None:
+            inner = shapely.segmentize(shape.buffer(-depth, join_style="mitre").simplify(0.3), SPACING)
+            inner = None if inner.area < 1 or not outer.contains_properly(inner) else inner
+        for piece in shapely.get_parts(outer if inner is None else outer - inner):
+            triangles += shapely.get_parts(shapely.constrained_delaunay_triangles(piece)).tolist()
+        if inner is None:
+            break
+        outer = inner
+    corners = [_ring(shapely.normalize(t).exterior) for t in triangles if t.area > 1e-4]
+    if not corners:
+        return None
+    every = np.unique(np.vstack(corners), axis=0)
+    # At the wall itself the surface is read half a metre behind it.
+    behind, edge = every.copy(), shapely.distance(shape.boundary, shapely.points(every)) < 0.01
+    for i in np.flatnonzero(edge):
+        for d in (0.6, 0.3):
+            core = shape.buffer(-d)
+            if not core.is_empty:
+                behind[i] = shapely.get_coordinates(shapely.shortest_line(core, shapely.Point(every[i])))[0]
+                break
+    known = {tuple(p): v for p, v in zip(every, height(behind), strict=True)}
+    planes = np.array([
+        np.linalg.solve(np.column_stack([c, np.ones(3)]), [known[tuple(p)] for p in c]) for c in corners
+    ])  # fmt: skip
+    points = shapely.points(x[test], y[test])
+    cell, where = shapely.STRtree([shapely.Polygon(c) for c in corners]).query(points, predicate="intersects")
+    if not len(cell):
+        return None
+    real = z[test][cell]
+    drawn = planes[where, 0] * x[test][cell] + planes[where, 1] * y[test][cell] + planes[where, 2]
+    error = float(np.percentile(abs(drawn - real), 68))
+    if error > np.percentile(abs(lid - real), 68):
+        return None
+    planes = planes - np.outer(planes @ (ox, oy, 0), (0, 0, 1))
+    return Roof([[c + (ox, oy)] for c in corners], planes, error, max(known.values()), draped=True)
 
 
 def _middles(z, where, n) -> np.ndarray:
