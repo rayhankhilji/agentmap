@@ -2,7 +2,8 @@
 
 python -m agentmap.atlas.today <atlas folder> <people folder> <out.json> [map.png]
 
-Reads only what lies here: Overhead's catalogue, Ground's sources, and near100.parquet (coverage.py with near=100).
+Reads only what lies here: Overhead's catalogue, Ground's sources, and near100.parquet, made by
+`python -m agentmap.atlas.coverage <atlas folder> --near 100 --out <atlas folder>/near100.parquet`.
 """
 
 from __future__ import annotations
