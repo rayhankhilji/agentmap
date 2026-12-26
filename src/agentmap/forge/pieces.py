@@ -18,10 +18,10 @@ import numpy as np
 from agentmap.core import Evidence, Gap, Provenance, Workspace
 
 from .geo import Geo, Part
-from .paving import Paved
+from .paving import NO_TIME, Paved
 from .scene import Fact, Material, Model, Node
 
-VERSION = 1  # another number leaves everything kept so far aside
+VERSION = 2  # another number leaves everything kept so far aside
 KEPT = 7 * 86400  # seconds that a piece is good for: new photographs may have come
 EMPTY = 3600  # the same where no front got its photograph: a service may just have been silent
 STUB = 15.0  # metres of street not worth a piece of their own
@@ -146,7 +146,7 @@ class Pieces:
         done = [p.paved for p in self.all if p.paved and not p.paved.why_not]
         if not done:
             why = next((p.paved.why_not for p in self.all if p.paved), None)
-            return Paved(why_not=why or "no time was left to lay the panoramas flat")
+            return Paved(why_not=why or NO_TIME)
         keys = sorted({k for d in done for k in d.keys})
         return Paved(
             length_m=round(sum(d.length_m for d in done), 1),
@@ -171,8 +171,14 @@ class Pieces:
         if piece.tiles:
             arrays = {}
             for k, (m, n) in enumerate(piece.tiles):
+                m.pack()
                 part = next(iter(n.geo.parts.values()))
-                arrays |= {f"v{k}": part.v, f"f{k}": part.f, f"uv{k}": part.uv, f"t{k}": m.texture}
+                arrays |= {
+                    f"v{k}": part.v,
+                    f"f{k}": part.f,
+                    f"uv{k}": part.uv,
+                    f"t{k}": np.frombuffer(m.texture, np.uint8),
+                }
             packed = io.BytesIO()
             np.savez_compressed(packed, **arrays)
             self.ws.write("forge", f"{name}.npz", packed.getvalue())
@@ -202,7 +208,10 @@ class Pieces:
                         fact = Fact(Evidence.OBSERVED, tuple(t["pictures"]), t["note"])
                         part = Part(z[f"v{k}"], z[f"f{k}"], z[f"uv{k}"])
                         look = Material(
-                            f"paving_{k}", texture=z[f"t{k}"], size=tuple(t["size"]), pictures=fact.sources
+                            f"paving_{k}",
+                            texture=z[f"t{k}"].tobytes(),
+                            size=tuple(t["size"]),
+                            pictures=fact.sources,
                         )
                         piece.tiles.append((look, Node(f"paving_{k}", Geo({f"paving_{k}": part}), fact=fact)))
             return piece

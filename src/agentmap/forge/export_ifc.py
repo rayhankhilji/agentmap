@@ -128,10 +128,7 @@ def ifc(model: Model, *, credit: str = "", stamp: str = "1970-01-01T00:00:00") -
             m = model.materials[name]
             color = m.color
             if m.texture is not None:
-                from PIL import Image
-
-                im = m.texture if isinstance(m.texture, np.ndarray) else Image.open(m.texture).convert("RGB")
-                color = np.asarray(im)[..., :3].reshape(-1, 3).mean(0) / 255
+                color = m.pixels()[..., :3].reshape(-1, 3).mean(0) / 255
             rgb = add("IFCCOLOURRGB($," + ",".join(_num(float(c)) for c in color) + ")")
             shade = add(f"IFCSURFACESTYLESHADING({rgb},{_num(1 - m.opacity)})")
             styles[name] = add(f"IFCSURFACESTYLE({_text(name)},.BOTH.,({shade}))")
