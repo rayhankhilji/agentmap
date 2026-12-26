@@ -63,7 +63,11 @@ _O3 = np.array(
     dtype=float,
 )
 _XYZ_TO_RGB = np.array(
-    [[3.2404542, -1.5371385, -0.4985314], [-0.969266, 1.8760108, 0.041556], [0.0556434, -0.2040259, 1.0572252]]
+    [
+        [3.2404542, -1.5371385, -0.4985314],
+        [-0.969266, 1.8760108, 0.041556],
+        [0.0556434, -0.2040259, 1.0572252],
+    ]
 )
 
 _LAM = np.arange(380.0, 731.0, 25.0)  # the wavelengths that are simulated
@@ -120,13 +124,19 @@ class Air(BaseModel):
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    kind: Kind = Field(default="continental", description="Which aerosol: sets its colour and scattering shape")
+    kind: Kind = Field(
+        default="continental", description="Which aerosol: sets its colour and scattering shape"
+    )
     aod: float = Field(default=0.15, ge=0, le=5, description="Aerosol optical depth at 550 nm")
-    angstrom: float = Field(default=1.4, ge=-0.5, le=3, description="How fast that depth falls with wavelength")
+    angstrom: float = Field(
+        default=1.4, ge=-0.5, le=3, description="How fast that depth falls with wavelength"
+    )
     scale_height_m: float = Field(default=1500, ge=50, le=5000, description="Aerosol e-folding height")
     stratospheric_aod: float = Field(default=0.005, ge=0, le=0.3, description="High haze; volcanoes raise it")
     ozone_du: float = Field(default=320, ge=0, le=700)
-    albedo: tuple[float, float, float] = Field(default=(0.16, 0.15, 0.12), description="Ground RGB reflectance")
+    albedo: tuple[float, float, float] = Field(
+        default=(0.16, 0.15, 0.12), description="Ground RGB reflectance"
+    )
     altitude_m: float = Field(default=0, ge=-500, le=6000, description="Ground height above the sea")
     cloud_cover: float = Field(default=0, ge=0, le=1)
     light_pollution: float = Field(
@@ -158,7 +168,9 @@ class Air(BaseModel):
             height = 200 * (_KINDS[kind]["scale_height_m"] / 200) ** t
         clear = _rayleigh_depth(np.array([550.0]))[0] * _air_density(changes.get("altitude_m", 0) / 1000)
         aerosol = max(0.0, 3.912 / (visibility_m / 1000) - clear / _AIR_COLUMN)
-        return cls.preset(kind, **{"aod": min(5.0, aerosol * height / 1000), "scale_height_m": height, **changes})
+        return cls.preset(
+            kind, **{"aod": min(5.0, aerosol * height / 1000), "scale_height_m": height, **changes}
+        )
 
     @property
     def visibility_m(self) -> float:
@@ -293,7 +305,9 @@ class _Atmosphere:
         known, absorbs = np.log([440, 550, 675]), np.log(1 - np.array(kind["ssa"]))
         slope = np.diff(absorbs) / np.diff(known)
         x = np.log(_LAM)
-        absorbs = np.where(x < known[1], absorbs[1] + slope[0] * (x - known[1]), absorbs[1] + slope[1] * (x - known[1]))
+        absorbs = np.where(
+            x < known[1], absorbs[1] + slope[0] * (x - known[1]), absorbs[1] + slope[1] * (x - known[1])
+        )
         ssa = 1 - np.exp(absorbs)
 
         # Coefficients per km on the sqrt(height) grid. "cut" quantities have the forward peak taken as unscattered.
@@ -320,7 +334,15 @@ class _Atmosphere:
         violet = min(1.0, max(blue - 0.5 * (green - blue), 0.5 * blue))
         self.albedo = np.interp(_LAM, [380, 450, 540, 610], [violet, blue, green, red])
         self._weights = [w / np.trapezoid(w, h) for w in (np.cbrt(air_n), air_n, aer_n + 0.02 * high_n)]
-        self._columns = (air_n, ray, ozone_n, o3, aer_n * air.aod + high_n * air.stratospheric_aod, aer, ssa * f)
+        self._columns = (
+            air_n,
+            ray,
+            ozone_n,
+            o3,
+            aer_n * air.aod + high_n * air.stratospheric_aod,
+            aer,
+            ssa * f,
+        )
         self._sunlight()
         self._multiple()
 
@@ -391,7 +413,9 @@ class _Atmosphere:
         def table(row: int, optical: np.ndarray, theta: np.ndarray) -> np.ndarray:
             trans = np.exp(-optical)
             step = np.diff(app[row])[:, None]
-            cum = np.concatenate([np.zeros((1, len(_LAM))), np.cumsum(0.5 * (trans[1:] + trans[:-1]) * step, 0)])
+            cum = np.concatenate(
+                [np.zeros((1, len(_LAM))), np.cumsum(0.5 * (trans[1:] + trans[:-1]) * step, 0)]
+            )
             out = np.empty((len(theta), len(_LAM)))
             at = theta[:, None] + edge * _SUN_RADIUS
             for k in range(len(_LAM)):
@@ -480,7 +504,9 @@ class _Atmosphere:
         self._to_u = np.stack([np.interp(grid, heights, e) for e in np.eye(len(heights))], 1)
         tgrid = np.arange(0, self.THETA[-1] + 1e-6, self.DTHETA)
         self._to_theta = _spline(self.THETA, tgrid)
-        self._to_theta_linear = np.stack([np.interp(tgrid, self.THETA, e) for e in np.eye(len(self.THETA))], 1)
+        self._to_theta_linear = np.stack(
+            [np.interp(tgrid, self.THETA, e) for e in np.eye(len(self.THETA))], 1
+        )
 
         nmu, nphi, nstep = self.NMU, self.NPHI, self.NSTEP
         q, w = np.polynomial.legendre.leggauss(nmu)
@@ -498,7 +524,11 @@ class _Atmosphere:
             mid, r, h, u, seen, through = self._march(h0, mu, nodes)
             sm = np.sqrt(1 - mu * mu)
             omega = np.stack(
-                [sm[:, None] * np.cos(phi), sm[:, None] * np.sin(phi), np.broadcast_to(mu[:, None], (2 * nmu, nphi))],
+                [
+                    sm[:, None] * np.cos(phi),
+                    sm[:, None] * np.sin(phi),
+                    np.broadcast_to(mu[:, None], (2 * nmu, nphi)),
+                ],
                 -1,
             )
             cs_dir = omega @ sun.T  # (mu, phi, sun)
@@ -519,7 +549,8 @@ class _Atmosphere:
                 {
                     "sig": np.stack(
                         [
-                            _lerp(self.s_ray, u) * _G_RAY[n] + _lerp(self.s_cut, u) * self.g_aer[n].astype(np.float32)
+                            _lerp(self.s_ray, u) * _G_RAY[n]
+                            + _lerp(self.s_cut, u) * self.g_aer[n].astype(np.float32)
                             for n in range(3)
                         ],
                         -1,
@@ -544,11 +575,16 @@ class _Atmosphere:
             """Radiance leaving the ground, on the fine sun angle grid."""
             e = np.exp(self._to_theta @ np.log(np.maximum(sky_part, 1e-34)))
             if direct:
-                e = self._sun(np.zeros(len(tgrid)), tgrid) * np.maximum(np.cos(np.radians(tgrid)), 0.002)[:, None]
+                e = (
+                    self._sun(np.zeros(len(tgrid)), tgrid)
+                    * np.maximum(np.cos(np.radians(tgrid)), 0.002)[:, None]
+                )
             return (e * self.albedo / math.pi).astype(np.float32)
 
         def collect(plan: dict, radiance: np.ndarray, ground: np.ndarray):
-            radiance = radiance + plan["through"][:, None, None, :] * _lerp(ground, plan["land_t"] / self.DTHETA)
+            radiance = radiance + plan["through"][:, None, None, :] * _lerp(
+                ground, plan["land_t"] / self.DTHETA
+            )
             field = np.einsum("aptw,aptm->twm", radiance, plan["weight"])
             return field, np.einsum("aptw,a->tw", radiance, plan["down"])
 
@@ -600,7 +636,13 @@ class _Atmosphere:
     # -- what an observer on the ground sees --
 
     def view(
-        self, theta: float, el: np.ndarray, az: np.ndarray, nodes=None, weights: np.ndarray = _RGB, steps: int = 56
+        self,
+        theta: float,
+        el: np.ndarray,
+        az: np.ndarray,
+        nodes=None,
+        weights: np.ndarray = _RGB,
+        steps: int = 56,
     ) -> np.ndarray:
         """Light arriving along each direction, RGB, in three parts: (elevation, azimuth, [distance,] part, RGB).
 
@@ -615,26 +657,38 @@ class _Atmosphere:
             nodes = np.broadcast_to(nodes, (len(el), len(nodes)))
         mid, r, h, u, seen, _ = self._march(0.0, mu, nodes)
         t = math.radians(theta)
-        cs = np.cos(np.radians(el))[:, None] * np.cos(np.radians(az)) * math.sin(t) + mu[:, None] * math.cos(t)
+        cs = np.cos(np.radians(el))[:, None] * np.cos(np.radians(az)) * math.sin(t) + mu[:, None] * math.cos(
+            t
+        )
         cz = np.clip((_R * math.cos(t) + mid[:, None] * cs[..., None]) / r[:, None], -1, 1)
         oz = np.broadcast_to(((_R * mu[:, None] + mid) / r)[:, None], cz.shape)
         ox = (cs[..., None] - oz * cz) / np.sqrt(np.maximum(1 - cz * cz, 1e-9))
         basis = _basis(oz, ox).astype(np.float32)
         deg = np.degrees(np.arccos(cz))
         light = self._sun(np.broadcast_to(h[:, None], cz.shape), deg) * seen[:, None]
-        sr, sa, sc = _lerp(self.s_ray, u)[:, None], _lerp(self.s_aer, u)[:, None], _lerp(self.s_cut, u)[:, None]
+        sr, sa, sc = (
+            _lerp(self.s_ray, u)[:, None],
+            _lerp(self.s_aer, u)[:, None],
+            _lerp(self.s_cut, u)[:, None],
+        )
         y = np.broadcast_to((u * (self.nu - 1) / (_NU - 1))[:, None], cz.shape)
         iy = np.clip(y.astype(np.int64), 0, self.nu - 2)
         x = deg / self.DTHETA
         ix = np.clip(x.astype(np.int64), 0, self.field.shape[1] - 2)
-        fy, fx = (y - iy).astype(np.float32)[..., None, None], (np.clip(x - ix, 0, 1)).astype(np.float32)[..., None, None]
+        fy, fx = (
+            (y - iy).astype(np.float32)[..., None, None],
+            (np.clip(x - ix, 0, 1)).astype(np.float32)[..., None, None],
+        )
         flat = self.field.reshape(-1, len(_LAM), 6)
         k = iy * self.field.shape[1] + ix
         w = self.field.shape[1]
-        m = (flat[k] * (1 - fx) + flat[k + 1] * fx) * (1 - fy) + (flat[k + w] * (1 - fx) + flat[k + w + 1] * fx) * fy
+        m = (flat[k] * (1 - fx) + flat[k + 1] * fx) * (1 - fy) + (
+            flat[k + w] * (1 - fx) + flat[k + w + 1] * fx
+        ) * fy
         m = m * basis[..., None, :]
         many = sum(
-            m[..., _ORDER == n].sum(-1) * (sr * np.float32(_G_RAY[n]) + sc * np.float32(self.g_aer[n])) for n in range(3)
+            m[..., _ORDER == n].sum(-1) * (sr * np.float32(_G_RAY[n]) + sc * np.float32(self.g_aer[n]))
+            for n in range(3)
         )
         many = many * seen[:, None]
         parts = np.stack([light * sr, light * sa, many], -2).astype(np.float64)
@@ -776,7 +830,9 @@ class Sky:
     position in the same air a fraction of a second.
     """
 
-    def __init__(self, sun_azimuth: float, sun_elevation: float, air: Air | None = None, moon: Moon | None = None):
+    def __init__(
+        self, sun_azimuth: float, sun_elevation: float, air: Air | None = None, moon: Moon | None = None
+    ):
         if not -90 <= sun_elevation <= 90:
             raise ValueError("sun_elevation must be between -90 and 90 degrees")
         self.air = air or Air()
@@ -835,7 +891,12 @@ class Sky:
                     clear_at = float(ref.horizontal_rgb @ LUMA)
                 passed = min(0.9, (300 + 21000 * sine) / clear_at)
                 colour = (s.horizontal * bluer) @ s.weights
-                total += colour * float(s.horizontal_rgb @ LUMA) / float(colour @ LUMA) * (n - (1 - passed) * n**3.4)
+                total += (
+                    colour
+                    * float(s.horizontal_rgb @ LUMA)
+                    / float(colour @ LUMA)
+                    * (n - (1 - passed) * n**3.4)
+                )
             total += math.pi * natural * _NIGHT_RGB * (n - 0.7 * n**3.4)
             # Clouds throw city light back: about 3 times in the country, 10 times in a city (Kyba et al. 2011).
             gain = 3 * 10 ** (0.52 * min(1, max(0, math.log10(max(lamp, 1e-9) / 3e-4) / 1.5)))
@@ -927,9 +988,7 @@ class Sky:
         if s is None or not s.beam.any():
             return np.zeros(3)
         middle = max(s.apparent, 0.5 * max(s.apparent + s.radius, 0))
-        t = np.array(
-            [np.interp(90 - middle, self._atm.app_ground, c) for c in self._atm.ground_trans.T]
-        )
+        t = np.array([np.interp(90 - middle, self._atm.app_ground, c) for c in self._atm.ground_trans.T])
         solid = 2 * math.pi * (1 - math.cos(math.radians(s.radius)))
         return _in_gamut((t @ s.weights / solid)[None])[0]
 
@@ -944,7 +1003,9 @@ class Sky:
         power = (self.radiance(dirs) * solid).reshape(60, 3, 240, 3, 3).sum((1, 3)).reshape(-1, 3)
         mean = (dirs * solid).reshape(60, 3, 240, 3, 3).sum((1, 3)).reshape(-1, 3)
         mean = (mean / np.linalg.norm(mean, axis=1, keepdims=True)).astype(np.float32)
-        ne, na = np.meshgrid(np.radians(np.linspace(-90, 90, 37)), np.radians(np.arange(49) * 7.5), indexing="ij")
+        ne, na = np.meshgrid(
+            np.radians(np.linspace(-90, 90, 37)), np.radians(np.arange(49) * 7.5), indexing="ij"
+        )
         normals = np.stack([np.cos(ne) * np.sin(na), np.cos(ne) * np.cos(na), np.sin(ne)], -1).reshape(-1, 3)
         out = np.concatenate(
             [np.maximum(n.astype(np.float32) @ mean.T, 0) @ power for n in np.array_split(normals, 8)]
@@ -963,7 +1024,9 @@ class Sky:
         i, j = np.clip(y.astype(int), 0, 35), np.clip(x.astype(int), 0, 47)
         fy, fx = (y - i)[..., None], (x - j)[..., None]
         t = self._irradiance_table
-        e = (t[i, j] * (1 - fx) + t[i, j + 1] * fx) * (1 - fy) + (t[i + 1, j] * (1 - fx) + t[i + 1, j + 1] * fx) * fy
+        e = (t[i, j] * (1 - fx) + t[i, j + 1] * fx) * (1 - fy) + (
+            t[i + 1, j] * (1 - fx) + t[i + 1, j + 1] * fx
+        ) * fy
         if ground:
             e = e + math.pi * self._ground * (0.5 * (1 - n[..., 2:]))
         return e
@@ -1018,7 +1081,9 @@ class Sky:
         apart = np.sin((e - e0) / 2) ** 2 + np.cos(e) * math.cos(e0) * np.sin(turn / 2) ** 2
         inside = (apart < math.sin(math.radians(s.radius) / 2) ** 2) & (seen >= 0)[:, :, None, None]
         cover = inside.mean((1, 3))
-        solid = np.radians(pixel) * (np.sin(np.radians(90 - rows * pixel)) - np.sin(np.radians(90 - (rows + 1) * pixel)))
+        solid = np.radians(pixel) * (
+            np.sin(np.radians(90 - rows * pixel)) - np.sin(np.radians(90 - (rows + 1) * pixel))
+        )
         total = float((cover * solid[:, None]).sum())
         if total <= 0:  # a sliver thinner than the sampling
             row = min(h - 1, max(0, int((90 - max(s.apparent, 0.0)) / pixel - 1e-6)))
@@ -1050,9 +1115,13 @@ class Sky:
         per_km[:, 0] = per_km[:, 1]
         tables = []
         for s in self._sources:
-            t = np.stack([s._view(np.array([e]), az, n)[0] for e, n in zip(el, nodes, strict=True)])[:, :, pick]
+            t = np.stack([s._view(np.array([e]), az, n)[0] for e, n in zip(el, nodes, strict=True)])[
+                :, :, pick
+            ]
             tables.append(np.moveaxis(t.reshape(*t.shape[:3], 9), 1, 2).astype(np.float32))
-        return per_km.astype(np.float32), tables  # (elevation, distance, RGB), (elevation, distance, azimuth, 9)
+        return per_km.astype(
+            np.float32
+        ), tables  # (elevation, distance, RGB), (elevation, distance, azimuth, 9)
 
     def _aerial(self, distance: np.ndarray, dirs: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
         per_km, tables = self._aerial_tables

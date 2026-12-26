@@ -35,28 +35,56 @@ def _pixel(x, y, z, w, h):
     return min(max(j, 0), h - 1), i % w
 
 
+@njit(cache=True, fastmath=True, inline="always")
+def _distance(x, y, z, dist, w, h):
+    """(row, column, distance) towards a point: between map pixels where they lie on one surface, so that
+    slanting walls are smooth, and the nearest pixel's at edges."""
+    u = (_turns(x, y) + 0.5) * w - 0.5
+    v = min(max((0.5 - 2 * _turns(z, math.sqrt(x * x + y * y))) * h - 0.5, 0.0), h - 1.001)
+    i, j = math.floor(u), int(v)
+    f, g = u - i, v - j
+    i0, i1 = int(i) % w, int(i + 1) % w
+    a, b, c, d = dist[j, i0], dist[j, i1], dist[j + 1, i0], dist[j + 1, i1]
+    row, column = (j + 1 if g > 0.5 else j), (i1 if f > 0.5 else i0)
+    if max(a, b, c, d) > 1.06 * min(a, b, c, d):
+        return row, column, dist[row, column]
+    return row, column, (a * (1 - f) + b * f) * (1 - g) + (c * (1 - f) + d * f) * g
+
+
 @njit(cache=True, fastmath=True)
 def _march(px, py, pz, dx, dy, dz, reach, near, jitter, haste, dist, thick):
-    """Follow one ray. Returns (hit, row, column, length); row and column of the direction if it escapes. `haste`: how
-    fast its steps grow."""
+    """Follow one ray. Returns (hit, row, column, length); row and column of the direction if it escapes.
+    `haste`: how fast its steps grow."""
     h, w = dist.shape
     pixel = 2 * math.pi / w
+    n = int(jitter * 1e6)
     t = near
     before = near
+    last_over = last_d = 0.0
     for step in range(700):
         qx, qy, qz = px + t * dx, py + t * dy, pz + t * dz
         r2 = qx * qx + qy * qy + qz * qz
         r = math.sqrt(r2)
-        j, i = _pixel(qx, qy, qz, w, h)
-        d = dist[j, i]
+        j, i, d = _distance(qx, qy, qz, dist, w, h)
         gap = 0.02 + 0.006 * d
-        if r > d + gap and r < d + gap + thick[j, i]:
+        over = r - d - gap
+        deep = thick[j, i]
+        # Between two steps the ray may have passed right through something thin: on one and the same surface,
+        # what counts is the whole stretch, not where the steps happen to fall.
+        through = (
+            step > 0
+            and deep > 0
+            and abs(d - last_d) < 0.08 * d
+            and max(over, last_over) > 0
+            and min(over, last_over) < deep
+        )
+        if (over > 0 and over < deep) or through:
             a, b = before, t
             for _ in range(5):
                 m = 0.5 * (a + b)
                 qx, qy, qz = px + m * dx, py + m * dy, pz + m * dz
-                jj, ii = _pixel(qx, qy, qz, w, h)
-                if math.sqrt(qx * qx + qy * qy + qz * qz) > dist[jj, ii] + gap:
+                jj, ii, dd = _distance(qx, qy, qz, dist, w, h)
+                if math.sqrt(qx * qx + qy * qy + qz * qz) > dd + gap:
                     b, j, i = m, jj, ii
                 else:
                     a = m
@@ -66,8 +94,10 @@ def _march(px, py, pz, dx, dy, dz, reach, near, jitter, haste, dist, thick):
         turn = math.sqrt(cx * cx + cy * cy + cz * cz) / r2
         angle = pixel * min(1.0 + haste * step, 5.0 + 20 * haste)
         dt = min(angle / (turn + 1e-9), 0.05 + 0.15 * t)
-        if step == 0:
-            dt *= jitter
+        last_over, last_d = over, d
+        # Never the same steps for neighbours: equal steps draw stripes.
+        n = (n * 1103515245 + 12345) & 0x7FFFFFFF
+        dt *= jitter if step == 0 else 0.6 + 0.6 * (n >> 16) / 32768.0
         before = t
         t += max(dt, 0.004)
         if t > reach:

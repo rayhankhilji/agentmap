@@ -25,13 +25,13 @@ import time
 from collections import Counter, defaultdict
 from datetime import UTC, date, datetime, timedelta
 from typing import Literal
+from urllib.parse import urlencode, urlsplit
 from zoneinfo import ZoneInfo
 
-import httpx
 import numpy as np
 from pydantic import BaseModel, Field
 
-from ..core import AgentMapError, Evidence, Gap, LatLon, License, Provenance, Workspace, distance
+from ..core import AgentMapError, Evidence, Gap, LatLon, License, Provenance, Workspace, distance, http
 
 IEM = "https://mesonet.agron.iastate.edu"
 POWER = "https://power.larc.nasa.gov/api/temporal/hourly/point"
@@ -192,29 +192,14 @@ _last_request = 0.0
 
 
 def _get(url: str, params: dict | None) -> bytes:
-    """One polite request at a time: at least 1.2 s apart, with patience when the server is busy."""
+    """One request at a time, at least 1.2 s apart, as the archive asks. The workspace caches, not `http`."""
     global _last_request
     with _turn:
-        for attempt in range(4):
-            time.sleep(max(0.0, _last_request + 1.2 - time.monotonic()))
-            wait = 3.0 * 2**attempt
-            try:
-                headers = {"User-Agent": "agentmap/0.0 (open source)"}
-                r = httpx.get(url, params=params, headers=headers, timeout=90, follow_redirects=True)
-                if r.status_code == 200:
-                    return r.content
-                problem = f"HTTP {r.status_code}"
-                if r.status_code != 429 and r.status_code < 500:
-                    break
-                if r.headers.get("retry-after", "").isdigit():
-                    wait = min(60.0, float(r.headers["retry-after"]))
-            except httpx.HTTPError as e:
-                problem = type(e).__name__
-            finally:
-                _last_request = time.monotonic()
-            if attempt < 3:
-                time.sleep(wait)
-    raise AgentMapError(f"{httpx.URL(url).host} did not answer: {problem}")
+        time.sleep(max(0.0, _last_request + 1.2 - time.monotonic()))
+        try:
+            return http.get(url, params, max_age_s=0)
+        finally:
+            _last_request = time.monotonic()
 
 
 def _cached(
@@ -239,7 +224,7 @@ def _cached(
     data = _get(url, params)
     text = data.decode("utf-8", "replace")
     if not text.startswith(starts):
-        raise AgentMapError(f"{httpx.URL(url).host} sent something unexpected: {text[:120]!r}")
+        raise AgentMapError(f"{urlsplit(url).hostname} sent something unexpected: {text[:120]!r}")
     ws.write("atmosphere", name if done else f"recent/{name}", data)
     return text
 
@@ -476,7 +461,7 @@ def reanalysis_at(place: LatLon, when: datetime, *, workspace: Workspace | None 
         offset_minutes=round((middle - when).total_seconds() / 60, 1),
         provenance=Provenance(
             source="nasa-power",
-            url=str(httpx.URL(POWER, params=params)),
+            url=f"{POWER}?{urlencode(params)}",
             license=POWER_LICENSE,
             captured_at=middle,
         ),
