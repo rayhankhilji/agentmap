@@ -31,6 +31,7 @@ COVERED = (
 )
 EAVES = 1.2  # metres that eaves may stand out from a wall; from a near camera they then seem much higher
 SUSPECT = 0.25  # share of a street's photographs that may fail before none of them is trusted
+PER_METRE, AFTERWARDS = 0.9, 80  # seconds that fronts take per metre of street, and what comes after them
 STEEPEST = 2.0  # metres that a roof may rise in half a metre, a mansard included
 BEHIND = (0.5, 1.0, 1.5, 2.5, 4.0)  # metres behind the wall where the laser surface is read
 LIGHT = "The photographs carry the light of their day and are marked unlit. What stood before a house is in its picture."
@@ -570,6 +571,7 @@ class Photographed:
     credits: str  # text file: whose photograph is on which wall
     street: str | None
     length_m: float
+    whole_m: float  # of that street inside the surveyed square
     fronts: int
     with_photo: int
     plain: dict[str, int]  # why the others are plain, and how many
@@ -581,8 +583,14 @@ class Photographed:
 
     def said(self) -> str:
         """What is on the model and what is not, in a few lines for an agent."""
+        part = (
+            f" (of {self.whole_m:.0f} m in this square: no time for more)"
+            if self.length_m < 0.95 * self.whole_m
+            else ""
+        )
         out = [
-            f"{self.with_photo} of {self.fronts} fronts along {self.length_m:.0f} m of {self.street or 'the street'} have their photograph"
+            f"{self.with_photo} of {self.fronts} fronts along {self.length_m:.0f} m{part} of {self.street or 'the street'} "
+            "have their photograph"
         ]
         if self.plain:
             why, most = next(iter(self.plain.items()))
@@ -608,17 +616,23 @@ class Photographed:
 
 
 def photographed(
-    scene, ws: Workspace | None = None, *, length_m: float = 120, name: str | None = None
+    scene, ws: Workspace | None = None, *, length_m: float | None = None, name: str | None = None
 ) -> Photographed:
-    """One GLB of a surveyed place: the street nearest to its centre with its real fronts, roofs and ground from above."""
-    from agentmap.core import Gap, picture
+    """One GLB of a surveyed place: the street nearest to its centre with its real fronts, roofs and ground from above.
+
+    Without `length_m` it takes as much of that street inside the square as the time of a tool call allows."""
+    from agentmap.core import Gap, picture, time_left
     from agentmap.street import api
 
     from . import above
 
-    ws = ws or Workspace()
+    ws, whole = ws or Workspace(), 0.0
     try:
-        ends, street_name = _stretch(scene, min(length_m, 0.8 * scene.size_m[0]))
+        whole = _stretch(scene, math.inf)[2]
+        if length_m is None:  # a call that is cut off gives nothing at all
+            length_m = max(120.0, (time_left() - AFTERWARDS) / PER_METRE)
+        length_m = min(length_m, whole)
+        ends, street_name, _ = _stretch(scene, length_m)
         fronts = api.fronts(ends[0], to=ends[1], street=street_name, length_m=length_m, ws=ws)
     except AgentMapError as e:  # roofs and ground are worth having without
         fronts = api.Fronts(count=0, gaps=[Gap(what="photographs of fronts", why=str(e))])
@@ -642,7 +656,8 @@ def photographed(
         model_glb=glb,
         credits=text,
         street=fronts.street,
-        length_m=fronts.length_m,
+        length_m=min(fronts.length_m, whole),
+        whole_m=whole,
         fronts=len(placed),
         with_photo=sum(not p.plain for p in placed),
         plain=dict(sorted(why.items(), key=lambda x: -x[1])),
@@ -655,7 +670,8 @@ def photographed(
 
 
 def _stretch(scene, length_m: float):
-    """Both ends, as places, of the stretch of named street nearest to the centre of the scene."""
+    """Both ends, as places, of the stretch of named street nearest to the centre of the scene, its name, and how long
+    that street is inside the scene."""
     import shapely
     from shapely.ops import linemerge
 
@@ -675,4 +691,4 @@ def _stretch(scene, length_m: float):
     middle = line.project(here)
     first = max(0.0, min(middle - length_m / 2, line.length - length_m))
     ends = (line.interpolate(d) for d in (first, min(line.length, first + length_m)))
-    return [scene.frame.to_world((p.x, p.y, 0.0)) for p in ends], name
+    return [scene.frame.to_world((p.x, p.y, 0.0)) for p in ends], name, line.length
