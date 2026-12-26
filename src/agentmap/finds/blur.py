@@ -148,7 +148,7 @@ class Below(NamedTuple):
     """A flat picture's part from a row down to its lower edge, where people pass and less certainty is enough."""
 
     row: int  # of the picture as covered, so after `width`
-    score: float = 0.1  # 0.05 to 1; elsewhere a small face needs 0.25, a large one 0.4 to 0.5
+    score: float = 0.2  # 0.05 to 1; elsewhere a small face needs 0.25, a large one 0.4 to 0.5
 
 
 def blur(

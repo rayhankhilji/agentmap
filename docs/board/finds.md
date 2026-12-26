@@ -111,6 +111,12 @@ Known but not open: https://archive.org/details/elshandawily11020/page/n1485 (Al
   from 40 px width (67 of 69), 0.89 below (39 of 44).
   Not measured: Gulf plates, recall in panoramas. Missed faces were mostly profiles, masks and backs of heads.
   False face covers once took 65 % of an auditorium; those of plates see Blockers.
+  `below=Below(row, score)` asks for less certainty from a row down, for fronts at street level. On 50 pictures of
+  fronts false covers took 0.4 % of the lower part at the usual 0.25, 0.6 % at 0.2, 4 % at 0.15, 10 % at 0.1; of 265
+  labelled faces elsewhere 0.970, 0.977, 0.977 and 0.989 were found. A person it does not see at all needs `careful`.
+  No smallest size: of 292 covers in 17 aerial views of Lübeck, 26 were under 5 px wide and 85 under 7, but real faces
+  under 5 px still showed features by eye, and people know half of familiar faces at 7 x 10 pixels (Yip and Sinha
+  2002). KartaView (18 pictures, Bangkok) had none under 8 px.
   The face model learned from pictures under CC BY-NC-ND. For the plate model see Blockers.
 - Around the Louvre colonnade 7 of 24 pictures showed ordinary streets or squares, 14 landmarks, 3 neither.
   Elsewhere Commons has far fewer streets than landmarks.
