@@ -99,6 +99,7 @@ _FILES = {
 # boxes pass at a low score and large ones need a higher one. A box over _LARGEST at one scale is left to the
 # smaller scale, where the same thing is easier to recognise: doorways look like faces when enlarged.
 _FACE_SMALL, _FACE_LARGE, _FACE_HUGE = 0.25, 0.4, 0.5  # huge: over a quarter of the picture's height
+_FACE_LEAST = 0.05  # what `Below` can go down to
 _LARGE = 48  # pixels of the picture
 _PLATE_SCORES = ((48, 0.05), (100, 0.1), (math.inf, 0.25))  # up to this width, at least this score
 _LARGEST, _LARGEST_PLATE = 80, 160  # pixels at the scale searched
@@ -147,7 +148,7 @@ class Below(NamedTuple):
     """A flat picture's part from a row down to its lower edge, where people pass and less certainty is enough."""
 
     row: int  # of the picture as covered, so after `width`
-    score: float = 0.1  # 0 to 1; elsewhere a small face needs 0.25, a large one 0.4 to 0.5
+    score: float = 0.1  # 0.05 to 1; elsewhere a small face needs 0.25, a large one 0.4 to 0.5
 
 
 def blur(
@@ -328,7 +329,7 @@ def _faces(image: np.ndarray, below: Below | None = None) -> list[_Box]:
     boxes = []
     smallest = min(scales)
     for scale in scales:
-        for box in _yunet(image, scale, min(_FACE_SMALL, below.score) if below else _FACE_SMALL):
+        for box in _yunet(image, scale):
             tall = box.bottom - box.top
             if scale > smallest and tall * scale > _LARGEST:
                 continue
@@ -341,7 +342,7 @@ def _faces(image: np.ndarray, below: Below | None = None) -> list[_Box]:
     return _distinct(boxes)
 
 
-def _yunet(image: np.ndarray, scale: float, least: float = _FACE_SMALL) -> list[_Box]:
+def _yunet(image: np.ndarray, scale: float) -> list[_Box]:
     """Faces in the picture brought to a scale, in parts if it is then very large, which keeps memory low."""
     cv2 = _needed("cv2")
     size = [max(1, round(n * scale)) for n in image.shape[1::-1]]
@@ -350,13 +351,14 @@ def _yunet(image: np.ndarray, scale: float, least: float = _FACE_SMALL) -> list[
     for top in _starts(scaled.shape[0], _FACE_TILE, 2 * _LARGEST):
         for left in _starts(scaled.shape[1], _FACE_TILE, 2 * _LARGEST):
             part = scaled[top : top + _FACE_TILE, left : left + _FACE_TILE]
-            for x0, y0, x1, y1, score in _faces_in(part, least):
+            for x0, y0, x1, y1, score in _faces_in(part):
                 places = (x0 + left, y0 + top, x1 + left, y1 + top)
                 boxes.append(_Box(*(v / scale for v in places), score))
     return boxes
 
 
-def _faces_in(part: np.ndarray, least: float = _FACE_SMALL) -> list[_Box]:
+def _faces_in(part: np.ndarray) -> list[_Box]:
+    """Whatever has at least the lowest score anyone may ask for; `_faces` chooses."""
     height, width = (math.ceil(n / 32) * 32 for n in part.shape[:2])
     pixels = np.full((1, 3, height, width), 114, np.float32)
     pixels[0, :, : part.shape[0], : part.shape[1]] = part[:, :, ::-1].transpose(2, 0, 1)
@@ -368,7 +370,7 @@ def _faces_in(part: np.ndarray, least: float = _FACE_SMALL) -> list[_Box]:
     for stride in (8, 16, 32):
         kind, thing = (np.clip(out[f"{n}_{stride}"][0, :, 0], 0, 1) for n in ("cls", "obj"))
         score = np.sqrt(kind * thing)
-        at = np.flatnonzero(score >= least)
+        at = np.flatnonzero(score >= _FACE_LEAST)
         x, y, w, h = out[f"bbox_{stride}"][0, at].T
         x, y = (at % (width // stride) + x) * stride, (at // (width // stride) + y) * stride
         w, h = np.exp(w) * stride / 2, np.exp(h) * stride / 2
