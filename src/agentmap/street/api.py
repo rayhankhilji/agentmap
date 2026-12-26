@@ -787,6 +787,7 @@ def fronts(
     # A hedge that hides a front hides it from the side too.
     green = {n for (n, _), why in verdicts.items() if why == facades.GREEN}
     bare = [n for n in bare if n not in green]
+    # What the camera saw is not turned into a picture of the front if it shows only a corner of it.
     asides = {n: s for n in bare if (s := facades.aside(vp, place, stretches[n].facade, f"{n:03d}-aside"))}
     full, gone = _detailed(client, list(asides.values()))
     solved = level.apply(client, [s.source for s in full], place)
@@ -794,7 +795,7 @@ def fronts(
     names = {s.id: s.name for s in full}
     side_views, problems = take(client, ws, full, name, progress)
     lost += gone + problems
-    oblique = {int(names[v.id][:3]): v for v in side_views}
+    oblique = {int(names[v.id][:3]): v for v in side_views if facades.mostly_wall(ws, v)}
 
     out: list[Front] = []
     notes: list[tuple[Front, str, str]] = []
@@ -831,6 +832,10 @@ def fronts(
                 f.doubt = (
                     "the camera's position is only known to about 4 m, so this may be the house next door"
                 )
+            rough = any((v.extra.get("position_error_m") or 0) > scale.ROUGH for v in parts)
+            if f.pieces > 1 and rough and not f.scale_measured:
+                seams = "the pieces may not fit together: at a seam something can appear twice or be missing"
+                f.doubt = f"{f.doubt}; {seams}" if f.doubt else seams
             if all("hidden" in v.extra for v in parts):
                 f.hidden = max(v.extra["hidden"] for v in parts)
             f.slant_deg = max((v.extra["slant"] or 0 for v in parts), key=abs)
