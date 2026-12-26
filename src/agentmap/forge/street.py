@@ -23,7 +23,8 @@ MARGIN = 0.04  # of a front's width, that its picture shows on either side
 BELOW = 1.0  # metres of pavement in the picture, if the camera stood as high as assumed
 OFF = 0.6  # metres a wall may lie off the plane of its photograph
 AHEAD = 0.02  # metres that the photograph hangs before the wall
-APART = 2.5  # metres between the roof edges of photograph and laser: more, and it shows something else
+APART = 1.2  # metres between the roof edge in the photograph and in the laser before it is another house
+FAR = 2.5  # the same where eaves seen from below explain it
 DEEP = 4.0  # metres under the roof edge in which sky is looked for, beside a gable or over a lower part
 COVERED = (
     0.2  # share of the ground floor behind hedges, trees or lorries: more, and it is no picture of the front
@@ -120,7 +121,7 @@ def street(scene, fronts, ws: Workspace | None = None) -> tuple[Model, list[Plac
         if behind is not None:
             p.misfit_cm = round(100 * (p.edge_photo_m - p.edge_laser_m))
             p.eaves_m = _eaves(views.get(f.number, []), edge, p.edge_laser_m, foot)
-            if abs(p.misfit_cm) > 100 * APART:
+            if abs(p.misfit_cm) > 100 * (FAR if p.eaves_m else APART):
                 p.plain = (
                     f"the roof edge is at {edge:.1f} m in the photograph and at {behind[0]:.1f} m in the laser "
                     "survey, so it shows something else as well, or at a wrong size"
@@ -129,7 +130,7 @@ def street(scene, fronts, ws: Workspace | None = None) -> tuple[Model, list[Plac
                 continue
         ready[f.number] = f, p, house, wall, behind, edge, line, foot
     checked = [p for p in out if p.misfit_cm is not None]
-    wrong = sum(abs(p.misfit_cm) > 100 * APART for p in checked)
+    wrong = sum(abs(p.misfit_cm) > 100 * FAR for p in checked)
     if len(checked) >= 8 and wrong > SUSPECT * len(checked):
         # Heights can agree by chance: a picture that lies some metres along the street shows half of the next house.
         for _, p, house, *_ in ready.values():

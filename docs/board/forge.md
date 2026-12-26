@@ -36,7 +36,7 @@ From facts and pictures to production-ready 3D. The agent designs, the kit makes
     22 of 36 fronts with Street's newer pictures (median 80 cm). Rue Mercière 2 of 24: positions known to 4 m only.
     Without fronts (Saint-Étienne, a field) roofs and ground still come. Agents get it by `survey_place(photos=True)`.
   - **Shifted streets:** in Rue du Taur, Toulouse, the pictures lie metres along the street (house borders run through their
-    middle); 10 of 16 fail against the laser. If over a quarter fail, none is hung: Toulouse 0 of 32, Lille still 24 of 37.
+    middle); 10 of 16 fail against the laser. If over a quarter fail, none is hung: Toulouse 0 of 32. Single fronts stay plain above 1.2 m, or 2.5 m where eaves explain it: Lille 22 of 37.
   - **Memory with an empty cache:** Toulouse, Rue du Taur, 1.78 and 1.90 GB: Arrow keeps some 400 MB that it does not use. With
     `ARROW_DEFAULT_MEMORY_POOL=system` 1.37 and 1.44 GB; to be set in core (Lyon 2.10 -> 1.45). With a full cache 1.31 to 1.33 GB.
   - **Why roof edges in photographs are off** (Lille, 22 fronts). Scale: one house from two cameras keeps its size within 2 to
