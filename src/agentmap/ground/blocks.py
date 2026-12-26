@@ -3,7 +3,8 @@
 Written with forge's `Model`, so names, evidence and sources read like every other model here. Each building is an
 object of its own that stands on its own origin. The colour says how its height is known, and so does the name of the
 material: `height_measured`, `height_recorded` or `height_guessed`, which is see-through. Roofs are planes fitted to the
-laser surface where there is one and a few planes hold; elsewhere a flat lid. Each building says which, and its error.
+laser surface where there is one, or triangles along that surface where no few planes hold; elsewhere a flat lid. Each
+building says which, and its error, and how high its free walls stand.
 """
 
 from __future__ import annotations
@@ -71,7 +72,7 @@ def model(scene: Scene, workspace: Workspace | None = None):
         about = Fact(Evidence.ASSUMED, note="no elevation known here: drawn level")
     out.root.add(Node(name="terrain", kind="terrain", geo=ground.mesh(), fact=about))
 
-    roofs = _roofs(scene, workspace or Workspace())
+    roofs, walls = _roofs(scene, workspace or Workspace())
     blocks = Node(name="buildings")
     for b in scene.buildings:
         if b.has_parts or b.height is None:
@@ -88,8 +89,14 @@ def model(scene: Scene, workspace: Workspace | None = None):
         }
         extra["height_known_well_enough"] = not b.height.vague
         extra["roof"] = (
-            f"{len(roof.faces)} faces fitted to the laser surface" if roof else "flat lid at the height"
+            "flat lid at the height"
+            if not roof
+            else "follows the laser surface: no few planes hold"
+            if roof.draped
+            else f"{len(roof.faces)} faces fitted to the laser surface"
         )
+        if b.id in walls:  # half a metre behind the walls that no neighbour touches
+            extra["wall_height_m"], extra["wall_height_error_m"] = (round(v, 2) for v in walls[b.id])
         extra["roof_error_m"] = round(roof.error, 2) if roof else None
         node = Node(
             name=f"{b.name or b.use or 'building'} [{b.id}]",
@@ -156,20 +163,23 @@ def width(r: Road) -> float:
     return 1.5 if r.kind in ("footway", "path", "steps", "cycleway", "pedestrian") else 4.0
 
 
-def _roofs(scene: Scene, ws: Workspace) -> dict[str, Roof]:
-    """Planes for every building that the laser measured, by id. A part that is mostly under taller parts keeps its lid."""
+def _roofs(scene: Scene, ws: Workspace) -> tuple[dict[str, Roof], dict[str, tuple[float, float]]]:
+    """The roof, and the height of the walls with its error, of every building that the laser measured, by id.
+
+    A part that is mostly under taller parts keeps its lid.
+    """
     import shapely
 
     from .local import shape_of
-    from .roofs import fit
+    from .roofs import drape, fit
 
     s = scene.surface
     if s is None or s.native_step > 2 or scene.size_m[0] > DETAILED:
-        return {}
+        return {}, {}
     grid = np.load(ws.path(s.path))
     drawn = [b for b in scene.buildings if b.height and not b.has_parts]
     shapes = [shape_of(b.polygons) for b in drawn]
-    tree, out = shapely.STRtree(shapes), {}
+    tree, out, walls = shapely.STRtree(shapes), {}, {}
     for b, shape in zip(drawn, shapes, strict=True):
         if b.height.evidence != Evidence.MEASURED or b.height.vague or shape.geom_type != "Polygon":
             continue
@@ -189,12 +199,30 @@ def _roofs(scene: Scene, ws: Workspace) -> dict[str, Roof]:
             s.x0 + s.step * (c1 + np.arange(z.shape[1])), s.y0 + s.step * (r1 + np.arange(z.shape[0]))
         )
         ground = b.ground_z or 0.0
-        roof = fit(
-            shape, x, y, z.astype(float), s.step, ground + max(b.base, 1.8), ground + b.height.value, covered
-        )
+        z, top = z.astype(float), ground + b.height.value
+        seen = (shape, x, y, z, s.step, ground + max(b.base, 1.8), top, covered)
+        roof = fit(*seen) or drape(*seen)
         if roof:
             out[b.id] = roof
-    return out
+        rim = shapely.points(shapely.get_coordinates(shapely.segmentize(shape.buffer(1.0), 1.0)))
+        free = np.ones(len(rim), bool)
+        free[tree.query(rim, predicate="intersects")[0]] = False
+        core = shape.buffer(-0.5)
+        if free.sum() < 3 or core.is_empty:
+            continue
+        p = shapely.get_coordinates(shapely.shortest_line(core, rim[free]))[::2]
+        c, r = (
+            np.clip(((p[:, k] - o[0, 0]) / s.step).round().astype(int), 0, z.shape[1 - k] - 1)
+            for k, o in ((0, x), (1, y))
+        )
+        h = z[r, c]
+        h = (
+            h[h > ground + 0.25 * (top - ground)] - ground
+        )  # lower than that, the outline runs outside the wall
+        if len(h) >= 3:
+            low, middle, high = np.percentile(h, [16, 50, 84])
+            walls[b.id] = float(middle), float(np.hypot(s.error or 0.2, (high - low) / 2))
+    return out, walls
 
 
 def _block(b: Building, roof: Roof | None = None):

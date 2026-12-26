@@ -5,7 +5,7 @@ import pytest
 import shapely
 
 from agentmap.ground import blocks
-from agentmap.ground.roofs import fit
+from agentmap.ground.roofs import drape, fit
 
 pytest.importorskip("mapbox_earcut")
 STEP = 0.5
@@ -57,3 +57,21 @@ def test_a_tower_on_the_roof_does_not_lift_it():
     x, y, z = seen(shape, lambda x, y: np.where(shapely.contains_xy(tower, x, y), 40.0, gable(x, y)))
     roof = fit(shape, x, y, z, STEP, 2.0, 11.5, covered=tower.buffer(1))
     assert roof.top == pytest.approx(12, abs=0.1)
+
+
+def test_a_roof_no_plane_describes_follows_the_laser_and_its_walls_end_at_the_eaves():
+    def dome(x, y):
+        return 6 + np.sqrt(np.maximum(0, 144 - (x - 10) ** 2 - (y - 10) ** 2)) - 3
+
+    shape = shapely.Point(10, 10).buffer(10, 8) - shapely.box(9, 9, 11, 11)
+    x, y, z = seen(shape, dome)
+    roof = drape(shape, x, y, z, STEP, 2.0, 15.0)
+    assert roof.draped and roof.error < 0.5
+    assert sum(shapely.Polygon(f[0]).area for f in roof.faces) == pytest.approx(shape.area, rel=1e-3)
+    rim = [
+        roof.z(i, p[None])[0]
+        for i, f in enumerate(roof.faces)
+        for p in f[0]
+        if np.hypot(*(p - (10, 10))) > 9.5
+    ]
+    assert np.median(rim) == pytest.approx(dome(10, 0.5), abs=0.7)

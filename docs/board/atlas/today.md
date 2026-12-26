@@ -25,3 +25,9 @@ Written on 25 December 2026, before the first result was computed. Changes after
    They would lower (e). Nothing was asked for at any place: a square in the catalogue may still turn out blank, which would
    raise (e). `overhead/reach.py` asks for real pictures and is the test of this table.
 6. **The list of cities** ranks urban centres of GHS-UCDB by people in (e), claims counted as nothing, among countries shown.
+
+**Changes**
+- 26 December 2026, after the first result: point 5 no longer holds. Overhead gave a list of 55,832 single pictures (OpenAerialMap, Maxar,
+  Vantor, Planet; as of 25 December, `overhead.dynamic.outlines()`). They count by share of the ground, 64 points to a square, as *claims* by
+  the rule of point 2: Overhead's own note says that pictures can be empty towards their edges, and that the files were not checked. They have
+  rows of their own, and pictures without commercial use are told apart. The headline counts claims as nothing and did not move.

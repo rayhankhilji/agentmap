@@ -26,7 +26,7 @@ from agentmap.core.http import cache_dir
 from . import licenses, look, match, quality
 from .errands import Errands
 from .http import Http
-from .places import ALL, FEW_REQUESTS, Place, Unfetched, fold, landmarks, merge
+from .places import ALL, FEW_REQUESTS, Place, Unfetched, fold, from_street_map, landmarks, merge, same
 from .sources import Query, commons, internet_archive, ksamsok, loc, openverse
 
 # How much a kind of shot helps someone who wants to rebuild a place.
@@ -186,6 +186,7 @@ class _Search(Errands):
         self.most: float = float("inf") if seconds else max(200, 4 * wanted["limit"])
         self.ahead = 2 * wanted["limit"]  # how many to have fetched, if need be after the answer
         self.silent: list[str] = []
+        self.map_known = threading.Event()
         self.wide = False
         self.large_one = (
             threading.Lock()
@@ -217,13 +218,44 @@ class _Search(Errands):
             self.by_words([f"{which} ({years}) filetype:bitmap" for which in [*named, around]])
             self.last_page = True  # the nearest pictures are rarely old ones
         elif named:  # what was asked for by name comes first, its surroundings second
-            self.by_words(named, then=self.next_page)
+            self.by_name()
         else:
             self.next_page()
         if not self.years or self.years[1] >= 2010:
             self.begin("street pictures", lambda: self.towards(["panoramax"]), self.more_street)
         sources = FEW_REQUESTS if self.seconds else ALL
+        sources = tuple(self.from_street_map if s is from_street_map else s for s in sources)
         self.begin("landmarks", lambda: landmarks(h.lat, h.lon, r, self.http, sources=sources), self.know)
+
+    def from_street_map(self, *where) -> list[Place]:
+        """The landmarks on the street map, out of which the place asked for gets the names people there use."""
+        try:
+            places = from_street_map(*where)
+            if self.about and not self.along:
+                with self.lock:
+                    called = self.about.names[""]
+                    for twin in (p for p in places if same(self.about, p)):
+                        called += [n for n in twin.names.get("", []) if n not in called]
+            return places
+        finally:
+            self.map_known.set()
+
+    def by_name(self) -> None:
+        """One request for all names; it waits a moment for the local ones, which the street map has."""
+
+        def ask() -> list[View]:
+            self.map_known.wait(3 if self.seconds else 30)
+            with self.lock:
+                # Not all 40 names an encyclopaedia has, only those people there or the asker use.
+                called = self.about.model_copy(update={"names": {"": self.about.names[""]}})
+                words = _phrases([called])[0]
+            return commons.glance(self.http, self.here.lat, self.here.lon, self.radius_m, words)
+
+        def done(views: object) -> None:
+            self.take(views)
+            self.next_page()
+
+        self.begin(f"commons: pictures named {self.about.name!r}", ask, done)
 
     def next_page(self) -> None:
         page, self.pages = self.pages, self.pages + 1
@@ -683,6 +715,7 @@ def find_pictures(
     radius_m: float = 500,
     *,
     name: str | None = None,
+    names: Iterable[str] = (),
     along: bool = False,
     context: list[str] | None = None,
     looking_for: str | None = None,
@@ -700,13 +733,19 @@ def find_pictures(
     the same call again goes on from there. Without a limit of time it asks every archive and looks at up to
     200 pictures, or four times `limit`, and ties pictures of the same thing together; that takes minutes.
     `name` is the landmark or street asked about: searched for by name and preferred, and
-    what neither names it nor looks towards it goes last; `along` says that it is a street. `context` adds city or
+    what neither names it nor looks towards it goes last; `along` says that it is a street, `names` how else it is called. `context` adds city or
     region names that tell this place from its namesakes. `looking_for` ranks by a description in words.
     `cover` hides the faces and number plates that small detectors find; some are missed, and `extra.privacy` says
     what was done. Pictures from before 1920 stay as they are. `shots` keeps only these kinds of `look.SHOTS`.
     """
     here, gaps = LatLon(lat=lat, lon=lon), []
-    about = name and Place(id=f"name:{name}", name=name, names={"": [name]}, position=here, distance_m=0)
+    about = name and Place(
+        id=f"name:{name}",
+        name=name,
+        names={"": [name, *list(names)[:1]], "also": list(names)[1:]},
+        position=here,
+        distance_m=0,
+    )
     http = http or Http(patience=5 if seconds else 120)
     key = (cover, along, str(ws.root), round(lat, 5), round(lon, 5), radius_m, name, years)
     with _going_lock:
@@ -820,9 +859,20 @@ def find_pictures(
 
     again = "" if not seconds else "; the same call again goes on from here"
     wait = search.next_in() if seconds and len(pictures) < limit else None
-    if not pictures and wait and wait > 30:
-        why = f"nothing yet, and a service still wants a pause: asking again before {wait} s will hardly bring more"
-        gaps.insert(0, Gap(what="pictures", why=why, where=here))
+    missing = [n for n in [*failed, *pending] if n.startswith("commons")]
+    if missing and seconds:
+        # Most pictures come from there, so this stands first and once, not beside the small archives.
+        wait = search.next_in() or 15
+        when = f"worth asking again at {time.strftime('%H:%M:%S', time.gmtime(time.time() + wait))} UTC"
+        said = next((failed[n] for n in missing if n in failed), f"no answer within {seconds:.0f} s")
+        paused = re.search(r"429|pause|waiting for", said)
+        done = (
+            "only part of it" if any(v.id.startswith("commons:") for v in views) else "nothing from there yet"
+        )
+        why = f"the best source for most places: {done}; {'it asks us to wait' if paused else said}; {when}"
+        gaps.insert(0, Gap(what="Wikimedia Commons is still missing", why=why, where=here, tried=missing))
+        failed = {n: why for n, why in failed.items() if n not in missing}
+        pending = [n for n in pending if n not in missing]
     for what, why in failed.items():
         gaps.append(
             Gap(what=what, why=f"not searched yet, so more may exist: {why}{again}", where=here, tried=[what])
@@ -858,7 +908,7 @@ def find_pictures(
         )
     if search.uncovered and own:
         gaps.append(Gap(what="covering faces and number plates", why=search.uncovered, where=here))
-    if not search.offered and not failed and not pending:
+    if not search.offered and not failed and not pending and not missing:
         asked = sorted({name.split(":")[0] for name in search.jobs} - {"landmarks"})
         why = f"asked {', '.join(asked)}: nothing found"
         gaps.append(Gap(what="pictures", why=why, where=here, tried=asked))

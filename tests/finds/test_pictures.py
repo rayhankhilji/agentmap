@@ -185,7 +185,9 @@ def search(tmp_path, monkeypatch, glance, **kw):
 
     monkeypatch.setattr(h.Http, "download", download)
     ws = Workspace(tmp_path / "ws")
-    return lambda seconds: pictures.find_pictures(ws, HERE.lat, HERE.lon, seconds=seconds, **kw)
+    return lambda seconds, **more: pictures.find_pictures(
+        ws, HERE.lat, HERE.lon, seconds=seconds, **kw, **more
+    )
 
 
 def test_a_refusal_is_told_in_time_and_the_same_call_goes_on(tmp_path, monkeypatch):
@@ -210,8 +212,9 @@ def test_a_refusal_is_told_in_time_and_the_same_call_goes_on(tmp_path, monkeypat
     ask = search(tmp_path, monkeypatch, glance)
     first = ask(60)  # neither call uses up its time: they end when there is nothing left to wait for
     assert first.pictures == []
-    assert "300 s left" in first.gaps[1].why and "more may exist" in first.gaps[1].why
-    assert 0 < first.again_in_s <= 306 and "asking again before" in first.gaps[0].why
+    assert first.gaps[0].what == "Wikimedia Commons is still missing"
+    assert "it asks us to wait" in first.gaps[0].why and "worth asking again at" in first.gaps[0].why
+    assert 0 < first.again_in_s <= 306
     allowed.set()
     assert [v.id for v in ask(60).pictures] == ["commons:1"]
 
@@ -227,7 +230,7 @@ def test_a_slow_source_does_not_hold_back_the_others(tmp_path, monkeypatch):
     ask, started = search(tmp_path, monkeypatch, glance), time.monotonic()
     got = ask(2)
     assert time.monotonic() - started < 3.5 and [v.id for v in got.pictures] == ["commons:1"]
-    assert any("no answer within 2 s" in g.why and "Sharjah Fort" in g.what for g in got.gaps)
+    assert "no answer within 2 s" in got.gaps[0].why and any("Sharjah Fort" in t for t in got.gaps[0].tried)
 
 
 def test_an_unexpected_error_in_a_source_is_told(tmp_path, monkeypatch):
@@ -417,3 +420,40 @@ def test_what_does_not_show_the_place_asked_for_goes_last():
     assert not pictures._beside(one(matched="street", side="towards the place"), about)
     assert pictures._beside(one(matched="street", side="left"), about)
     assert pictures._beside(one(matched="text", title="A house"), about)
+
+
+def test_two_names_of_a_building_are_one_search_that_knows_its_local_name(tmp_path, monkeypatch):
+    from agentmap.finds import places, tools
+
+    entry = places.Match(
+        name="St. Marien zu Lübeck",
+        position=HERE,
+        kind="church, DE",
+        id="geonames:1",
+        names=["St. Marien zu Lübeck", "Marienkirche", "St. Mary's Church"],
+        provenance=commons.to_view(page(1, "x"), "near").provenance,
+    )
+    monkeypatch.setattr(places, "resolve", lambda place: places.Resolved(**dict(entry)))
+    monkeypatch.setattr("agentmap.street.api.locate", lambda place: (HERE, None))
+    first, second = tools._where("Marienkirche, Lübeck"), tools._where("St. Marien zu Lübeck")
+    assert first[1][0] == second[1][0] == "St. Marien zu Lübeck" and "Marienkirche" in second[1]
+    assert "names" not in entry.model_dump()
+
+    osm = Place(
+        id="osm:way/1",
+        name="St.-Marien-Kirche",
+        names={"": ["St.-Marien-Kirche"], "en": ["St. Mary's Church"]},
+        position=HERE,
+        distance_m=35,
+        kinds=["church"],
+    )
+    asked = []
+    ask = search(tmp_path, monkeypatch, lambda h, a, o, r, words=None, page=0: asked.append(words) or [])
+    monkeypatch.setattr(pictures, "from_street_map", lambda *a: [osm])
+    monkeypatch.setattr(pictures, "FEW_REQUESTS", (pictures.from_street_map,))
+    monkeypatch.setattr(pictures, "landmarks", lambda *a, sources, **k: (sources[0](), []))
+    ask(4, name=first[1][0], names=first[1][1:])
+    words = next(w for w in asked if w)
+    assert all(f'"{n}"' in words for n in ("St. Marien zu Lübeck", "Marienkirche", "St.-Marien-Kirche"))
+    ask(4, name=second[1][0], names=second[1][1:])
+    assert sum(w is not None and "Marien" in w for w in asked) == 1
