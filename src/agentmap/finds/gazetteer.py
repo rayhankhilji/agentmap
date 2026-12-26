@@ -38,6 +38,9 @@ KINDS = {  # GeoNames feature codes that a name most often means; https://www.ge
     "SQR": "square", "ST": "street", "STDM": "stadium", "THTR": "theatre", "TMPL": "temple", "TOWR": "tower",
     "UNIV": "university", "ZOO": "zoo",
 }  # fmt: skip
+_SAID_OF_CHURCHES = set(
+    "s st saint sankt san santa santo sao sint church cathedral basilica basilique cathedrale eglise chiesa duomo dom".split()
+)
 _REACH = 25000  # metres from the middle of a city in which its landmarks are looked for
 _HOTELS = {"HTL", "RESV", "GHSE"}
 _SETTLED = re.compile(r"PPL")
@@ -178,6 +181,40 @@ def _famous() -> dict[str, list[Entry]]:
     return found
 
 
+def core(name: str) -> set[str]:
+    """What is left of a church's name without the words that many of them share."""
+    return {w for w in words(name) if w not in _SAID_OF_CHURCHES}
+
+
+def quarter(asked: str) -> Entry | None:
+    """The part of a city with more than 15,000 people that is itself called so: St. Pauli, not the 6th of Paris."""
+    head, near = asked.split(",")[0], cities(asked)
+    known = [t for t in _cities().get(fold(head), []) if t.kind == "PPLX" and core(t.name) == core(head)]
+    return next((t for t in known if any(distance(t.at, c.at) < _REACH for c in near)), None)
+
+
+def town(asked: str) -> Entry | None:
+    """The town of its own that is meant: Saint-Denis for "Saint-Denis, Paris"."""
+    head, near = asked.split(",")[0], cities(asked)
+    known = [t for t in _cities().get(fold(head), []) if t.kind != "PPLX" and core(t.name) == core(head)]
+    return next((t for t in known if any(0 < distance(t.at, c.at) < _REACH for c in near)), None)
+
+
+def best_known(asked: str, kind: str) -> Entry | None:
+    """The landmark of a kind (GeoNames' code) that "St Stephen, Vienna" means, if it is one of the famous ones."""
+
+    wanted, near = core(asked.split(",")[0]), cities(asked)
+    fits = {
+        e.id: e
+        for entries in _famous().values()
+        for e in entries
+        if e.kind == kind
+        and any(distance(e.at, c.at) < _REACH for c in near)
+        and any(core(n) == wanted for n in e.names)
+    }
+    return max(fits.values(), key=lambda e: len(e.names), default=None)
+
+
 def cities(asked: str) -> list[Entry]:
     """The cities that "Louvre, Paris" may name after its commas."""
     return [c for part in asked.split(",")[1:] for c in _cities().get(fold(part), [])[:3]]
@@ -192,6 +229,8 @@ def _split(asked: str) -> list[tuple[str, Entry]]:
             readings += [(head, c) for c in known.get(fold(part), [])[:2]]
         if readings:  # the city is said, so no other word names one; there is a town called Of
             return readings
+        if any(c.people > 100_000 for c in known.get(fold(head), [])):
+            return []  # "San Francisco, California" is a city and its state, no landmark called California
     tokens = fold(asked).split()
     for size in (3, 2, 1):
         for i in range(len(tokens) - size + 1):

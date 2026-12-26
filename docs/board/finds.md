@@ -78,6 +78,10 @@ Known but not open: https://archive.org/details/elshandawily11020/page/n1485 (Al
 - Sights also come from the tiles of the street map (OpenFreeMap, one or a few files, any country), so landmarks and
   names such as "Louvre Pyramid" no longer hang on Wikimedia alone. A street named after a church is not taken for it.
 - `again_in_s` lasts until the longest pause a service asked for is over, also when a few known pictures are left to fetch.
+- `resolve`: a saint's name in a city ("Saint-Sernin, Toulouse") is its church, not the quarter or street named after
+  it; a town (Saint-Denis) or a large quarter of that name (St. Pauli) stays itself. 18 bare names tried, 18 as meant.
+  For other bare names the exact name still wins, not the best known: "Westminster, London" is the borough.
+- Tools of ground and overhead do not pass on `doubt` yet (`street.api.doubt(place)` gives it).
 - `resolve` with 20 landmark names in 18 cities that streets, stops or other buildings share: all within 80 m. What else
   has the name is told in `doubt`, with its position.
 - `place_pictures` peaks at 1.15 to 1.34 GB (Louvre, its pyramid, Cologne cathedral, Domplein in Utrecht), limit 1.5.
