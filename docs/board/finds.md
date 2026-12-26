@@ -89,11 +89,12 @@ Known but not open: https://archive.org/details/elshandawily11020/page/n1485 (Al
   error instead of a guess.
 - `finds.blur`: `blur(picture)` and `blur_file(source, target)` cover faces and number plates, for any area to call;
   `place_pictures` runs it on every archive picture from 1920 on and does not keep the uncovered download.
-  0.5 s per 1280 px picture on 2 threads, `careful=True` 1.9 s, a panorama 24 to 57 s (too slow as a default).
-  Recall on pictures not used for tuning: faces 0.95 to 0.97 from 12 px height, 0.70 below; plates 0.99 from 40 px
-  width, 0.92 from 20 px, 0.68 below; Morocco 40 of 40, Bangladesh 39 of 42, Iran 29 of 36 (artificial fog).
+  1.2 s per picture on 2 threads. `careful=True` and panoramas not timed since the new plate model; before it 1.9 s
+  and 24 to 57 s, so longer now.
+  Recall on pictures not used for tuning: faces 0.95 to 0.97 from 12 px height, 0.70 below; plates 0.97
+  from 40 px width (67 of 69), 0.89 below (39 of 44).
   Not measured: Gulf plates, recall in panoramas. Missed faces were mostly profiles, masks and backs of heads.
-  False covers cost the median facade 0.3 % of its area, an auditorium 65 %.
+  False face covers once took 65 % of an auditorium; those of plates see Blockers.
   The face model learned from pictures under CC BY-NC-ND. For the plate model see Blockers.
 - Around the Louvre colonnade 7 of 24 pictures showed ordinary streets or squares, 14 landmarks, 3 neither.
   Elsewhere Commons has far fewer streets than landmarks.
