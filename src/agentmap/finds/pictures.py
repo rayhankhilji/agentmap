@@ -43,6 +43,7 @@ _WORTH = {
     "people": 0.05,
     "object": 0.05,
 }
+_PARTS = ("interior", "detail", "plan", "graphic", "object")
 _CERTAINTY = {"stated": 1.0, "named": 0.9, "matched": 0.8, "nearby": 0.6}
 
 
@@ -87,6 +88,36 @@ def shows(view: View, places: Iterable[Place], filed: dict[str, set[str]]) -> li
     return sorted(out, key=lambda s: -_CERTAINTY[s["certainty"]])
 
 
+_SEEN_FROM = (
+    r"\b(?:(?:seen |views? )?from|vom|(?:blick|aussicht) (?:von|aus)|depuis|desde|vist[ao] d[ae]l*|dalla?)"
+    r"(?: (?:the|der|dem|le|la|el|los|top|roof|tower|turm|tour|torre|of|de|du|del|des)){0,4} "
+)
+
+
+def role(view: View, place: Place, others: Iterable[Place]) -> tuple[str, float]:
+    """What the place named in a picture's text is to the picture, and how much that counts: its subject, one of
+    several, only mentioned, or where the photographer stood. "Blue Mosque from Hagia Sophia" shows the mosque."""
+    title = fold(str(view.extra.get("title") or ""))
+    own = [n for n in map(fold, place.all_names()) if len(n) > 3]
+    filed = [fold(c) for c in view.extra.get("categories", [])]
+    for text in [
+        title,
+        *(c for c in filed if re.match(r"(views?|blick|aussicht|vues?|vistas?|panoram\w*) ", c)),
+    ]:
+        for name in own:
+            if re.search(rf"{_SEEN_FROM}{re.escape(name)}\b", text) and not text.startswith(name):
+                return "seen from it", 0.35
+    first = min((m.start() for n in own if (m := re.search(rf"\b{re.escape(n)}\b", title))), default=None)
+    names = {n for p in others if p.id != place.id for n in map(fold, p.all_names()[:4]) if len(n) > 4}
+    names = {n for n in names if not any(n in o or o in n for o in own)}
+    also = [m.start() for n in names if (m := re.search(rf"\b{re.escape(n)}\b", title))]
+    if first is None:
+        return ("beside another", 0.6) if also else ("only mentioned", 0.8)
+    if also:
+        return "one of several", 0.8 if first < min(also) else 0.6
+    return "subject", 1.0
+
+
 def year(view: View) -> int | None:
     """The year a picture was taken, also when the archive only gives something like 'circa 1937'."""
     if view.provenance.captured_at:
@@ -119,12 +150,15 @@ def _duplicates(views: list[View], small: dict[str, Path], vectors: np.ndarray |
     return repeats
 
 
-def _order(scores: list[float], vectors: np.ndarray | None, groups: list[str]) -> list[int]:
+def _order(
+    scores: list[float], vectors: np.ndarray | None, groups: list[str], variety: float = 0.6
+) -> list[int]:
     """Best first, but each pick is worth less the more it resembles, or shares a place with, earlier ones."""
+    crowd = 0.85 if variety >= 0.6 else 1.0
     left, picked, seen = set(range(len(scores))), [], Counter()
     closest = np.zeros(len(scores))
     while left:
-        i = max(left, key=lambda k: scores[k] * (1 - 0.6 * closest[k]) * 0.85 ** seen[groups[k]])
+        i = max(left, key=lambda k: scores[k] * (1 - variety * closest[k]) * crowd ** seen[groups[k]])
         left.remove(i)
         picked.append(i)
         seen[groups[i]] += 1
@@ -632,7 +666,7 @@ def _beside(v: View, about: Place) -> bool:
     """Whether nothing says that it shows the place asked for."""
     if v.extra.get("matched") == "street":
         return v.extra.get("side") != "towards the place"
-    return not any(s["place"] == about.id for s in v.extra["shows"])
+    return v.extra.get("role") == "seen from it" or not any(s["place"] == about.id for s in v.extra["shows"])
 
 
 def _promise(view: View, about: Place | None) -> float:
@@ -641,7 +675,7 @@ def _promise(view: View, about: Place | None) -> float:
     side = max(view.extra.get("original_size") or [view.width or 0, view.height or 0])
     asked = about is not None and any(s["place"] == about.id for s in view.extra["shows"])
     words = 0.3 * bool(_LIKELY.search(text)) - 0.6 * bool(_UNLIKELY.search(text))
-    return words + 0.3 * min(1, side / 2000) + 0.5 * asked
+    return words + 0.3 * min(1, side / 2000) + 0.5 * asked * (role(view, about, [])[1] if asked else 1)
 
 
 def _look(search: _Search, looking_for: str | None, until: float, progress) -> tuple[dict, dict, str | None]:
@@ -810,6 +844,8 @@ def find_pictures(
             if shots:
                 why += "; so `shots` chose nothing yet and all kinds are here"
             gaps.append(Gap(what="picture contents", why=why, where=here))
+    useful = worth  # by its kind alone: what fits a description badly is still a picture of the place
+    outward = False  # asked for the view from the place, not of it
     if looking_for and views:
         if known is not None and "wanted" in notes:
             fit = known @ notes["wanted"]
@@ -817,24 +853,49 @@ def find_pictures(
                 v.extra["fits_description"] = round(float(f), 3)
             spread = (fit - fit.min()) / (np.ptp(fit) or 1)
             worth = 0.15 * worth + spread**2
+            # What kind of picture the words mean, if they say so clearly; a plan, a close-up or a room is not what
+            # is wanted unless they ask for it.
+            wanted = look.classify(notes["wanted"][None])[0]
+            sure = 0.5 * max(0, float(wanted.max()) - 0.6) / 0.4
+            worth *= 1 - sure + sure * np.minimum(1, shares @ wanted / wanted.max())
+            parts = [k in _PARTS and w < 0.6 for k, w in zip(kinds, wanted, strict=True)]
+            worth *= 1 - 0.4 * shares @ np.array(parts, dtype=float)
+            outward = wanted[kinds.index("aerial")] > 0.6 and bool(re.search(r"\b(from|over)\b", looking_for))
         else:
             why = "the model that reads descriptions is still being fetched (320 MB, once)"
             gaps.append(Gap(what=f"ranking by {looking_for!r}", why=why, where=here))
 
     scores = []
     for v, w in zip(views, worth, strict=True):
+        counts = 1.0
+        if about and not along and any(s["place"] == about.id for s in v.extra["shows"]):
+            itself = next((p for p in search.places if p.id == about.id), about)
+            v.extra["role"], counts = role(v, itself, search.places)
+            stands = v.camera.position
+            words = fold(" ".join([str(v.extra.get("title") or ""), *v.extra.get("categories", [])]))
+            if (  # high above the roofs and yet at the place: from its tower, unless it says how it flew
+                v.extra.get("shot") == "aerial"
+                and stands
+                and distance(stands, here) < 40
+                and not re.search(
+                    r"\b(aerial|air|drone|luftbild\w*|luftaufnahme\w*|aerien\w*|aere[ao]s?)\b", words
+                )
+            ):
+                v.extra["role"], counts = "seen from it", 0.35
+            if outward:
+                counts = 1.0
         v.extra["sharpness"] = _measured(files[v.id])[0]
         side = max(v.extra.get("original_size") or [v.width or 0, v.height or 0])
         sure = max((_CERTAINTY[s["certainty"]] for s in v.extra["shows"]), default=0.4)
         if v.extra.get("matched") == "street":
-            sure = 0.9  # its place and direction are known
+            sure = 0.75 if looking_for else 0.9  # its place and direction are known
         elif about and not any(s["place"] == about.id for s in v.extra["shows"]):
             sure *= 0.7
-        scores.append(float(w) * (0.4 + 0.6 * min(1, side / 2400)) * sure)
+        scores.append(float(w) * (0.4 + 0.6 * min(1, side / 2400)) * sure * counts)
     keep = [
         i
         for i, v in enumerate(views)
-        if (v.extra.get("shot") in set(shots) if shots and known is not None else worth[i] >= 0.3)
+        if (v.extra.get("shot") in set(shots) if shots and known is not None else useful[i] >= 0.3)
     ]
     out["shows no part of the place (objects, people, signs, animals)"] += len(views) - len(keep)
     keep.sort(key=lambda i: -scores[i])
@@ -848,9 +909,14 @@ def find_pictures(
             v.extra["duplicates"] = same
     rows = [n for n, i in enumerate(keep) if views[i].id not in repeats]
     groups = [next((s["place"] for s in ranked[n].extra["shows"]), "") for n in rows]
-    order = _order([scores[keep[n]] for n in rows], chosen[rows] if chosen is not None else None, groups)
+    order = _order(
+        [scores[keep[n]] for n in rows],
+        chosen[rows] if chosen is not None else None,
+        groups,
+        0.2 if looking_for else 0.6,
+    )
     best = [ranked[rows[k]] for k in order]
-    if about and not along:
+    if about and not along and not outward:
         best.sort(key=lambda v: _beside(v, about))
 
     pictures = best[:limit]

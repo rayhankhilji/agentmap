@@ -188,3 +188,6 @@ A difference is only quoted with at least three runs on each side.
   aren't replaced by easier places. Any overall figure must say: 2 of 5 drawn were run because the others had no pictures.
 - 26 December 2026, 06:50 UTC, second test of `compare_model`: the houses, models and pictures were committed at 06:12 UTC (7b45341), before the first
   question. When the push arrived at 06:21 UTC (ead6bba), three answers were in, all about right models. Results in `proof/compare_model/README.md`.
+- 26 December 2026, 07:25 UTC, written after the run without us in Turin and before the run with us: that run asked Wikimedia again too early after
+  "too many requests". As in Soacha, where both sides did so, such a district run counts and the fault is named; the rule that voids a pair
+  for it was made for the walks. For both sides a second score is given without the pictures of any service that was asked again too early.
