@@ -226,10 +226,8 @@ def _block(city: City, place: _Place, most: int) -> Block:
                 else:
                     front += kids
         done = [n for n in done if n.parts]
-    with ThreadPoolExecutor(
-        5
-    ) as pool:  # each holds a tile with its pictures; the server gives four at a time
-        got = list(pool.map(_try, [partial(_unpacked, n, place) for n in done]))
+    with ThreadPoolExecutor(5) as pool:  # each holds a tile with its pictures
+        got = list(pool.map(_try, [partial(_unpacked, n, place, city.kind == "mesh") for n in done]))
     pieces, lift = [], _lift(city, at)
     for one in got:
         if isinstance(one, str):
@@ -237,15 +235,7 @@ def _block(city: City, place: _Place, most: int) -> Block:
             continue
         for part in one:
             part.xyz[:, 2] += lift
-            if city.kind == "mesh" or part.feature is None:
-                inside = np.abs(part.xyz[part.faces][..., :2].mean(1)).max(-1) < half
-            else:  # whole buildings: cut through, they would lose their walls
-                ids, back = np.unique(part.feature, return_inverse=True)
-                size = np.bincount(back)
-                mid = np.stack([np.bincount(back, part.xyz[:, k]) / size for k in (0, 1)], -1)
-                inside = (np.abs(mid).max(-1) < half)[back][part.faces[:, 0]]
-            if inside.any():
-                pieces.append(_only(part, inside))
+            pieces.append(part)
     if not pieces:
         raise AgentMapError(f"nothing of it at this place{'; ' + problems[0] if problems else ''}")
     floor = float(np.percentile(np.concatenate([p.xyz[:: max(len(p.xyz) // 5000, 1), 2] for p in pieces]), 2))
@@ -261,12 +251,38 @@ def _block(city: City, place: _Place, most: int) -> Block:
 _DECODING, _LARGE = Semaphore(4), Semaphore(1)  # one of 4096 pixels takes 200 MB on its way to a smaller one
 
 
-def _unpacked(node: _Node, place: _Place) -> list[gltf.Part]:
-    """The parts of a tile in local metres, their pictures no finer than a camera on `place.need` can show."""
+def _inside(part: gltf.Part, half: float, cut: bool) -> np.ndarray:
+    """Which triangles lie in the square; without `cut`, whole buildings, which would lose their walls."""
+    if cut or part.feature is None:
+        return np.abs(part.xyz[part.faces][..., :2].mean(1)).max(-1) < half
+    back = np.unique(part.feature, return_inverse=True)[1]
+    size = np.bincount(back)
+    mid = np.stack([np.bincount(back, part.xyz[:, k]) / size for k in (0, 1)], -1)
+    return (np.abs(mid).max(-1) < half)[back][part.faces[:, 0]]
+
+
+def _trim(part: gltf.Part) -> None:
+    """Leave out the margins of a picture that no triangle of the part uses."""
+    h, w = part.image.shape[:2]
+    low, high = part.uv.min(0), part.uv.max(0)
+    if low.min() < 0 or high.max() > 1:  # it repeats
+        return
+    x0, y0 = (max(int(v) - 2, 0) for v in low * (w, h))
+    x1, y1 = (min(int(v) + 3, n) for v, n in zip(high * (w, h), (w, h), strict=True))
+    if (x1 - x0) * (y1 - y0) < 0.7 * w * h:
+        part.image = part.image[y0:y1, x0:x1].copy()
+        part.uv = ((part.uv * (w, h) - (x0, y0)) / (x1 - x0, y1 - y0)).astype(np.float32)
+
+
+def _unpacked(node: _Node, place: _Place, cut: bool) -> list[gltf.Part]:
+    """What a tile holds of the place, in local metres, its pictures no finer than the camera can show."""
     out, shrink = [], {}
     for xyz, part in node.parts():
         part.xyz = place.local(xyz)
-        k = 1
+        inside = _inside(part, place.half, cut)
+        if not inside.any():
+            continue
+        part, k = _only(part, inside), 1
         if place.need:
             p = part.xyz[:, :2]
             low, high = p.min(0), p.max(0)
@@ -284,6 +300,10 @@ def _unpacked(node: _Node, place: _Place) -> list[gltf.Part]:
                 pixels[one] = part.image.pixels(shrink[one])
     for part in out:
         part.image = pixels.get(id(part.image)) if part.image is not None else None
+    if len(pixels) == len(out):  # shared by several parts, it is better kept whole
+        for part in out:
+            if part.image is not None and part.uv is not None:
+                _trim(part)
     return out
 
 
@@ -450,7 +470,15 @@ def _plateau(city: City, place: _Place) -> list[_Node]:
     ]  # fmt: skip
     if not found:
         raise AgentMapError("this town has no textured buildings")
-    return [n for x in found for n in _tileset(x["url"], place, np.eye(4))]
+    return [n for url in _finest(found) for n in _tileset(url, place, np.eye(4))]
+
+
+def _finest(sets: list[dict]) -> list[str]:
+    """One set for each town. A town with some buildings in more detail repeats all the others in that set too."""
+    best = {}
+    for x in sorted(sets, key=lambda x: float(x["lod"])):
+        best[x.get("ward_code") or x.get("city_code")] = x["url"]
+    return list(best.values())
 
 
 class _Far(io.RawIOBase):

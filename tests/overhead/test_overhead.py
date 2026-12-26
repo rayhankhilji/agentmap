@@ -437,3 +437,25 @@ def test_strips_do_not_show():
     raster = readers.Raster(ramp, np.ones((900, 900), bool), 3857, x - 900, y + 900, 2, 2)
     rgb, ok = readers.warp(raster, readers.Window(at, 600, 600, 1))
     assert ok.all() and np.abs(np.diff(rgb[:, 300, 0].astype(int))).max() <= 1
+
+
+def test_a_town_published_twice_is_loaded_once():
+    from agentmap.overhead.cities import _finest
+
+    sets = [("13103", None, "3", "a"), ("13103", None, "2", "b"), ("14100", "14103", "2", "c")]
+    named = [dict(zip(("city_code", "ward_code", "lod", "url"), s, strict=True)) for s in sets]
+    assert sorted(_finest(named)) == ["a", "c"]
+
+
+def test_a_picture_is_cut_to_what_is_used():
+    from agentmap.overhead import cities, gltf
+
+    image = np.arange(100 * 200 * 3, dtype=np.uint32).reshape(100, 200, 3)
+    uv = np.array([[0.5, 0.25], [0.6, 0.25], [0.5, 0.5]])
+    part = gltf.Part(np.zeros((3, 3)), np.array([[0, 1, 2]]), uv.copy(), image)
+    cities._trim(part)
+    h, w = part.image.shape[:2]
+    assert h < 35 and w < 30
+    for old, new in zip(uv, part.uv, strict=True):
+        a = image[round(old[1] * 100), round(old[0] * 200)]
+        assert (a == part.image[round(new[1] * h), round(new[0] * w)]).all()

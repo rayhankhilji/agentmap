@@ -339,27 +339,33 @@ def render(
     s, w, h = stage.solids, width * smooth, height * smooth
     rays = camera_rays(heading, pitch, hfov, w, h).reshape(-1, 3)
     origin = tuple(float(v) for v in position)
-    bands = [_land(stage, origin, part) for part in np.array_split(rays, 6)]  # whole, it takes a gigabyte
-    t, rgb, land, wall, todo = (np.concatenate(v) for v in zip(*bands, strict=True))
-    del bands
-    along = rays @ _axes(heading, pitch)[0]
+    n = len(rays)
+    t, rgb = np.empty(n, np.float32), np.empty((n, 3), np.float32)
+    land, wall, todo = (np.empty(n, bool) for _ in range(3))
+    for part in np.array_split(np.arange(n), 6):  # whole, it takes a gigabyte
+        rows = slice(part[0], part[-1] + 1)
+        t[rows], rgb[rows], land[rows], wall[rows], todo[rows] = _land(stage, origin, rays[rows])
+    along = rays @ _axes(heading, pitch)[0].astype(np.float32)
     if s.prisms:
         found, colour, plain = _towers(stage, position, heading, pitch, hfov, w, h)
-        found = found / along
+        found /= along
         ahead = found < t
         rgb[ahead], t = colour[ahead], np.where(ahead, found, t)
         land, wall, todo = land | ahead, (wall & ~ahead) | (ahead & plain), todo & ~ahead
+        del found, colour
     if stage.city:
         found, colour, plain = _model(stage.city, position, heading, pitch, hfov, w, h)
-        found = found / along
-        flat = np.abs(np.where(land, t, 0)[:, None] * rays[:, :2] + np.asarray(origin[:2]))
-        own = land & (flat.max(1) < stage.city.half_m - 1)
+        found /= along
+        own = land.copy()
+        for k in (0, 1):
+            own &= np.abs(np.where(land, t, 0) * rays[:, k] + np.float32(origin[k])) < stage.city.half_m - 1
         # Inside its square the model is the better witness, unless something stands well in front of it.
         ahead = np.isfinite(found) & (
             (found < t) | (own & (stage.city.city.kind == "mesh")) | (found < t + 3)
         )
         rgb[ahead], t = colour[ahead], np.where(ahead, found, t)
         land, wall = land | ahead, (wall & ~ahead) | (ahead & plain)
+        del found, colour
     wall = wall | (todo & (rgb == (188, 194, 198)).all(1))
     sky = ~land
     if sky.any():

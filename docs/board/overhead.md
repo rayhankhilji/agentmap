@@ -16,14 +16,14 @@ Cyprus, Japan, Hong Kong, east Australia, New Zealand, Africa. Missing: Americas
 | straight down | 1 to 10 s | 0.4 GB | the picture service; satellite pictures are put in place |
 | slanting, Midtown New York / Chicago | 13 / 13 s | 1.4 GB | outlines with recorded heights, no laser |
 | refused (Times Square, 220 m, -35) | 5 s | 0.5 GB | forecast from outlines, then from above |
-| slanting, Miami | 10 s | 1.2 GB | ground's quick survey, no laser |
+| slanting, Miami | 72 s | 1.2 GB | 62 s of it before the first picture, waiting for Overture; then quick survey, no laser |
 | slanting, Sharjah / Strasbourg | 13 / 18 s | 1.4 / 1.3 GB | quick survey / model tiles |
-| slanting, Paris / Tokyo Tower | 24 / 28 s | 1.2 / 1.5 GB | laser and its sums / model and map tiles |
+| slanting, Paris / Tokyo Tower | 24 / 26 s | 1.2 / 1.3 GB | laser and its sums / map tiles of the distance |
 | slanting, Hong Kong Central | 47 to 78 s | 1.3 GB | 400 small reads from a slow server |
 
 Target 15 s and 1.5 GB. Four requests at a time to one host is the project's rule. Overture's index server sometimes asks for a
-pause of 60 s (after many empty-cache runs from one address); the client obeys, and such a call takes a minute longer: Miami's
-run did, 72 s in all. Textures are decoded only as fine as the camera needs (Tokyo was 4.9 GB before).
+pause of 60 s (after many empty-cache runs from one address); the client obeys, and such a call takes a minute longer.
+Textures are decoded only as fine as the camera needs, and a Japanese town published at two levels is loaded once.
 
 ## Agent tools
 `look_from_above(place, height_m, heading, pitch, size_m, views, to, source, since, until)`: one picture, or with `views` or
