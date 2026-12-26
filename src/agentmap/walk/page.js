@@ -484,7 +484,7 @@ map.addEventListener('click', (e) => {
 // ---- what the page says, from the files
 const roofed = meshes.some((m) => m.userData.kind === 'roofs'), top = [roofed && 'Roofs', D.wide && (roofed ? 'ground' : 'The ground')].filter(Boolean).join(' and ')
 const flownText = above ? ` ${top} ${roofed && D.wide || !D.wide ? 'are' : 'is'} photographed from above.` : ''
-const outside = beyond ? ` ${beyond} lie outside the model.` : ''
+const outside = beyond ? ` ${beyond} ${beyond === 1 ? 'lies' : 'lie'} outside the model.` : ''
 document.body.classList.toggle('nofront', !order.length)
 document.body.classList.toggle('nophoto', !seen && !above || !meshes.some((m) => m.userData.kind === 'solid'))
 map.hidden = !D.buildings.length && !D.line.length

@@ -461,6 +461,7 @@ class Match(BaseModel):
     names: list[str] = Field(
         default_factory=list, exclude=True, description="Its other names, if the source has any"
     )
+    unused: str | None = Field(default=None, exclude=True, description="Words of the question it leaves out")
     provenance: Provenance
 
 
@@ -673,6 +674,27 @@ def _by_gazetteer(http: Http, asked: str) -> list[tuple[float, Match]]:
     if town := gazetteer.town(asked):
         hits = [(1.01, town), *hits]
     return [_from_gazetteer(score, e) for score, e in hits]
+
+
+def _by_first_words(http: Http, asked: str) -> list[tuple[float, Match]]:
+    """ "Holstentor Lübeck Feldseite": a landmark and its city, then words that describe. They are named, not used."""
+    from . import gazetteer
+
+    tokens = asked.split()
+    if "," in asked or _house_number(asked):
+        return []
+    for size in range(len(tokens) - 1, 1, -1):
+        first, rest = " ".join(tokens[:size]), " ".join(tokens[size:])
+        if any(c.people > 100_000 for c in gazetteer.cities(f"x, {rest}")):
+            return []  # "Eiffel Tower Paris Las Vegas" is not the one in Paris
+        for head, city in gazetteer._split(first)[:2]:
+            if city.people < 50_000:
+                continue
+            hits = [h for h in _judged(first, _by_gazetteer(http, f"{head}, {city.name}")) if h[0] >= 0.85]
+            if hits:
+                match = hits[0][1].model_copy(update={"unused": rest})
+                return [(0.75, match)]
+    return []
 
 
 def _far(at: LatLon, cities: list) -> bool:
@@ -1081,6 +1103,7 @@ def resolve(place: str, http: Http | None = None, *, _quick: bool = False) -> Re
     steps = [
         [_by_gazetteer, _by_french_address],
         [_by_street_map, _by_sights],
+        [_by_first_words],
         [_by_landmark],
         [_by_article],
         [_by_photos],
@@ -1088,7 +1111,7 @@ def resolve(place: str, http: Http | None = None, *, _quick: bool = False) -> Re
     if has_number:  # most likely a house, and the file of a large country takes a while to read
         steps = [[_by_french_address, _by_us_address], [_by_gazetteer], *steps[1:]]
     if _quick:  # not the encyclopaedias
-        steps = steps[:2]
+        steps = steps[: steps.index([_by_first_words])]
     if os.environ.get("AGENTMAP_GEOCODER"):
         steps.insert(0, [_by_own_geocoder])
     found: list[tuple[float, Match]] = []
@@ -1105,7 +1128,7 @@ def resolve(place: str, http: Http | None = None, *, _quick: bool = False) -> Re
         with ThreadPoolExecutor() as pool:
             found += [hit for hits in pool.map(ask, step) for hit in hits]
         # The street without the house number is as good as it gets where no service knows the numbers.
-        enough = 0.7 if _by_street_map in step else 0.9
+        enough = 0.7 if step[0] in (_by_street_map, _by_first_words) else 0.9
         if any(score >= enough for score, _ in found):
             break
     # "Al Hisn Fort, Sharjah" is the one in that city, not the one of the same name elsewhere in the emirate.
@@ -1131,6 +1154,8 @@ def resolve(place: str, http: Http | None = None, *, _quick: bool = False) -> Re
             doubts.append(f"{best.name} is {away(best) / 1000:.0f} km from {nearest.name}")
         if score < 0.75 and not _house_number(asked):
             doubts.append(f"the name agrees only in part with {best.name!r}")
+        if best.unused:
+            doubts.append(f"took {best.name!r}; {best.unused!r} was not used to find it")
         number = _house_number(asked)
         if number and not re.search(rf"\b{number}\b", fold(best.name)):
             doubts.append(f"house number {number} is not known; this is a point on {best.name}")
@@ -1138,7 +1163,7 @@ def resolve(place: str, http: Http | None = None, *, _quick: bool = False) -> Re
         if _only_named_after(kinds, best):
             what = best.kind.split(",")[0]
             doubts.append(f"a {' or '.join(sorted(kinds))} was asked for and this is a {what}")
-        if not (doubts and silent):  # a source that is silent now may know the right one
+        if best.unused or not (doubts and silent):  # a source that is silent now may know the right one
             rivals = [
                 m
                 for m in others

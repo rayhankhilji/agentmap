@@ -1,6 +1,6 @@
 # ground: the measured truth of a place
 
-**State:** `around` and `survey` work anywhere. Heights carry a tested error where a laser survey or map record exists. Checked against a separate flight in Lyon, 27 of 31 buildings by the street are within 1 m, the middle one 8 cm off; the other four, low houses in courts, had been given their neighbours' height and are now repaired, not yet checked again.
+**State:** `around` and `survey` work anywhere. Heights carry a tested error where a laser survey or map record exists. Checked against a separate flight in Lyon, 27 of 31 buildings by the street are within 1 m, the middle one 8 cm off; the other four, low houses in courts, had their neighbours' height. After the repair (1,854 buildings, two squares): over 3 m too high 105, before 170; too low 10, as before. A second rule for outlines under 3 m wide is newer than that check.
 Where neither does, the height is `None` plus a `Gap`, or an `assumed` value whose `range95` is what counts (below).
 
 ## Light: what is around, what am I looking at

@@ -82,6 +82,7 @@ Known but not open: https://archive.org/details/elshandawily11020/page/n1485 (Al
 - `again_in_s` is given only while the same call can bring something new, and the first gap says what: pictures found but
   waiting for a pause that ends, or a first refusal. It is left out with 30 pictures of the place at hand, after a second
   refusal in a row, and after a call that brought nothing. The tool's repeated call holds only what is new (`only_new`).
+  Pictures of the place asked for are fetched before those of its neighbours, and nobody waits for the latter.
   With a source made to refuse always, an agent that follows it makes 2 calls and waits 40 s; before, it never ended.
 - `resolve`: a saint's name in a city ("Saint-Sernin, Toulouse") is its church, not the quarter or street named after
   it; a town (Saint-Denis) or a large quarter of that name (St. Pauli) stays itself. 18 bare names tried, 18 as meant.

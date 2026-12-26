@@ -30,7 +30,8 @@ Outlines moved to their own laser hits (165 of 189 walls, median shift 0.27 m), 
 one photograph per patch of 4 m, ray-cast visibility, one exposure gain per photograph. Metadata poses were enough.
 
 ## The street to walk through: `src/agentmap/walk/` (extra `walk`: opencv)
-GLB of a surveyed place in, one HTML file out, beside it. Surface calls it from `survey_place(photos=True)`:
+GLB of a surveyed place in, one HTML file out, beside it. `survey_place(photos=True)` returns it as `walk_html` (tried
+with the real call on Lille and Ghent, 26 December):
 
     from agentmap import walk
     path = walk.save(scene, "files/forge/<id>.glb", ws, title="Rue Esquermoise, Lille",
@@ -47,7 +48,7 @@ GLB of a surveyed place in, one HTML file out, beside it. Surface calls it from 
 - `title`, `call` and `scene` may be missing. Without `scene` the line of the street is unknown: the map then does not
   mark fronts without a photograph.
 
-| place, 26 December | GLB | page | time |
+| place, 26 December, morning | GLB | page | time |
 |---|---|---|---|
 | Rue Esquermoise, Lille, whole street, 35 of 78 fronts | 24.6 MB | 11.3 MB | 3.7 s |
 | Rue Mercière, Lyon, 1 of 30 fronts | 12.7 MB | 5.8 MB | 2.4 s |
@@ -55,6 +56,7 @@ GLB of a surveyed place in, one HTML file out, beside it. Surface calls it from 
 | Lane near Ghent, no buildings | 1.6 MB | 1.2 MB | 0.5 s |
 | Open field near Chartres, no street | 0.6 MB | 0.9 MB | 0.2 s |
 
+- After 11706db (street) the same call gives Lille 7 of 80 fronts instead of 35 of 78: nearly all black.
 - Memory: fronts, model and page in one process, Lille: peak 1.42 GB, reached before the page; the page adds nothing to
   it. By itself it takes 0.5 GB.
 - `tests/walk/`: places with and without fronts, buildings, aerial picture; no outside address; every source credited;

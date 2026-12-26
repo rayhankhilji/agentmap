@@ -126,8 +126,9 @@ street.fetch(views, width=None)                           # untouched source pic
   Wrong were hedges, sky, car roofs, walls of tiles and gaps between houses. A straightened picture now needs wall in the
   lowest rows (`facades.bare`, picture model), set on the first ten and on Lille, Lyon and Villeurbanne; the second ten were
   drawn after that. The three left: a hedge at a corner, a pole before the sky (fronts 4 m wide) and half a gable. One street
-  of each ten has no building in the map. The reasons for the 53 refusals were not checked one by one: some hide a good
-  picture: of the 38 useful fronts of the first ten about 5 are refused now. Two streets gave 29 of those 38, one gave 8 of
+  of each ten has no building in the map. Looked at afterwards: the best refused picture of 45 fronts of
+  the second ten. About 8 show a usable house, two of them refused for leaning ledges that look level; the others are hedges,
+  sky, poles, or the gap between houses. Of the 38 useful fronts of the first ten about 5 are refused now. Two streets gave 29 of those 38, one gave 8 of
   the 12. Fifteen useful fronts of a hundred is little; the rest is honest silence, not coverage.
   Tried and dropped: the share of sky at wall height, as white walls look the same.
 - Recorded directions of panoramas: a heading stored without its minus sign is put right from its value. Any other is checked
