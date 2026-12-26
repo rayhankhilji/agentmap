@@ -218,3 +218,6 @@ A difference is only quoted with at least three runs on each side.
 - 26 December 2026, 08:49 UTC, a fault in our count: "no open pictures" for the places drawn on 25 December rests on Panoramax and KartaView. Wikimedia Commons was not
   counted, and in Medellín the whole ride was there. The three places not run are to be counted again with Commons; if one has pictures, that is said here
   and in the results, whatever is then done about running it.
+- 26 December 2026, 09:22 UTC: task and rule for "a street to walk through" written before the draw, the runs and our own page for it: `proof/tasks/scene.md`,
+  `proof/score/scene.md`, scripts `scene.py` and `scene_view.js`. The draw is sealed there; its drand round is the first one at least ten minutes after
+  our version for the test is pushed. It was chosen because we expect to do well at it, and says so.

@@ -602,3 +602,15 @@ def test_no_credit_is_a_placeholder(monkeypatch):
     assert not {k: v for k, v in said.items() if re.search(blank, v or "", re.I) or v != (v or "").strip()}
     assert said["fr-ign-bdortho"] == "IGN - BD ORTHO, 2024"
     assert said["fr-ign-bdortho@2016/2020"] == "IGN - BD ORTHO, 2016-2020"
+
+
+def test_a_picture_that_shows_too_little_says_so_first():
+    from agentmap.overhead import api
+    from agentmap.overhead.model import Above
+
+    at = LatLon(lat=53.8678, lon=10.685)
+    assert next(iter(Above.model_fields)) == "gaps"
+    assert "too coarse" in api._blur(10, 267, at)[0].what and not api._blur(0.2, 267, at)
+    coarse = [s for s in sources.covering(at) if s.gsd_m >= 9]
+    assert coarse and not api._others(coarse, set(), 267)
+    assert api._others(coarse, set(), 5000)
