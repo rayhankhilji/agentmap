@@ -144,3 +144,14 @@ def test_arrow_gives_memory_back():
     env = {k: v for k, v in os.environ.items() if k != "ARROW_DEFAULT_MEMORY_POOL"}
     done = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, env=env)
     assert done.stdout.strip() == "system", done.stderr
+
+
+def test_a_full_process_keeps_no_picture_nobody_looks_at(photo, monkeypatch):
+    path = photo()
+    with picture(path):
+        pass
+    assert module._known  # there is room: the next caller finds it open
+    monkeypatch.setattr(module, "PROCESS", 0)
+    with picture(path):
+        assert module._known
+    assert not module._known

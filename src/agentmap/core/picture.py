@@ -28,7 +28,7 @@ from .types import AgentMapError
 
 BUDGET = 736 * 2**20  # two survey panoramas at full size, and drawing a view from each
 PROCESS = 1200 * 2**20  # pictures and everything else; a call may take 1.5 GB
-IDLE = 300 * 2**20  # kept for the next caller when nobody looks at them
+IDLE = 300 * 2**20  # kept at most for the next caller when nobody looks at them; less in a process that is full
 LONGEST_WAIT_S = 60  # then it goes on without a place: slow is better than two threads waiting for each other
 Image.MAX_IMAGE_PIXELS = 400_000_000  # Pillow warns above this, and refuses twice as much
 
@@ -172,9 +172,12 @@ def _leave(key: tuple, shared: _Shared, room: int) -> None:
         _rooms[0] -= room
         if shared.error and _known.get(key) is shared:
             del _known[key]
-        idle = sum(s.cost for s in _known.values() if not s.users)
-        if idle > IDLE:
-            _drop(sum(s.cost for s in _known.values()) - idle + IDLE)
+        everything = sum(s.cost for s in _known.values())
+        looked_at = sum(s.cost for s in _known.values() if s.users)
+        # The work that comes next needs the memory more than the next caller needs the picture.
+        spare = max(0, min(IDLE, _budget() - _rooms[0] - looked_at))
+        if everything - looked_at > spare:
+            _drop(looked_at + spare)
         _changed.notify_all()
 
 
