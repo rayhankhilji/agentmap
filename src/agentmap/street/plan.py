@@ -541,9 +541,16 @@ def facade_shot(vp: Viewpoints, facade: Facade, s: Sight, name: str) -> Shot:
     return _framed(view, name, aim, middle - vfov / 2, middle + vfov / 2, _facts(s))
 
 
+def beside(width: float) -> float:
+    """Metres of the neighbours on each side of a straightened wall: enough to see how two pictures join."""
+    return max(0.04 * width, 0.6)
+
+
 def survey_scale(facade: Facade) -> float:
     """Metres per pixel at which a facade has about 27,000 pixels: enough to tell it from a hedge."""
-    return math.sqrt(facade.width * 1.08 * ((facade.height or 18.0) * 1.12 + 1.0) / 27_000)
+    return math.sqrt(
+        (facade.width + 2 * beside(facade.width)) * ((facade.height or 18.0) * 1.12 + 1.0) / 27_000
+    )
 
 
 def square_on(
@@ -567,8 +574,8 @@ def square_on(
     if stand:
         source, eye, above = stand[0], stand[1][:2], float(stand[1][2])
     height = (facade.height or 18.0) * 1.12 + 1.0
-    corner = facade.left - facade.along * facade.width * 0.04 - eye
-    width = facade.width * 1.08
+    corner = facade.left - facade.along * beside(facade.width) - eye
+    width = facade.width + 2 * beside(facade.width)
     front = (eye - facade.middle) @ facade.outward
     native = front * math.radians(1) / vp.density[s.index]
     px = scale or max(native, width / 4096, height / 4096, 0.004)
