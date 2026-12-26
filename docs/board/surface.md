@@ -112,7 +112,10 @@ Everything above is in place and tested. `docs/install.md` has the installer and
   areas that have tools (675 MB in all). First picture 4.5 s after asking, next step 3.1 s. Python 3.13 is chosen, as
   onnxruntime had no build for 3.15. CI repeats install, registration and a first look on macOS and Windows.
 - `agentmap explore` opens web/ on the current workspace; `records/calls.jsonl` logs finished calls for it.
-- All tools together cost about 4,200 context tokens on 25 December, twice the figure of two hours before (`agentmap tools --cost`), plus about 300 for `job` and `feedback`.
+- All tools together cost 2,951 context tokens on 26 December; a test holds them under 3,000 (`agentmap tools --cost`). `job` and `feedback` add about 300.
+- Memory: the same 43 recorded calls of an agent at a Paris church peaked at 3.17 GB before and 2.28 GB after no call begins beside others while the server holds 1.3 GB (one replay each, filled cache). `place_pictures` at the Louvre alone still took 2.05 GB, over the 1.5 GB for one call.
+- The church task by MCP from an empty cache: about 5 minutes, one run on 26 December. The run before it ended when the server ran out of memory.
+- Open: ask a fresh agent again which tool it takes first, now that tools were merged; the church run again with an empty cache to see its peak; macOS and Windows have no check of the memory in use, only the limit on calls at a time.
 - Fresh agents without hints: Paris church by MCP only (toured it; names, height and "walk around" missing), Sharjah
   by shell (usable block-out; wrong heights, a missing landmark), Paris street (cut off by a usage limit).
 - Names as places: a church 3.6 s with its picture; a street without a number is not found yet.
