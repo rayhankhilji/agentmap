@@ -14,15 +14,13 @@ Cyprus, Japan, Hong Kong, east Australia, New Zealand, Africa. Missing: Americas
 | view | time | peak memory | what takes it |
 |---|---|---|---|
 | straight down | 1 to 10 s | 0.4 GB | the picture service; satellite pictures are put in place |
-| slanting, Midtown New York / Chicago | 13 / 13 s | 1.4 GB | outlines with recorded heights, no laser |
-| refused (Times Square, 220 m, -35) | 5 s | 0.5 GB | forecast from outlines, then from above |
-| slanting, Miami | 72 s | 1.2 GB | 62 s of it before the first picture, waiting for Overture; then quick survey, no laser |
+| slanting, New York 500 m / Chicago; refused at 220 m | 13 / 13 s; 5 s | 1.4 GB | outlines with recorded heights, no laser |
 | slanting, Sharjah / Strasbourg / Hamburg | 13 / 18 / 16 s | 1.4 / 1.3 / 1.3 GB | quick survey / model tiles / model tiles out of one zip |
 | slanting, Paris / Tokyo Tower | 24 / 26 s | 1.2 / 1.3 GB | laser and its sums / map tiles of the distance |
 | slanting, Hong Kong Central | 37 s | 1.3 GB | 8 s for the publisher's list, then some 200 reads of half a second |
 | slanting, Toronto, by laser | 78 s | 1.65 GB | over the limit; only when the forecast of heights is late, else 1.2 GB |
 
-Target 15 s and 1.5 GB, four requests at a time to one host. Miami waited for a pause that Overture's index server asked for;
+Target 15 s and 1.5 GB, four requests at a time to one host. Miami took 72 s: it waited for a pause Overture's index server asked for;
 since then the forecast waits 8 s at most and ground's survey 5 s (not measured again).
 Textures are decoded only as fine as the camera needs, and a Japanese town published at two levels is loaded once.
 
@@ -68,15 +66,18 @@ overhead.picture(overhead.Window(LatLon(...), width=400, height=400, step=0.2)) 
   For supply to ask. Queensland is NC. Croatia's 2024 pictures carry the publisher's mark. Malta's open service is down.
 - "Best" weighs detail against age: eight years count as much as one doubling of the pixel size.
 
-## Large cities without a sharp picture (26 December 2026, one hour of looking)
+## Large places without a sharp picture (26 December 2026)
 | place | today | looked at |
 |---|---|---|
 | Toronto | 8 cm, 2025 | added: the city's tile service, OGL Toronto, with ten older years |
 | Buenos Aires | 49 cm, 2017; 1 m, 2022 | added 2017: city tiles, CC BY 2.5 AR, street names printed in. 2021 is on the server, but not in the open record |
-| São Paulo | 10 m | 10 cm of 2020 is served; its record says "semRestricoes" and "intellectualPropertyRights". The licence page refuses programs: a person has to read "Licença para uso de dados do GeoSampa" (said to be CC BY-SA 4.0) |
+| São Paulo | 10 m | prepared, off (`catalog/waiting.json`): 10 cm of 2020, but the record says "semRestricoes" and "intellectualPropertyRights". A person has to read "Licença para uso de dados do GeoSampa" (said to be CC BY-SA 4.0) |
+| Poland, 34 M | 10 m | prepared, off: free "do dowolnego wykorzystania" according to a search engine; the site refuses programs (403), the map server takes no connection from here |
+| Germany: NRW, 18 M | 10 m | prepared, off: licence "Zero"; none of the state's servers takes a connection from here. Same silence: Hamburg, Bremen, Schleswig-Holstein, Saxony-Anhalt |
+| Romania | 10 m | the state's 50 cm service names no licence; its records could not be opened from here |
 | Bogotá | 10 m | 2017 is served at 30 cm tiles. OpenStreetMap's list says CC BY 4.0; the publisher's page is gone (404) and the portal is down (500). 1998 and 2009 are said to be NC |
 | Johannesburg | 10 m | city pictures are marked copyright; the state's 25 cm (NGI) has no licence in the maker's words, only hearsay of CC BY |
-| London | 10 m | Environment Agency, OGL: 40 cm (2008) and 20 cm at night (2012), only as ECW, which we cannot read. Ask for GeoTIFF |
+| Britain, London | 10 m | Environment Agency, OGL, parts of England only: as ECW, which we cannot read, and no picture service. London 40 cm (2008), 20 cm at night (2012). Ask for GeoTIFF |
 | Istanbul, Jakarta, Bandung, Ho Chi Minh City, Kuala Lumpur | 10 m | one or two searches, the last two in one shared search: nothing open found |
 | Manila, Dhaka, Dar es Salaam, Lagos, Luanda | 8 cm to 1 m at the centre | single OpenAerialMap or Satellogic pictures, not the whole city; nothing open from the state found. Dhaka and Dar es Salaam NC |
 
