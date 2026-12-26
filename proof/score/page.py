@@ -158,10 +158,12 @@ def page() -> str:
         "- `compare_model`, first test, version 1095f2a: a wrong model passed in 15 of 63 answers about single photos.",
         "- `compare_model`, second test, version 9590f82, three new houses: 0 of 26 wrong models passed, but 0 of 3 right models did either, and one of them "
         "was rejected. It can object, it can't confirm yet. The cause of that rejection is repaired (7a3845e), checked on the same house; a third test on new houses is still to come. `proof/compare_model/README.md`.",
-        "- `survey_place`, building heights, version ff32b21, against older laser flights we don't use: 1,242 buildings in one French city, drawn by lot, and 1,062 in another "
-        "country. Middle error 0.17 and 0.08 m, about 85 % within 1.5 m. The stated error is about right for the ordinary house, but **5 to 7 in 100 heights "
-        "labelled \"measured\" are more than 3 m off without a warning**, some of them because the house changed between the flights. Until this version the page said the stated error "
-        "was too small by half. That was our own mistake in measuring the ground: `proof/heights/README.md`.",
+        "- `survey_place`, building heights, version 3f1017b, scored once on three squares in three cities of the United States, drawn by lot, against older laser flights we don't use: "
+        "1,234 buildings, middle error 0.10 m, 86 % within 1.5 m. The stated error is right for the ordinary house (65 % within one; it should be 68 %). **By our rule it "
+        "fails on gross errors:** 6.0 % of the heights labelled \"measured\" are more than 3 m off without a warning, 2 % were allowed. Looked into afterwards: in 58 of these 70 cases our height "
+        "fits the newer flight, so the place or the older survey differs; in 8 we are wrong. The rule was too strict for flights so far apart. `proof/heights/holdout.md`.",
+        "- The same in one French city, version ff32b21, 1,242 buildings: middle error 0.17 m, 86 % within 1.5 m. For a short time on 26 December this page said the stated error was "
+        "too small by half. That was our own mistake in measuring the ground: `proof/heights/README.md`.",
         "",
     ]
     return "\n".join(out)
