@@ -158,10 +158,11 @@ def page() -> str:
         "- `compare_model`, first test, version 1095f2a: a wrong model passed in 15 of 63 answers about single photos.",
         "- `compare_model`, second test, version 9590f82, three new houses: 0 of 26 wrong models passed, but 0 of 3 right models did either, and one of them "
         "was rejected. It can object, it can't confirm yet. The cause of that rejection is repaired (7a3845e), checked on the same house; a third test on new houses is still to come. `proof/compare_model/README.md`.",
-        "- `survey_place`, building heights, version ff32b21, against a laser flight of 2018 that we don't use ourselves: 1,854 buildings in two squares of one French city. "
-        "Middle error 0.26 m, 86 % within 1.5 m. 28 low buildings of 3 to 9 m stand over 5 m too high, and 26 of these are labelled \"measured\". One city, chosen by us and "
-        "well surveyed. Buildings changed between the flights are not taken out. A first repair of low courtyard buildings had already used four of these "
-        "heights. The next repair, d556e9d, used more of them, so it isn't scored here but on new squares.",
+        "- `survey_place`, building heights, version ff32b21, against a laser flight of 2018 that we don't use ourselves: 1,243 buildings in three squares drawn by lot in and "
+        "around one French city. Middle error 0.27 m, 83 % within 1.5 m, 8 % more than 3 m off. **The error we state is too small:** the real difference is within one stated "
+        "error for about half of the heights labelled \"measured\" and within two for about 69 %; it should be 68 % and 95 %. 21 of 399 low buildings (3 to 9 m) "
+        "stand over 5 m too high, all of them labelled \"measured\". The two later repairs, d556e9d and 8cb0a8c, were not clearly better. "
+        "One well surveyed city; buildings changed between the flights are not taken out. How it was drawn: `proof/heights/README.md`.",
         "",
     ]
     return "\n".join(out)
