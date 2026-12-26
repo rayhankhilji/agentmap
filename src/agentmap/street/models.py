@@ -176,7 +176,9 @@ class Front(BaseModel):
         default=None,
         description="False: the scale rests on the camera's recorded position and can be 20 % off",
     )
-    doubt: str | None = Field(default=None, description="why this may be another house")
+    doubt: str | None = Field(
+        default=None, description="why this may be another house, or its pieces may not fit"
+    )
     empty_parts: list[int] = Field(
         default_factory=list, description="parts, from the left, without a picture"
     )
