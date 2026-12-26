@@ -171,6 +171,10 @@ A front whose ledges lean by 2.5 to 12 degrees is made again with the camera tur
 (five of six in Toulouse). Comparing neighbours no longer lowers the stated position error: it tells the distance to the wall,
 not the place along the street.
 
+Open, seen in Rue Esquermoise: front 12 is half hidden by a rental truck and `hidden` says 0.0, with as much wall counted (0.67) as on
+clear fronts, so no other camera is tried. Front 53 is joined from a sunny and a shady picture. From 186 m on there are only flat
+pictures; the two rides of 2024 and those of 2023 looked at face along the street, so they give no straight fronts.
+
 ### Where a direction comes from
 `extra["heading_from"]` of every view: measured by the walls on the map, by pairs of photos, `only the line of travel`, or the
 picture's own record, not checked. In Rue du Taur and in one ride in Lyon the recorded heading is only the way to the next

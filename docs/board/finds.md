@@ -115,6 +115,9 @@ Known but not open: https://archive.org/details/elshandawily11020/page/n1485 (Al
   0.15 of that part in height. Of 12 people on ten fronts in Lille the head was covered in 4 as usual, 6 with `below`, 9
   with `careful` as well (2 more partly; before the limit of height). Covers, right and wrong, on 50 pictures of fronts
   took 0.2 % of the lower part as usual, 1.0 % with `below`, with `careful` or without; before the limit 4.5 %.
+  `Below(row, people_from=...)` looks for people and plates only from a row down, faces everywhere: 1.2 s instead of 2.1
+  for a front of 1200 x 1600 with the lowest third. With `below` a plate or person over a quarter of the part searched
+  is left out. `release()` gives the detectors' memory back: 394 MB before, 110 after.
   No smallest size: of 292 covers in 17 aerial views of Lübeck, 26 were under 5 px wide and 85 under 7, but real faces
   under 5 px still showed features by eye, and people know half of familiar faces at 7 x 10 pixels (Yip and Sinha
   2002). KartaView (18 pictures, Bangkok) had none under 8 px.

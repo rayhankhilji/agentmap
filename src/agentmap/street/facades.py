@@ -760,5 +760,5 @@ def nearest(vp: plan.Viewpoints, front: Facade) -> str:
         return "no panorama was taken on this side of the wall"
     away = float(np.linalg.norm(offset[ahead], axis=1).min())
     if away > 30:
-        return "the nearest panorama is more than 30 m away"
+        return "no 360 degree panorama within 30 m"
     return "the panoramas near it see it too slantingly or behind something"
