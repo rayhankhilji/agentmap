@@ -9,20 +9,28 @@ Scores rank pictures against each other. They are not proof of what a picture sh
 
 from __future__ import annotations
 
+import hashlib
+import json
+import threading
+import uuid
 from collections.abc import Sequence
+from contextlib import AbstractContextManager, nullcontext
 from functools import cache
 from pathlib import Path
 
 import numpy as np
-from PIL import Image, ImageOps
+from PIL import Image
 
 from agentmap.core import AgentMapError
 from agentmap.core.http import cache_dir
+from agentmap.core.picture import forget, picture
 
 from .http import Http
 
 _MODEL = "onnx-community/siglip2-base-patch16-224-ONNX"
 _REVISION = "dedd1e35000301332db9d8d769b3c0f9d5af72ad"
+_WORDS = "onnx/text_model_quantized.onnx"
+_loading = threading.RLock()
 _VECTORS = Path(__file__).with_name("shots.npz")
 
 # What a picture is, for someone who wants to rebuild the place. Each kind is the best of its descriptions.
@@ -101,8 +109,17 @@ def available() -> bool:
     return True
 
 
-@cache
 def _session(name: str):
+    with _loading:  # two threads would load the same model twice
+        return _load(name)
+
+
+@cache
+def _load(name: str):
+    return _open_model(name)
+
+
+def _open_model(name: str):
     try:
         import onnxruntime
     except ImportError as e:
@@ -122,9 +139,8 @@ def embed(images: Sequence[Image.Image | str | Path], batch: int = 16) -> np.nda
 
     def pixels(image) -> np.ndarray:
         if not isinstance(image, Image.Image):
-            with Image.open(image) as opened:
-                opened.draft("RGB", (448, 448))
-                image = ImageOps.exif_transpose(opened).convert("RGB")
+            with picture(image, 448) as opened:
+                return pixels(opened)
         small = image.convert("RGB").resize((224, 224), Image.Resampling.BILINEAR, reducing_gap=3)
         return (np.asarray(small, np.float32) / 127.5 - 1).transpose(2, 0, 1)
 
@@ -138,9 +154,29 @@ def embed(images: Sequence[Image.Image | str | Path], batch: int = 16) -> np.nda
     return _unit(np.concatenate(parts)) if parts else np.zeros((0, 768), np.float32)
 
 
-def encode(texts: Sequence[str]) -> np.ndarray:
-    """One unit vector per description, comparable with those of pictures."""
-    session = _session("onnx/text_model_quantized.onnx")
+def encode(texts: Sequence[str], turn: AbstractContextManager = nullcontext()) -> np.ndarray:  # noqa: B008
+    """One unit vector per description, comparable with those of pictures. Kept, as the model is large.
+
+    `turn` is held while the model is in memory, but not while it is fetched.
+    """
+    said = json.dumps([_REVISION, *texts]).encode()
+    note = cache_dir() / "models" / "said" / f"{hashlib.sha256(said).hexdigest()[:32]}.npy"
+    if note.exists():
+        return np.load(note)
+    for name in (_WORDS, "tokenizer.json"):
+        _file(name)
+    with turn:
+        vectors = _encode(texts)
+        forget()  # what the model took goes back before large pictures are opened
+    note.parent.mkdir(parents=True, exist_ok=True)
+    part = note.with_name(f".{uuid.uuid4().hex}.npy")
+    np.save(part, vectors)
+    part.replace(note)
+    return vectors
+
+
+def _encode(texts: Sequence[str]) -> np.ndarray:
+    session = _open_model(_WORDS)  # not kept: 400 MB for one sentence
     from tokenizers import Tokenizer
 
     tokenizer = Tokenizer.from_file(str(_file("tokenizer.json")))

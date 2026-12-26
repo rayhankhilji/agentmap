@@ -71,6 +71,11 @@ def show(
     )
 
 
+def _results(folder: Path) -> list[Path]:
+    """The files below a folder, without those in a `made` below it: tools keep there what they made on the way."""
+    return [p for p in folder.rglob("*") if p.is_file() and "made" not in p.relative_to(folder).parts[:-1]]
+
+
 def _expand(ws: Workspace, given: str) -> list[str]:
     root = ws.root
     asked = Path(given)
@@ -83,7 +88,7 @@ def _expand(ws: Workspace, given: str) -> list[str]:
         full = ws.path(relative)
         if not full.exists():
             raise AgentMapError(f"no such file in the workspace {root}: {given}")
-        hits = list(full.rglob("*")) if full.is_dir() else [full]
+        hits = _results(full) if full.is_dir() else [full]
         if full.is_file():
             return [full.relative_to(root).as_posix()]
     return sorted(p.relative_to(root).as_posix() for p in hits if p.suffix.lower() in _IMAGES and p.is_file())
@@ -135,10 +140,9 @@ def workspace(
             with p.open("rb") as f:
                 records[p.stem] = sum(1 for _ in f)
         files: dict[str, int] = {}
-        for p in (ws.root / "files").rglob("*"):
-            if p.is_file():
-                area = p.relative_to(ws.root / "files").parts[0]
-                files[area] = files.get(area, 0) + 1
+        for p in _results(ws.root / "files"):
+            area = p.relative_to(ws.root / "files").parts[0]
+            files[area] = files.get(area, 0) + 1
         return Listing(root=str(ws.root), python=sys.executable, records=records, files=files)
     full = ws.path(path)
     if full.is_dir():
