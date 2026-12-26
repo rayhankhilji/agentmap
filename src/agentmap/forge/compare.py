@@ -7,7 +7,6 @@ differ (per material). `fit_camera` uses the same line matches to refine the cam
 
 from __future__ import annotations
 
-import re
 from dataclasses import dataclass, field, replace
 
 import numpy as np
@@ -15,10 +14,11 @@ import numpy as np
 from agentmap.core import AgentMapError, Projection
 
 from .camera import Pose, Shot, rotation
+from .evidence import Piece, lacking, pieces, rows, too_high
 from .glb import linear
 from .plane import Plane, ruled
 from .render import OVERCAST, Light, Picture, Scene
-from .scene import Model
+from .scene import Model, family
 
 
 @dataclass(frozen=True)
@@ -192,9 +192,19 @@ class Comparison:
     covered: np.ndarray  # per point of `lines`
     weak: np.ndarray
     notes: list[str] = field(default_factory=list)
+    pieces: list[Piece] = field(default_factory=list)
+    lacking: np.ndarray | None = None  # pixels where the photo has clear lines and the model none
+    lacking_m: float = 0.0  # their length in metres per square metre of the model's plain surface in view
+    against: list[str] = field(default_factory=list)  # what in this photo speaks against the model
+
+    @property
+    def unsupported(self) -> float | None:
+        """Share of the outline, by separate piece, that fits the photo as well elsewhere nearby as where it is."""
+        total = sum(p.length for p in self.pieces)
+        return sum(p.length for p in self.pieces if not p.supported) / total if total else None
 
     def overlay(self) -> np.ndarray:
-        """The photo with the model's lines on it: green within 3 cm, amber within 8, red beyond, blue not found though it should be, pale blue too faint to tell, grey hidden."""
+        """The photo with the model's lines on it: green within 3 cm, amber within 8, red beyond, blue not found though it should be, pale blue too faint to tell, grey hidden. Red boxes: pieces that fit no better here than aside. Magenta: clear lines of the photo that the model lacks."""
         base = (self.photo.astype(float) * 0.55 + 90).clip(0, 255).astype(np.uint8)
         x, y = (self.lines.pixel - 0.5).astype(int).T
         cm = np.abs(self.lines.offset) * self.lines.metres * 100
@@ -205,6 +215,13 @@ class Comparison:
             color[cm <= limit] = c
         for dx, dy in ((0, 0), (1, 0), (0, 1)):
             base[np.clip(y + dy, 0, base.shape[0] - 1), np.clip(x + dx, 0, base.shape[1] - 1)] = color
+        if self.lacking is not None:
+            base[self.lacking] = (225, 0, 225)
+        for p in self.pieces:
+            if not p.supported:
+                a, b, c, d = p.box
+                for s in (np.s_[b : d + 1, [a, c]], np.s_[[b, d], a : c + 1]):
+                    base[s] = (200, 0, 0)
         return base
 
     def blend(self) -> np.ndarray:
@@ -220,7 +237,7 @@ class Comparison:
         """One picture to look at: photo and model above, lines and strips below."""
         from PIL import Image, ImageDraw, ImageFont
 
-        tiles = [("photo", self.photo), ("model", self.render), ("green < 3 cm, amber < 8, red more, blue missing, pale blue faint, grey hidden",
+        tiles = [("photo", self.photo), ("model", self.render), ("green < 3 cm, amber < 8, red more; red box: no better here than aside; magenta: only in the photo",
                  self.overlay()), ("strips: photo | model", self.blend())]  # fmt: skip
         if isinstance(self.camera, Board):
             b = self.camera
@@ -262,17 +279,19 @@ def _solve(n: np.ndarray, o: np.ndarray) -> np.ndarray | None:
         return None
     w = np.ones(len(o))
     d = np.zeros(2)
+    if (n**2).mean(0).min() < 0.1:
+        return None  # nearly all lines run one way: along them nothing can be said
     for _ in range(12):
         a = (n * w[:, None]).T @ n
         if np.linalg.eigvalsh(a)[0] < 0.04 * w.sum():
             return None
         d = np.linalg.solve(a, (n * w[:, None]).T @ o)
         w = 1 / (1 + ((o - n @ d) / 1.5) ** 2)
-    return d
-
-
-def _family(name: str) -> str:
-    return re.sub(r"[_\-. ]?\d+$", "", name)
+    # Scattered offsets also have a best shift. It counts only when moving by it brings most lines closer, and when it
+    # is no longer than the offsets it was made from.
+    size, miss = np.hypot(*d), np.median(np.abs(o))
+    real = size < 2 * miss and np.median(np.abs(o - n @ d)) < 0.75 * miss
+    return d if real or size < 1.5 else None
 
 
 def _peak(x: np.ndarray, width: float) -> float:
@@ -366,6 +385,7 @@ def compare(
     wall: tuple[Plane, tuple[float, float], tuple[float, float]] | None = None,
     width: int = 1100,
     height: int | None = None,
+    tall: float = 0.66,
     light: Light | None = None,
     reach_cm: float = 40.0,
     match_exposure: bool = True,
@@ -385,7 +405,7 @@ def compare(
         plane, u, v = wall
         cam: Pose | Board = Board(plane, u, v, width / (u[1] - u[0]), shot.pose.position)
     elif look_at is not None:
-        cam = shot.pose.look(look_at, hfov, width, height or round(width * 0.66))
+        cam = shot.pose.look(look_at, hfov, width, height or round(width * tall))
     elif shot.pose.projection == Projection.EQUIRECTANGULAR:
         raise AgentMapError("a panorama needs `look_at` or `wall`: comparing the whole sphere tells nothing")
     else:
@@ -405,8 +425,8 @@ def compare(
     covered = covered_px[y, x] & ~good
     weak = ~good & ~covered & ~_should_show(pic, photo, gain, lines, scene)
     groups = []
-    family = np.array([_family(n) for n in pic.names])
-    names = np.where(lines.part >= 0, family[np.maximum(lines.part, 0)], "")
+    kinds = np.array([family(n) for n in pic.names])
+    names = np.where(lines.part >= 0, kinds[np.maximum(lines.part, 0)], "")
     for name in sorted(set(names) - {""}):
         s = (names == name) & ~covered
         g = s & good
@@ -440,11 +460,36 @@ def compare(
         notes.append(
             f"only {good.mean():.0%} of the model's outline has a photo edge nearby: camera or model may be far off"
         )
-    return Comparison(photo, toned, lines, pic, cam, groups, colors,
+    parts = pieces(photo, pic, cam, lines, covered)
+    glass = np.isin(pic.material, np.flatnonzero(scene.rough < 0.2))
+    only, density = lacking(photo, pic, lines, covered, glass)
+    result = Comparison(photo, toned, lines, pic, cam, groups, colors,
                       float(np.median(np.abs(lines.offset[good]))) if good.any() else np.inf,
                       float(np.median(cm[good])) if good.any() else np.inf, float(good.mean()),
                       float((~good & ~covered & ~weak).mean()), float(weak.mean()), float(covered.mean()), covered, weak,
-                      notes)  # fmt: skip
+                      notes, parts, only, density)  # fmt: skip
+    if (result.unsupported or 0) > UNSUPPORTED:
+        bad = sum(not p.supported for p in parts)
+        where = rows(parts)
+        result.against.append(
+            f"{bad} of {len(parts)} pieces of the model fit no better where they are than 0.4 to 1.6 m aside"
+            + (f" ({where})" if where else "")
+        )
+    if density > LACKING:
+        said = f"the photo has clear lines where the model is plain, {density:.1f} m per square metre (magenta in the sheet)"  # fmt: skip
+        (result.against if density > 1.5 * LACKING else notes).append(said)
+    above = too_high(photo, pic, cam)
+    if above is not None and above > 0.6:
+        result.against.append(
+            f"the model's top edge is {above:.1f} m too high: the photo shows open sky there"
+        )
+    return result
+
+
+# When the answer says so in words. Set on a Paris block and two houses (Lyon, Amsterdam), right and wrong on purpose. At
+# the found camera right models had at most 0.21 and, but for one view full of shop windows, 0.92 m per square metre;
+# an extra floor, a bay less or 8 % more height had 0.24 and more, a forgotten row of windows 0.77 to 1.31 m.
+UNSUPPORTED, LACKING = 0.22, 1.0
 
 
 def _edge_distance(photo: np.ndarray, turns: int, far: float) -> np.ndarray:
@@ -481,14 +526,15 @@ CERTAIN_APART, CERTAIN_ABOVE, CERTAIN_RIVAL = 5.0, 2.5, 0.97
 
 def _search(
     scene: Scene, shot: Shot, cam: Pose, sigma: np.ndarray, rounds: int = 7, tries: int = 450, times: int = 3
-) -> tuple[np.ndarray, float, float, float]:
+) -> tuple[np.ndarray, float, float, float, float | None, float]:
     """A rough camera: the correction (x, y, z, heading, pitch, roll) under which most of the model's outline
     lies near photo edges of the same direction. Tries many cameras at once and narrows down on the best.
 
     It does so several times, each on its own share of the outline. The second result is how far, in pixels, the
     answers place the model apart: a camera that is really determined by the picture comes out the same. The third
     is how many standard deviations the answer explains more than cameras drawn at random do. The
-    fourth is how well the best quite different camera fits, as a share of this one."""
+    fourth is how well the best quite different camera fits, as a share of this one, then how far off it
+    stands; the last is the share of the outline this one explains."""
     turns = 8
     pic = scene.render(cam, shape_only=True)
     if pic.mask.mean() < 0.01:
@@ -567,8 +613,22 @@ def _search(
     others = [climb(every[t::6], wide, tries, hold=False) for t in range(4)]
     others = [o for o in others if away(o) > 8]
     fits = score(np.array([best, *others]), 3.0, every, False)
-    rival = float(fits[1:].max() / fits[0]) if others else 0.0
-    return best, max(away(o) for o in found), float(above), rival
+    rival, aside = 0.0, None
+    if others:
+        i = int(np.argmax(fits[1:]))
+        rival, aside = float(fits[1 + i] / fits[0]), round(float(np.linalg.norm((others[i] - best)[:3])), 1)
+    return best, max(away(o) for o in found), float(above), rival, aside, float(fits[0])
+
+
+def search_only(scene: Scene, shot: Shot, turn: float, position_sigma: float, look: dict) -> float:
+    """The share of the outline explained by the best camera near the recorded one turned by `turn` degrees."""
+    pose = replace(shot.pose, heading=shot.pose.heading + turn)
+    at, wide, tall = look.get("look_at"), look.get("hfov", 90.0), look.get("tall", 0.66)
+    cam = pose.look(at, wide, 800, round(800 * tall)) if at is not None else pose.scaled(800)
+    sigma = np.array([position_sigma] * 3 + [1.5] * 3)
+    return _search(scene, Shot(pose, shot.path, shot.id, shot.pixels, shot._levels), cam, sigma, 6, 300, 1)[
+        -1
+    ]
 
 
 def fit_camera(
@@ -578,9 +638,10 @@ def fit_camera(
     look_at=None,
     hfov: float = 90.0,
     width: int = 1000,
+    tall: float = 0.66,
     rounds: int = 5,
     position_sigma: float = 0.5,
-    angle_sigma: float = 1.0,
+    angle_sigma: float | tuple[float, float, float] = 1.0,
     reach_cm: float = 60.0,
     search: bool = False,
 ) -> tuple[Shot, dict]:
@@ -596,11 +657,11 @@ def fit_camera(
         look_at = scene.centre(look_at)
     start = shot.pose
     x0 = np.array([*start.position, start.heading, start.pitch, start.roll])
-    sigma = np.array([position_sigma] * 3 + [angle_sigma] * 3)
+    sigma = np.array([position_sigma] * 3 + list(np.broadcast_to(angle_sigma, 3)), float)
     x, before, after, apart = x0.copy(), None, None, None
     if search:
-        cam = start.look(look_at, hfov, 800, 528) if look_at is not None else start.scaled(800)
-        found, apart, above, rival = _search(scene, shot, cam, sigma)
+        cam = start.look(look_at, hfov, 800, round(800 * tall)) if look_at is not None else start.scaled(800)
+        found, apart, above, rival, aside, explained = _search(scene, shot, cam, sigma)
         x = x0 + found
         reach_cm = min(reach_cm, 40.0)
 
@@ -616,9 +677,9 @@ def fit_camera(
 
     for i in range(rounds):
         pose = build(x)
-        now = Shot(pose, shot.path, shot.id, shot.pixels)
+        now = Shot(pose, shot.path, shot.id, shot.pixels, shot._levels)
         cam = (
-            pose.look(look_at, hfov, width, round(width * 0.66))
+            pose.look(look_at, hfov, width, round(width * tall))
             if look_at is not None
             else pose.scaled(width)
         )
@@ -667,7 +728,7 @@ def fit_camera(
         k: round(float(v), 3)
         for k, v in zip(("x", "y", "z", "heading", "pitch", "roll"), x - x0, strict=True)
     }
-    return Shot(build(x), shot.path, shot.id, shot.pixels), {
+    return Shot(build(x), shot.path, shot.id, shot.pixels, shot._levels), {
         "median_miss_px_before": round(before, 2),
         "median_miss_px_after": round(after, 2),
         "moved": moved,
@@ -677,7 +738,9 @@ def fit_camera(
             else {
                 "searches_apart_px": round(apart, 1),
                 "above_chance": round(above, 1),
+                "explained": round(explained, 3),
                 "rival": round(rival, 2),
+                "rival_aside_m": aside,
                 "certain": bool(apart < CERTAIN_APART and above > CERTAIN_ABOVE and rival < CERTAIN_RIVAL),
             }
         ),

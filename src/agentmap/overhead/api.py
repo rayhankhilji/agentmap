@@ -535,7 +535,7 @@ def _shoot(at, shots, source, since, until, pixels, ws, folder, problems, progre
     known = [c for c in cities.covering(at) if source in (None, "", c.id)] if own else []
     half = min(known[0].reach_m, max(math.hypot(e.x, e.y) + e.far for e in eyes)) if known else 0
 
-    quick = None if known else forecast.raised(at, near)
+    quick = None if known else forecast.soon(at, near)
     if quick:
         _worth_it(quick, at, shots, eyes, near)
 

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field
 
@@ -20,11 +20,22 @@ class PartShift(BaseModel):
 
 class ViewComparison(BaseModel):
     view: str
+    contradicts: list[str] = Field(default=[], description="what in this photo speaks against the model")
     camera_found: bool = Field(description="False: the picture does not settle the camera; no numbers given")
-    miss_cm: float | None = Field(default=None, description="median, over the matched outline only")
+    speaks_for: bool = Field(default=False, description="this photo bears the model out")
+    miss_cm: float | None = Field(
+        default=None, description="median over matched lines only: small for wrong models too"
+    )
     matched: float | None = Field(default=None, description="share of the outline found in the photo")
     contradicted: float | None = Field(
         default=None, description="share that should show clearly and does not"
+    )
+    unsupported: float | None = Field(
+        default=None,
+        description="share of the outline in pieces (single windows) that fit no better here than 0.4-1.6 m aside",
+    )
+    lacking: float | None = Field(
+        default=None, description="metres of clear photo line per m2 of surface that is plain in the model"
     )
     faint: float | None = Field(default=None, description="share too weak to tell, or beside glass")
     hidden: float | None = Field(default=None, description="share behind other things, judged by colour")
@@ -38,31 +49,33 @@ class ViewComparison(BaseModel):
 
 
 class ModelComparison(BaseModel):
+    verdict: Literal["agrees", "contradicts", "cannot tell"] = "cannot tell"
+    why: str = ""
     preview: list[str] = []
     views: list[ViewComparison] = []
     pictures_in_model: list[dict] = Field(
         default=[], description="pictures whose pixels the model's textures contain, as its file states"
     )
+    made_up: list[str] = Field(
+        default=[],
+        description="parts and materials the model's own file marks as assumed, not seen or measured",
+    )
     contains_share_alike_pixels: bool | None = Field(default=None, description="None: the file does not say")
     gaps: list[Gap] = []
 
 
-@tool("compare_model", read_only=True, within_s=300)
+@tool("compare_model", read_only=True, within_s=600)
 def compare_model(
-    model: Annotated[str, Field(description=".glb file, in metres")],
+    model: str,
     views: Annotated[list[str], Field(min_length=1, max_length=24, description="ids from look or collect")],
-    lat: Annotated[
-        float | None, Field(description="where the model's origin is; read from forge files")
-    ] = None,
+    lat: Annotated[float | None, Field(description="of the origin, if not in the file")] = None,
     lon: float | None = None,
-    turn: Annotated[float, Field(description="compass direction of the model's -z axis")] = 0,
-    ground_y: Annotated[float, Field(description="height of the street in the model")] = 0,
+    turn: Annotated[float, Field(description="compass direction of -z")] = 0,
+    ground_y: float = 0,
 ) -> ModelComparison:
-    """A 3D model rendered from the camera of real street photos, beside them, with each part's error in cm.
+    """Whether a 3D model (.glb) of a building agrees with street photos of it, and where not, in cm.
 
-    The camera is first corrected so that model and photo lines agree, within about 2 m and 3 degrees of the
-    recorded one; an error shared by the whole model is absorbed by that. Parts are the node names in the file.
-    Exposure follows the material seen most. About 5 s per view."""
+    Wrong models have passed. "agrees" takes two photos."""
     from pathlib import Path
 
     from . import check

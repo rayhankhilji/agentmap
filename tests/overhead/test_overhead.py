@@ -459,3 +459,60 @@ def test_a_picture_is_cut_to_what_is_used():
     for old, new in zip(uv, part.uv, strict=True):
         a = image[round(old[1] * 100), round(old[0] * 200)]
         assert (a == part.image[round(new[1] * h), round(new[0] * w)]).all()
+
+
+def test_a_look_does_not_wait_for_a_slow_forecast(monkeypatch):
+    import time
+
+    from agentmap.overhead import forecast
+
+    at = LatLon(lat=1, lon=1)
+    monkeypatch.setattr(forecast, "raised", lambda at, half: time.sleep(1))
+    start = time.monotonic()
+    assert forecast.soon(at, 100, wait_s=0.05) is None and time.monotonic() - start < 0.5
+    monkeypatch.setattr(forecast, "raised", lambda at, half: "heights")
+    assert forecast.soon(at, 100) == "heights"
+
+
+def test_tiles_that_are_not_there_are_not_all_asked_for(monkeypatch):
+    from agentmap.core import AgentMapError
+    from agentmap.overhead import readers
+    from agentmap.overhead.model import Access
+
+    asked = []
+
+    def missing(url, *a, **k):
+        asked.append(url)
+        raise AgentMapError("404")
+
+    monkeypatch.setattr(readers, "get", missing)
+    window = readers.Window(LatLon(lat=35, lon=139), 4000, 4000, 4.9)
+    with pytest.raises(AgentMapError):
+        readers._tiles(Access(kind="tiles", url="https://example.org/{z}/{x}/{y}.png"), window)
+    assert len(asked) == 5
+
+
+def test_pieces_of_a_far_file_are_asked_for_once(monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+
+    data = np.random.default_rng(1).integers(0, 256, 3_000_000, np.uint8).tobytes()
+    asked, broken = [], [True]
+
+    def ranged(url, start, size):
+        asked.append((start, size))
+        if broken[0]:
+            raise cities.AgentMapError("busy")
+        return data[start : start + size]
+
+    monkeypatch.setattr(cities, "ranged", ranged)
+    monkeypatch.setattr(cities, "tail", lambda url, size: (data[-size:], len(data)))
+    far = cities._Far("http://zip")
+    with pytest.raises(cities.AgentMapError):
+        far.part(0, 10)
+    broken[0] = False
+    asked.clear()
+    wanted = [(k * 40_000, 50_000) for k in range(74)] + [(len(data) - 100, 500)]
+    with ThreadPoolExecutor(8) as pool:
+        got = list(pool.map(lambda w: far.part(*w), wanted))
+    assert got == [data[a : a + n] for a, n in wanted]
+    assert sum(n for _, n in asked) <= len(data) and len(set(asked)) == len(asked)

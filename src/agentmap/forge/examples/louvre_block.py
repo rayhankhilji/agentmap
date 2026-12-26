@@ -49,7 +49,7 @@ COURT = [(1.25, 50.44), (18.18, 44.56), (20.8, 52.09), (22.89, 58.07), (6.52, 66
 STONE = (0.82, 0.74, 0.68)
 BASE, GROUND, TOP = 0.3, 0.7, 19.5
 PANEL = 0.36
-ROOMS = ({}, {"curtains": 0.16}, {"curtains": 0.1, "net": 0.5})
+ROOMS = ({}, {"curtains": 0.16}, {"curtains": 0.1, "net": 0.5})  # made up; used only when asked for
 
 ETALAB = License(id="etalab-2.0", url="https://www.etalab.gouv.fr/licence-ouverte-open-licence/",
                  attribution="Ville de Paris / Immergis; IGN", commercial=True, derivatives=True)  # fmt: skip
@@ -207,7 +207,9 @@ def rails(street: np.ndarray, side: int, bays: int, w: float, v: float, height: 
     return [*out, Node("railing_end", end, plane.matrix @ at(bays * step), kind="railing", up="y")]
 
 
-def street_front(plane: Plane, name: str, centres: np.ndarray, rivoli: bool = False) -> Facade:
+def street_front(
+    plane: Plane, name: str, centres: np.ndarray, rivoli: bool = False, curtains: bool = False
+) -> Facade:
     """Everything between the corners of one street side, except its ground floor and the mouldings all around."""
     f = Facade.box(plane.length, TOP, "stone", name, BASE, MEASURED)
     if rivoli:
@@ -219,8 +221,9 @@ def street_front(plane: Plane, name: str, centres: np.ndarray, rivoli: bool = Fa
     else:
         floors = ((noble_window, 7.95), (second_window, 13.17), (attic_window, 16.7))
     for level, (make, v) in enumerate(floors):
-        for k, room in enumerate(ROOMS):  # which window has which curtains is made up
-            f.place(make(**room), centres[(2 * np.arange(len(centres)) + level) % len(ROOMS) == k], v)
+        rooms = ROOMS if curtains else ROOMS[:1]
+        for k, room in enumerate(rooms):
+            f.place(make(**room), centres[(2 * np.arange(len(centres)) + level) % len(rooms) == k], v)
     step = float(np.diff(centres).mean())
     small, big = (
         console(0.24, 0.24, 0.13, material="stone_dark"),
@@ -389,7 +392,8 @@ def brighten(image: np.ndarray, gain) -> np.ndarray:
     return (srgb(table[image] * np.asarray(gain)) * 255 + 0.5).astype(np.uint8)
 
 
-def build(photos: dict[str, Shot] | None = None) -> Model:
+def build(photos: dict[str, Shot] | None = None, curtains: bool = False) -> Model:
+    """`curtains` dresses the windows. Which window has them is made up, so it is off unless asked for."""
     west, south = Plane.between(NW, SW), Plane.between(SW, S)
     east, north = Plane.between(S, SE), Plane.between(NE, NW)
     wc = 21.35 + 3.737 * np.arange(-5, 6)
@@ -401,7 +405,7 @@ def build(photos: dict[str, Shot] | None = None) -> Model:
     walls = {}
     for plane, name, centres, rivoli in ((west, "west_front", wc, False), (south, "south_front", sc, False),
                                          (east, "south_east_front", ec, False), (north, "rivoli_front", nc, True)):  # fmt: skip
-        walls[name] = street_front(plane, name, centres, rivoli)
+        walls[name] = street_front(plane, name, centres, rivoli, curtains)
     w = walls["west_front"]
     skins = []
     for k, view in ((0, "b756"), (1, "14b6"), (2, "14b6"), (4, "b756"), (5, "b756"), (6, "14b6")):
@@ -572,8 +576,9 @@ def main() -> None:
     a.add_argument(
         "--photos", metavar="FOLDER", help="put real photos in the shop windows; downloads them to here"
     )
+    a.add_argument("--curtains", action="store_true", help="dress the windows; which ones is made up")
     args = a.parse_args()
-    model = build(shots(fetch(args.photos)) if args.photos else None)
+    model = build(shots(fetch(args.photos)) if args.photos else None, args.curtains)
     path = save_glb(model, args.out)
     print(f"{path}  {path.stat().st_size / 1e6:.1f} MB")
 

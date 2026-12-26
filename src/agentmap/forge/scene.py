@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Iterator
 from dataclasses import dataclass, field, replace
 from pathlib import Path
+from textwrap import shorten
 
 import numpy as np
 
@@ -34,6 +36,15 @@ class Fact:
             "error_m": self.error,
         }
         return {k: v for k, v in d.items() if v not in ("", None, [])}
+
+
+def _guess(fact: Fact | None) -> bool:
+    return fact is not None and fact.evidence == Evidence.ASSUMED
+
+
+def family(name: str) -> str:
+    """The name without its number: window_012 is one of the parts called window."""
+    return re.sub(r"[_\-. ]?\d+$", "", name)
 
 
 @dataclass
@@ -168,6 +179,16 @@ class Model:
             "evidence": evidence,
             "materials": sorted(self.materials),
         }
+
+    def made_up(self) -> list[str]:
+        """What the model itself says is assumed: materials in use and parts, each with the reason given."""
+        used = {m for n, _, _ in self.root.walk() if n.geo for m in n.geo.parts}
+        found = {(m.name, m.fact.note) for k, m in self.materials.items() if k in used and _guess(m.fact)}
+        found |= {(family(n.name), n.fact.note) for n, _, _ in self.root.walk() if _guess(n.fact)}
+        return [
+            f"{name}: {shorten(note, 100, placeholder=' ...')}" if note else name
+            for name, note in sorted(found)
+        ]
 
     def copied_pictures(self) -> list[dict]:
         """Every picture whose pixels are in this model, with its terms and the materials and parts that show it."""
