@@ -1,0 +1,77 @@
+"""Draw the holdout squares (proof/heights/holdout.md) and fetch their reference. SEALED until the result is out.
+
+    uv run python draw_holdout.py <drand round> <out folder>
+
+Frame: places in the United States (50 states, DC) of at least 100,000 people (GeoNames cities15000), in the order of SHA-256(random + id).
+Square: 700 m, centre at a random point (from the same lot) within 1.5 km of the place's middle.
+Taken if at least two open flights of the USGS bucket cover the whole square, of which the reference is the newest one BEFORE the one our tool puts first
+(`_surveys`, newest first), with a known year, 1 to 10 years older; and if in the reference at least 10 % of the points
+are single echoes more than 2.5 m above the lowest ground within 25 m, and it has at least 2 points per m2. Else the next place. Three places are taken.
+Reference height as in proof/heights/README.md, but from ground points and points that are the only echo of
+their pulse (roofs; trees mostly give several), because most of these flights don't class buildings and trees stand over the roofs. Noise classes 7 and 18 left out.
+The three places of the trial (round 6760450) are left out.
+"""
+import hashlib,io,json,math,os,sys,urllib.parse,zipfile,numpy as np
+from concurrent.futures import ThreadPoolExecutor
+import laspy
+from pyproj import Transformer
+from shapely.geometry import box,shape
+from agentmap.core import http
+from agentmap.ground.surfaces.usgs import _year
+TRIAL={"Glendale","Lancaster","Albany"}
+number,out=int(sys.argv[1]),sys.argv[2];os.makedirs(out,exist_ok=True)
+drawn=http.get_json(f"https://api.drand.sh/public/{number}")["randomness"]
+raw=zipfile.ZipFile(io.BytesIO(http.get("https://download.geonames.org/export/dump/cities15000.zip"))).read("cities15000.txt").decode()
+lot=lambda w:hashlib.sha256(f"{drawn}{w}".encode()).digest()
+rows=sorted((r for r in (l.split("\t") for l in raw.splitlines()) if r[8]=="US" and int(r[14])>=100_000),key=lambda r:lot(r[0]));rows=[r for r in rows if r[1] not in TRIAL]
+print(len(rows),"places in the frame",flush=True)
+index=json.loads(http.get("https://raw.githubusercontent.com/hobuinc/usgs-lidar/master/boundaries/resources.geojson"))["features"]
+T=Transformer.from_crs(4326,3857,always_xy=True)
+def fetch(name,lat,lon,half,limit=60_000_000):
+    """Ground points and single echoes, others only counted; east, north, up in the flight's own unit."""
+    root=f"https://usgs-lidar-public.s3.amazonaws.com/{name}";e=json.loads(http.get(root+"/ept.json"));B=e["bounds"];size=B[3]-B[0]
+    k=1/math.cos(math.radians(lat));cx,cy=T.transform(lon,lat);R=half*k*1.01
+    def hit(n):
+        d,x,y,_=map(int,n.split("-"));s=size/2**d;return B[0]+x*s<cx+R and B[0]+(x+1)*s>cx-R and B[1]+y*s<cy+R and B[1]+(y+1)*s>cy-R
+    todo,nodes=["0-0-0-0"],{}
+    while todo:
+        for n,c in json.loads(http.get(f"{root}/ept-hierarchy/{todo.pop()}.json")).items():
+            if hit(n):
+                if c==-1:todo.append(n)
+                elif c>0:nodes[n]=c
+    if sum(nodes.values())>limit:return None
+    def read(n):
+        l=laspy.read(io.BytesIO(http.get(f"{root}/ept-data/{n}.laz")));x,y=np.asarray(l.x),np.asarray(l.y);i=(abs(x-cx)<R)&(abs(y-cy)<R);c=np.asarray(l.classification)[i]
+        g=(c==2)|(c==6)|(np.asarray(l.number_of_returns)[i]==1)&~np.isin(c,(7,18));return np.stack([x[i][g],y[i][g],np.asarray(l.z)[i][g]],1),c[g],len(c)
+    with ThreadPoolExecutor(6) as p:a=list(p.map(read,nodes))
+    X,c,n=np.concatenate([q[0] for q in a]),np.concatenate([q[1] for q in a]),sum(q[2] for q in a)
+    p=math.radians(lat);w=1-0.00669438002290*math.sin(p)**2;kx=math.radians(6378137/w**.5*math.cos(p));ky=math.radians(6378137*(1-0.00669438002290)/w**1.5)
+    X[:,0]=(X[:,0]-cx)*kx/math.radians(6378137);X[:,1]=(X[:,1]-cy)*ky/(math.radians(6378137)*k);return X,c,n
+def unit(X,c,lat,lon):
+    """Metres per unit of height, by the national terrain model at 60 ground points; None if unclear."""
+    g=X[c==2];g=g[np.argsort(g[:,2])[np.linspace(0,len(g)-1,60).astype(int)]];K=111200,111320*math.cos(math.radians(lat))
+    q=json.dumps({"points":[[lon+x/K[1],lat+y/K[0]] for x,y,_ in g],"spatialReference":{"wkid":4326}})
+    a=http.get_json("https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer/getSamples?"+urllib.parse.urlencode({"geometry":q,"geometryType":"esriGeometryMultipoint","returnFirstValueOnly":"true","f":"json"}))["samples"]
+    z=np.array([float(next(s["value"] for s in a if s["locationId"]==i)) for i in range(60)]);miss={f:float(np.median(abs(g[:,2]*f-z))) for f in (1.0,.3048)};f=min(miss,key=miss.get)
+    return (f,miss) if miss[f]<1 and max(miss.values())>2 else (None,miss)
+taken=[]
+for r in rows[int(os.environ.get("SKIP","0")):]:
+    h=lot(r[0]+"point");a=2*math.pi*int.from_bytes(h[:8])/2**64;d=1500*math.sqrt(int.from_bytes(h[8:16])/2**64);lat=round(float(r[4])+d*math.sin(a)/111200,6);lon=round(float(r[5])+d*math.cos(a)/111320/math.cos(math.radians(float(r[4]))),6)
+    H=380/111200;q=box(lon-H/math.cos(math.radians(lat)),lat-H,lon+H/math.cos(math.radians(lat)),lat+H)
+    s=sorted({(-_year(n),n) for n in (f["properties"]["url"].split("/")[-2] for f in index if shape(f["geometry"]).buffer(0).covers(q))})
+    say=lambda *t:print(r[1],lat,lon,*t,flush=True)
+    if len(s)<2 or not s[0][0]:say("fewer than two flights");continue
+    ref=next((n for n in s[1:] if n[0] and 1<=n[0]-s[0][0]<=10),None)
+    if not ref:say("no older flight of a known year within ten",s);continue
+    try:g=fetch(ref[1],lat,lon,350)
+    except Exception as e:say("reference not readable:",repr(e)[:120]);continue
+    if g is None:say("too many points");continue
+    X,c,n=g;dense=n/490000;j=(np.floor(X[:,0]/25).astype(int)+20)*50+np.floor(X[:,1]/25).astype(int)+20;low=np.full(5000,np.inf);np.minimum.at(low,j[c==2],X[c==2,2])
+    if dense<2 or (c==2).sum()<1000:say(ref[1],f"{dense:.1f} per m2: passed over");continue
+    f,miss=unit(X,c,lat,lon)
+    if f is None:say("unit of height unclear",miss);continue
+    share=float((X[:,2]-low[j]>2.5/f).sum()/max(n,1))
+    if share<.1:say(ref[1],f"single echoes above ground {share:.0%}, {dense:.1f} per m2: passed over");continue
+    X[:,2]*=f;k=len(taken);np.savez_compressed(f"{out}/{k}.npz",xyz=X,cls=c);taken.append(dict(place=r[1],lat=lat,lon=lon,ours=s[0][1],reference=ref[1],unit=f,miss=miss,points=n,building=round(share,2)));say("TAKEN",ref[1],"ours",s[0][1],"unit",f,f"{dense:.0f} per m2")
+    if len(taken)==3:break
+json.dump(dict(round=number,taken=taken),open(out+"/squares.json","w"),indent=1)
