@@ -21,7 +21,7 @@ def look_from_above(
     height_m: Annotated[float, Field(ge=20, le=20000)] = 150,
     heading: float = 0,
     pitch: Annotated[float, Field(ge=-90, le=-8, description="-90: straight down; a flight: -35")] = -90,
-    size_m: Annotated[float | None, Field(description="square to fit; sets height_m")] = None,
+    size_m: Annotated[float | None, Field(description="square to fit, and its tower; sets height_m")] = None,
     views: Annotated[int, Field(ge=1, le=72, description="over 1: circle, or line `to`")] = 1,
     to: Annotated[str | None, Field(description="up to 3 km away")] = None,
     source: Annotated[str | None, Field(description="from `others`")] = None,
@@ -37,7 +37,9 @@ def look_from_above(
     slant = pitch if pitch > -85 or (views == 1 and to is None) else -35
     if size_m:
         height_m = _height(size_m, slant)
-    asked = dict(height_m=height_m, heading=heading, source=source, since=since, until=until)
+    asked = dict(
+        height_m=height_m, heading=heading, source=source, since=since, until=until, whole=bool(size_m)
+    )
     if views == 1 and to is None:
         return api.look(place, pitch=pitch, **asked)
     from agentmap.surface.jobs import progress
