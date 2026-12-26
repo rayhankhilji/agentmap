@@ -111,11 +111,12 @@ def events(at: LatLon) -> list[Source]:
 
 
 def outlines() -> list[dict]:
-    """Every picture that `events` can offer, as of `read`: `geometry`, `gsd_m`, `year`, `kind`, `commercial`.
+    """Every picture that `events` can offer, as of `read`: the outline and what `_event` says of it.
 
+    `box`: only the corners of the picture are known, not its shape. A picture in several pieces has several rows.
     The outline is the uploader's, and a picture can be empty towards its edges: a claim, not a proof."""
     raw = (files(__package__) / "events.json.gz").read_bytes()
-    keys = ("geometry", "gsd_m", "year", "kind", "commercial")
+    keys = ("geometry", "gsd_m", "captured", "kind", "license", "commercial", "programme", "box")
     rows = [dict(zip(keys, r, strict=True)) for r in json.loads(gzip.decompress(raw))["rows"]]
     return [{**r, "geometry": {"type": "Polygon", "coordinates": [r["geometry"]]}} for r in rows]
 

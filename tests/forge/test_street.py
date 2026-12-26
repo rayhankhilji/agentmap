@@ -1,0 +1,153 @@
+"""A made-up street of three houses, photographed by a camera that stood lower, and further aside, than recorded."""
+
+import numpy as np
+import pytest
+from PIL import Image
+
+from agentmap.core import Camera, Evidence, Frame, Gap, LatLon, License, Provenance, View, Workspace
+from agentmap.forge.load import load_glb
+from agentmap.forge.street import credits, save, street
+from agentmap.ground.model import Building, Polygon, Quantity, Raster
+from agentmap.ground.model import Scene as Survey
+from agentmap.street.models import Front, Fronts
+
+CENTER = LatLon(lat=50, lon=3)
+PX = 0.02
+RIDGE, EAVES = 13.0, 9.0
+FOOT = 1.8  # metres of pavement in the pictures, where 1.0 is assumed
+
+
+def made(name, licence="etalab-2.0", share=False):
+    return Provenance(
+        source=name,
+        url=f"https://example.org/{name}",
+        license=License(id=licence, attribution=name, share_alike=share),
+    )
+
+
+def wall(x0, x1, top, aside=0.0):
+    """The wall from x0 to x1 as `fronts` would draw it, 4 % wider: one painted street, seen `aside` metres off."""
+    width = x1 - x0
+    x = x0 - 0.04 * width + aside + PX * np.arange(round(1.08 * width / PX))
+    y = (top + FOOT + 1.0) - PX * np.arange(round((top + FOOT + 1.0) / PX)) - FOOT
+    x, y = np.meshgrid(x, y)
+    tone = np.array([[150, 90, 70], [190, 170, 130], [120, 130, 150]])[np.clip(x // 6, 0, 2).astype(int)]
+    dark = ((x % 1.7) < 0.8) & ((y % 3) > 1) & ((y % 3) < 2.4) & (((x // 1.7) * 7 + y // 3) % 5 > 0)
+    dark |= (np.abs(x % 6 - 0.15) < 0.05) & ((y + x // 6) % 2.3 < 1.4)
+    picture = np.where(dark[..., None], 45, tone)
+    grain = np.random.default_rng(1).integers(-14, 14, x.shape)[..., None]
+    picture = np.where((y < 0)[..., None], 105 + grain, picture)
+    return np.where((y > top)[..., None], [150, 190, 235], picture).astype(np.uint8)
+
+
+@pytest.fixture
+def place(tmp_path):
+    ws = Workspace(tmp_path)
+    frame = Frame(origin=CENTER)
+    houses = [
+        Building(
+            id=f"h{k}",
+            polygons=[Polygon(outer=[[6 * k, 0], [6 * k + 6, 0], [6 * k + 6, 12], [6 * k, 12]])],
+            ground_z=0,
+            height=Quantity(
+                id="h",
+                what="height",
+                value=RIDGE,
+                evidence=Evidence.MEASURED,
+                error=0.2,
+                provenance=made("laser"),
+            ),
+            provenance=made("map"),
+        )
+        for k in range(4)
+    ]
+    z = np.full((101, 101), np.nan, np.float32)
+    x, y = np.meshgrid(np.arange(101) * 0.5 - 25, np.arange(101) * 0.5 - 25)
+    inside = (x >= 0) & (x <= 24) & (y >= 0) & (y <= 12)
+    z[:] = 0
+    z[inside] = np.minimum(RIDGE, EAVES + 0.8 * y[inside])
+    ws.path("ground").mkdir(parents=True, exist_ok=True)
+    np.save(ws.path("ground/surface.npy"), z)
+    grid = Raster(
+        kind="surface", path="ground/surface.npy", x0=-25, y0=-25, step=0.5, shape=z.shape, native_step=0.5,
+        provenance=made("laser"),
+    )  # fmt: skip
+    survey = Survey(
+        id="s", frame=frame, center=CENTER, size_m=(50, 50), buildings=houses, roads=[], trees=[], things=[], areas=[],
+        lines=[], terrain=None, surface=grid,
+    )  # fmt: skip
+    fronts, views = [], []
+    # The third photograph is of a much taller house; nobody photographed the fourth wall.
+    for k, (top, aside) in enumerate([(EAVES, 0.0), (EAVES, 0.18), (EAVES + 7, 0.0)]):
+        path = ws.write("street", f"f/{k:03d}_left.jpg", b"")
+        Image.fromarray(wall(6 * k, 6 * k + 6, top, aside)).save(ws.path(path), quality=95)
+        views.append(
+            View(
+                id=f"street:{k}", camera=Camera(position=CENTER), path=f"street/f/{k:03d}-0a_x.jpg",
+                provenance=made(f"someone {k}", "CC-BY-SA-4.0" if k else "etalab-2.0", bool(k)), extra={"distance_m": 8.0},
+            )
+        )  # fmt: skip
+        fronts.append(front(frame, k, preview=path, metres_per_pixel=PX, scale_measured=True, license="x"))
+    fronts.append(front(frame, 3))
+    gaps = [Gap(what="front 3", why="the nearest panorama is more than 30 m away", where=CENTER)]
+    return ws, survey, Fronts(count=3, street="Rue", fronts=fronts, views=views, gaps=gaps)
+
+
+def front(frame, k, **more):
+    return Front(
+        number=k, side="left", from_m=6 * k, to_m=6 * k + 6, at=frame.to_world((6 * k + 3, 0, 0)), facing=0, width_m=6,
+        building=f"h{k}", **more,
+    )  # fmt: skip
+
+
+def test_photographs_hang_where_they_were_taken(place):
+    ws, survey, fronts = place
+    model, placed = street(survey, fronts, ws)
+    first, second, other, bare = placed
+    # The pavement line is found in the picture, and the roof edge then agrees with the laser.
+    assert first.foot_cm == pytest.approx(100 * (FOOT - 1), abs=5)
+    assert abs(first.misfit_cm) < 60 and first.edge_laser_m == pytest.approx(EAVES + 0.4, abs=0.3)
+    # The second was seen 18 cm aside. Its seam with the first tells; together they close it.
+    assert second.aside_cm - first.aside_cm == pytest.approx(18, abs=4) and abs(first.seam_cm) <= 4
+    panel = model.root.find("front_000 [h0]").geo.parts["front_000"]
+    assert panel.v[:, 0].min() == pytest.approx(0, abs=0.02) and panel.v[:, 0].max() == pytest.approx(
+        6, abs=0.02
+    )
+    assert panel.v[:, 1] == pytest.approx(-0.02) and panel.v[:, 2].max() == pytest.approx(EAVES, abs=0.25)
+    # One metre on the wall is one metre in the picture.
+    assert np.ptp(panel.uv, axis=0) == pytest.approx(np.ptp(panel.v[:, [0, 2]], axis=0), abs=1e-6)
+    a, b, c = (panel.v[panel.f[:, k]] for k in range(3))
+    assert (np.cross(b - a, c - a)[:, 1] < 0).all()  # seen from the street
+
+
+def test_walls_without_a_fitting_photograph_stay_plain_and_say_why(place):
+    ws, survey, fronts = place
+    model, (_, _, other, bare) = street(survey, fronts, ws)
+    assert "roof edge" in other.plain and other.misfit_cm > 500
+    assert bare.plain == "the nearest panorama is more than 30 m away"
+    assert {n.name for n in model.root.find("fronts").children} == {"front_000 [h0]", "front_001 [h1]"}
+    assert "more than 30 m" in model.root.find("building [h3]").extra["front"]
+
+
+def test_a_flat_lid_comes_down_to_the_street(place):
+    ws, survey, fronts = place
+    model, _ = street(survey, fronts, ws)
+    house = model.root.find("building [h0]")
+    v = np.vstack([p.v for p in house.geo.parts.values()]) + house.matrix[:3, 3]
+    front, back = v[np.abs(v[:, 1]) < 0.01], v[np.abs(v[:, 1] - 12) < 0.01]
+    assert front[:, 2].max() == pytest.approx(EAVES, abs=0.5) and back[:, 2].max() == pytest.approx(
+        RIDGE, abs=0.01
+    )
+
+
+def test_the_file_says_whose_photograph_is_on_which_wall(place):
+    ws, survey, fronts = place
+    model, placed = street(survey, fronts, ws)
+    path, text = save(model, placed, ws)
+    said = ws.path(text).read_text()
+    assert "SHARE-ALIKE" in said and "someone 1, CC-BY-SA-4.0" in said and "front 3" in said
+    assert "SHARE-ALIKE" not in credits(model, placed[:1])
+    back = load_glb(ws.path(path))
+    panel = back.root.find("front_001 [h1]")
+    assert panel.extra["share_alike"] is True and panel.extra["credit"] == "someone 1"
+    assert back.materials["front_001"].unlit and back.materials["front_001"].pictures == ("street:1",)

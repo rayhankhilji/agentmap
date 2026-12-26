@@ -122,6 +122,7 @@ class Scene:
         self.rough = np.array([m.roughness for m in ms])
         self.metal = np.array([m.metallic for m in ms])
         self.glow = np.array([linear(m.emission) for m in ms])
+        self.unlit = np.array([m.unlit for m in ms])
         self.tex = []
         for m in ms:
             t = m.texture
@@ -332,6 +333,7 @@ class Scene:
             none = ~amb.any(1)
             amb[none] = np.mean(light.sky) * 0.7
         out = self._diffuse(p, n, base * (1 - self.metal[mat])[:, None], light, amb) + self.glow[mat]
+        out[self.unlit[mat]] = base[self.unlit[mat]]
         if mirror:
             cos = np.clip(-(n * dd).sum(1), 0, 1)
             bare = self.reflect[mat][:, None]

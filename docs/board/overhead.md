@@ -73,7 +73,7 @@ overhead.picture(overhead.Window(LatLon(...), width=400, height=400, step=0.2)) 
 | Buenos Aires | 49 cm, 2017; 1 m, 2022 | added 2017: city tiles, CC BY 2.5 AR, street names printed in. 2021 is on the server, but not in the open record |
 | São Paulo | 10 m | prepared, off (`catalog/waiting.json`): 10 cm of 2020, but the record says "semRestricoes" and "intellectualPropertyRights". A person has to read "Licença para uso de dados do GeoSampa" (said to be CC BY-SA 4.0) |
 | Poland, 34 M | 10 m | prepared, off: free "do dowolnego wykorzystania" according to a search engine; the site refuses programs (403), the map server takes no connection from here |
-| Germany: NRW, 18 M | 10 m | prepared, off: licence "Zero"; none of the state's servers takes a connection from here. Same silence: Hamburg, Bremen, Schleswig-Holstein, Saxony-Anhalt |
+| Germany: NRW without Ruhr and Cologne | 10 m | prepared, off: licence "Zero"; none of the state's servers takes a connection from here. Same silence: Hamburg, Bremen, Schleswig-Holstein, Saxony-Anhalt |
 | Romania | 10 m | the state's 50 cm service names no licence; its records could not be opened from here |
 | Bogotá | 10 m | 2017 is served at 30 cm tiles. OpenStreetMap's list says CC BY 4.0; the publisher's page is gone (404) and the portal is down (500). 1998 and 2009 are said to be NC |
 | Johannesburg | 10 m | city pictures are marked copyright; the state's 25 cm (NGI) has no licence in the maker's words, only hearsay of CC BY |
