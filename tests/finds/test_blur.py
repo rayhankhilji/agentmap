@@ -147,7 +147,7 @@ def test_views_leave_no_gap():
     assert inside[latitude < math.radians(75)].all()
 
 
-def bright(image: np.ndarray) -> list:
+def bright(image: np.ndarray, below=None) -> list:
     """Stands in for a detector: the box around everything pure red."""
     y, x = np.nonzero((image[..., 0] > 200) & (image[..., 1] < 60) & (image[..., 2] < 60))
     return [box(x.min(), y.min(), x.max() + 1, y.max() + 1)] if len(x) > 20 else []
