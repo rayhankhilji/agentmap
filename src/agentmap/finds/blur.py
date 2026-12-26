@@ -100,6 +100,9 @@ _FILES = {
 # smaller scale, where the same thing is easier to recognise: doorways look like faces when enlarged.
 _FACE_SMALL, _FACE_LARGE, _FACE_HUGE = 0.25, 0.4, 0.5  # huge: over a quarter of the picture's height
 _FACE_LEAST = 0.05  # what `Below` can go down to
+_TALLEST_FACE = (
+    0.15  # of the part given by `Below`: 45 cm of 3 m, where weak large hits are doors and windows
+)
 _LARGE = 48  # pixels of the picture
 _PLATE_SCORES = ((48, 0.05), (100, 0.1), (math.inf, 0.25))  # up to this width, at least this score
 _LARGEST, _LARGEST_PLATE = 80, 160  # pixels at the scale searched
@@ -148,7 +151,7 @@ class Below(NamedTuple):
     """A flat picture's part from a row down to its lower edge, where people pass and less certainty is enough."""
 
     row: int  # of the picture as covered, so after `width`
-    score: float = 0.2  # 0.05 to 1; elsewhere a small face needs 0.25, a large one 0.4 to 0.5
+    score: float = 0.1  # 0.05 to 1; elsewhere a small face needs 0.25, a large one 0.4 to 0.5
 
 
 def blur(
@@ -165,7 +168,8 @@ def blur(
     and at least 2000 pixels wide is taken for one. `careful` also covers the heads of people whose face was not
     found, for one more large model and about four times the time. `width` is how many pixels across are enough: a
     larger JPEG file is then opened at a half or a quarter of its size. `below` covers more in the lower part of a
-    flat picture, such as the first 3 m of a front: whatever reaches its row and has its score as a face.
+    flat picture, such as the first 3 m of a front: whatever reaches its row, has its score as a face
+    and is no taller than 0.15 of that part.
     """
     start = time.perf_counter()
     if isinstance(picture, Image.Image):
@@ -316,7 +320,8 @@ def _detect(image: np.ndarray, careful: bool, below: Below | None = None) -> tup
     found = _faces(image, below)
     faces = [_padded(b, _PAD_FACE) for b in found]
     if careful:
-        faces += _heads(_people(image), found)
+        # A weak hit beside someone, let in by `below`, must not take the cover from their head.
+        faces += _heads(_people(image), [f for f in found if f.score >= _usual(f, image.shape[0])])
     return faces, [_padded(b, _PAD_PLATE) for b in _plates(image)]
 
 
@@ -333,13 +338,19 @@ def _faces(image: np.ndarray, below: Below | None = None) -> list[_Box]:
             tall = box.bottom - box.top
             if scale > smallest and tall * scale > _LARGEST:
                 continue
-            huge = tall > max(_LARGE, 0.25 * image.shape[0])
-            enough = _FACE_HUGE if huge else _FACE_LARGE if tall > _LARGE else _FACE_SMALL
-            if below and box.bottom > below.row:
+            enough = _usual(box, image.shape[0])
+            if below and box.bottom > below.row and tall <= _TALLEST_FACE * (image.shape[0] - below.row):
                 enough = min(enough, below.score)
             if box.score >= enough:
                 boxes.append(box)
     return _distinct(boxes)
+
+
+def _usual(box: _Box, height: int) -> float:
+    """The score a face of this size needs in a picture of this height."""
+    tall = box.bottom - box.top
+    huge = tall > max(_LARGE, 0.25 * height)
+    return _FACE_HUGE if huge else _FACE_LARGE if tall > _LARGE else _FACE_SMALL
 
 
 def _yunet(image: np.ndarray, scale: float) -> list[_Box]:

@@ -111,9 +111,10 @@ Known but not open: https://archive.org/details/elshandawily11020/page/n1485 (Al
   from 40 px width (67 of 69), 0.89 below (39 of 44).
   Not measured: Gulf plates, recall in panoramas. Missed faces were mostly profiles, masks and backs of heads.
   False face covers once took 65 % of an auditorium; those of plates see Blockers.
-  `below=Below(row, score)` asks for less certainty from a row down, for fronts at street level. On 50 pictures of
-  fronts false covers took 0.4 % of the lower part at the usual 0.25, 0.6 % at 0.2, 4 % at 0.15, 10 % at 0.1; of 265
-  labelled faces elsewhere 0.970, 0.977, 0.977 and 0.989 were found. A person it does not see at all needs `careful`.
+  `below=Below(row, 0.1)` asks for less certainty from a row down, for fronts at street level, and only for boxes up to
+  0.15 of that part in height. Of 12 people on ten fronts in Lille the head was covered in 4 as usual, 6 with `below`, 9
+  with `careful` as well (2 more partly; before the limit of height). Covers, right and wrong, on 50 pictures of fronts
+  took 0.2 % of the lower part as usual, 1.0 % with `below`, with `careful` or without; before the limit 4.5 %.
   No smallest size: of 292 covers in 17 aerial views of Lübeck, 26 were under 5 px wide and 85 under 7, but real faces
   under 5 px still showed features by eye, and people know half of familiar faces at 7 x 10 pixels (Yip and Sinha
   2002). KartaView (18 pictures, Bangkok) had none under 8 px.
