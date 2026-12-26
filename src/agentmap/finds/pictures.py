@@ -223,6 +223,7 @@ class _Search(Errands):
         self.years: tuple[int, int] | None = wanted["years"]
         self.most: float = float("inf") if seconds else max(200, 4 * wanted["limit"])
         self.ahead = 2 * wanted["limit"]  # how many to have fetched, if need be after the answer
+        self.wanted: set[str] = set()  # the words of the description asked for now
         self.silent: list[str] = []
         self.map_known = threading.Event()
         self.given: dict[tuple, set[str]] = {}  # what earlier answers held, by how they were asked
@@ -532,14 +533,17 @@ class _Search(Errands):
             for v in views:
                 self.offered.setdefault(v.id, v)
 
-    def worth_waiting(self, good: list[View], missing: bool, plenty: bool) -> tuple[int | None, str]:
+    def worth_waiting(
+        self, good: list[View], shown: set[str], missing: bool, plenty: bool
+    ) -> tuple[int | None, str]:
         """Seconds until the same call can bring something new, and what; None if that is not to be expected.
 
         Told once is enough: whoever comes back in vain is not sent round again, unless pictures already found wait
         for a pause that ends at a known time.
         """
         with self.lock:
-            known = {v.id for v in good if v.id in self.files}
+            good = [v for v in good if not self.of_another(v)]  # nobody has to wait for the neighbours
+            known = {v.id for v in good if v.id in shown}
             heard = {id for id in self.offered if id.startswith("commons:")}
             vain = self.known is not None and known <= self.known
             self.refusals = 0 if not missing else 1 if heard - self.heard else self.refusals + 1
@@ -551,10 +555,10 @@ class _Search(Errands):
             return None, ""
         waits, expected = [], []
         rest = self.files_from - time.time() if self.lost else 0
-        waiting = sum(v.id not in self.files and (rest > 0 or v.id not in self.lost) for v in good)
+        waiting = sum(v.id not in shown and (rest > 0 or v.id not in self.lost) for v in good)
         if waiting and (rest > 0 or not vain):
             waits.append(max(rest + 5, 15))
-            expected.append(f"{waiting} pictures already found but not fetched")
+            expected.append(f"{waiting} pictures already found but not looked at")
         if (theirs := {n for n in late if n.startswith("commons")}) and self.refusals < 2:
             waits.append(self.rest(theirs))
             expected.append("what Wikimedia Commons still has")
@@ -586,7 +590,12 @@ class _Search(Errands):
                 out[why] += 1
             else:
                 good.append(v)
-        return _in_turn(sorted(good, key=lambda v: -_promise(v, self.about))), out
+        good = _in_turn(sorted(good, key=lambda v: -_promise(v, self.about, self.wanted)))
+        # What was asked for before its neighbours; those are only good when there is time for them.
+        return sorted(good, key=self.of_another), out
+
+    def of_another(self, v: View) -> bool:
+        return bool(self.about) and not self.along and _beside(v, self.about)
 
     def candidate(self) -> View | None:
         with self.lock:
@@ -704,12 +713,17 @@ def _beside(v: View, about: Place) -> bool:
     )
 
 
-def _promise(view: View, about: Place | None) -> float:
+def _promise(view: View, about: Place | None, wanted: Iterable[str] = ()) -> float:
     """How much a picture nobody has looked at yet is likely to help, from its words and size."""
     text = fold(" ".join([view.extra.get("title", ""), *view.extra.get("categories", [])]))
     side = max(view.extra.get("original_size") or [view.width or 0, view.height or 0])
     asked = about is not None and any(s["place"] == about.id for s in view.extra["shows"])
     words = 0.3 * bool(_LIKELY.search(text)) - 0.6 * bool(_UNLIKELY.search(text))
+    if wanted:  # asked for in words: a text that has them comes first, whatever kind of picture it is
+        said = f"{text} {fold(str(view.extra.get('description') or ''))}"
+        words = max(words, 0) + 0.6 * sum(w in said for w in wanted) / len(list(wanted))
+    if asked and re.search(_SEEN_FROM, text):  # from a tower or across the water: likely the whole of it
+        words += 0.3
     return words + 0.3 * min(1, side / 2000) + 0.5 * asked * (role(view, about, [])[1] if asked else 1)
 
 
@@ -857,6 +871,7 @@ def find_pictures(
             search.start()
             if seconds:
                 _going[key] = search
+    search.wanted = {w for w in fold(looking_for or "").split() if len(w) > 3}
     vectors, notes, blind = _look(search, looking_for, 0.17 * seconds if seconds else 0, progress)
     commons_done = not any(n.startswith("commons") for n in [*search.pending, *search.failed])
     if commons_done and "landmarks" not in search.pending and len(search.sort_out()[0]) < limit:
@@ -981,7 +996,9 @@ def find_pictures(
 
     missing = [n for n in [*failed, *pending] if n.startswith("commons")]
     plenty = sum(not about or along or not _beside(v, about) for v in best) >= min(PLENTY, limit)
-    wait, expected = search.worth_waiting(good, bool(missing), plenty) if seconds else (None, "")
+    wait, expected = (
+        search.worth_waiting(good, {v.id for v in views}, bool(missing), plenty) if seconds else (None, "")
+    )
     again = "; the same call again goes on from here" if wait else ""
     with search.lock:
         rides = among(search.offered.values(), here)

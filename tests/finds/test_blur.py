@@ -32,7 +32,7 @@ def found(monkeypatch):
         faces: list = []
         plates: list = []
 
-    monkeypatch.setattr(b, "_faces", lambda image: Found.faces)
+    monkeypatch.setattr(b, "_faces", lambda image, below=None: Found.faces)
     monkeypatch.setattr(b, "_plates", lambda image: Found.plates)
     return Found
 
@@ -114,7 +114,7 @@ def test_a_file_can_be_replaced_and_a_failure_writes_nothing(found, tmp_path, mo
     b.blur_file(path, path)
     assert [p.name for p in tmp_path.iterdir()] == ["a.png"]
 
-    def broken(image):
+    def broken(image, below=None):
         raise AgentMapError("no detector")
 
     monkeypatch.setattr(b, "_faces", broken)
@@ -147,7 +147,7 @@ def test_views_leave_no_gap():
     assert inside[latitude < math.radians(75)].all()
 
 
-def bright(image: np.ndarray) -> list:
+def bright(image: np.ndarray, below=None) -> list:
     """Stands in for a detector: the box around everything pure red."""
     y, x = np.nonzero((image[..., 0] > 200) & (image[..., 1] < 60) & (image[..., 2] < 60))
     return [box(x.min(), y.min(), x.max() + 1, y.max() + 1)] if len(x) > 20 else []
@@ -226,6 +226,17 @@ def test_large_boxes_need_a_higher_score_and_come_from_a_smaller_scale(monkeypat
     monkeypatch.setattr(b, "_yunet", lambda image, scale: answers[scale])
     kept = b._faces(np.zeros((960, 1280, 3), np.uint8))
     assert sorted(k.left for k in kept) == [0, 600, 700]
+
+
+def test_from_a_row_down_less_certainty_is_enough(monkeypatch):
+    answer = [box(10, 100, 20, 112, 0.15), box(40, 600, 50, 612, 0.15), box(70, 495, 80, 507, 0.15)]
+    monkeypatch.setattr(b, "_yunet", lambda image, scale: answer)
+    picture = np.zeros((960, 1280, 3), np.uint8)
+    assert b._faces(picture) == []
+    kept = b._faces(picture, b.Below(500, 0.1))
+    assert sorted(k.left for k in kept) == [40, 70]
+    with pytest.raises(AgentMapError, match="flat"):
+        b.blur(Image.new("RGB", (200, 100)), panorama=True, below=b.Below(50))
 
 
 def test_tiles_reach_every_pixel_and_overlap():

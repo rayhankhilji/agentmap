@@ -206,7 +206,8 @@ def _where(place: str) -> tuple[LatLon, list[str], list[str], str | None, bool]:
     found = resolve(place)  # known from a moment ago
     along = bool(re.match(r"street|address|road|rd\b|square|place or district", found.kind or "", re.I))
     # A building goes by its own name first, however it was asked for: so two names of it are one search.
-    names = [name] if along else list(dict.fromkeys([found.name, name, *found.names]))
+    asked = [name] if not found.unused else []  # no archive files a picture under a whole description
+    names = (asked or [found.name]) if along else list(dict.fromkeys([found.name, *asked, *found.names]))
     return at, names, [p for p in rest if re.search(r"[^\W\d_]{3}", p)], found.doubt, along
 
 

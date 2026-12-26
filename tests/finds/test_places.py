@@ -318,3 +318,17 @@ def test_a_number_may_be_the_name_of_a_street_and_the_exact_name_beats_a_similar
     assert found("Ulitsa Vorovskogo, Orenburg")[0][0] == "ulitsa Vorovskogo"
     assert found("Queen's Road Wesst, Hong Kong")[0][2] < 0.75  # a guess, which `resolve` says
     assert found("Queen's Road North, Hong Kong") == []
+
+
+def test_words_after_a_landmark_and_its_city_are_named_and_not_an_error(monkeypatch):
+    given = Provenance(source="t", license=License(id="CC0-1.0", commercial=True, derivatives=True))
+    gate = Match(name="Holstentor", position=LatLon(lat=53.866, lon=10.68), kind="gate, DE", provenance=given)
+    city = SimpleNamespace(name="Lübeck", people=200_000, at=gate.position)
+    monkeypatch.setattr(gazetteer, "_split", lambda q: [("holstentor", city)] if "Lübeck" in q else [])
+    monkeypatch.setattr(gazetteer, "cities", lambda q: [city] if q.endswith("Hamburg") else [])
+    known = {"holstentor, Lübeck": [(1.0, gate)]}
+    monkeypatch.setattr(places, "_by_gazetteer", lambda http, q: known.get(q, []))
+    ((score, found),) = places._by_first_words(None, "Holstentor Lübeck Feldseite")
+    assert score >= 0.7 and (found.name, found.unused) == ("Holstentor", "Feldseite")
+    assert places._by_first_words(None, "Holstentor Lübeck Hamburg") == []  # the rest names another city
+    assert places._by_first_words(None, "Feldseite Holstentor Lübeck") == []

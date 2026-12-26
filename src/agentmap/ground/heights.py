@@ -248,6 +248,10 @@ def laser(outline, patch: Patch, survey_error: float) -> LaserResult | None:
     tops = np.array(tops)
     top = float(tops[min(1, len(tops) - 1), 1])
     top_error = math.hypot(survey_error, float(np.ptp(tops)) / 2)
+    if (
+        len(tops) == 1
+    ):  # nothing further in confirms it: what reaches so high may belong to the house next door
+        top_error = max(top_error, (top - float(np.median(patch.surface[known]))) / 2)
 
     band = known & (depth >= 0.5) & (depth <= 1.75)
     edge = patch.surface[band] if band.sum() >= 8 else patch.surface[known]
@@ -260,32 +264,53 @@ def laser(outline, patch: Patch, survey_error: float) -> LaserResult | None:
     return LaserResult(top, top_error, eaves, eaves_error, _roof(patch, known, depth), float(coverage))
 
 
-RIM = 2.0  # metres: a narrower high strip along an outline is the wall of a taller neighbour
+RIM = 2.5  # metres: a narrower high strip along an outline is the wall of a taller neighbour
 OVER = 3.0  # metres that it stands above the roof beside it
+CORE = 1.5  # square metres of roof further in that are enough to compare with
 
 
 def _rim(patch: Patch, known: np.ndarray, depth: np.ndarray) -> np.ndarray:
     """Cells where a taller neighbour reaches over the outline: a low house in a court is not as high as its walls.
 
-    Such a strip is narrow, stands well above the roof beside it, and goes on outside the outline as high.
+    Such a wall stands well above the roof beside it and goes on outside the outline as high. From each point of it
+    the outline ends soon in some direction, and the opposite way leads down to the low roof. What spans the house
+    from side to side is its own tall end.
     """
-    from scipy.ndimage import binary_propagation, grey_opening
+    from scipy.ndimage import binary_propagation, grey_opening, label
 
-    none = np.zeros(known.shape, bool)
+    rim, near = np.zeros(known.shape, bool), np.ones((3, 3))
     n, core, deep = round(RIM / patch.step), known & (depth >= 0.5), known & (depth >= 1.0)
-    if n < 2 or deep.sum() * patch.step**2 < 3:
-        return none
+    if n < 2 or deep.sum() * patch.step**2 < CORE:
+        return rim
+    level = np.median(patch.surface[deep])
     # What a square of that width can stand on inside the outline; where none fits, the roof further in.
     wide = grey_opening(np.where(core, patch.surface, -1e6), (n, n))
-    wide = np.where(wide > -1e5, wide, np.median(patch.surface[deep]))
-    high = known & (depth < RIM + 0.5) & (patch.surface > wide + OVER)
-    if not high.any():
-        return none
-    outside = (
-        np.isfinite(patch.surface) & (depth == 0) & (patch.surface > np.median(patch.surface[deep]) + OVER)
-    )
-    rim = binary_propagation(outside, structure=np.ones((3, 3)), mask=outside | high) & high
-    return rim if (deep & ~rim).sum() * patch.step**2 >= 3 else none
+    tall = known & (patch.surface > np.where(wide > -1e5, wide, level) + OVER)
+    outside = np.isfinite(patch.surface) & (depth == 0) & (patch.surface > level + OVER)
+    tall &= binary_propagation(outside, structure=near, mask=outside | tall)
+    rows, cols = np.nonzero(tall)
+    if not len(rows):
+        return rim
+
+    turns = np.radians(np.arange(0, 360, 22.5))
+
+    def along(way: int, steps: int) -> tuple[np.ndarray, np.ndarray]:
+        """The cells on the way from each tall cell: by cell, step and direction."""
+        far = way * np.arange(1, steps + 1)[:, None]
+        r = np.rint(rows[:, None, None] + far * np.sin(turns)).astype(int)
+        c = np.rint(cols[:, None, None] + far * np.cos(turns)).astype(int)
+        return np.clip(r, 0, known.shape[0] - 1), np.clip(c, 0, known.shape[1] - 1)
+
+    ends = (depth[along(1, n)] == 0).any(1)
+    back = along(-1, n + 1)
+    within = np.logical_and.accumulate(depth[back] > 0, axis=1)
+    lies_beside = (ends & (within & known[back] & ~tall[back]).any(1)).any(1)
+    parts, count = label(tall, near)
+    for k in range(1, count + 1):
+        mine = parts[rows, cols] == k
+        if lies_beside[mine].mean() > 0.9:
+            rim[rows[mine], cols[mine]] = True
+    return rim if (deep & ~rim).sum() * patch.step**2 >= CORE else np.zeros(known.shape, bool)
 
 
 def _floor(patch: Patch, inside: np.ndarray) -> float:
