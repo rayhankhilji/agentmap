@@ -14,7 +14,7 @@ from dataclasses import asdict, dataclass
 
 import numpy as np
 
-from agentmap.core import AgentMapError, Evidence, Workspace
+from agentmap.core import AgentMapError, Evidence, Workspace, time_left
 
 from .geo import Geo
 from .scene import Fact, Material, Model, Node
@@ -31,12 +31,14 @@ COVERED = (
 )
 EAVES = 1.2  # metres that eaves may stand out from a wall; from a near camera they then seem much higher
 SUSPECT = 0.25  # share of a street's photographs that may fail before none of them is trusted
-PAVING = 0.5  # seconds per metre of street that its ground takes
-PER_METRE, AFTERWARDS = 1.1, 80  # seconds that fronts take per metre of street, and what comes after them
+PAVING = 0.65  # seconds per metre of street that its ground takes
+PER_METRE, AFTERWARDS = 1.35, 50  # seconds that fronts take per metre of street, and what comes after them
 PASSING = 3.0  # metres above the pavement in which passers-by are looked for with less certainty
+STANDING = 5.0  # and up to which whole people and number plates are; faces are looked for everywhere
 SPOILT = 0.3  # share of a photograph that may be covered before it is no picture of the front
 STEEPEST = 2.0  # metres that a roof may rise in half a metre, a mansard included
 BEHIND = (0.5, 1.0, 1.5, 2.5, 4.0)  # metres behind the wall where the laser surface is read
+LAST = 50  # seconds that have to be left for roofs and the file when passers-by are looked for
 LIGHT = "The photographs carry the light of their day and are marked unlit. What stood before a house is in its picture."
 
 COVER = "Faces, heads and number plates that a program found in the photographs are covered. It misses some."
@@ -73,6 +75,7 @@ def street(scene, fronts, ws: Workspace | None = None) -> tuple[Model, list[Plac
     """`scene` from `agentmap.ground.survey`, `fronts` from `agentmap.street.fronts`, both of the same place."""
     from PIL import Image
 
+    from agentmap.finds.blur import release
     from agentmap.ground import blocks
 
     ws = ws or Workspace()
@@ -149,6 +152,10 @@ def street(scene, fronts, ws: Workspace | None = None) -> tuple[Model, list[Plac
         ready = {}
     try:
         for n, (f, p, *_, foot) in ready.items():
+            if time_left() < LAST:
+                p.plain = "no time was left to look for passers-by in its photograph"
+                ready[n][2].extra["front"] = f"photograph left out: {p.plain}"
+                continue
             done, p.covered = _cover(photos[n], f.metres_per_pixel, foot)
             if (done != photos[n]).any(2).mean() > SPOILT:
                 p.plain = "most of it had to be covered, because something stands close before the camera"
@@ -161,7 +168,7 @@ def street(scene, fronts, ws: Workspace | None = None) -> tuple[Model, list[Plac
             house.extra["front"] = f"photograph left out: {p.plain}"
         ready = {}
     finally:
-        _forget_finders()
+        release()  # half a gigabyte, which the rest of the work needs
     moved = _aside({n: (x[3], photos[n], x[0].metres_per_pixel, x[7]) for n, x in ready.items()})
     for n, (f, p, house, wall, behind, edge, line, foot) in ready.items():
         photo = photos[n]
@@ -218,16 +225,11 @@ def _cover(photo: np.ndarray, per_pixel: float, foot: float) -> tuple[np.ndarray
 
     from agentmap.finds.blur import Below, blur
 
-    row = max(0, round(len(photo) - (foot + PASSING) / per_pixel))
-    done = blur(Image.fromarray(photo), panorama=False, careful=True, below=Below(row=row))
+    row, people = (max(0, round(len(photo) - (foot + up) / per_pixel)) for up in (PASSING, STANDING))
+    done = blur(
+        Image.fromarray(photo), panorama=False, careful=True, below=Below(row=row, people_from=people)
+    )
     return np.asarray(done.picture), done.faces + done.plates
-
-
-def _forget_finders() -> None:
-    """The models that look for people keep half a gigabyte, which the rest of the work needs."""
-    from agentmap.finds import blur
-
-    blur._load.cache_clear()
 
 
 def credits(model: Model, placed: list[Placed]) -> str:
@@ -693,7 +695,7 @@ def photographed(
     """One GLB of a surveyed place: the street nearest to its centre with its real fronts, roofs and ground from above.
 
     Without `length_m` it takes as much of that street inside the square as the time of a tool call allows."""
-    from agentmap.core import Gap, picture, time_left
+    from agentmap.core import Gap, picture
     from agentmap.street import api
 
     from . import above, paving
@@ -702,7 +704,7 @@ def photographed(
     try:
         whole = _stretch(scene, math.inf)[2]
         if length_m is None:  # a call that is cut off gives nothing at all
-            length_m = max(120.0, (time_left() - AFTERWARDS) / (PER_METRE + PAVING))
+            length_m = max(80.0, (time_left() - AFTERWARDS) / (PER_METRE + PAVING))
         length_m = min(length_m, whole)
         ends, street_name, _ = _stretch(scene, length_m)
         fronts = api.fronts(ends[0], to=ends[1], street=street_name, length_m=length_m, ws=ws)
@@ -716,7 +718,7 @@ def photographed(
     picture.forget()
     paved = paving.Paved(why_not="no panoramas along this street")
     if fronts.fronts:
-        if time_left() < PAVING * length_m:
+        if time_left() < PAVING * length_m + 10:
             paved.why_not = "no time was left to lay the panoramas flat"
         else:
             try:

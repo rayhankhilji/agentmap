@@ -135,3 +135,10 @@ def test_a_drive_recorded_metres_aside_is_not_laid(stones):
 def test_too_few_pictures_are_said(stones):
     paved = paving.pave(Model("street", Node("street")), drive(stones, count=3), LINE, Hill(), houses())
     assert "5 or more" in paved.why_not
+
+
+def test_out_of_time_it_lays_what_it_has(stones, monkeypatch):
+    left = iter([100, 10])
+    monkeypatch.setattr(paving, "time_left", lambda: next(left))
+    paved = paving.pave(Model("street", Node("street")), drive(stones, count=5), LINE, Hill(), houses())
+    assert not paved.why_not and paved.length_m == pytest.approx(paving.TILE, abs=0.5)

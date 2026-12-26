@@ -21,6 +21,7 @@ WIDEST = 4096  # pixels of a texture that every engine takes
 MARGIN = 10.0  # metres around the place
 HIDDEN = (112, 110, 106)  # colour of ground that nobody saw
 STEEP = 0.35  # how level a face has to be to be seen from above
+ENOUGH = 200  # points along the roof edges of one building that tell where it lies in the picture
 
 
 @dataclass
@@ -52,7 +53,8 @@ def lay(model: Model, scene, ws: Workspace | None = None) -> Laid:
     except AgentMapError as e:
         return Laid(why_not=str(e))
     if not seen.sources or seen.sources[0].gsd_m > COARSEST:
-        best = f"the best is {seen.sources[0].gsd_m:g} m per pixel" if seen.sources else "none was found"
+        best = f"the best is {seen.sources[0].gsd_m:g} m per pixel" if seen.sources else ""
+        best = seen.missed or best or "; ".join(seen.problems[:2]) or "none was found"
         return Laid(why_not=f"no open picture from above with pixels of {COARSEST:g} m or less: {best}")
     first = seen.sources[0]
     rgb = np.where((seen.layer == 0)[..., None], np.array(HIDDEN, np.uint8), seen.rgb)
@@ -196,16 +198,22 @@ def _lean(rgb: np.ndarray, wide: float, scene, ws, ground):
     # Each building on its own then tells what is left.
     tries = [(np.hypot(e, n), e, n) for e in np.arange(-2, 2.01, 0.2) for n in np.arange(-2, 2.01, 0.2)]
 
+    _, which, count = np.unique(owner, return_inverse=True, return_counts=True)
+    nth = np.arange(len(owner)) - np.maximum.accumulate(
+        np.where(np.diff(which, prepend=-1) != 0, np.arange(len(owner)), 0)
+    )
+    some = (count[which] >= 30) & (nth % np.maximum(count[which] // ENOUGH, 1) == 0)
+
     def off(lean) -> int | None:
-        out = []
-        for i in np.unique(owner):
-            sel = owner == i
-            if sel.sum() < 30:
-                continue
-            base = points[sel] + _shift(points[sel], up[sel], lean)
-            q = [(found(base + (e, n), sel).mean() - 0.02 * d, d) for d, e, n in tries]
-            out.append(max(q)[1])
-        return round(100 * float(np.median(out))) if len(out) >= 5 else None
+        base, of = points[some] + _shift(points[some], up[some], lean), which[some]
+        seen = np.bincount(of, minlength=len(count))
+        if (seen > 0).sum() < 5:
+            return None
+        q = [
+            np.bincount(of, found(base + (e, n), some), len(count))[seen > 0] / seen[seen > 0] - 0.02 * d
+            for d, e, n in tries
+        ]
+        return round(100 * float(np.median(np.array([d for d, *_ in tries])[np.argmax(q, 0)])))
 
     before, after = off((0.0, 0.0, 0.0)), off(best)
     if before is None or after is None or after >= before:  # a true orthophoto, or nothing to tell by

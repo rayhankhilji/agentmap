@@ -42,14 +42,16 @@ From facts and pictures to production-ready 3D. The agent designs, the kit makes
     - Weak: rails, bollards and people leave flat traces. A plain white van that looks alike from all sides can pass. The step
       of the kerb is flat. Only one drive per street, so a stretch it did not take shows the aerial picture.
     - Toulouse, none: the drive's positions are 4.2 m behind the camera (17 pairs of opposite passes, 3.3 to 4.7 m), about one
-      second at riding speed. That is also why its fronts are shifted. With Street to repair.
+      second at riding speed. That is also why its fronts are shifted. Street moves the ride now;
+      27 of 36 fronts hang, but the paving still finds too few common stones.
   - **People:** every photograph goes through `finds.blur` (careful, less certainty needed below 3 m) before it hangs; if
     the finder cannot run, none hangs. Lille, 48 fronts looked at by eye, lowest 3 m only: every passer-by I saw has a covered
     head, one cyclist the source had missed included; dark shop windows I could not judge. By Surface's list 9 of 12
-    people covered, 2 partly. Some 620 places covered, so most are signs and goods. 2.5 to 3 s a front. The paving is not searched.
+    people covered, 2 partly. Some 620 places covered, so most are signs and goods. 1.5 s a front; whole people and plates only up to 5 m. The paving is not searched.
   - **In one call:** `forge.street.photographed(survey)` takes the named street nearest to the middle and writes one GLB with
     fronts, roofs and ground; `.said()` tells how many fronts are plain and why. As much of the
-    street inside the square as the time allows (1.6 s per metre, at least 120 m); it says how much. Lille, 300 m square, no time limit:
+    street inside the square as the time allows; it says how much. With the tool's 300 s, 120 m of Lille take 210 s (fronts 75, covering 35, paving
+    64, survey 20), 86 m of it paved; each step stops in time with what it has. Lille, 300 m square, no time limit:
     350 m of street, 47 of 97 fronts, 181 m of paving, 9 minutes, 1.63 GB.
     Rue Mercière 2 of 24: positions known to 4 m only.
     Without fronts (Saint-Étienne, a field) roofs and ground still come. Agents get it by `survey_place(photos=True)`.
@@ -59,7 +61,6 @@ From facts and pictures to production-ready 3D. The agent designs, the kit makes
     4 %, so up to half a metre at the roof, both ways; at the seams nothing says the pictures are too large. Eaves: roofs that
     slope to the street read 80 cm too high (mean), flat ones and gables 30 cm too low; 40 cm of eaves seen from 5 m do that.
   - `fronts` picks one of two sets of cameras from run to run, so numbers of two runs differ by themselves.
-  - Rue Clos Poncet, Villeurbanne, where proof found bad fronts: none of its 4 pictures is hung, each with a reason.
   - Rue Saint-Dizier, Nancy, unused before: 2 of 30; almost no photographs exist.
   - Weak: fronts are flat, balconies too; cars and people are in the picture; light of the day is fixed.
 - **Tested on proof's two houses, 26 December.** 18 wrong models: 3 "agrees", 6 "contradicts", 9 "cannot tell". Photo by

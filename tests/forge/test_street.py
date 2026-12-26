@@ -62,7 +62,7 @@ def finder(monkeypatch):
     asked = []
 
     def blur(picture, *, panorama, careful, below):
-        asked.append((picture.size, panorama, careful, below.row))
+        asked.append((picture.size, panorama, careful, below))
         out = np.array(picture)
         out[-120:-100, 60:80] = 0
         return SimpleNamespace(picture=Image.fromarray(out), faces=1, plates=0)
@@ -287,7 +287,8 @@ def test_no_photograph_hangs_that_was_not_looked_through_for_people(place, finde
     model, placed = street(survey, fronts, ws)
     assert [p.covered for p in placed] == [1, 1, 0, 0] and len(finder) == 2
     (_, height), panorama, careful, row = finder[0]
-    assert careful and not panorama and (height - row) * PX == pytest.approx(FOOT + 3, abs=0.1)
+    assert careful and not panorama and (height - row.row) * PX == pytest.approx(FOOT + 3, abs=0.1)
+    assert (height - row.people_from) * PX == pytest.approx(FOOT + 5, abs=0.1)
     assert (model.materials["front_000"].texture[-115, 70] == 0).all()
     assert "Faces, heads and number plates" in credits(model, placed)
 
@@ -304,3 +305,12 @@ def test_no_photograph_hangs_that_was_not_looked_through_for_people(place, finde
     monkeypatch.setattr("agentmap.finds.blur.blur", everywhere)
     model, placed = street(survey, fronts, ws)
     assert "front_000" not in model.materials and "most of it" in placed[0].plain
+
+
+def test_a_call_that_runs_out_of_time_keeps_what_it_has(place, monkeypatch):
+    ws, survey, fronts = place
+    left = iter([200, 10])
+    monkeypatch.setattr("agentmap.forge.street.time_left", lambda: next(left))
+    model, placed = street(survey, fronts, ws)
+    assert not placed[0].plain and "no time was left" in placed[1].plain
+    assert "front_000" in model.materials and "front_001" not in model.materials
