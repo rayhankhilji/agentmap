@@ -35,7 +35,9 @@ From facts and pictures to production-ready 3D. The agent designs, the kit makes
     5 cm picture, roofs lean 1.1 m per 10 m of height; roof edges off 146 cm before, 89 cm after (median, each building
     searched on its own, so partly noise). Ground hidden by leaning roofs is plain. 20 MB, 0.93 GB, half a minute.
   - **In one call:** `forge.street.photographed(survey)` takes the named street nearest to the middle and writes one GLB with
-    fronts, roofs and ground; `.said()` tells how many fronts are plain and why. Lille 96 s, 1.32 GB, 19 MB.
+    fronts, roofs and ground; `.said()` tells how many fronts are plain and why. As much of the
+    street inside the square as the time allows (0.9 s per metre); it says how much. Lille, 220 m square: 96 s, 1.32 GB, 19 MB;
+    300 m square without a time limit: 350 m of street, 46 of 97 fronts, 205 s, 1.40 GB, 31 MB.
     Rue Mercière 2 of 24: positions known to 4 m only.
     Without fronts (Saint-Étienne, a field) roofs and ground still come. Agents get it by `survey_place(photos=True)`.
   - **Shifted streets:** in Rue du Taur, Toulouse, the pictures lie metres along the street (house borders run through their

@@ -28,6 +28,10 @@ committed before the first question and public before the first answer about a w
 - \* The only reason given is "the photo has clear lines where the model is plain", the same reason that wrongly condemns the right model of E.
   There the lines are goods and lettering in a shop window; the camera was found and the miss was 5 cm. So these three say nothing about the model.
   That leaves 12 of 26 wrong models contradicted for a reason that holds.
+- **After the repair** (Forge, 7a3845e; repeated on bb1d177, 26 December, 09:04 UTC, house E only, same models and pictures): lines on the ground floor no longer
+  count as an objection. The right model gets "cannot tell" instead of the false alarm. The three starred answers became "cannot tell" too, so of E's
+  ten wrong models one is contradicted, before it was four. Nothing got "agrees". This shows that the cause is gone, not how it does on houses it has not
+  seen: Forge knew this house. C and D were not repeated.
 - On C the right model and the one with all windows one bay aside get the same answer. The tool found the camera in all four pictures of the right model,
   with a miss of 6 to 8 cm, and still could not tell.
 - No reason names the change ("one floor too many"). They list rows of the model without a match in the photo.

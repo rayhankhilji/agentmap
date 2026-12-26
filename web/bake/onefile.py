@@ -31,12 +31,17 @@ def page(data: Path) -> str:
     css = re.sub(r"url\(\.\./(fonts/[^)]+)\)", lambda m: f"url({inside(WEB / m[1])})", css)
     css = re.sub(r"[^}]*\{[^}]*url\(\.\./img/[^}]*\}", "", css)  # pictures of the front page
     js = (WEB / "js/street.js").read_text()
-    js = once(r"'\.\./vendor/three\.module\.min\.js'", f"'{inside(WEB / 'vendor/three.module.min.js')}'", js)
+    js = once(r"import \* as T from '\.\./vendor/three\.module\.min\.js'\n", "const T = THREE_INSIDE\n", js)
+    three = (WEB / "vendor/three.module.min.js").read_text()
+    body, names = re.fullmatch(r"(.*)export\{([^}]*)\};?\s*", three, re.S).groups()
+    names = [n.split(" as ") for n in names.split(",")]
+    three = f"globalThis.THREE_INSIDE = (() => {{{body}\nreturn {{{','.join(f'{n[-1]}:{n[0]}' for n in names)}}}}})()"
+    assert "</script" not in three + js
     files = json.dumps({p.name: inside(p) for p in sorted(data.iterdir()) if p.suffix in KIND})
     html = (WEB / "street/index.html").read_text()
     html = once(r'<link rel="preload".*\n', "", html)
     html = once(r'<link rel="stylesheet".*>', f"<style>{css}</style>", html)
-    html = once(r'<script type="module".*</script>', f"<script>STREET_FILES={files}</script>\n<script type=\"module\">{js}</script>", html)
+    html = once(r'<script type="module".*</script>', f"<script>STREET_FILES={files}</script>\n<script>{three}</script>\n<script type=\"module\">{js}</script>", html)
     assert "../css" not in html and "url(../" not in html
     return html
 
