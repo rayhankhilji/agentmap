@@ -137,3 +137,13 @@ def test_a_sliver_goes_on_with_its_neighbour():
         corners, planes, [0, 1], votes, np.column_stack([x, y]), 5 + 0.2 * x, 0 * every, every
     )
     assert len(faces) == 2 and np.allclose(drawn, planes[0])
+
+
+def test_a_wall_between_two_levels_is_no_steep_roof():
+    # A house of 14 m around a light well whose floor lies at 5 m.
+    shape = shapely.Point(0, 0).buffer(9, 6)
+    x, y, z = seen(shape, lambda x, y: np.where(np.hypot(x, y) < 6, 5.0, 14.0))
+    roof = drape(shape, x, y, z, STEP, 1.0, 14.0)
+    assert np.hypot(*roof.planes[:, :2].T).max() < 2.5
+    middles = {round(float(roof.z(i, f[0].mean(0)[None])[0])) for i, f in enumerate(roof.faces)}
+    assert min(middles) == 5 and max(middles) == 14
