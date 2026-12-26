@@ -682,7 +682,7 @@ def _said_kind(code: str) -> str:
 
 
 def _from_gazetteer(score: float, e) -> tuple[float, Match]:
-    kind = f"{_said_kind(e.kind)}, {e.country}"
+    kind = f"{_said_kind(e.kind)}, {e.where or e.country}"
     return score, Match(
         name=e.name, position=e.at, kind=kind, id=f"geonames:{e.id}", provenance=e.provenance()
     )
@@ -1103,11 +1103,19 @@ def resolve(place: str, http: Http | None = None, *, _quick: bool = False) -> Re
             what = best.kind.split(",")[0]
             doubts.append(f"a {' or '.join(sorted(kinds))} was asked for and this is a {what}")
         if not (doubts and silent):  # a source that is silent now may know the right one
-            rival = next((m for s, m in found if m in others and s > score - 0.05), None)
-            far = 1000 if rival and rival.name == best.name else 5000
-            if rival and distance(rival.position, best.position) > far and away(rival) <= _IN_CITY:
-                where = f"{rival.position.lat:.4f},{rival.position.lon:.4f}"
-                doubts.append(f"{rival.name} at {where} fits as well")
+            rivals = [
+                m
+                for m in others
+                if max(s for s, x in found if x is m) > score - 0.05
+                and distance(m.position, best.position) > (1000 if m.name == best.name else 5000)
+                and away(m) <= _IN_CITY
+            ][:3]
+            if rivals:
+                also = ", ".join(
+                    f"{m.name} ({m.kind or 'place'}) at {m.position.lat:.4f},{m.position.lon:.4f}"
+                    for m in rivals
+                )
+                doubts.append(f"{also} {'fits' if len(rivals) == 1 else 'fit'} as well")
             elif also := [
                 m
                 for m in others
