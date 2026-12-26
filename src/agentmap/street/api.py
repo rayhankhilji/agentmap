@@ -7,6 +7,7 @@ import math
 import os
 import re
 import shutil
+import time
 import unicodedata
 from collections import Counter
 from collections.abc import Callable, Iterator, Sequence
@@ -15,6 +16,7 @@ from contextlib import contextmanager, suppress
 from dataclasses import replace
 from datetime import date
 from functools import partial
+from itertools import pairwise
 from pathlib import Path
 
 import numpy as np
@@ -34,7 +36,7 @@ from agentmap.core import (
     time_left,
 )
 
-from . import agreement, car, district, facades, level, motion, optics, plan, scale, seen
+from . import agreement, align, car, district, facades, level, motion, optics, plan, scale, seen
 from .models import (
     Angles,
     Coverage,
@@ -43,6 +45,7 @@ from .models import (
     Fronts,
     Look,
     OtherDate,
+    Seam,
     Side,
     SourceCoverage,
     Streets,
@@ -66,6 +69,9 @@ SLOW = ("amsterdam", "kartaview")
 FEW = 20  # pictures; from here on KartaView is left alone, see `budget`
 PLENTY = 200  # pictures; with as many around a place, what a slow or closed source would add matters little
 Progress = Callable[[int, int, str], None]
+
+
+ALIGN_SECONDS = 30  # at most, for putting the cameras of long fronts right
 
 
 def net() -> Net:
@@ -754,6 +760,7 @@ def fronts(
             ]
     lost: list[str] = []
     best: dict[tuple[int, int], View] = {}
+    stood: dict[tuple[int, int], int] = {}  # which panorama that is
     verdicts: dict[tuple[int, int], str] = {}
     for attempt in range(4):
         wanted = {
@@ -776,11 +783,16 @@ def fronts(
             key = key_of[names[v.id]]
             if key not in best or facades.fault(v)[0] < facades.fault(best[key])[0]:
                 best[key] = v
+                stood[key] = standing[key[0]][key[1]][attempt].index
     for key, v in list(best.items()):
         grade, why = facades.fault(v)
         if grade >= facades.WORST:
             verdicts[key] = why
             del best[key]
+
+    progress(0, 1, "comparing where the pieces of long fronts meet")
+    widths = {n: [p.width for p in w.pieces] for n, w in enumerate(stretches)}
+    seams = _joined(client, ws, vp, place, line, stretches, standing, stood, best, verdicts, widths, name)
 
     # Where nothing stands squarely before a front, or nothing good, a view from the side is better than none.
     bare = [n for n, w in enumerate(stretches) if not any((n, k) in best for k in range(len(w.pieces)))]
@@ -824,18 +836,26 @@ def fronts(
             f.empty_parts = [k for k, v in enumerate(all_parts) if v is None] if parts else []
             notes.append((f, why, part))
         if parts:
-            widths = [p.width for p in w.pieces]
-            f.preview, f.roof_in_picture = facades.join(ws, all_parts, widths, f"{name}/{n:03d}_{w.side}")
+            f.seams = seams.get(n, [])
+            f.aligned = any((v.extra.get("levelled") or {}).get("aligned") for v in parts)
+            apart = [
+                k
+                for k, s in enumerate(f.seams)
+                if not s.joined and all_parts[k] is not None and all_parts[k + 1] is not None
+            ]
+            f.preview, f.roof_in_picture = facades.join(
+                ws, all_parts, widths[n], f"{name}/{n:03d}_{w.side}", apart
+            )
             f.metres_per_pixel = parts[0].extra["metres_per_pixel"]
             f.scale_measured = all(v.extra.get("scale_from") == "measured" for v in parts)
             if any(facades._astray(v.extra) > 0.3 for v in parts):
                 f.doubt = (
                     "the camera's position is only known to about 4 m, so this may be the house next door"
                 )
-            rough = any((v.extra.get("position_error_m") or 0) > scale.ROUGH for v in parts)
-            if f.pieces > 1 and rough and not f.scale_measured:
-                seams = "the pieces may not fit together: at a seam something can appear twice or be missing"
-                f.doubt = f"{f.doubt}; {seams}" if f.doubt else seams
+            if apart or (len(parts) > 1 and not f.seams):
+                where = f"at {', '.join(f'{f.seams[k].at_m:.0f} m' for k in apart)} " if apart else ""
+                loose = f"{where}the pieces are not known to fit: something can appear twice or be missing"
+                f.doubt = f"{f.doubt}; {loose}" if f.doubt else loose
             if all("hidden" in v.extra for v in parts):
                 f.hidden = max(v.extra["hidden"] for v in parts)
             f.slant_deg = max((v.extra["slant"] or 0 for v in parts), key=abs)
@@ -872,6 +892,180 @@ def fronts(
         route=[place.world(p) for p in plan.resample(line, 10)],
         fronts=out,
     )
+
+
+def _joined(
+    client: Net,
+    ws: Workspace,
+    vp: plan.Viewpoints,
+    place: Place,
+    line: np.ndarray,
+    stretches: list[facades.Stretch],
+    standing: list[list[list[plan.Sight]]],
+    stood: dict[tuple[int, int], int],
+    best: dict[tuple[int, int], View],
+    verdicts: dict[tuple[int, int], str],
+    widths: dict[int, list[float]],
+    name: str,
+) -> dict[int, list[Seam]]:
+    """How well the pieces of each long front meet. Where they do not, their cameras are put right together.
+
+    Changes `best`, `verdicts` and `widths` where that made a front better.
+    """
+    long = [n for n, w in enumerate(stretches) if len(w.pieces) > 1 and any(standing[n])]
+    try:
+        import cv2  # noqa: F401
+    except ImportError:
+        return {}
+    until = time.monotonic() + min(ALIGN_SECONDS, time_left() / 2)
+    poses: dict[int, align.Pose | None] = {}
+
+    def recorded(wanted: list[int]) -> None:
+        new = [i for i in dict.fromkeys(wanted) if i not in poses]
+        full = _records(client, [vp.views[i] for i in new])
+        solved = level.apply(client, list(full.values()), place)
+        with ThreadPoolExecutor(4) as pool:
+            made = pool.map(
+                lambda i: (
+                    align.pose(client, solved.get(v.id, v), vp.xy[i])
+                    if (v := full.get(vp.views[i].id))
+                    else None
+                ),
+                new,
+            )
+            poses.update(zip(new, made, strict=True))
+
+    # First as recorded: often that is good enough.
+    used = {key: stood[key] for key in best if key[0] in long}
+    recorded(list(used.values()))
+    out: dict[int, list[Seam]] = {}
+    for n in long:
+        ends, wall = np.cumsum(widths[n])[:-1], stretches[n].facade
+        out[n] = []
+        for k, at in enumerate(ends):
+            p, q = (poses.get(used.get((n, j), -1)) for j in (k, k + 1))
+            miss = None
+            if p and q:
+                p, q = (
+                    replace(
+                        x,
+                        eye=x.eye
+                        + np.array([*wall.outward, 0]) * (best[n, j].extra.get("camera_moved_m") or 0),
+                    )
+                    for x, j in ((p, k), (q, k + 1))
+                )
+                miss = 0.0 if used[n, k] == used[n, k + 1] else align.seam(p, q, wall, float(at))
+            out[n].append(_seam(float(at), miss))
+    poor = [
+        n
+        for n in long
+        if not all(s.joined for s in out[n])
+        or any((n, k) not in best for k in range(len(stretches[n].pieces)))
+    ]
+    # Short fronts that were refused may only have had a wrong camera; plants stay where they are.
+    for n in range(len(stretches)):
+        if n not in out and (n, 0) not in best and any(standing[n]) and verdicts.get((n, 0)) != facades.GREEN:
+            poor.append(n)
+            out[n] = []
+    if not poor:
+        return out
+
+    # The drive that stands before most of these pieces, its cameras a few metres apart.
+    drives = Counter(
+        q
+        for n in poor
+        for row in standing[n]
+        for q in {vp.sequence[c.index] for c in row if vp.sequence[c.index]}
+    )
+    for drive, _ in drives.most_common(2):
+        todo = [
+            n
+            for n in poor
+            if not all(s.joined for s in out[n]) or any((n, k) not in best for k in range(len(out[n]) + 1))
+        ]
+        if not todo or time.monotonic() > until:
+            break
+        cams = _spaced(vp, line, drive, [stretches[n] for n in todo])
+        if len(cams) < 2:
+            continue
+        recorded(cams)
+        cams = [i for i in cams if poses[i]]
+        near = [w.facade for w in stretches]
+        solved = align.solve(
+            [poses[i] for i in cams], [drive] * len(cams), [vp.error[i] for i in cams], near, until
+        )
+        if not solved:
+            continue
+        now, walls = dict(zip(cams, solved[0], strict=True)), solved[1]
+        shots, plans = [], {}
+        for n in todo:
+            wall, count = walls[n], len(stretches[n].pieces)
+            at = {i: align.along(p, wall) for i, p in now.items()}
+            row = []
+            for k in range(count):
+                middle = wall.width * (k + 0.5) / count
+                fit = [
+                    i for i, (s, front) in at.items() if front > 1.5 and abs(s - middle) < 1.2 * max(front, 6)
+                ]
+                row.append(min(fit, key=lambda i: abs(at[i][0] - middle)) if fit else None)
+            if None in row:
+                continue
+            met = align.cuts([now[i] for i in row], wall)
+            ends = [0.0, *(s.at for s in met), wall.width]
+            height, px = (
+                stretches[n].pieces[0].height,
+                max([facades.FINEST] + [at[i][1] * math.radians(1) / vp.density[i] for i in row]),
+            )
+            for k, i in enumerate(row):
+                a, b = ends[k], ends[k + 1]
+                piece = Facade(wall.left + wall.along * a, wall.left + wall.along * b, height)
+                s, front = align.along(now[i], piece)
+                side = math.degrees(math.atan2(s - piece.width / 2, front))
+                sight = plan.Sight(i, front, side, 1.0, vp.density[i] * 57.3 / front, 1.0)
+                shots.append(
+                    plan.square_on(
+                        vp, piece, sight, f"{n:03d}-{k}m", px, stand=(now[i].corrected, now[i].eye)
+                    )
+                )
+            plans[n] = met, [b - a for a, b in pairwise(ends)]
+        views, _ = take(client, ws, shots, name)
+        facades.judge(ws, views)
+        key_of = {s.id: (int(s.name[:3]), int(s.name[4:-1])) for s in shots}
+        made = {key_of[v.id]: v for v in views}
+        for n, (met, wide) in plans.items():
+            keys = [(n, k) for k in range(len(wide))]
+            good = {key for key in keys if key in made and facades.fault(made[key])[0] < facades.WORST}
+            seams = [_seam(s.at, s.cm) for s in met]
+            before = sum(key in best for key in keys), sum(s.joined for s in out[n])
+            if (len(good), sum(s.joined for s in seams)) <= before:
+                continue
+            for key in keys:
+                best.pop(key, None)
+                verdicts.pop(key, None)
+                if key in good:
+                    best[key] = made[key]
+                elif key in made:
+                    verdicts[key] = facades.fault(made[key])[1]
+            out[n], widths[n] = seams, wide
+    return out
+
+
+def _seam(at: float, cm: float | None) -> Seam:
+    return Seam(at_m=round(at, 1), misfit_cm=cm, joined=cm is not None and cm <= align.FITS)
+
+
+def _spaced(vp: plan.Viewpoints, line: np.ndarray, drive: str, near: list[facades.Stretch]) -> list[int]:
+    """The panoramas of a drive before these fronts and a little beyond, in order along the way, not too dense."""
+    way = plan.resample(line, 1.0)
+    mine = [i for i, q in enumerate(vp.sequence) if q == drive and vp.pano[i]]
+    off = {i: np.linalg.norm(way - vp.xy[i], axis=1) for i in mine}
+    order = sorted((int(d.argmin()), i) for i, d in off.items() if d.min() < 15)
+    order = [(s, i) for s, i in order if any(w.from_m - 12 < s < w.to_m + 12 for w in near)]
+    out: list[int] = []
+    for _, i in order:
+        if not out or np.linalg.norm(vp.xy[i] - vp.xy[out[-1]]) >= align.SPACING:
+            out.append(i)
+    return out[: align.MOST]
 
 
 def streets(

@@ -146,6 +146,16 @@ class Streets(Views):
     streets: list[StreetSides] = Field(default_factory=list)
 
 
+class Seam(BaseModel):
+    """Where two cameras meet in the picture of a front."""
+
+    at_m: float = Field(description="from the left end of the front")
+    misfit_cm: float | None = Field(description="how far they miss each other; null: too little to compare")
+    joined: bool = Field(
+        description="False: a line in the picture marks it, and something may repeat or miss"
+    )
+
+
 class Front(BaseModel):
     """One building front along a street."""
 
@@ -162,6 +172,8 @@ class Front(BaseModel):
     preview: str | None = Field(default=None, description="straightened: every metre has the same size")
     metres_per_pixel: float | None = None
     pieces: int = Field(default=1, description="cameras side by side that a long front was made from")
+    seams: list[Seam] = Field(default_factory=list)
+    aligned: bool = Field(default=False, description="its cameras were put right together")
     hidden: float | None = Field(
         default=None, description="share of the ground floor behind lorries and trees"
     )

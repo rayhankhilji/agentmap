@@ -402,10 +402,16 @@ def skyline(image: Image.Image, metre: float) -> tuple[int, bool]:
     return min(image.height, round(first * step)), first >= 3
 
 
-def join(ws: Workspace, parts: Sequence[View | None], widths: Sequence[float], name: str) -> tuple[str, bool]:
+def join(
+    ws: Workspace,
+    parts: Sequence[View | None],
+    widths: Sequence[float],
+    name: str,
+    apart: Sequence[int] = (),
+) -> tuple[str, bool]:
     """One picture of a front from its pieces, which share scale and height, with a metre of sky above.
 
-    A piece without a picture stays grey. Returns the path, and whether the roof line is in the picture.
+    A piece without a picture stays grey. After the pieces in `apart` a line says that the next does not fit. Returns the path, and whether the roof line is in the picture.
     """
     made = [v for v in parts if v]
     scale, height = made[0].extra["metres_per_pixel"], made[0].height
@@ -426,6 +432,9 @@ def join(ws: Workspace, parts: Sequence[View | None], widths: Sequence[float], n
         x += im.width
     looks = [skyline(im, 1 / scale) for im, v in zip(images, parts, strict=True) if v]
     sky, roof = min(rows for rows, _ in looks), all(seen for _, seen in looks)
+    for k in apart:
+        at, half = sum(i.width for i in images[: k + 1]), max(1, round(0.06 / scale))
+        whole.paste((70, 70, 70), (at - half, 0, at + half, height))
     whole = whole.crop((0, max(0, round(sky - 1 / scale)), whole.width, whole.height))
     licences = [v.provenance.license for v in made]
     credit = "; ".join(dict.fromkeys(x.attribution for x in licences if x.attribution))
