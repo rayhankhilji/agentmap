@@ -31,6 +31,10 @@ def margin() -> float:
     return random.uniform(1, 2)
 
 
+def guarded(url: str) -> bool:
+    return bool(_HOSTS.search(httpx.URL(url).host))
+
+
 def guard(client: httpx.Client) -> httpx.Client:
     """Let this client's requests to Wikimedia's API through the door; what the cache answers never gets here."""
     send = client.send

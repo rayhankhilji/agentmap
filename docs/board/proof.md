@@ -1,7 +1,7 @@
 # proof
 
-**State (26 December, 05:45 UTC):** without Agent Map: 25 runs finished. With it: 13. Next: `compare_model` again on new houses, then the district places
-drawn by lot, one pair each. Guilin and Saint Petersburg are not tested, legal question open. One run at a time. Ledger: `proof/results/runs.json`.
+**State (26 December, 06:55 UTC):** without Agent Map: 25 runs finished. With it: 13. Next: two district places
+drawn by lot, one pair each; three more were drawn and not run (`proof/RESULTS.md`). Guilin and Saint Petersburg are not tested, legal question open. One run at a time. Ledger: `proof/results/runs.json`.
 Blind-judged so far: the fronts pair only. All comparisons on one page: `proof/RESULTS.md`.
 
 **Every front of a street drawn by lot (Rue Clos Poncet, Villeurbanne), version d73b72d, 1 pair, blind-judged: faster, but worse pictures.** Share of the
@@ -18,7 +18,11 @@ in order. Without us 2.4, 2.6 and 2.6 minutes, 102,000 to 112,000 tokens; with u
 passed it on without a warning; the agents noticed and repaired it. About half of the 1,000 photos we asked for around that street carry such a
 direction. Street knows. One street where open pictures are complete; it says nothing about harder ones.
 
-**Does `compare_model` say a wrong model is right? Yes, sometimes.** Two houses by lot, nine wrong models each: 15 of 63 answers passed,
+**`compare_model`, second test, version 9590f82, three new houses by lot: it can object, it can't confirm.** None of 26 wrong models got "agrees",
+14 were contradicted, 2 of these only because of lettering and goods in a shop window. None of the 3 right models got "agrees" either: two "cannot
+tell", one wrongly contradicted for that same shop window. On a front of 21 equal bays the right model and one shifted by a bay get the same answer.
+
+**First test, version 1095f2a: a wrong model sometimes passed.** Two houses by lot, nine wrong models each: 15 of 63 answers passed,
 9 named an error, 39 refused. A house with one floor too many passed in two of four pictures. `proof/compare_model/README.md`.
 
 **First comparison, walking a Paris street, 3 runs each: we are no better.** Every run covered the whole street in order.
