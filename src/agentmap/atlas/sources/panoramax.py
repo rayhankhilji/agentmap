@@ -19,6 +19,7 @@ from ..layout import KIND, NO_ACCURACY, NO_HEADING, NO_TIME, SCALE, pack
 from ..remote import RemoteFile
 
 NAME = "panoramax"
+WRAPPED = 2**32 / 100
 LOOK_UP = "https://api.panoramax.xyz/api/search?ids={id}"
 URL = "https://api.panoramax.xyz/data/geoparquet/panoramax.parquet"
 READ = [
@@ -64,6 +65,15 @@ class Export:
 
     def read(self, group: int) -> tuple[pa.Table, pa.Table]:
         return normalize(self.parquet.read_row_group(group, columns=READ))
+
+
+def headings(stated: np.ndarray) -> np.ndarray:
+    """Tenths of a degree from north, NaN where none is stated. Some pictures carry a negative angle whose hundredths
+    were read as an unsigned number, about 42,949,663 for -10 degrees: taken modulo 360 that would look right and be
+    wrong by 127 degrees. Others count on past 360, up to 450; those mean what they say."""
+    stated = np.where(stated > WRAPPED - 361, stated - WRAPPED, stated)
+    with np.errstate(invalid="ignore"):
+        return np.round(stated % 360 * 10) % 3600
 
 
 def raw_ids(column: pa.Array) -> pa.Array:
@@ -121,7 +131,7 @@ def normalize(t: pa.Table) -> tuple[pa.Table, pa.Table]:
         raise AgentMapError("Panoramax: a picture has no position; the export has changed")
     time = column("datetime").cast(pa.timestamp("ms"), safe=False).cast(pa.int64())
     heading = column("view:azimuth").cast(pa.float64())
-    heading = np.round(heading.to_numpy(zero_copy_only=False) % 360 * 10) % 3600
+    heading = headings(heading.to_numpy(zero_copy_only=False))
     accuracy = column("quality:horizontal_accuracy").cast(pa.float64()).to_numpy(zero_copy_only=False) * 100
     size = column("original_file:size").cast(pa.float64()).fill_null(0).to_numpy() / 16384
 

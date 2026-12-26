@@ -8,6 +8,7 @@ import json
 import math
 import pkgutil
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import replace
 from typing import Any
 
 import numpy as np
@@ -209,6 +210,7 @@ class _Builder:
             terrain=self.terrain_raster,
             surface=self.surface_raster,
         )
+        self.got = self.terrain = self.surface = None  # the scene as text needs the room
         scene.gaps = self.gaps
         scene.licenses = _licenses(scene)
         self.ws.write("ground", f"{self.id}/scene.json", scene.model_dump_json().encode())
@@ -272,7 +274,7 @@ class _Builder:
         """Choose the vertical zero and put the surveys on the scene grid."""
         from . import geoid
 
-        surveys = self.got.get("surveys", {})
+        surveys = self.got.pop("surveys", {})
         self.survey = surveys.get("laser") or surveys.get("global")
         self.terrain_raster = self.surface_raster = None
         self.z0, self.geoid = 0.0, None
@@ -290,9 +292,12 @@ class _Builder:
         n = int(round(2 * reach / step))
         self.step, self.x0 = step, -reach + step / 2
         axis = self.x0 + step * np.arange(n)
-        self.gx, self.gy = np.meshgrid(axis, axis)
+        self.gx, self.gy = np.meshgrid(axis, axis, copy=False)  # views: a 2 km scene has 4.5 million cells
         self.terrain = self._resample(s.dtm, order=1) if s.dtm else None
         self.surface = self._resample(s.dsm, order=0 if s.dsm_is_laser else 1) if s.dsm else None
+        self.survey = replace(
+            s, dsm=None, dtm=None
+        )  # on the scene grid now; the originals are as large again
         if self.terrain is not None:
             middle = np.hypot(self.gx, self.gy) < 5
             self.z0 = (
@@ -310,10 +315,10 @@ class _Builder:
             if z is None:
                 continue
             # Ellipsoid curvature drops the ground below the tangent plane by up to 20 cm at 1.5 km.
-            z = z - self.z0 - (self.gx**2 + self.gy**2) / (2 * 6371000.0)
+            z = (z - self.z0 - (self.gx**2 + self.gy**2) / (2 * 6371000.0)).astype(np.float32)
             setattr(self, kind, z)
             buffer = io.BytesIO()
-            np.save(buffer, z.astype(np.float32))
+            np.save(buffer, z)
             path = self.ws.write("ground", f"{self.id}/{kind}.npy", buffer.getvalue())
             setattr(
                 self,
@@ -432,6 +437,7 @@ class _Builder:
             self.gap("buildings", "no source has building outlines here")
             return out
         extra = self._extra_claims(shapes)
+        self.seen_from_above = self._uncovered(out, shapes)
         for b, shape, claims in zip(out, shapes, extra, strict=True):
             self._measure(b, shape, claims)
         self._sample_neighbours(out, shapes)
@@ -610,12 +616,38 @@ class _Builder:
             )
             b.height_claims.append(heights.from_floors(b.id, r["floors"], p, b.use))
 
+    def _uncovered(self, buildings: list[Building], shapes) -> dict[str, Any]:
+        """What a laser sees of each building part on which, by the map, a taller part stands.
+
+        A cathedral is mapped as slabs stacked on each other. From above only the top one is seen, so without this
+        the platform under a tower would be as high as the tower.
+        """
+        import shapely
+
+        tops = [
+            max((c.value for c in b.height_claims), default=None) if b.part_of else None for b in buildings
+        ]
+        out = {}
+        for i, (b, top) in enumerate(zip(buildings, tops, strict=True)):
+            if top is None:
+                continue
+            above = [
+                shapes[j]
+                for j in self.outline_tree.query(shapes[i], predicate="intersects")
+                if tops[j] is not None and tops[j] > top + 1
+            ]
+            if above:
+                left = shapes[i].difference(shapely.union_all(above).buffer(1.0))
+                out[b.id] = left if left.area > max(10, 0.1 * shapes[i].area) else None
+        return out
+
     def _measure(self, b: Building, shape, extra: dict) -> None:
         ground = self._ground(shape)
         if ground is not None:
             b.ground_z = round(ground, 2)
 
-        r = extra.get("bdtopo_batiment")
+        # The national record is about the whole building: it says nothing on a part that has a height of its own.
+        r = None if b.part_of and b.height_claims else extra.get("bdtopo_batiment")
         if r and r.get("hauteur"):
             p = Provenance(source="ign-bdtopo", source_id=r["cleabs"], license=ETALAB_IGN, retrieved_at=now())
             s = r.get("precision_altimetrique") or 2.5
@@ -643,7 +675,8 @@ class _Builder:
                 b.height_claims.append(heights.from_floors(b.id, r["nombre_d_etages"], p, b.use))
         if extra.get("plateau"):
             self._plateau(b, extra["plateau"])
-        if self.laser and b.ground_z is not None:
+        shape = self.seen_from_above.get(b.id, shape)
+        if self.laser and b.ground_z is not None and shape is not None:
             self._laser(b, shape)
         b.height, b.conflicts = heights.weigh(b.id, b.height_claims)
 
