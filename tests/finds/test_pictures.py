@@ -11,6 +11,7 @@ from PIL import Image, ImageDraw
 from agentmap.core import AgentMapError, Camera, LatLon, License, Provenance, View, Workspace
 from agentmap.finds import blur, look, pictures
 from agentmap.finds import http as h
+from agentmap.finds.errands import Errands
 from agentmap.finds.places import Place
 from agentmap.finds.sources import commons
 from agentmap.street import api as street_api
@@ -350,8 +351,6 @@ def test_shots_choose_only_among_pictures_that_were_looked_at(tmp_path, monkeypa
 
 
 def test_the_wait_lasts_until_the_longest_pause_is_over():
-    from agentmap.finds.errands import Errands
-
     e = Errands(5)
     e.pending, e.paused = {"commons", "archive"}, {"commons": time.monotonic() + 36}
     assert e.next_in() == pytest.approx(41, abs=1)
@@ -359,3 +358,25 @@ def test_the_wait_lasts_until_the_longest_pause_is_over():
     assert e.next_in() == pytest.approx(605, abs=1)
     e.failed = {}
     assert e.next_in() is None
+
+
+def test_a_source_that_failed_just_now_is_asked_again():
+    class Slow(set):
+        def discard(self, name):
+            time.sleep(0.2)
+            super().discard(name)
+
+    def job():
+        asked.append(1)
+        raise AgentMapError("no request sent: 300 s left")
+
+    asked, e = [], Errands(1)
+    e.pending = Slow()
+    e.begin("commons", job, print)
+    while not e.failed:
+        time.sleep(0.001)
+    e.resume(1)
+    until = time.monotonic() + 5
+    while len(asked) < 2 and time.monotonic() < until:
+        time.sleep(0.01)
+    assert len(asked) == 2
