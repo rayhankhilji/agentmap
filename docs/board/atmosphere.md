@@ -10,7 +10,7 @@ night, then the same wet; no tool until the pictures have been seen.**
 | Relighting a street view: golden hour | works on one Paris view at 3840 x 2160, see `tests/atmosphere/lab/paris_golden_hour.jpg` |
 | Clean material colour (light removed) for forge | falls out of relighting (`Picture`, `Place.albedo`); for dull skies only, not packaged |
 | Night | one Lille view, `tests/atmosphere/lab/lille_night.jpg`, with its record beside it; still lab scripts |
-| Wet ground (`wet.py`) | written, **no picture made yet** |
+| Wet ground | the same Lille view, `tests/atmosphere/lab/lille_wet_night.jpg`; lab script, `wet.py` partly used |
 | Full panoramas, haze, dust, fog, falling rain, snow, recipes, agent tools | not started |
 
 **Paris golden hour, faults worked through on 26 December:**
@@ -20,21 +20,43 @@ night, then the same wet; no tool until the pictures have been seen.**
   just at the edge of the shade. Neither throws a readable shadow of his own.
 - Warm light on the shaded left front: right, now proved by leaving the bounce out. The sky alone gives 390, 435,
   486 lux (red, green, blue), so bluish; with what the sunlit side opposite throws back it is 3872, 2428, 1404.
-- Left as they are: windows still reflect the old sky, a smeared patch at the upper left, no clouds. Peak memory 3.9 GB
-  at 3840 x 2160, far over the 1.5 GB a tool may take.
+- Open, from the lead's second look, most visible first: the walking person glows and throws no shadow on the road; the
+  smeared patch at the upper left behind the balcony; windows reflect the old sky; blurred faces turn into orange blobs.
+  A rule for people: where a person's shape is not known well enough, the result says so. No clouds either.
+- Peak memory 3.9 GB at 3840 x 2160: fine for a lab picture, not for a tool.
 
 **Lille by night, 26 December.** Lanterns measured from neighbouring panoramas (nearest within 11 cm; OpenStreetMap has none
 on this street), shop light in cd/m2 from the photo, light on the ground 18 lux in the middle.
 - Can one tell? At screen size perhaps not at once; at full size yes: shadows of the bollards start beside their feet, window
   edges at the upper left are ragged, the far end of the street is muddy, the shop floor has coloured noise.
-- By hand: outlines of four lit panes and of one lamp compartment. The detector finds panes but not yet which are lit.
+- By hand: outlines of four lit panes and of the nearest lantern. The detector finds panes but not yet which are lit.
 - Cost: networks about 10 minutes and 2.4 GB on this processor, once per panorama; after that 1 minute to take the view
   apart (1.44 GB) and 1.5 minutes per light (1.58 GB): the limit of 1.5 GB is not met yet.
 - For **street**: the Lille panoramas of 23 September 2026 carry times two hours early (04:33Z shows an 8 degree sun, which
   stood there at 06:33Z). For everyone: depth from one panorama was 15 to 25 % too large here with a camera height of
   2.5 m; two neighbouring panoramas give the scale.
 
-**Next:** Lille wet; then whole panoramas, recipe and "altered" mark in every file, one tool.
+**Lille, wet, 26 December.** The depth map shows a crowned street with two gutters; water stands there, a film lies
+elsewhere, and setts get their relief from the photo's dark joints. No falling rain: not tried, so not shown. Faults: the
+standing water is hardly visible, single kerb stones stay dry, walls and awnings are dry. 2.5 minutes, 2.06 GB.
+
+## Plan for the tool (not built)
+`relight(view, when, wet=False)` -> altered picture, record, `preview`. One view, no panorama output at first.
+| step | now | planned | what it loses |
+|---|---|---|---|
+| depth, 9 views | 3 to 10 min, 2.4 GB | about 20 s in half precision, views around at half size (measured) | main view 0.2 %, others 4 % in the middle, up to 12 % |
+| memory of that | 2.8 GB while loading (measured) | weights read directly in half precision, about 1.3 GB (estimate) | nothing |
+| materials | 9 views, 50 to 150 s each | main view only, the rest from shape (as in the first Lille build) | trees and cars behind the camera |
+| light | 90 s, 1.58 GB at 2560 x 1440 | 1920 x 1080: about 50 s, 1.2 GB (estimate) | a quarter less width in pixels |
+- Second light on the same view: only the last step. Depth is kept on disk.
+- **No hand work.** Lit panes: the detector already outlines panes (`panes.py`); a pane counts as lit if its colour is far
+  warmer than the light outside allows. Lanterns: found by the same detector, placed by triangulation when neighbouring
+  panoramas exist, else by an assumed height, and said so. Source inside: middle of the lantern's widest dark part, one
+  general shape for all. Both must be shown to work on views that were not used to build them.
+- **Test before release:** three views drawn at random from three cities, the seed written down before looking, the worst
+  shown first. A view the method cannot do is refused with the reason, and counts as a failure in the test.
+
+**After that:** whole panoramas, recipe and "altered" mark in every file from one function.
 
 ## Interface (Python)
 ```python
