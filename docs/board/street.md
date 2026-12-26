@@ -171,8 +171,9 @@ not the place along the street.
 ### Where a direction comes from
 `extra["heading_from"]` of every view: measured by the walls on the map, by pairs of photos, `only the line of travel`, or the
 picture's own record, not checked. In Rue du Taur and in one ride in Lyon the recorded heading is only the way to the next
-picture. The walls tell a direction to the nearest quarter turn only; a record that is 90 degrees off, as one in a square in
-Turin, stays wrong and is not noticed. Walls that are not clear turn a heading by at most 20 degrees.
+picture. The walls tell a direction to the nearest quarter turn only; a record that is 90 degrees off stays
+wrong. One known cause is found and said (`heading_doubt`): somebody on foot who turned round while the record followed the way, as at
+the wrong picture in a square in Turin (96 degrees; two others there, whose record is right, are not doubted). Walls that are not clear turn a heading by at most 20 degrees.
 
 ## Known limits
 - `hidden` finds a lorry's side, not one half in the picture or scaffolding; on 99 tiles of a street it was not tuned on it

@@ -23,6 +23,8 @@ from . import budget
 from .net import Net
 
 BY_TRAVEL = "only the line of travel: the record gives the way to the next picture, not what a compass said"
+TURNED = "the way turned sharply where it was taken and the record follows the way, so it may look elsewhere than stated"
+SHARP = 50  # degrees from one picture to the next
 USUAL_HFOV = 65  # of a phone, where the source does not say; the angle found depends on it only weakly
 PAIRS = 10
 WIDTH = 1280
@@ -300,6 +302,25 @@ def astray(drive: Sequence[View]) -> set[str]:
     return out
 
 
+def turning(drive: Sequence[View]) -> set[str]:
+    """Panoramas taken where somebody on foot turned sharply, by id: no record taken from the way fits there.
+
+    In a walk across a square in Turin the record was 96 degrees off at such a spot and right 5 m on.
+    """
+    run = sorted((v for v in drive if v.provenance.captured_at), key=lambda v: v.provenance.captured_at)
+    out = set()
+    for a, v, b in zip(run, run[1:], run[2:], strict=False):
+        (come, before), (go, after) = _bearing(a, v), _bearing(v, b)
+        if v.camera.heading is None or not (1 < before < 4 and 1 < after < 4):
+            continue
+        turn = (go - come + 180) % 360 - 180
+        since = (v.camera.heading - come + 180) % 360 - 180
+        # Between the way in and the way out: a compass would seldom say just that.
+        if abs(turn) > SHARP and -10 < since * np.sign(turn) < abs(turn) + 10:
+            out.add(v.id)
+    return out
+
+
 def by_travel(drive: Sequence[View]) -> bool:
     """Whether the recorded headings of a drive are only the way to the next picture, not what a compass said."""
     run = sorted((v for v in drive if v.provenance.captured_at), key=lambda v: v.provenance.captured_at)
@@ -342,9 +363,12 @@ def doubted(views: Sequence[View], listed: Sequence[View]) -> list[View]:
     why = (
         "the recorded heading does not fit the track of its drive, so the view may look elsewhere than stated"
     )
+    whys = {id: TURNED for run in drives.values() for id in turning(run)} | dict.fromkeys(bad, why)
     return [
-        v.model_copy(update={"extra": v.extra | {"heading_doubt": v.extra.get("heading_doubt") or why}})
-        if v.id in bad
+        v.model_copy(
+            update={"extra": v.extra | {"heading_doubt": v.extra.get("heading_doubt") or whys[v.id]}}
+        )
+        if v.id in whys
         else v
         for v in views
     ]
