@@ -22,7 +22,7 @@ from agentmap.core import (
 from agentmap.forge.above import Laid  # noqa: E402
 from agentmap.forge.load import load_glb
 from agentmap.forge.paving import Paved
-from agentmap.forge.street import _stretch, credits, photographed, save, street
+from agentmap.forge.street import _stretch, _whole_way, credits, photographed, save, street
 from agentmap.ground.model import Building, Polygon, Quantity, Raster, Road
 from agentmap.ground.model import Scene as Survey
 from agentmap.street.models import Front, Fronts
@@ -236,6 +236,8 @@ def test_a_square_in_pieces_is_taken_whole_and_not_its_tram_or_nearest_stub(plac
     ends, name, long = _stretch(survey.model_copy(update={"roads": [roads[2], tram, *roads[:2]]}), math.inf)
     assert name == "Market" and long == pytest.approx(42, abs=0.5)
     assert abs(survey.frame.to_local(ends[0])[0]) < 0.1
+    ways = [_whole_way(survey.model_copy(update={"roads": r}))[0] for r in (roads, roads[::-1])]
+    assert list(ways[0].coords) == list(ways[1].coords)
 
 
 def test_no_front_at_all_is_said_in_words(place, monkeypatch):
