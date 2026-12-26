@@ -476,9 +476,16 @@ def test_a_busy_word_search_does_not_hold_back_the_surroundings_and_a_paused_fil
     def paused(*a, **k):
         raise HttpError("no request sent: upload.wikimedia.org asked for a pause, 590 s left", 429, now + 590)
 
+    monkeypatch.setattr(pictures, "from_street_map", lambda *a: [])  # so that the name is asked for at once
+    monkeypatch.setattr(pictures, "FEW_REQUESTS", (pictures.from_street_map,))
+    monkeypatch.setattr(pictures, "landmarks", lambda *a, sources, **k: (sources[0](), []))
+    for archive in (pictures.internet_archive, pictures.loc):  # nothing else is on its way
+        monkeypatch.setattr(archive, "search", lambda *a, **k: [])
     now = time.time()
     monkeypatch.setattr(pictures._Search, "covered", paused)
-    got = ask(3)
+    really = pictures._Search.fetch
+    monkeypatch.setattr(pictures._Search, "fetch", lambda self, until: (time.sleep(0.5), really(self, until)))
+    got = ask(12)
     assert got.found == 1 and 500 < got.again_in_s <= 596
 
 
@@ -495,6 +502,7 @@ def test_a_picture_from_the_tower_is_not_one_of_the_tower():
     assert says("Marienkirche from the market.jpg") == "subject"
     assert says("Blue Mosque from Aya Sofya 2009.jpg") == "seen from it"
     assert says("Blick vom Turm der Marienkirche.jpg") == "seen from it"
+    assert says("Lübeck, Blick vom Dach der Marienkirche nach Norden.jpg") == "seen from it"
     assert says("IMG 1.jpg", categories=["Views from St. Marien"]) == "seen from it"
     assert says("Holstentor, Marienkirche.jpg") == says("Marienkirche und Holstentor.jpg") == "one of several"
     assert says("IMG 1.jpg") == "only mentioned" and says("Holstentor.jpg") == "beside another"

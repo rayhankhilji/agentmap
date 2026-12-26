@@ -90,8 +90,10 @@ def shows(view: View, places: Iterable[Place], filed: dict[str, set[str]]) -> li
 
 _SEEN_FROM = (
     r"\b(?:(?:seen |views? )?from|vom|(?:blick|aussicht) (?:von|aus)|depuis|desde|vist[ao] d[ae]l*|dalla?)"
-    r"(?: (?:the|der|dem|le|la|el|los|top|roof|tower|turm|tour|torre|of|de|du|del|des)){0,4} "
+    r"(?: (?:the|der|dem|le|la|el|los|top|roof|dach|toit|tetto|techo|tower|turm|tour|torre|of|de|du|del|des)){0,4} "
 )
+
+_FLOWN = re.compile(r"\b(aerial|air|drone|luftbild\w*|luftaufnahme\w*|aerien\w*|aere[ao]s?)\b")
 
 
 def role(view: View, place: Place, others: Iterable[Place]) -> tuple[str, float]:
@@ -666,7 +668,9 @@ def _beside(v: View, about: Place) -> bool:
     """Whether nothing says that it shows the place asked for."""
     if v.extra.get("matched") == "street":
         return v.extra.get("side") != "towards the place"
-    return v.extra.get("role") == "seen from it" or not any(s["place"] == about.id for s in v.extra["shows"])
+    return str(v.extra.get("role")).endswith("seen from it") or not any(
+        s["place"] == about.id for s in v.extra["shows"]
+    )
 
 
 def _promise(view: View, about: Place | None) -> float:
@@ -714,7 +718,10 @@ def _look(search: _Search, looking_for: str | None, until: float, progress) -> t
         """All that is still to come has asked for a pause that ends after this answer."""
         with search.lock:
             idle = not search.fresh and len(search.files) + len(search.lost) >= len(search.taken)
-            return idle and search.all_paused()
+            if not idle or not search.all_paused():
+                return False
+            waiting = len(search.taken) < search.most and search.left() > until
+            return not waiting or all(v.id in search.taken for v in search.sort_out()[0])
 
     while not time_is_up() and not nothing_in_time():
         busy = any(w.is_alive() for w in workers)
@@ -871,17 +878,14 @@ def find_pictures(
         if about and not along and any(s["place"] == about.id for s in v.extra["shows"]):
             itself = next((p for p in search.places if p.id == about.id), about)
             v.extra["role"], counts = role(v, itself, search.places)
-            stands = v.camera.position
             words = fold(" ".join([str(v.extra.get("title") or ""), *v.extra.get("categories", [])]))
-            if (  # high above the roofs and yet at the place: from its tower, unless it says how it flew
-                v.extra.get("shot") == "aerial"
-                and stands
-                and distance(stands, here) < 40
-                and not re.search(
-                    r"\b(aerial|air|drone|luftbild\w*|luftaufnahme\w*|aerien\w*|aere[ao]s?)\b", words
-                )
-            ):
-                v.extra["role"], counts = "seen from it", 0.35
+            if v.extra.get("shot") == "aerial" and not _FLOWN.search(words):
+                # High above the roofs without having flown: from its tower, if it was taken there or says no more.
+                stands = v.camera.position
+                if stands and distance(stands, here) < 40:
+                    v.extra["role"], counts = "seen from it", 0.35
+                elif not stands and v.extra["role"] == "only mentioned" and not re.search(_SEEN_FROM, words):
+                    v.extra["role"], counts = "perhaps seen from it", 0.5
             if outward:
                 counts = 1.0
         v.extra["sharpness"] = _measured(files[v.id])[0]

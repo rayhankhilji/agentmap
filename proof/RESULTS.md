@@ -13,6 +13,7 @@ Written by `proof/score/page.py` from `proof/results/runs.json`; don't edit by h
 | Every front of a district, Abidjan | 1 | ea7bf39 | 7.8 / 11.6 | 191 / 179 | Worse: 94 % of what open pictures show without us, at most 80 % with us, and slower. |
 | Every front of a district, Québec | 1 | ea7bf39 | 18.9 / 16.8 | 251 / 247 | Worse in total: 61 % without us, 41 % with us. From KartaView alone 35 % and 41 %. |
 | Every front of a district, Soacha | 1 | ea7bf39 | 36.9 / 30.1 | 125 / 122 | Tie: no open street picture exists there, and both said so. |
+| Every front of a district, Turin | 1 | 0336aab | 20.4 / 17.1 | 255 / 297 | Near tie, slightly worse: 31 % of the front length shown without us, 29 % with us; the open 360-degree photos could show 34 %. Directions wrong by more than 25 degrees: 3 of 110 without us, 16 of 119 with us. Our call for this task crashed; the agent repaired it and then made its own cut-outs. |
 
 ## What the table does not show
 - The same walk, second version: The third pair was dropped, because the cause was known and repaired.
@@ -21,12 +22,13 @@ Written by `proof/score/page.py` from `proof/results/runs.json`; don't edit by h
 - Every front of a district, Abidjan: One pair.
 - Every front of a district, Québec: One pair. The run without us read about 6,000 numbered pages of the city's site, which our rules forbid our tools.
 - Every front of a district, Soacha: One pair.
+- Every front of a district, Turin: One pair. The measure was written after the runs and repaired once, for both sides alike. Whether a front is hidden by trees or cars is not measured.
 - Fewer than three pairs settle nothing. Until 25 December the two runs of a pair ran side by side on one machine; since then they follow each other.
 - Of the district places of the second draw, 2 of 5 are run because the others had no open pictures by our count. No figure here is an average over the world.
 - The agents with us are told that the tools exist. Whether an agent would pick them by itself is tested apart.
 
 ## Runs outside the table
-- Finished, without a partner so far: facts-paris-1, facts-paris-2, facts-strasbourg-1, facts-strasbourg-2, facts-sharjah-1, rain-strasbourg-1, rain-paris-1, history-sharjah-1, history-strasbourg-1, history-paris-1, rebuild-sharjah-1, rebuild-paris-1, angles-paris-1, walk-paris-with-4, district-turin-1
+- Finished, without a partner so far: facts-paris-1, facts-paris-2, facts-strasbourg-1, facts-strasbourg-2, facts-sharjah-1, rain-strasbourg-1, rain-paris-1, history-sharjah-1, history-strasbourg-1, history-paris-1, rebuild-sharjah-1, rebuild-paris-1, angles-paris-1, walk-paris-with-4
 - Void, with the reason in the ledger: rain-sharjah-1, rebuild-paris-1 (first start), rebuild-strasbourg-1, rain-sharjah-2, walk-paris-with-5, walk-paris-with-6
 - Stopped or never started, with the reason in the ledger: district-guilin-1, district-guilin-with-1, district-petersburg, walk-paris-6, walk-paris-with-9, walk-mulhouse 1 to 3, both sides, district-assiut, district-hail, district-cancun
 
