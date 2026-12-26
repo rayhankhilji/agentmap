@@ -179,11 +179,35 @@ worse. The 3 m rule is unchanged.
 - Bondgenotenlaan, Leuven, 120 m: 20 of 20 fronts shown, 1 with a doubt; before all pictures had one. Signs against OpenStreetMap,
   read by the one who built it: 12 right, 0 wrong, 8 cannot be told. The record says 4 m; the two rides stand 9 to 12 m off, one also
   5 m sideways. A fit one house off looked right to the eye; the shops showed that it was not.
-- Two streets abroad drawn by lot (Kurpfalzstrasse, Mannheim; Rua 4A, Brasilia): nothing was moved in either, so they gain nothing
-  and show only that it holds back. The twenty streets, Lille and Toulouse are unchanged. The gain is so far shown in one street.
+- Two streets abroad drawn by lot: this method moved nothing in either, so they show only that it holds back. The twenty streets,
+  Lille and Toulouse are unchanged. The gain is so far shown in one street.
+  - Kurpfalzstrasse, Mannheim: 10 of 10 fronts shown. The older corner method moves a ride of 50 pictures there by 3 m. Signs: 6
+    right, 0 wrong, 4 cannot be told. 8 have a doubt, but 7 of these are only about seams. What stopped the new method on a ride of
+    14 pictures: some stand under an arcade, trees cover the sky, and roofs and walls disagree by 6 m. Better heights would not help.
+  - Rua 4A, Brasilia: 1 of 16 shown, with a doubt. What stopped it: the map's roofs miss the real ones by 7 to 9 degrees wherever
+    the camera is put and however it is turned, although 82 percent of the walls have a height (middle value 9 m, while blocks of
+    five and more floors stand there). The heights or outlines seem wrong, not missing; measured heights might open this street.
 - The views of `fronts` state the corrected position and its error; `extra.recorded_position` keeps what the record said.
 - Weak: heights are guessed (14 m) where the map has none, which was 86 percent of the walls in Leuven; it needs side streets or
   roofs of different heights. It adds up to about 10 s to a call. `look` and `sides` do not use it yet.
+
+#### Can one ordinary photograph be laid on a front? Not by itself
+
+One hour on 26 December, no tool built. Ten photographs from Wikimedia Commons, five each of Marienplatz (Munich) and Piazza San Carlo
+(Turin), chosen by eye as the best of the first 72 near each square, before any calculation. Place, direction, tilt and, where not
+recorded, focal length were searched within 75 m, roofs against the sky, as above. Rule set before the last run: typical error below
+1 percent of the picture's width, and the next best place at least 20 percent worse.
+- Accepted 0 of 10, so none right, none wrong, 10 refused. Nine have a second place that fits within 10 percent; the tenth misses by 2
+  percent of its width. The best guess, not accepted, looks right for one of the ten (the two churches, Turin).
+- Why: a photograph that shows a long front squarely sees a straight roof edge and neither end, so it fits anywhere along the front.
+  This is a limit of the picture, not of the search. Views with two corners or a side street hold more, but show no front squarely.
+- All five of Munich carry no camera data and the same coordinates, the middle of the square. Four of the five in Turin state the
+  focal length. The map knows a height for 79 percent of the walls in Munich and 10 percent in Turin.
+- The sky line was found badly under a white sky (Munich), so those five say less about the method than Turin does. Joints between
+  houses were not used as a second clue.
+- Most pictures are no help at all: the 72 of Marienplatz are nearly all of people at one event.
+- Not tried: titles often name the building ("Palazzo Solaro del Borgo", "Santa Cristina e San Carlo"). A name gives the house without
+  a position; the picture could then be offered as a view of that house, not laid on its front.
 
 A front whose ledges lean by 2.5 to 12 degrees is made again with the camera turned by that much, and kept if it is then level
 (five of six in Toulouse). Comparing neighbours no longer lowers the stated position error: it tells the distance to the wall,
