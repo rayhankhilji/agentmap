@@ -26,12 +26,16 @@ From facts and pictures to production-ready 3D. The agent designs, the kit makes
 - **A street as one 3D file with its real fronts:** `forge.street.street(survey, fronts)`, no tool yet. Pictures:
   `pics/forge/street_eye.jpg`, `street_close.jpg`, `street_40m.jpg`. Photographs are never stretched; pavement line, roof
   edge against the laser, and seams between neighbours are measured, and the misfit is written on each front in cm.
-  - Rue Esquermoise, Lille, 120 m: 25 of 37 fronts, 9.8 MB. Roof edge against laser: median 56 cm, 19 within 1 m, worst
-    1.7 m. Seams that could be measured: 0 to 40 cm still doubled or missing.
+  - Rue Esquermoise, Lille, 120 m: 25 of 37 fronts. Roof edge against laser: median 56 cm, 19 within 1 m, worst 1.7 m.
+    Seams that could be measured: 0 to 40 cm still doubled or missing.
+  - **From above:** `forge.above.lay(model, survey)` puts Overhead's best open picture on roofs, streets and terrain. Lille:
+    5 cm picture, roofs lean 1.1 m per 10 m of height; roof edges off 146 cm before, 89 cm after (median, each building
+    searched on its own, so partly noise). Ground hidden by leaning roofs is plain. 20 MB, 0.93 GB, half a minute.
+  - Rue Clos Poncet, Villeurbanne, where proof found bad fronts: none of its 4 pictures is hung, each with a reason.
   - Rue Mercière, Lyon, unused before: 12 of 24, median 2 m: no scale measured there, and deep eaves seen from 4 m away
     look higher than they are; the file says so. Six pictures left out as contradicted by the laser.
   - Rue Saint-Dizier, Nancy, unused before: 2 of 30; almost no photographs exist.
-  - Weak: fronts are flat, balconies too; cars and people are in the picture; roofs plain; light of the day is fixed.
+  - Weak: fronts are flat, balconies too; cars and people are in the picture; light of the day is fixed.
 - **Tested on proof's two houses, 26 December.** 18 wrong models: 3 "agrees", 6 "contradicts", 9 "cannot tell". Photo by
   photo 9 of 63 speak for a wrong model (15 before), 10 against, 32 refused, 12 open. The three that pass: windows one
   bay aside (9 of 10 columns still match), a nearly symmetric front mirrored, the whole model 8 % larger. The first two

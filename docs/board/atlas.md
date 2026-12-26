@@ -144,7 +144,7 @@ What each number rests on:
   a state or a drawn outline that the publisher says it covers. Whether a picture comes back there was not asked.
 - *Only claimed* (every "+"): a bounding box, a source whose own note speaks of holes, or a survey whose places we have no list of. Nearly
   all textured models (1.6 %) and most heights (7.0 %) are of this kind, and all building outlines.
-- *Claimed by single pictures:* 55,381 outlines of OpenAerialMap, Maxar, Vantor and Planet, as their makers drew them. They add 3.6 % at 1 m.
+- *Claimed by single pictures:* 55,832 outlines of OpenAerialMap, Maxar, Vantor and Planet, as their makers drew them. They add 3.6 % at 1 m.
   Most are releases after a disaster without commercial use; for commercial use they add 0.5 %. A cloud, smoke or an old date is not seen here.
 
 What it does not mean:
