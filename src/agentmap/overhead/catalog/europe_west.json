@@ -15,7 +15,7 @@
   "license": {
    "id": "etalab-2.0",
    "url": "https://www.etalab.gouv.fr/licence-ouverte-open-licence/",
-   "attribution": "IGN - BD ORTHO, année de prise de vue",
+   "attribution": "IGN - BD ORTHO, {year}",
    "share_alike": false,
    "commercial": true,
    "derivatives": true
@@ -1563,7 +1563,7 @@
   "license": {
    "id": "etalab-2.0",
    "url": "https://www.etalab.gouv.fr/licence-ouverte-open-licence/",
-   "attribution": "Geo2France, date of last update",
+   "attribution": "Geo2France, 2022-12-01",
    "share_alike": false,
    "commercial": true,
    "derivatives": true
@@ -1607,7 +1607,7 @@
    "layer": "date_PVA_pcrs_par_date",
    "field": "DATE"
   },
-  "notes": "All five departments, 32,000 km2. The national PCRS index gives the licence as Licence Ouverte (\"ouvert_lo\")."
+  "notes": "All five departments, 32,000 km2. The credit must name the date of the last update; the catalogue record knows only the day the data were made, 2022-12-01. The national PCRS index gives the licence as Licence Ouverte (\"ouvert_lo\")."
  },
  {
   "id": "fr-lyon",
@@ -2960,7 +2960,7 @@
   "license": {
    "id": "CC0-1.0",
    "url": "https://creativecommons.org/publicdomain/zero/1.0/",
-   "attribution": "Paradigm (UrbIS), not demanded",
+   "attribution": "Paradigm (UrbIS)",
    "share_alike": false,
    "commercial": true,
    "derivatives": true
