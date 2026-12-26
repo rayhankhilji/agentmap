@@ -109,6 +109,23 @@ street.fetch(views, width=None)                           # untouched source pic
   draws 7 or 8 of 9 (Villeurbanne, bench). Tuned on these two streets, so they prove nothing about others. Patches kept out
   of the fit miss each other by 5 to 8 cm. A drive may shrink or stretch by some 3 % in this, more in Rue Mouffetard (7 m).
   Rue Esquermoise, Lille needs none of it: its 11 missing fronts have no photograph.
+  Later numbers: with the picture check below Villeurbanne joins 4 of 8 in 48 s; comparing cameras now takes 1.0 GB, not 1.6.
+- `fronts` on ten streets drawn by lot, five outside France, judged by eye by the maker of the tool, rules written before the
+  draw. Useful: the front from the ground up over 80 % of its width, straight, nothing twice. Partly: the right wall, with
+  less of it or a marked bad seam. Warned: not that, and `doubt` says so. Wrong: not that, without a word.
+
+  | | fronts | shown | useful | partly | warned | wrong |
+  |---|---|---|---|---|---|---|
+  | first ten | 126 | 90 | 38 | 16 | 12 | **24** |
+  | ten others, after the check | 80 | 27 | 12 | 5 | 7 | **3** |
+
+  Wrong were hedges, sky, car roofs, walls of tiles and gaps between houses. A straightened picture now needs wall in the
+  lowest rows (`facades.bare`, picture model), set on the first ten and on Lille, Lyon and Villeurbanne; the second ten were
+  drawn after that. The three left: a hedge at a corner, a pole before the sky (fronts 4 m wide) and half a gable. One street
+  of each ten has no building in the map. The reasons for the 53 refusals were not checked one by one: some hide a good
+  picture: of the 38 useful fronts of the first ten about 5 are refused now. Two streets gave 29 of those 38, one gave 8 of
+  the 12. Fifteen useful fronts of a hundred is little; the rest is honest silence, not coverage.
+  Tried and dropped: the share of sky at wall height, as white walls look the same.
 - Recorded directions of panoramas: a heading stored without its minus sign is put right from its value. Any other is checked
   against the track of its drive and only doubted (in `gaps`), never turned. Turning by the track was tried and dropped: where
   the pictures could be compared, the recorded headings were right and the car was backing up or standing. The doubt is for
