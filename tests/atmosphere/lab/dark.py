@@ -167,7 +167,7 @@ def second(q):
       if best is None or cost<best[0]:best=(cost,d,s0,off,par,sc)
   return best
 from align import align
-POSE=[align(F,cams,n,10*k) for k,n in enumerate(NEAR)];ABOUT['recorded_heading_turned_round']=any(p[3] for p in POSE if p);good=[]
+open_=[];POSE=[align(F,cams,n,10*k) for k,n in enumerate(NEAR)];ABOUT['recorded_heading_turned_round']=any(p[3] for p in POSE if p);good=[]
 for q in lamps:
   o=second(q);say='not seen from the second panorama' if any(POSE) else 'no usable second panorama';name=None
   if q['mask'] is not None:
@@ -178,8 +178,14 @@ for q in lamps:
     if not .25<o[2]<1.6:o=None;say=f'measured size is not that of a lamp'
     elif not 3<z0<13:o=None;say=f'measured height {z0:.1f} m is not that of a lamp'
   if o:print('confirmed',q['cam'],'distance %.1f -> %.1f'%(np.linalg.norm(q['p']),o[1]),'size %.2f'%o[2],'miss %.1f parallax %.0f'%o[3:5],name);good.append(q|dict(p=p,size=o[2],cost=float(o[0]),how='two panoramas',also=name))
-  else:print('dropped',q['cam'],[int(x) for x in q['box']] if q['mask'] is not None else np.round(q['p'],1),'%.2f'%q['score'],say,name)
+  else:
+    if q['cam']=='view' and name=='streetlight' and q['score']>.33 and np.linalg.norm(q['p'])<45:open_.append(q)
+    print('dropped',q['cam'],[int(x) for x in q['box']] if q['mask'] is not None else np.round(q['p'],1),'%.2f'%q['score'],say,name)
 lamps=once(good)
+# A lamp both networks see, whose place is not confirmed, would stand dark in a lit street.
+open_=[q for q in open_ if all(q['p']@o['p']/np.linalg.norm(q['p'])/np.linalg.norm(o['p'])<np.cos(np.radians(4)) for o in lamps if o['cam']=='view')]
+if open_ and os.environ.get('STOP')!='lamps' and not os.environ.get('SHOW'):refuse('a street lamp can be seen whose place could not be confirmed by a second panorama: it would stand dark in a lit street')
+if open_:print('OPEN',len(open_))
 if os.environ.get('STOP')=='lamps':sys.exit()
 if not lamps and not os.environ.get('SHOW'):refuse('no street lamp confirmed by a second panorama: nothing is known that could light this street at night')
 for q in lamps:print('lamp',q['cam'],np.round(q['p'],1),'dist %.1f'%np.linalg.norm(q['p']),'size %.2f'%q['size'],q['how'],'%.2f'%q['score'])
