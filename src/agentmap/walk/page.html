@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>{{TITLE}}</title>
+<style>
+{{CSS}}</style>
+<a class="skip" href="#facts">Skip the view, read the facts</a>
+
+<main id="stage">
+  <canvas id="view" tabindex="0" aria-label="{{TITLE}} in three dimensions. Arrow keys walk and turn, R rises to 40 metres, Enter asks about the wall in the middle, N and P go from front to front." aria-describedby="keys"></canvas>
+  <p id="wait" role="status">Loading</p>
+  <div id="pin" hidden></div>
+  <button id="ask" type="button" aria-haspopup="dialog">What is real here</button>
+  <canvas id="map" role="img" aria-label="Map, north up, with your place on it"></canvas>
+  <p id="keys"><b>Drag</b> to look, <b>arrows</b> or <b>WASD</b> to walk, <b>click</b> a wall to ask about it, the ground to go there</p>
+  <div id="move">
+    <button id="walk" type="button">Walk</button>
+    <button id="rise" type="button" aria-pressed="false">Rise to 40 m</button>
+  </div>
+</main>
+
+<dialog id="real" aria-labelledby="realname">
+  <h2 id="realname">What is real here</h2>
+  <dl></dl>
+  <form method="dialog"><button>Back to the street</button></form>
+</dialog>
+
+<aside id="facts">
+  <section id="wall" aria-live="polite" hidden></section>
+  <section id="place">
+    <h1>{{TITLE}}</h1>
+    <p id="sum"></p>
+    <p id="legend"><i></i> not photographed</p>
+    <div class="turn"><button type="button" id="prev">Previous front</button><button type="button" id="next">Next front</button></div>
+  </section>
+  <section>
+    <div id="call"><h2>The call that made it</h2><pre id="typed"></pre></div>
+    <p id="took"></p>
+    <details><summary>Sources and licences</summary><ul id="sources"></ul><p id="alike"></p><p>Changed: photographs straightened, cut along the roof line and made smaller; positions rounded. Drawn with three.js, © three.js authors, <a href="https://github.com/mrdoob/three.js/blob/dev/LICENSE">MIT</a>. Set in Overpass, <a href="https://openfontlicense.org">OFL 1.1</a>.</p></details>
+    <details><summary>The credits file, front by front</summary><pre id="credits"></pre></details>
+  </section>
+</aside>
+<script>const STREET_FILES={{FILES}}</script>
+<script>{{THREE}}</script>
+<script type="module">
+{{PAGE}}</script>
+</html>
