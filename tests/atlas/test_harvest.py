@@ -2,6 +2,7 @@
 
 import json
 from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
 
 import httpx
 import pyarrow as pa
@@ -15,6 +16,16 @@ from agentmap.core import AgentMapError
 from agentmap.core import http as web
 
 DAY = datetime(2026, 12, 25, 6, tzinfo=UTC)
+
+
+def disk_with(monkeypatch, gigabytes):
+    monkeypatch.setattr(harvest.shutil, "disk_usage", lambda path: SimpleNamespace(free=gigabytes * 1e9))
+
+
+@pytest.fixture(autouse=True)
+def room(monkeypatch):
+    """How full this machine is must not decide a test."""
+    disk_with(monkeypatch, harvest.FREE_GB + 1)
 
 
 class Fake:
@@ -145,3 +156,14 @@ def test_a_country_let_back_in_is_read_again(tmp_path, monkeypatch):
     monkeypatch.setattr(harvest, "apply_left_out", lambda layer: None)
     harvest.go(tmp_path, [a.source], DAY + timedelta(days=1), km)
     assert a.built == 2
+
+
+def test_too_little_space_reads_nothing_and_is_tried_again(tmp_path, monkeypatch):
+    a = Fake()
+    disk_with(monkeypatch, harvest.FREE_GB - 1)
+    harvest.go(tmp_path, [a.source], DAY, km)
+    assert a.built == 0 and not (tmp_path / a.name / "manifest.json").exists()
+    assert f"less than {harvest.FREE_GB} GB free" in (tmp_path / "harvest.json").read_text()
+    disk_with(monkeypatch, harvest.FREE_GB + 1)
+    harvest.go(tmp_path, [a.source], DAY + timedelta(hours=1), km)
+    assert a.built == 1 and "GB free" not in (tmp_path / "harvest.json").read_text()
