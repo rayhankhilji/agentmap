@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Rue Esquermoise, Lille: one street, one tool call</title>
+<link rel="preload" href="../fonts/overpass.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../css/street.css">
+<a class="skip" href="#facts">Skip the street, read the facts</a>
+
+<main id="stage">
+  <canvas id="view" tabindex="0" aria-label="Rue Esquermoise in three dimensions. Arrow keys walk and turn, R rises to 40 metres, Enter asks about the wall in the middle, N and P go from front to front." aria-describedby="keys"></canvas>
+  <p id="wait" role="status">Loading the street</p>
+  <div id="pin" hidden></div>
+  <p id="keys"><b>Drag</b> to look, <b>arrows</b> or <b>WASD</b> to walk, <b>click</b> a wall to ask about it, the ground to go there</p>
+  <div id="move">
+    <button id="walk" type="button">Walk</button>
+    <button id="rise" type="button" aria-pressed="false">Rise to 40 m</button>
+  </div>
+</main>
+
+<aside id="facts">
+  <section id="wall" aria-live="polite" hidden></section>
+  <section id="place">
+    <h1>Rue Esquermoise, Lille</h1>
+    <p id="sum"></p>
+    <fieldset id="walls">
+      <legend>Not photographed:</legend>
+      <label><input type="radio" name="walls" value="black"> Black</label>
+      <label><input type="radio" name="walls" value="beige"> Beige</label>
+    </fieldset>
+    <div class="turn"><button type="button" id="prev">Previous front</button><button type="button" id="next">Next front</button></div>
+  </section>
+  <section id="call">
+    <h2>The call that made it</h2>
+    <pre id="typed"></pre>
+    <p id="took"></p>
+    <details><summary>As the tool recorded it</summary><pre id="recorded"></pre><p>The record has no address: the tool only keeps text that its reply repeats word for word.</p></details>
+    <details><summary>What it answered about the file</summary><p id="answered"></p></details>
+    <details><summary>Sources and licences</summary><ul id="sources"></ul><p><a id="credits" href="../demo/lille/CREDITS.txt">Every photograph with its credit</a></p></details>
+  </section>
+</aside>
+<script type="module" src="../js/street.js"></script>
+</html>
