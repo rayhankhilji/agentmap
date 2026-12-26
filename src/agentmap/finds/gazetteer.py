@@ -55,6 +55,7 @@ class Entry:
     kind: str
     country: str
     people: int
+    where: str = ""  # state and country
 
     def provenance(self) -> Provenance:
         license = License(
@@ -126,7 +127,9 @@ def _entry(line: str) -> Entry:
     c = line.split("\t")
     names = tuple(dict.fromkeys(n for n in (c[1], c[2], *c[3].split(",")) if n))
     at = LatLon(lat=float(c[4]), lon=float(c[5]))
-    return Entry(c[0], c[1], names, at, c[7], c[8], int(c[14] or 0))
+    # Only the USA have regions that people know by their code here: MA for Massachusetts.
+    where = f"{c[10]}, US" if c[8] == "US" and c[10] else c[8]
+    return Entry(c[0], c[1], names, at, c[7], c[8], int(c[14] or 0), where)
 
 
 class _Cities:

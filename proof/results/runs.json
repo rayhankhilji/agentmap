@@ -603,6 +603,31 @@
         "longest_gap_m": 10.9
       },
       "note": "The one call took 17 s. First photo turned the wrong way by our tool; the agent noticed, found the cause and repaired it."
+    },
+    {
+      "run": "fronts-with-1",
+      "arm": "with",
+      "rules": 3,
+      "status": "done",
+      "tool": "d73b72d",
+      "tokens": 216081,
+      "tool_calls": 45,
+      "minutes": 11.2,
+      "note": "7 files; two houses named as hidden.",
+      "fronts_percent": 51,
+      "pictures": 7
+    },
+    {
+      "run": "fronts-1",
+      "arm": "without",
+      "rules": 3,
+      "status": "done",
+      "tokens": 254978,
+      "tool_calls": 71,
+      "minutes": 24.7,
+      "note": "8 files; two houses named as hidden.",
+      "fronts_percent": 63,
+      "pictures": 8
     }
   ]
 }
