@@ -61,7 +61,7 @@ def finder(monkeypatch):
     asked = []
 
     def blur(picture, *, panorama, careful, below):
-        asked.append((picture.size, panorama, careful, below.row))
+        asked.append((picture.size, panorama, careful, below))
         out = np.array(picture)
         out[-120:-100, 60:80] = 0
         return SimpleNamespace(picture=Image.fromarray(out), faces=1, plates=0)
@@ -262,7 +262,8 @@ def test_no_photograph_hangs_that_was_not_looked_through_for_people(place, finde
     model, placed = street(survey, fronts, ws)
     assert [p.covered for p in placed] == [1, 1, 0, 0] and len(finder) == 2
     (_, height), panorama, careful, row = finder[0]
-    assert careful and not panorama and (height - row) * PX == pytest.approx(FOOT + 3, abs=0.1)
+    assert careful and not panorama and (height - row.row) * PX == pytest.approx(FOOT + 3, abs=0.1)
+    assert (height - row.people_from) * PX == pytest.approx(FOOT + 5, abs=0.1)
     assert (model.materials["front_000"].texture[-115, 70] == 0).all()
     assert "Faces, heads and number plates" in credits(model, placed)
 

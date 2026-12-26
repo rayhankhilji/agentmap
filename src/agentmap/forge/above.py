@@ -53,7 +53,8 @@ def lay(model: Model, scene, ws: Workspace | None = None) -> Laid:
     except AgentMapError as e:
         return Laid(why_not=str(e))
     if not seen.sources or seen.sources[0].gsd_m > COARSEST:
-        best = f"the best is {seen.sources[0].gsd_m:g} m per pixel" if seen.sources else "none was found"
+        best = f"the best is {seen.sources[0].gsd_m:g} m per pixel" if seen.sources else ""
+        best = seen.missed or best or "; ".join(seen.problems[:2]) or "none was found"
         return Laid(why_not=f"no open picture from above with pixels of {COARSEST:g} m or less: {best}")
     first = seen.sources[0]
     rgb = np.where((seen.layer == 0)[..., None], np.array(HIDDEN, np.uint8), seen.rgb)

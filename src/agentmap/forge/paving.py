@@ -395,6 +395,7 @@ def along(model: Model, scene, ws, ends, street: str | None, length_m: float) ->
     vp, place, line, *_ = api._way(client, ends[0], None, ends[1], street, length_m, None, None)
     if line is None:
         return Paved(why_not="no panoramas along this street")
+    api._settled(client, vp, place, line)  # positions as `fronts` corrects them by the corners of the houses
     moved = np.array(scene.frame.to_local(place.world(line[0]))[:2]) - line[0]
     way = shapely.LineString(line)
     on = np.flatnonzero((shapely.distance(way, shapely.points(vp.xy)) < SIDE) & vp.pano)

@@ -34,6 +34,7 @@ SUSPECT = 0.25  # share of a street's photographs that may fail before none of t
 PAVING = 0.65  # seconds per metre of street that its ground takes
 PER_METRE, AFTERWARDS = 1.35, 50  # seconds that fronts take per metre of street, and what comes after them
 PASSING = 3.0  # metres above the pavement in which passers-by are looked for with less certainty
+STANDING = 5.0  # and up to which whole people and number plates are; faces are looked for everywhere
 SPOILT = 0.3  # share of a photograph that may be covered before it is no picture of the front
 STEEPEST = 2.0  # metres that a roof may rise in half a metre, a mansard included
 BEHIND = (0.5, 1.0, 1.5, 2.5, 4.0)  # metres behind the wall where the laser surface is read
@@ -74,6 +75,7 @@ def street(scene, fronts, ws: Workspace | None = None) -> tuple[Model, list[Plac
     """`scene` from `agentmap.ground.survey`, `fronts` from `agentmap.street.fronts`, both of the same place."""
     from PIL import Image
 
+    from agentmap.finds.blur import release
     from agentmap.ground import blocks
 
     ws = ws or Workspace()
@@ -166,7 +168,7 @@ def street(scene, fronts, ws: Workspace | None = None) -> tuple[Model, list[Plac
             house.extra["front"] = f"photograph left out: {p.plain}"
         ready = {}
     finally:
-        _forget_finders()
+        release()  # half a gigabyte, which the rest of the work needs
     moved = _aside({n: (x[3], photos[n], x[0].metres_per_pixel, x[7]) for n, x in ready.items()})
     for n, (f, p, house, wall, behind, edge, line, foot) in ready.items():
         photo = photos[n]
@@ -223,16 +225,11 @@ def _cover(photo: np.ndarray, per_pixel: float, foot: float) -> tuple[np.ndarray
 
     from agentmap.finds.blur import Below, blur
 
-    row = max(0, round(len(photo) - (foot + PASSING) / per_pixel))
-    done = blur(Image.fromarray(photo), panorama=False, careful=True, below=Below(row=row))
+    row, people = (max(0, round(len(photo) - (foot + up) / per_pixel)) for up in (PASSING, STANDING))
+    done = blur(
+        Image.fromarray(photo), panorama=False, careful=True, below=Below(row=row, people_from=people)
+    )
     return np.asarray(done.picture), done.faces + done.plates
-
-
-def _forget_finders() -> None:
-    """The models that look for people keep half a gigabyte, which the rest of the work needs."""
-    from agentmap.finds import blur
-
-    blur._load.cache_clear()
 
 
 def credits(model: Model, placed: list[Placed]) -> str:
