@@ -71,6 +71,9 @@ class Access(BaseModel):
     collection: str | None = None
     asset: str | None = None
     reader: str | None = None
+    clip: bool = Field(
+        default=False, description="a drawn map surrounds the picture: nothing outside `area` counts"
+    )
     paints_gaps: bool = Field(default=True, description="flat white or black can mean 'nothing here'")
     params: dict[str, str] = Field(default_factory=dict, description="further parameters of every request")
     headers: dict[str, str] = Field(default_factory=dict)
