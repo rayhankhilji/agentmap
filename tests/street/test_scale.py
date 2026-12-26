@@ -37,9 +37,12 @@ def test_the_distance_to_a_wall_is_measured_from_the_next_pictures(monkeypatch, 
     monkeypatch.setattr(scale, "_picture", lambda _, v: true[v.id])
     monkeypatch.setattr(scale.level, "apply", lambda *_: {})
     seen = scale.Seen(wall, "left", 20.0, 1)
-    assert scale.measure(None, vp, place, [seen])[seen] == pytest.approx(error, abs=0.15)
+    assert scale.measure(None, vp, place, [seen], lambda vs: {v.id: v for v in vs})[seen] == pytest.approx(
+        error, abs=0.15
+    )
+    assert scale.measure(None, vp, place, [seen], lambda _: {}) == {}  # no full record to be had
     vp.error[:] = 4.0  # then the way between the pictures is not known well enough either
-    assert scale.measure(None, vp, place, [seen]) == {}
+    assert scale.measure(None, vp, place, [seen], lambda vs: {v.id: v for v in vs}) == {}
 
 
 def test_both_sides_of_the_street_speak_for_the_same_error():
