@@ -63,10 +63,11 @@ No open archive tested has a picture of Sharjah around 1970.
 Known but not open: https://archive.org/details/elshandawily11020/page/n1485 (Al-Arabi, November 1971, no licence).
 
 ## Blockers before a release or a licence of our own
-1. The number plate model. Its author labels it MIT, but input name, module names and export mode in the file are those
-   of the original YOLOv9 code, which is GPL-3.0, and its training pictures are not named. That is strong evidence, not
-   proof. The best clean candidate measured (a D-FINE model, weights and code Apache-2.0) finds .89 instead of .92 of
-   the plates, with three times the false covers and time; the lead decides. Until a clean model is in, `finds.blur` fetches it from its author's page; it is never copied in here.
+1. Number plates: the doubtful YOLOv9 model is gone. In its place a D-FINE model, weights and code Apache-2.0, fetched
+   from its author's page. Two of its training sets (Roboflow) are CC BY 4.0 only by the word of who uploaded them.
+   Held out, old/new share covered: 113 plates worldwide .92/.94 (40 to 80 px: 1.00/.95, 21 of 22), Iran .81/1.00,
+   Morocco .97/1.00, Bangladesh .93/.90. The price: 3.6 covers instead of .5 per facade picture, 1.03 instead of .22 %
+   of its area (at worst 9 %), and 1.2 instead of .45 s per picture.
 
 ## Weak or untested
 - `place_pictures` answers in about 15 s with what it has. Views from street panoramas come first (4 to 6 s, small,
