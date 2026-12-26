@@ -46,9 +46,13 @@ Needs `agentmap[ground]`, for the GLB also `[forge]`. `model.py` defines the typ
   holds the real roofs.
 - **Files:** `files/ground/<id>/scene.json` (every key present, `null` where unknown), `buildings.geojson` (degrees), `terrain.npy`, `surface.npy`, `plan.png`, `oblique.png`,
   `blocks.glb` (`ground.blocks`): terrain, one object per building, streets, trees with a known height.
-  Roofs up to 1 km: planes fitted to the laser (`ground.roofs`), else a flat lid; each building says which (`roof`, `roof_error_m`). Tuned on
-  Strasbourg only, then six other cities: 3 of 4 measured buildings get planes; laser cells kept out of the fit lie within 0.14 m (68 %, median
-  building), 1.81 m with a lid. Ridges of 60 random roofs: median miss 0.06 m, 90 % within 0.29 m, worst 0.71 m; only roofs where planes held.
+  Roofs up to 1 km: planes fitted to the laser (`ground.roofs`), else triangles along its surface, else a flat lid; each building says which
+  (`roof`, `roof_error_m`) and how high its free walls stand (`wall_height_m`, `wall_height_error_m`). Planes, tuned on Strasbourg only, six other
+  cities: 3 of 4 measured buildings; cells kept out of the fit lie within 0.14 m (68 %, median building), 1.81 m with a lid; ridges of 60 random
+  roofs: median miss 0.06 m, 90 % within 0.3 m. Free walls in five old towns, 1692 buildings: 50 stand over 2 m above the laser behind them (219 before).
+  Wider scenes keep lids, so their walls end at ridge height.
+- Trees: the laser's grid spans narrow lanes from roof to roof, which looked like trees. Against IGN's near-infrared photo in three old towns not
+  tuned on: 20 of 387 false ones left, 147 of 164 green ones kept. In Toulouse (tuned on) 87 of 119: trees close to walls are the ones lost.
   Metres, x east, y up, -z north, origin at `center`,
   also inside the file. Materials `height_measured`, `height_recorded`, `height_guessed` (see-through). 400 m: 4 to 5 MB; 1 km of Paris: 12 MB; 2 km: 33 MB, peak 1.44 GB.
 - **Agent tools:** `survey_place(place, size_m)`, `measure_place`. **Share-alike:** `scene.licenses`, `scene.share_alike`.
