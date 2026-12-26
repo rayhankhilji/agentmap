@@ -678,7 +678,13 @@ class _Builder:
         shape = self.seen_from_above.get(b.id, shape)
         if self.laser and b.ground_z is not None and shape is not None:
             self._laser(b, shape)
-        b.height, b.conflicts = heights.weigh(b.id, b.height_claims)
+        self._weigh(b)
+
+    def _weigh(self, b: Building) -> None:
+        best, b.conflicts = heights.weigh(b.id, b.height_claims)
+        b.height = (
+            heights.as_seen(best, b.height_claims, self.survey.provenance.source) if self.laser else best
+        )
 
     def _ground(self, shape) -> float | None:
         """The low end of the terrain around a building, read 1.5 m outside it.
@@ -783,7 +789,7 @@ class _Builder:
                 continue
             b.height_claims.append(claim)
             if claim.evidence == Evidence.MEASURED:
-                b.height, b.conflicts = heights.weigh(b.id, b.height_claims)
+                self._weigh(b)
             elif b.height is None:
                 b.height = claim
 
@@ -797,7 +803,7 @@ class _Builder:
         for b in buildings:
             if b.id in seen:
                 b.height_claims += seen[b.id]
-                b.height, b.conflicts = heights.weigh(b.id, b.height_claims)
+                self._weigh(b)
 
     def _anywhere(self, buildings: list[Building], shapes) -> None:
         """Every building that is still without a height gets the range that such buildings have worldwide."""

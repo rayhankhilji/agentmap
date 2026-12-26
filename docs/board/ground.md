@@ -1,6 +1,6 @@
 # ground: the measured truth of a place
 
-**State:** `around` and `survey` work anywhere. Heights carry a tested error where a laser survey or map record exists. Checked against a separate flight in Lyon, 27 of 31 buildings by the street are within 1 m, the middle one 8 cm off; the other four, low houses in courts, had their neighbours' height. After the repair (1,854 buildings, two squares): over 3 m too high 105, before 170; too low 10, as before. Two later versions of the rule used these same squares, so only new squares can judge it now.
+**State:** `around` and `survey` work anywhere. Heights without a laser survey carry an error tested on 26 sites. **With a laser survey the stated error was too small by half:** against another flight (Lyon, 2018; ours 2021) only 49 % lay within one sigma and 67 % within two. It is now doubled, not yet judged again. That does not cover a tail: about 1 height in 13 is off by more than 3 m, nearly all too high. Low houses in courts that had their neighbours' height: over 3 m too high fell from 170 to 105 of 1,854. Tried and dropped: a finer rule for tiny outlines, no better on 1,243 new buildings (24 improved, 13 worsened).
 Where neither does, the height is `None` plus a `Gap`, or an `assumed` value whose `range95` is what counts (below).
 
 ## Light: what is around, what am I looking at
