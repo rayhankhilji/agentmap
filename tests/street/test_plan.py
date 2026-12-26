@@ -273,7 +273,7 @@ def test_sight_is_the_same_as_against_every_wall(gap):
         if max(abs(x + 4), abs(y + 4)) > gap / 2
     ]
     rings = [[(x, y), (x + w, y), (x + w, y + d), (x, y + d)] for x, y, w, d in corners]
-    place = place_with(*rings, tops=rng.choice([4, 9, 15, np.inf], len(rings)))
+    place = place_with(*rings, tops=rng.choice([4, 9, 15, np.inf], len(rings)).tolist())
     blocked = 0
     for reach in (3, 15, 60, 90):
         for _ in range(2):
