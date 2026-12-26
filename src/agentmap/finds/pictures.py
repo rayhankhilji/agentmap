@@ -27,6 +27,7 @@ from . import licenses, look, match, quality
 from .errands import Errands
 from .http import Http
 from .places import ALL, FEW_REQUESTS, Place, Unfetched, fold, from_street_map, landmarks, merge, same
+from .rides import among
 from .sources import Query, commons, internet_archive, ksamsok, loc, openverse
 
 # How much a kind of shot helps someone who wants to rebuild a place.
@@ -941,6 +942,13 @@ def find_pictures(
 
     again = "" if not seconds else "; the same call again goes on from here"
     wait = search.next_in() if seconds and len(pictures) < limit else None
+    with search.lock:
+        rides = among(search.offered.values(), here)
+    for ride in rides[:2]:
+        here_too = sum(v.extra.get("ride") == ride.id for v in pictures)
+        gaps.insert(
+            0, Gap(what="a ride along the street", why=f"{ride}; {here_too} are in this answer", where=here)
+        )
     missing = [n for n in [*failed, *pending] if n.startswith("commons")]
     if missing and seconds:
         # Most pictures come from there, so this stands first and once, not beside the small archives.
