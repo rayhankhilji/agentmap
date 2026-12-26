@@ -55,9 +55,10 @@ def measure(scene, trees: list[Tree], outlines) -> None:
     seeds = np.ones(z.shape, bool)
     seeds[tuple(peaks.T)] = False
     near = distance_transform_edt(seeds, return_distances=False, return_indices=True)
-    index = np.zeros(z.shape, int)
+    index = np.zeros(z.shape, np.int32)
     index[tuple(peaks.T)] = np.arange(len(peaks))
     owner = index[near[0], near[1]]
+    del near, index, seeds, smooth, rough, blobs, built
     tall = z > 0.4 * z[tuple(peaks.T)][owner]
     crown = np.bincount(owner[good & tall], minlength=len(peaks)) * step**2
     px, py = scene.x0 + peaks[:, 1] * step, scene.x0 + peaks[:, 0] * step
