@@ -52,10 +52,11 @@ class Errands:
                     refused += getattr(e, "status", None) == 429
                     if not wait or wait > 90 or refused > 1 or getattr(e, "final", False):
                         raise
+                    wait += 0 if hasattr(e, "final") else 1  # the door has added its margin already
                     with self.lock:
-                        self.paused[name] = time.monotonic() + wait + 1
+                        self.paused[name] = time.monotonic() + wait
                         self.failed[name] = str(e)  # what to say if time runs out meanwhile
-                    time.sleep(wait + 1)
+                    time.sleep(wait)
             return job()
 
         def work() -> None:
