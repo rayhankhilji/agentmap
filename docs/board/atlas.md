@@ -116,24 +116,27 @@ A city's share says nothing about one street: Bordeaux has 74 %, but Rue Sainte-
 450 m; the northern 700 m have ordinary photos.
 
 ## What the average home gets today (26 December 2026)
-**85 % of all people live where an agent gets nothing but a 10 m satellite picture and a map; 74 % if only the countries we show are
-counted.** Method, written before the result: `atlas/today.md`. Map: `atlas/today.png`. Per cent of the people; "+" is what a source only
-claims (a bounding box, or its own note says there are holes) and is never counted as covered.
+**85 % of all people live where an agent gets nothing for sure but a 10 m satellite picture and a map; 80 % if everything holds that is only
+claimed.** Among the countries we show it is 74 % and 67 %. Method, written before the result: `atlas/today.md`. Map: `atlas/today.png`.
+Per cent of the people; "+" is what a source only claims and is never counted as covered.
 
 | | World | Africa | Asia | Europe | Latin America | US, Canada | Oceania |
 |---|---|---|---|---|---|---|---|
 | people, million | 8,192 | 1,530 | 4,816 | 741 | 675 | 383 | 47 |
-| (a) from above, 30 cm or better | 7.2 +0.3 | 0.5 +0.3 | 1.0 | 37.0 +0.1 | 0.7 | 64.0 +0.3 | 12.4 +30.0 |
-| (a) from above, 1 m or better | 13.2 +0.1 | 3.9 +0.3 | 5.4 | 44.5 +0.1 | 9.5 | 90.9 | 46.9 +0.6 |
-| (a) only 10 m from above | 86.7 | 95.8 | 94.6 | 55.5 | 90.5 | 9.1 | 52.5 |
+| (a) from above, 30 cm or better | 7.2 +1.9 | 0.5 +5.7 | 1.0 +0.6 | 37.0 +0.7 | 0.7 +2.0 | 64.0 +1.0 | 12.4 +30.2 |
+| (a) from above, 1 m or better | 13.2 +3.7 | 3.9 +8.7 | 5.4 +2.2 | 44.5 +0.7 | 9.5 +7.8 | 90.9 +0.1 | 46.9 +2.8 |
+| single pictures at 1 m, part of the claims above | +4.7 | +10.2 | +2.5 | +1.3 | +10.0 | +8.5 | +3.8 |
+| of them for commercial use | +0.7 | +0.8 | +0.4 | +0.6 | +2.1 | +1.2 | +0.2 |
+| (a) only 10 m from above | 83.1 +3.7 | 87.4 +8.7 | 92.4 +2.2 | 54.8 +0.7 | 82.7 +7.8 | 9.0 +0.1 | 50.3 +2.8 |
 | (b) building outlines | +100 | +100 | +100 | +100 | +100 | +100 | +100 |
 | (b) measured heights | 1.3 +7.0 | 0 | 0 +2.5 | 14.2 +8.9 | 0 +0.1 | 0 +99.8 | 0 +11.0 |
 | (c) a city's own textured 3D model | 0.04 +1.6 | 0 | 0 +2.6 | 0.5 +0.7 | 0 | 0 | 0 +1.5 |
 | (d) a street picture within 100 m | 3.9 | 2.2 | 1.6 | 15.4 | 8.0 | 9.0 | 9.0 |
 | (d) of them 360 degrees | 0.6 | 0.1 | 0.2 | 4.6 | 0.4 | 0.7 | 0.5 |
-| **(e) nothing but 10 m** | **83.5 +1.2** | 94.0 +0.3 | 93.4 | 42.3 +8.1 | 84.0 | 0.1 +8.4 | 48.2 +1.1 |
+| **(e) nothing but 10 m** | 80.2 +4.5 | 86.2 +8.1 | 91.4 +2.0 | 41.7 +8.7 | 77.0 +7.0 | 0.1 +8.4 | 46.2 +3.2 |
 
-In row (e) the "+" are people who have something only if a claim holds; the 85 % counts them as having nothing.
+In the two "only 10 m" rows the "+" are people who have something only if a claim holds; the 85 % counts them as having nothing.
+Single pictures often lie where a wider picture is, so their row is larger than what they add.
 
 What each number rests on:
 - *Counted picture by picture:* street pictures (3.9 %), and the 3.1 of the 13.2 % at 1 m that only Satellogic's tiles reach.
@@ -141,29 +144,33 @@ What each number rests on:
   a state or a drawn outline that the publisher says it covers. Whether a picture comes back there was not asked.
 - *Only claimed* (every "+"): a bounding box, a source whose own note speaks of holes, or a survey whose places we have no list of. Nearly
   all textured models (1.6 %) and most heights (7.0 %) are of this kind, and all building outlines.
+- *Claimed by single pictures:* 55,832 outlines of OpenAerialMap, Maxar, Vantor and Planet, as their makers drew them. They add 3.6 % at 1 m.
+  Most are releases after a disaster without commercial use; for commercial use they add 0.5 %. A cloud, smoke or an old date is not seen here.
 
 What it does not mean:
-- *Covered* is what the catalogue says of an area. Nothing was asked for at any place; `overhead/reach.py` is the test of that.
-- OpenAerialMap, Maxar and Planet disaster pictures are left out, for no list of their places is in the repository: (e) is a little too high.
+- Nothing was asked for at any place; `overhead/reach.py` is the test of that.
 - The index holds no street pictures of the eleven countries left out, so (d) is a little too low for Asia, Europe and the world.
 - (b) *outlines* are a claim everywhere: Overture is worldwide, but how complete it is was never counted by people.
 - (b) in the United States, Canada, England, New Zealand and Japan heights are measured for many places, but which ones is on no list
   here. Such a list would turn up to 7 % of the world from claimed to covered.
 - One picture within 100 m is far less than a walkable street: 3.9 % here, 0.33 % there.
 
-**Shopping list for overhead:** cities with most people in (e), in millions, among countries shown. Jakarta 37.3, Dhaka 31.2, Manila 22.3,
-São Paulo 15.8, Ho Chi Minh City 14.1, Lagos 11.2, Istanbul 11.0, London 8.5, Kuala Lumpur 7.9, Dar es Salaam 7.8, Buenos Aires 7.8,
-Bogota 7.8, Bandung 7.8, Luanda 7.1, Khartoum 7.1, Surabaya 6.7, Bangkok 6.4, Mexico City 6.3, Addis Ababa 6.3, Johannesburg 6.3.
-London has a claim on measured heights. Luanda, Bangkok and Mexico City are covered in part (38, 64, 63 %) by the 1 m
-tiles of Satellogic, Buenos Aires (34 %) by them and by its own pictures of 2017. The tiles reach 319 million people worldwide.
-What Overhead has already looked for in these cities: `overhead.md`, "Large cities without a sharp picture". In Europe the most people in (e)
-live in Britain (61 M), Poland (34 M), Romania (17 M) and Germany (14 M: the catalogue has no entry for Schleswig-Holstein, Hamburg,
-Bremen, Saxony-Anhalt, and North Rhine-Westphalia outside the Ruhr and Cologne).
+**Shopping list for overhead:** the twenty cities with most people in (e), in millions, among countries shown.
+- *No claim that changes much:* Jakarta 37.3, Manila 22.3, São Paulo 15.8, Ho Chi Minh City 14.1, Istanbul 11.0, Kuala Lumpur 7.9, Buenos Aires
+  7.8, Bogota 7.8, Bandung 7.8, Khartoum 7.1, Surabaya 6.7, Bangkok 6.4, Johannesburg 6.3.
+- *Single pictures claim part or all:* Dhaka 31.2 (17.6 left if they hold), Mexico City 6.3 (2.1 left), and all of Lagos 11.2, Dar es Salaam 7.8,
+  Luanda 7.1, Addis Ababa 6.3. For commercial use: a quarter of Dhaka and Dar es Salaam, nothing in the other four.
+- *Measured heights claim all:* London 8.5.
+
+Bangkok (64 %), Mexico City (63 %), Luanda (38 %) and Buenos Aires (34 %, partly its own pictures of 2017) already have 1 m for sure for part of
+their people. What Overhead has looked for: `overhead.md`, "Large cities without a sharp picture". In Europe the most people in (e) live in
+Britain (61 M), Poland (34 M), Romania (17 M) and Germany (14 M: the catalogue has no entry for Schleswig-Holstein, Hamburg, Bremen,
+Saxony-Anhalt, and North Rhine-Westphalia outside the Ruhr and Cologne).
 
 Catalogue as of 26 December 2026, 05:23 UTC: 267 sources, with Toronto at 8 cm and Buenos Aires 2017.
 
 Checks: for 4,000 random people Overhead's own code names the same sources; (d) computed a second time by another way for 40 squares, 33.8 km
-both times.
+both times; the single pictures at 400,000 random people, 4.77 % against 4.74 % in the table.
 
 **Headings put right.** 191,154 Panoramax pictures (0.15 %) carry a negative heading that lost its sign; the index had them 127 degrees off.
 Found by Proof and Street. Corrected in the index, in new builds and on demand; along the road the cameras now look where their neighbours look.

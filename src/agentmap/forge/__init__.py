@@ -24,5 +24,6 @@ Checking and handing over
     check      `against_views(file, views)`, the tool `compare_model`: the same, camera search included, for View objects too
     street     `street(survey, fronts, ws)`: surveyed blocks with the photograph of each front before its wall, from
                `agentmap.ground.survey` and `agentmap.street.fronts`; `save` writes the file and its credits
+    above      `lay(model, survey)`: the aerial photograph on roofs and ground, with leaning roofs put right
     glb, load  `save_glb(model, file)`, `load_glb(file)`; `export` writes for Unreal, Unity, Godot, Blender, CAD, USD, IFC
 """
