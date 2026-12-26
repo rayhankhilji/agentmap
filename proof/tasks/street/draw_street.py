@@ -63,6 +63,7 @@ def along(line, step=10):
 def both_sides(line, houses) -> bool:
     """At least five houses left and five right of the street, by the middle of their outline."""
     count = {True: 0, False: 0}
+    line = [p for i, p in enumerate(line) if i == 0 or p != line[i - 1]]  # ways that join repeat their common point
     for house in houses:
         x, y = sum(p[0] for p in house) / len(house), sum(p[1] for p in house) / len(house)
         (a, b), (c, d) = min(zip(line, line[1:], strict=False), key=lambda s: math.dist((x, y), s[0]) + math.dist((x, y), s[1]))
