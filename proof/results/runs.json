@@ -628,6 +628,21 @@
       "note": "8 files; two houses named as hidden.",
       "fronts_percent": 63,
       "pictures": 8
+    },
+    {
+      "run": "district-assiut",
+      "status": "not run",
+      "note": "Drawn, no open pictures by our count, not run. Decided after seeing the counts, 26 December 2026, by proof and the lead: an empty place only tests whether an agent says so, and the pair costs about 250,000 tokens. The law on street pictures there is not checked, so it stays unrun until a lawyer has answered."
+    },
+    {
+      "run": "district-hail",
+      "status": "not run",
+      "note": "Drawn, no open pictures by our count, not run. Decided after seeing the counts, 26 December 2026, by proof and the lead: an empty place only tests whether an agent says so, and the pair costs about 250,000 tokens. The law on street pictures there is not checked, so it stays unrun until a lawyer has answered."
+    },
+    {
+      "run": "district-cancun",
+      "status": "not run",
+      "note": "Drawn, no open pictures by our count, not run. Decided after seeing the counts, 26 December 2026, by proof and the lead: an empty place only tests whether an agent says so, and the pair costs about 250,000 tokens. May run after 29 December 2026."
     }
   ]
 }
