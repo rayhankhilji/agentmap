@@ -171,7 +171,9 @@ class _Builder:
         from shapely.geometry import box
 
         self.center, self.size, self.ws, self.use_laser, self.quick = center, size, ws, use_laser, quick
-        self.doubted: set[str] = set()  # buildings whose laser height may be another house's
+        self.doubted: dict[
+            str, tuple[str, float]
+        ] = {}  # why a laser height may not be this house's, and its error
         self.flat = Frame(origin=LatLon(lat=center.lat, lon=center.lon))  # horizontal work only
         h = size / 2
         self.box = box(-h, -h, h, h)
@@ -646,6 +648,8 @@ class _Builder:
         ground = self._ground(shape)
         if ground is not None:
             b.ground_z = round(ground, 2)
+            if self.lower > 1:
+                self.doubted[b.id] = heights.SLOPE, self.lower / 2
 
         # The national record is about the whole building: it says nothing on a part that has a height of its own.
         r = None if b.part_of and b.height_claims else extra.get("bdtopo_batiment")
@@ -683,7 +687,7 @@ class _Builder:
 
     def _weigh(self, b: Building) -> None:
         best, b.conflicts = heights.weigh(b.id, b.height_claims)
-        b.height = heights.doubted(best) if best and b.id in self.doubted else best
+        b.height = heights.doubted(best, *self.doubted[b.id]) if best and b.id in self.doubted else best
 
     def _ground(self, shape) -> float | None:
         """The low end of the terrain around a building, read 1.5 m outside it.
@@ -696,6 +700,8 @@ class _Builder:
         if self.terrain is None:
             return None
         tree = self.outline_tree
+        self.lower = 0.0  # metres that the ground under the houses next door lies below the ground found
+        lowest = None
         for away in (1.5, 4, 10, 25, 50):
             edge = shapely.simplify(shape, 0.5).buffer(away, quad_segs=2).boundary
             n = min(2000, max(12, int(edge.length / 2)))
@@ -704,10 +710,14 @@ class _Builder:
             )
             covered = np.zeros(n, bool)
             covered[np.unique(tree.query(points, predicate="intersects")[0])] = True
-            z = self._sample(shapely.get_coordinates(points[~covered]))
-            z = z[np.isfinite(z)]
+            z = self._sample(shapely.get_coordinates(points))
+            if lowest is None and np.isfinite(z).any():
+                lowest = float(np.nanpercentile(z, 10))
+            z = z[~covered & np.isfinite(z)]
             if len(z) >= max(3, 0.03 * n):
-                return float(np.percentile(z, 10))
+                found = float(np.percentile(z, 10))
+                self.lower = found - lowest if lowest is not None else 0.0
+                return found
         return None
 
     def _laser(self, b: Building, shape) -> None:
@@ -723,8 +733,10 @@ class _Builder:
             return
         source = self.survey.provenance
         top = found.top - b.ground_z
-        if found.doubt:
-            self.doubted.add(b.id)
+        if found.juts:
+            self.doubted[b.id] = heights.JUTS, max(heights.DOUBTED, found.juts / 2)
+        elif found.doubt:
+            self.doubted[b.id] = heights.DOUBT, heights.DOUBTED
         when = f", flown {source.captured_at:%Y-%m-%d}" if source.captured_at else ""
         if top < 1.8:
             self.gap(
