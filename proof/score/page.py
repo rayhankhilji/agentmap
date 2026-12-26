@@ -59,6 +59,14 @@ PAIRS = [
         "Tie: no open street picture exists there, and both said so.",
         "One pair.",
     ),
+    (
+        "Every front of a district, Turin",
+        ["district-turin-1"],
+        ["district-turin-with-1"],
+        "Near tie, slightly worse: 31 % of the front length shown without us, 29 % with us; the open 360-degree photos could show 34 %. Directions wrong by "
+        "more than 25 degrees: 3 of 110 without us, 16 of 119 with us. Our call for this task crashed; the agent repaired it and then made its own cut-outs.",
+        "One pair. The measure was written after the runs and repaired once, for both sides alike. Whether a front is hidden by trees or cars is not measured.",
+    ),
 ]
 
 
