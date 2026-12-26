@@ -161,3 +161,16 @@ A difference is only quoted with at least three runs on each side.
   Ha'il, Turin, Cancún and again Soacha.
 - 26 December 2026: the third Paris pair and the three Mulhouse pairs on 9c03e01 were planned and dropped before they started: two pairs had
   named the cause, and it is repaired. The two finished pairs stay as they are.
+- 26 December 2026: the draw for the fronts street stopped with an error where two pieces of a street share a point. Repaired; the rule and the
+  lot are unchanged.
+- 26 December 2026: during the second pair in Le Havre, our own draw for the fronts street was asking the same map servers: during the whole
+  run with us, and for about the first ten seconds of the run without. In the run with us one map question took 83 s, in which the walk itself
+  was long finished (16 s). Whether the draw caused that is not known. The pair counts as it is; the draw was stopped, and nothing of ours runs
+  beside a timed run from here on.
+- 26 December 2026, 04:45 UTC: the fronts lot first gave Сенски трг in Zemun, a triangle of roads around an open middle. The rule asks for five
+  buildings on each side; there are 16 and 3. The script had passed it because it strung the pieces of the road together in the wrong order.
+  The count is repaired, rule and lot are unchanged, and the draw goes on to the next street. No run had started, and nobody had tried our
+  tools there. Open pictures cover the place well, so this was not a way around a hard street.
+- 26 December 2026, 04:50 UTC: the fronts street by the same lot is Rue Clos Poncet in Villeurbanne (126 m, from Avenue Marc Sangnier to Rue
+  Pascal; 45.762727, 4.874738), the 117th city. Its 15 fronts are listed in `proof/truth/fronts-villeurbanne.json`, made before the first run.
+  Version d73b72d, one pair, the run with us first.
