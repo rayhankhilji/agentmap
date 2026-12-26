@@ -459,6 +459,11 @@ def test_kartaview_is_asked_only_where_others_have_next_to_nothing(monkeypatch):
     assert "KartaView was not asked" in run(30, False)[-1].problem and "kartaview" not in asked
     assert run(30, True) and "kartaview" not in asked
     assert run(3, True) and "kartaview" in asked
+    # Many pictures further off are no picture here.
+    monkeypatch.setattr(api, "_by_distance", lambda views, *_: [])
+    assert run(30, True) and "kartaview" not in asked
+    asked.clear()
+    assert api.index(HERE, 340, quick=True, near_m=60, client=Net()) and "kartaview" in asked
 
 
 def test_kartaview_pictures_are_covered_or_say_that_they_are_not(ws, monkeypatch):
