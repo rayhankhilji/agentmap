@@ -243,3 +243,54 @@ def test_a_tower_shows_above_the_houses_before_it():
     assert behind(80) == 80
     assert behind(12) is None
     assert behind(np.inf) == np.inf  # not mapped
+
+
+def _against_every_wall(place, eye, targets, eye_height=2.5, slack=1.0):
+    """`Place.clear` wall by wall, without leaving any out."""
+    seen = []
+    for *xy, height in targets:
+        d = np.array(xy) - eye
+        length, free = np.linalg.norm(d), True
+        for a, b, top in zip(place.a, place.b, place.top, strict=True):
+            s, q = b - a, a - eye
+            cross = d[0] * s[1] - d[1] * s[0]
+            if cross == 0:
+                continue
+            t, u = (q[0] * s[1] - q[1] * s[0]) / cross, (q[0] * d[1] - q[1] * d[0]) / cross
+            if 0 < t and t * length < length - slack and 0 <= u <= 1:
+                free &= not eye_height + t * (height - eye_height) < top
+        seen.append(free)
+    return np.array(seen)
+
+
+@pytest.mark.parametrize("gap", [0, 60], ids=["dense streets", "around a square"])
+def test_sight_is_the_same_as_against_every_wall(gap):
+    rng = np.random.default_rng(3)
+    corners = [
+        (x, y, rng.uniform(5, 8), 9)
+        for x in range(-60, 60, 8)
+        for y in range(-60, 60, 15)
+        if max(abs(x + 4), abs(y + 4)) > gap / 2
+    ]
+    rings = [[(x, y), (x + w, y), (x + w, y + d), (x, y + d)] for x, y, w, d in corners]
+    place = place_with(*rings, tops=rng.choice([4, 9, 15, np.inf], len(rings)))
+    blocked = 0
+    for reach in (3, 15, 60, 90):
+        for _ in range(2):
+            eye = rng.uniform(-20, 20, 2)
+            targets = np.column_stack([eye + rng.uniform(-reach, reach, (50, 2)), rng.uniform(0, 20, 50)])
+            seen = place.clear(eye, targets)
+            assert (seen == _against_every_wall(place, eye, targets)).all()
+            blocked += (~seen).sum()
+    assert 40 < blocked < 360
+
+
+def test_a_wall_that_only_touches_the_line_with_its_end_counts():
+    # Lines along the axes, so that the box around eye and target has no width; the wall ends on them from either side.
+    for wall in ([[0, 10], [5, 10]], [[-5, 10], [0, 10]], [[0, 10], [0.1, 40]]):
+        for turned in (False, True):
+            a, b = (np.array([p[::-1] if turned else p], float) + 0.1 for p in wall)
+            place = Place(frame=Frame(origin=ORIGIN), a=a, b=b, top=np.array([9.0]))
+            eye, target = np.array([0.1, 0.1]), np.array([[20.1, 0.1, 3] if turned else [0.1, 20.1, 3]])
+            assert place.clear(eye, target).tolist() == _against_every_wall(place, eye, target).tolist() == [False]
+    assert place.clear(eye, np.zeros((0, 3))).tolist() == []
