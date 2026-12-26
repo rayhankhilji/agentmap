@@ -18,6 +18,7 @@ class Out(BaseModel):
 @pytest.fixture
 def add(tmp_path, monkeypatch):
     monkeypatch.setenv("AGENTMAP_HOME", str(tmp_path))
+    monkeypatch.setattr(jobs, "_in_use", lambda: 0)  # not what other tests left in this process
     known = catalog.tools()
     busy, most, guard = [], [0], threading.Lock()
 
