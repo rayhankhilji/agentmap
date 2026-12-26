@@ -13,8 +13,8 @@ to the 95th percentile of the points inside, after 0.7 m are cut off all round. 
 | within two (should be 95 %) | 79 / 78 % | 80 / 84 % |
 | over 3 m off with a stated error under 1.5 m | 7.2 % | 4.8 % |
 
-**So:** the ordinary height is good and its stated error about right. But 5 to 7 in 100 "measured" heights are more than 3 m off without a word. Most of these are small
-houses given the height of a taller neighbour. A wider error for all doesn't cure that; the houses at risk have to be marked.
+**So:** the ordinary height is good and its stated error about right. But 5 to 7 in 100 "measured" heights are more than 3 m off without a word. In the French city there
+are 92 (whatever their stated error): 59 too high, 33 too low, 68 with less than 100 m2. In a few that were looked into, a small house had been given the height of a taller neighbour. A wider error for all doesn't cure that; the houses at risk have to be marked.
 One of the three squares in the other country is clearly worse than the rest: 112 buildings, middle error 0.50 m, 57 % within 1.5 m.
 
 ## Correction
