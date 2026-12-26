@@ -178,7 +178,7 @@ def test_what_is_no_surveyed_place_is_refused():
 def test_a_long_street_fits_into_the_memory_of_a_call(tmp_path):
     """Forty fronts and a ground picture of 4096 x 4096, in a process of its own."""
     code = f"""
-import io, resource, sys
+import sys
 sys.path.insert(0, {str(__file__.rsplit("/", 1)[0])!r})
 import numpy as np
 from test_walk_page import *
@@ -197,10 +197,10 @@ open({str(tmp_path / "x.glb")!r}, "wb").write(glb(model))
 """
     subprocess.run([sys.executable, "-c", code], check=True)
     code = f"""
-import resource
 from agentmap import walk
 walk.page(open({str(tmp_path / "x.glb")!r}, "rb").read())
-print(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 2**20)
+# not ru_maxrss: that starts at the size of the process which started this one
+print(next(int(x.split()[1]) for x in open("/proc/self/status") if x.startswith("VmHWM")) / 2**20)
 """
     done = subprocess.run([sys.executable, "-c", code], check=True, capture_output=True, text=True)
-    assert float(done.stdout) < 1.0
+    assert 0.1 < float(done.stdout) < 1.0
