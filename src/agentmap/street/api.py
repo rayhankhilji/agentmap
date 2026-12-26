@@ -18,6 +18,7 @@ from datetime import date
 from functools import partial
 from itertools import pairwise
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 from PIL import Image
@@ -50,6 +51,7 @@ from . import (
     plan,
     scale,
     seen,
+    skyline,
 )
 from .models import (
     Angles,
@@ -87,6 +89,7 @@ Progress = Callable[[int, int, str], None]
 
 RIDES = 3  # whose positions are compared with the corners of the houses
 SETTLE_SECONDS = 20  # for that; what is loaded stays, so a second call gets further
+LOOK_SECONDS = 10  # to load what `skyline` needs of one ride
 ALIGN_SECONDS = 30  # at most, for putting the cameras of long fronts right
 
 
@@ -975,6 +978,36 @@ def _edges(client: Net, ride: dict[int, View], place: Place, stop: float) -> dic
     return out
 
 
+def _looked(
+    client: Net, vp: plan.Viewpoints, ride: list[int], place: Place, line: np.ndarray, stop: float
+) -> tuple[list[int], np.ndarray, np.ndarray] | None:
+    """`skyline.solve` for a ride with few pictures: which were used, how far to move them, how far that may be off."""
+    way = plan.resample(line, 2.0)
+    near = np.linalg.norm(vp.xy[ride][:, None] - way[None], axis=2).min(1)
+    use = skyline.spaced(vp.xy[ride], near)
+    if len(use) < skyline.FEWEST:
+        return None
+    fronts = facades.along(place, skyline.beyond(place, line))
+    sources = {
+        s.source.id: s.source for s in _detailed(client, [Shot(vp.views[ride[k]], "") for k in use])[0]
+    }
+
+    def one(k: int) -> SimpleNamespace | None:
+        source = sources.get(vp.views[ride[k]].id)
+        if time.monotonic() > stop or source is None:
+            return None
+        solved = level.apply(client, [source], place, small=10).get(source.id)
+        return skyline.look(client, solved, vp.xy[ride[k]], fronts) if solved else None
+
+    with ThreadPoolExecutor(4) as pool:
+        looks = list(pool.map(one, use))
+    use, looks = [k for k, x in zip(use, looks, strict=True) if x], [x for x in looks if x]
+    if len(use) < skyline.FEWEST:
+        return None
+    found = skyline.solve(place, fronts, vp.xy[[ride[k] for k in use]], looks)
+    return (use, *found) if found else None
+
+
 def _settled(client: Net, vp: plan.Viewpoints, place: Place, line: np.ndarray) -> list[Gap]:
     """Move the panoramas of each ride along the way to where the corners of the houses say they were taken.
 
@@ -987,31 +1020,42 @@ def _settled(client: Net, vp: plan.Viewpoints, place: Place, line: np.ndarray) -
     way = plan.resample(line, 2.0)
     away = np.linalg.norm(vp.xy[:, None] - way[None], axis=2).min(1)
     # What the ride did before and after says the same; a short street alone is often not enough.
-    near = vp.pano & vp.outside & (away < 40)
+    # A ride with few pictures needs still more of them.
     rides: dict[tuple[str, str], list[int]] = {}
-    for i in np.flatnonzero(near):
+    for i in np.flatnonzero(vp.pano & vp.outside & (away < 150)):
         rides.setdefault((vp.sequence[i], vp.day[i]), []).append(int(i))
     cost, gaps = vp.cost(), []
     stop = time.monotonic() + SETTLE_SECONDS
     ranked = sorted(
-        (r for r in rides.values() if len(r) >= drift.FEWEST and (away[r] < 12).any()),
+        (r for r in rides.values() if len(r) >= skyline.FEWEST and (away[r] < 12).any()),
         key=lambda r: np.median(cost[r]),
     )
-    for ride in ranked[:RIDES]:
-        ride.sort(
+    tried = 0
+    for whole in ranked[:RIDES]:
+        whole.sort(
             key=lambda i: (vp.views[i].provenance.captured_at is None, vp.views[i].provenance.captured_at)
         )
+        ride = [i for i in whole if away[i] < 40]
         long = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(vp.xy[ride], axis=0), axis=1))])
         # Enough to tell, evenly along the way; a camera that stood still counts once.
         pick = np.unique(np.searchsorted(long, np.arange(0, long[-1], max(2.0, long[-1] / 160))))
         votes = _edges(client, {int(k): vp.views[ride[k]] for k in pick}, place, stop)
         use = sorted(votes)
-        if len(use) < drift.FEWEST:
-            continue
         found, off = drift.solve(place, vp.xy[[ride[k] for k in use]], [votes[k] for k in use])
         sure = np.flatnonzero(np.isfinite(found[:, 0]))
+        said = "the corners of the houses say"
         if not len(sure):
-            continue
+            if tried == 2:
+                continue
+            tried += 1
+            looked = _looked(client, vp, whole, place, line, time.monotonic() + LOOK_SECONDS)
+            if looked is None:
+                continue
+            use, found, off = looked
+            ride = whole
+            long = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(vp.xy[ride], axis=0), axis=1))])
+            sure = np.arange(len(use))
+            said = "the roofs against the sky and the joints between the houses say"
         at = long[use][sure]
         # Those next to a picture that is certain, too.
         close = np.abs(long[:, None] - at[None]).min(1) < max(5, np.median(np.diff(long[use])))
@@ -1026,9 +1070,7 @@ def _settled(client: Net, vp: plan.Viewpoints, place: Place, line: np.ndarray) -
         )
         far = float(np.median(np.linalg.norm(move, axis=1)))
         if far >= 1:
-            why = (
-                f"the corners of the houses say the pictures were taken about {far:.0f} m from there; used so"
-            )
+            why = f"{said} the pictures were taken about {far:.0f} m from there; used so"
             what = f"the recorded positions of {len(ride)} panoramas of {vp.day[ride[0]]}"
             gaps.append(Gap(what=what, why=why, where=place.world(way[len(way) // 2])))
     return gaps

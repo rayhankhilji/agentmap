@@ -92,7 +92,13 @@ def uprights(net: Net, view: View) -> np.ndarray | None:
 
 
 def fits(
-    place: Place, points: np.ndarray, eye: np.ndarray, way: np.ndarray, votes: np.ndarray
+    place: Place,
+    points: np.ndarray,
+    eye: np.ndarray,
+    way: np.ndarray,
+    votes: np.ndarray,
+    along: np.ndarray = ALONG,
+    sideways: np.ndarray = ASIDE,
 ) -> tuple[np.ndarray, np.ndarray]:
     """For every row of `votes` and every shift how well the corners seen from there meet upright edges.
 
@@ -103,14 +109,14 @@ def fits(
     points = points[np.linalg.norm(points - eye, axis=1) < 40]
     targets = np.column_stack([points, np.full(len(points), 5.0)])
     aside = np.array([way[1], -way[0]])
-    met = np.zeros((len(votes), len(ALONG), len(ASIDE)))
-    compared = np.zeros((len(ALONG), len(ASIDE)))
+    met = np.zeros((len(votes), len(along), len(sideways)))
+    compared = np.zeros((len(along), len(sideways)))
     if not len(points):
         return met, compared
-    for first in range(0, len(ALONG), 6):
+    for first in range(0, len(along), 6):
         rows = slice(first, first + 6)
-        seen = points[Place.clear(around, eye + ALONG[rows].mean() * way, targets, slack=1.5)]
-        spots = eye + ALONG[rows, None, None] * way + ASIDE[None, :, None] * aside
+        seen = points[Place.clear(around, eye + along[rows].mean() * way, targets, slack=1.5)]
+        spots = eye + along[rows, None, None] * way + sideways[None, :, None] * aside
         d = seen - spots[:, :, None]
         away = np.linalg.norm(d, axis=3)
         weight = np.where((away > 3) & (away < 28), np.minimum(8 / np.maximum(away, 1e-6), 1), 0)
