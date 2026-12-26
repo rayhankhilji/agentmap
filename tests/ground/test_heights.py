@@ -111,5 +111,29 @@ def test_a_small_house_with_two_levels_says_so_and_a_plain_one_keeps_its_small_e
     assert (plain.doubt, stepped.doubt) == (False, True) and plain.top_error < 0.2
 
     best, _ = weigh("b", [claim("lidar", 9.0, 0.15, Evidence.MEASURED), claim("map", 25.0, 2.6)])
-    said = heights.doubted(best)
+    said = heights.doubted(best, heights.DOUBT)
     assert (said.value, said.error) == (9.0, heights.DOUBTED) and heights.DOUBT in said.method
+
+
+def test_a_crown_over_a_corner_of_a_low_house_is_told():
+    x, y = np.meshgrid(np.arange(-5, 25, 0.5), np.arange(-5, 25, 0.5))
+    roof = np.where((x > 0) & (x < 14) & (y > 0) & (y < 14), 4.0, 0.0)
+    leaves = 9 + np.random.default_rng(0).normal(0, 1.2, x.shape)
+    crown = np.where(np.hypot(x - 11, y - 3.5) < 2.6, leaves, roof)
+    house = box(0, 0, 14, 14)
+    assert heights.laser(house, heights.Patch(roof, x, y, 0.5), 0.15).juts == 0
+    assert 3 < heights.laser(house, heights.Patch(crown, x, y, 0.5), 0.15).juts < 9
+
+
+def test_a_house_whose_low_side_is_built_over_knows_that_the_ground_goes_lower():
+    from shapely import STRtree
+
+    from agentmap.ground.build import _Builder
+
+    b = object.__new__(_Builder)
+    house, below = box(0, 0, 10, 10), box(-10, -5, 0, 15)
+    b.terrain, b._sample = True, lambda p: np.where(p[:, 0] < 0, -3.0, 0.0)
+    b.outline_tree = STRtree([house, below])
+    assert b._ground(house) == 0 and b.lower == 3
+    b.outline_tree = STRtree([house])
+    assert b._ground(house) == -3 and b.lower == 0

@@ -258,7 +258,7 @@ def apply(net: Net, views: Sequence[View], place: Place, small: float = SMALL) -
         found = trusted(found, view.camera.heading or 0.0, small)
         camera = view.camera.model_copy(update={k: found[k] for k in ("heading", "pitch", "roll")})
         extra = view.extra | {"levelled": found, "recorded_heading": view.camera.heading}
-        if found["clear"]:
+        if found["clear"] and not view.extra.get("heading_doubt"):
             extra["heading_from"] = BY_WALLS
         return view.id, view.model_copy(update={"camera": camera, "extra": extra})
 
