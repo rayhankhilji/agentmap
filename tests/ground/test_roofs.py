@@ -5,7 +5,7 @@ import pytest
 import shapely
 
 from agentmap.ground import blocks
-from agentmap.ground.roofs import fit
+from agentmap.ground.roofs import _held, drape, fit
 
 pytest.importorskip("mapbox_earcut")
 STEP = 0.5
@@ -57,3 +57,52 @@ def test_a_tower_on_the_roof_does_not_lift_it():
     x, y, z = seen(shape, lambda x, y: np.where(shapely.contains_xy(tower, x, y), 40.0, gable(x, y)))
     roof = fit(shape, x, y, z, STEP, 2.0, 11.5, covered=tower.buffer(1))
     assert roof.top == pytest.approx(12, abs=0.1)
+
+
+def test_a_roof_no_plane_describes_follows_the_laser_and_its_walls_end_at_the_eaves():
+    def dome(x, y):
+        return 6 + np.sqrt(np.maximum(0, 144 - (x - 10) ** 2 - (y - 10) ** 2)) - 3
+
+    shape = shapely.Point(10, 10).buffer(10, 8) - shapely.box(9, 9, 11, 11)
+    x, y, z = seen(shape, dome)
+    roof = drape(shape, x, y, z, STEP, 2.0, 15.0)
+    assert roof.draped and roof.error < 0.5
+    assert sum(shapely.Polygon(f[0]).area for f in roof.faces) == pytest.approx(shape.area, rel=1e-3)
+    rim = [
+        roof.z(i, p[None])[0]
+        for i, f in enumerate(roof.faces)
+        for p in f[0]
+        if np.hypot(*(p - (10, 10))) > 9.5
+    ]
+    assert np.median(rim) == pytest.approx(dome(10, 0.5), abs=0.7)
+
+
+def test_no_corner_shoots_up_where_a_low_wing_leaves_a_steep_roof():
+    for find, half in ((fit, 2), (drape, 1.25)):  # half the width of a low wing beside a gable
+        shape = shapely.box(0, 0, 12, 10) | shapely.box(12, 5 - half, 24, 5 + half)
+        x, y, z = seen(shape, lambda x, y: np.where(x < 12, 14 - 1.4 * abs(y - 5), 5.0))
+        roof = find(shape, x, y, z, STEP, 1.0, 13.0)
+        wing = [roof.z(i, p[None])[0] for i, f in enumerate(roof.faces) for r in f for p in r if p[0] > 14]
+        assert wing and max(wing) < 6.5
+        assert max(roof.z(i, np.vstack(f)).max() for i, f in enumerate(roof.faces)) < 14.8
+
+
+def test_a_face_whose_plane_leaves_the_laser_is_bent_down_to_it():
+    # The best plane climbs to 24 m at the far end; the laser there shows a terrace at 5 m.
+    x, y = (v.ravel() for v in np.meshgrid(np.arange(1, 9.1, 0.5), np.arange(1, 9.1, 0.5)))
+    z = np.where(x < 5, 4 + 2 * x, 5.0)
+    square = [np.array([[0, 0], [10, 0], [10, 10], [0, 10]], float)]
+    every = np.arange(len(z))
+    faces, planes = _held(
+        [square],
+        np.array([[2.0, 0, 4]]),
+        [0],
+        np.array([[len(z)]]),
+        np.column_stack([x, y]),
+        z,
+        0 * every,
+        every,
+    )
+    ends = {tuple(p): p @ m[:2] + m[2] for f, m in zip(faces, planes, strict=True) for p in f[0]}
+    assert ends[10, 0] == pytest.approx(5) and ends[10, 10] == pytest.approx(5)
+    assert sum(shapely.Polygon(f[0]).area for f in faces) == pytest.approx(100)

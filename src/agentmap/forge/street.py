@@ -25,7 +25,11 @@ OFF = 0.6  # metres a wall may lie off the plane of its photograph
 AHEAD = 0.02  # metres that the photograph hangs before the wall
 APART = 2.5  # metres between the roof edges of photograph and laser: more, and it shows something else
 DEEP = 4.0  # metres under the roof edge in which sky is looked for, beside a gable or over a lower part
+COVERED = (
+    0.2  # share of the ground floor behind hedges, trees or lorries: more, and it is no picture of the front
+)
 EAVES = 1.2  # metres that eaves may stand out from a wall; from a near camera they then seem much higher
+STEEPEST = 2.0  # metres that a roof may rise in half a metre, a mansard included
 BEHIND = (0.5, 1.0, 1.5, 2.5, 4.0)  # metres behind the wall where the laser surface is read
 LIGHT = "The photographs carry the light of their day and are marked unlit. What stood before a house is in its picture."
 
@@ -66,7 +70,8 @@ def street(scene, fronts, ws: Workspace | None = None) -> tuple[Model, list[Plac
     model = blocks.model(scene, ws)
     model.name = fronts.street or "street"
     model.root.extra["photographs"] = LIGHT
-    houses = {n.extra["id"]: n for n in model.root.find("buildings").children}
+    built = next((n for n in model.root.children if n.name == "buildings"), None)
+    houses = {n.extra["id"]: n for n in built.children} if built else {}
     outlines = {b.id: b for b in scene.buildings}
     views = {}
     for v in fronts.views:
@@ -89,6 +94,12 @@ def street(scene, fronts, ws: Workspace | None = None) -> tuple[Model, list[Plac
             p.plain = "its building is not in the survey"
         elif not f.preview:
             p.plain = _why(fronts.gaps, f.number)
+        elif f.empty_parts:
+            p.plain = "part of it was not photographed"
+        elif f.doubt:
+            p.plain = f.doubt
+        elif (f.hidden or 0) > COVERED:
+            p.plain = f"trees or vehicles hide {f.hidden:.0%} of its ground floor"
         if p.plain:
             if house is not None:
                 house.extra["front"] = f"no photograph: {p.plain}"
@@ -97,6 +108,10 @@ def street(scene, fronts, ws: Workspace | None = None) -> tuple[Model, list[Plac
         p.foot_cm = round(100 * (foot - BELOW))
         wall = _Wall(f, model.frame, ground)
         behind = laser.behind(wall)
+        if behind is None and not f.scale_measured:
+            p.plain = "neither a laser survey nor the pictures themselves confirm its scale"
+            house.extra["front"] = f"photograph left out: {p.plain}"
+            continue
         if behind is not None:
             p.edge_laser_m = round(float(behind[0]), 2)
         edge, line = _roofline(photo, f.metres_per_pixel, foot, p.edge_laser_m)
@@ -227,13 +242,17 @@ class _Laser:
         s, out = self.surface, []
         side = wall.along * np.linspace(-0.4, 0.4, 13)[:, None] * wall.width
         for d in BEHIND:
-            q = wall.middle + wall.inward * d + side
+            # Two rows, so that it matters less how the grid happens to lie to the wall.
+            q = np.vstack([wall.middle + wall.inward * (d + off) + side for off in (0, 0.25)])
             c, r = np.round((q - (s.x0, s.y0)) / s.step).astype(int).T
             ok = (c >= 0) & (r >= 0) & (c < self.grid.shape[1]) & (r < self.grid.shape[0])
             z = self.grid[r[ok], c[ok]]
             if not np.isfinite(z).any():
                 return None
             out.append(float(np.nanmedian(z)) - wall.foot)
+        for k in (1, 0):  # no roof rises like this: the nearer reading still fell on the street
+            if out[k + 1] - out[k] > STEEPEST:
+                out[k] = out[k + 1]
         return np.array(out)
 
 
@@ -521,10 +540,116 @@ def save(
     """Writes `name`.glb and `name`.credits.txt. Returns their paths relative to the workspace."""
     from .glb import glb
 
-    if not placed:
-        raise AgentMapError("no fronts to save")
+    if not placed and not model.sources:
+        raise AgentMapError("nothing to save")
     ws = ws or Workspace()
     return (
         ws.write("forge", f"{name}.glb", glb(model)),
         ws.write("forge", f"{name}.credits.txt", credits(model, placed).encode()),
     )
+
+
+@dataclass
+class Photographed:
+    """A surveyed place with photographs on it, as one file."""
+
+    model_glb: str
+    credits: str  # text file: whose photograph is on which wall
+    street: str | None
+    length_m: float
+    fronts: int
+    with_photo: int
+    plain: dict[str, int]  # why the others are plain, and how many
+    median_misfit_cm: int | None  # between roof edges in the photographs and the laser
+    from_above: dict
+    share_alike: bool
+    gaps: list
+    placed: list[Placed]
+
+    def said(self) -> str:
+        """What is on the model and what is not, in a few lines for an agent."""
+        out = [
+            f"{self.with_photo} of {self.fronts} fronts along {self.length_m:.0f} m of {self.street or 'the street'} have their photograph"
+        ]
+        if self.plain:
+            out[0] += "; plain: " + ", ".join(f"{n} ({why})" for why, n in self.plain.items())
+        if self.median_misfit_cm is not None:
+            out.append(f"Roof edges in the photographs are {self.median_misfit_cm} cm off the laser (median)")
+        if why := self.from_above.get("why_not"):
+            out.append(f"Roofs and ground plain: {why}")
+        else:
+            a = self.from_above
+            out.append(
+                f"Roofs and ground: {a['picture']}, {a.get('captured', 'date unknown')}, {a['metres_per_pixel']:g} m per pixel"
+            )
+        out += [f"{g.what}: {g.why}" for g in self.gaps if not self.fronts]
+        return ". ".join(out) + "."
+
+
+def photographed(
+    scene, ws: Workspace | None = None, *, length_m: float = 120, name: str | None = None
+) -> Photographed:
+    """One GLB of a surveyed place: the street nearest to its centre with its real fronts, roofs and ground from above."""
+    from agentmap.core import Gap
+    from agentmap.street import api
+
+    from . import above
+
+    ws = ws or Workspace()
+    try:
+        ends, street_name = _stretch(scene, min(length_m, 0.8 * scene.size_m[0]))
+        fronts = api.fronts(ends[0], to=ends[1], street=street_name, length_m=length_m, ws=ws)
+    except AgentMapError as e:  # roofs and ground are worth having without
+        fronts = api.Fronts(count=0, gaps=[Gap(what="photographs of fronts", why=str(e))])
+    model, placed = street(scene, fronts, ws)
+    laid = above.lay(model, scene, ws)
+    model.root.extra["from_above"] = above.facts(laid)
+    glb, text = save(model, placed, ws, name or scene.id)
+    why: dict[str, int] = {}
+    for p in placed:
+        if p.plain:
+            short = (
+                "its roof edge does not fit the laser survey"
+                if p.plain.startswith("the roof edge")
+                else p.plain
+            )
+            why[short] = why.get(short, 0) + 1
+    off = [abs(p.misfit_cm) for p in placed if not p.plain and p.misfit_cm is not None]
+    return Photographed(
+        model_glb=glb,
+        credits=text,
+        street=fronts.street,
+        length_m=fronts.length_m,
+        fronts=len(placed),
+        with_photo=sum(not p.plain for p in placed),
+        plain=dict(sorted(why.items(), key=lambda x: -x[1])),
+        median_misfit_cm=round(float(np.median(off))) if off else None,
+        from_above=above.facts(laid),
+        share_alike=any(s.license.share_alike for s in model.sources.values()),
+        gaps=list(fronts.gaps),
+        placed=placed,
+    )
+
+
+def _stretch(scene, length_m: float):
+    """Both ends, as places, of the stretch of named street nearest to the centre of the scene."""
+    import shapely
+    from shapely.ops import linemerge
+
+    ways: dict[str, list] = {}
+    for r in scene.roads:
+        if r.name and r.level == 0 and len(r.line) > 1:
+            ways.setdefault(r.name, []).append(shapely.LineString([q[:2] for q in r.line]))
+    if not ways:
+        raise AgentMapError("no named street in the surveyed place")
+    here = shapely.Point(0, 0)
+    name = min(ways, key=lambda k: min(w.distance(here) for w in ways[k]))
+    line = linemerge(ways[name]) if len(ways[name]) > 1 else ways[name][0]
+    line = min(getattr(line, "geoms", [line]), key=lambda w: w.distance(here))
+    half = 0.49 * scene.size_m[0]
+    line = line.intersection(shapely.box(-half, -half, half, half))
+    line = min(getattr(line, "geoms", [line]), key=lambda w: w.distance(here))
+    middle = line.project(here)
+    first = max(0.0, min(middle - length_m / 2, line.length - length_m))
+    ends = (line.interpolate(d) for d in (first, min(line.length, first + length_m)))
+    return [scene.frame.to_world((p.x, p.y, 0.0)) for p in ends], name

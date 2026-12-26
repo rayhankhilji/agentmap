@@ -9,6 +9,7 @@ import pytest
 from PIL import Image, ImageDraw
 
 from agentmap.core import AgentMapError, Camera, LatLon, License, Provenance, View, Workspace
+from agentmap.core.http import HttpError
 from agentmap.finds import blur, look, pictures
 from agentmap.finds import http as h
 from agentmap.finds.errands import Errands
@@ -185,7 +186,9 @@ def search(tmp_path, monkeypatch, glance, **kw):
 
     monkeypatch.setattr(h.Http, "download", download)
     ws = Workspace(tmp_path / "ws")
-    return lambda seconds: pictures.find_pictures(ws, HERE.lat, HERE.lon, seconds=seconds, **kw)
+    return lambda seconds, **more: pictures.find_pictures(
+        ws, HERE.lat, HERE.lon, seconds=seconds, **kw, **more
+    )
 
 
 def test_a_refusal_is_told_in_time_and_the_same_call_goes_on(tmp_path, monkeypatch):
@@ -418,3 +421,61 @@ def test_what_does_not_show_the_place_asked_for_goes_last():
     assert not pictures._beside(one(matched="street", side="towards the place"), about)
     assert pictures._beside(one(matched="street", side="left"), about)
     assert pictures._beside(one(matched="text", title="A house"), about)
+
+
+def test_two_names_of_a_building_are_one_search_that_knows_its_local_name(tmp_path, monkeypatch):
+    from agentmap.finds import places, tools
+
+    entry = places.Match(
+        name="St. Marien zu Lübeck",
+        position=HERE,
+        kind="church, DE",
+        id="geonames:1",
+        names=["St. Marien zu Lübeck", "Marienkirche", "St. Mary's Church"],
+        provenance=commons.to_view(page(1, "x"), "near").provenance,
+    )
+    monkeypatch.setattr(places, "resolve", lambda place: places.Resolved(**dict(entry)))
+    monkeypatch.setattr("agentmap.street.api.locate", lambda place: (HERE, None))
+    first, second = tools._where("Marienkirche, Lübeck"), tools._where("St. Marien zu Lübeck")
+    assert first[1][0] == second[1][0] == "St. Marien zu Lübeck" and "Marienkirche" in second[1]
+    assert "names" not in entry.model_dump()
+
+    osm = Place(
+        id="osm:way/1",
+        name="St.-Marien-Kirche",
+        names={"": ["St.-Marien-Kirche"], "en": ["St. Mary's Church"]},
+        position=HERE,
+        distance_m=35,
+        kinds=["church"],
+    )
+    asked = []
+    ask = search(tmp_path, monkeypatch, lambda h, a, o, r, words=None, page=0: asked.append(words) or [])
+    monkeypatch.setattr(pictures, "from_street_map", lambda *a: [osm])
+    monkeypatch.setattr(pictures, "FEW_REQUESTS", (pictures.from_street_map,))
+    monkeypatch.setattr(pictures, "landmarks", lambda *a, sources, **k: (sources[0](), []))
+    ask(4, name=first[1][0], names=first[1][1:])
+    words = next(w for w in asked if w)
+    assert all(f'"{n}"' in words for n in ("St. Marien zu Lübeck", "Marienkirche", "St.-Marien-Kirche"))
+    ask(4, name=second[1][0], names=second[1][1:])
+    assert sum(w is not None and "Marien" in w for w in asked) == 1
+
+
+def test_a_busy_word_search_does_not_hold_back_the_surroundings_and_a_paused_file_server_is_told(
+    tmp_path, monkeypatch
+):
+    page_ = globals()["page"]
+
+    def glance(http, lat, lon, radius_m, words=None, page=0):
+        if words:
+            raise AgentMapError("the service answered with an error: cirrussearch-too-busy-error")
+        return [commons.to_view(page_(1, "Sharjah Fort gate"), "near")] if not page else []
+
+    ask = search(tmp_path, monkeypatch, glance, name="Sharjah Fort")
+
+    def paused(*a, **k):
+        raise HttpError("no request sent: upload.wikimedia.org asked for a pause, 590 s left", 429, now + 590)
+
+    now = time.time()
+    monkeypatch.setattr(pictures._Search, "covered", paused)
+    got = ask(3)
+    assert got.found == 1 and 500 < got.again_in_s <= 596

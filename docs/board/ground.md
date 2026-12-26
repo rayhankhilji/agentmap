@@ -20,9 +20,7 @@ It works on the ground plan: trees and vehicles are unknown, the ground is taken
 (`Quantity.vague`; `height_known_well_enough` in the GeoJSON; `heights_not_known_well_enough` counts them in the summary).
 
 **Agent tool:** `map_around(place, radius_m)`: nearest streets with centreline, nearest buildings, all as GeoJSON; 2 to 5 s.
-
-**Agent tool:** `height_from_view(view, top, foot)`: height of a building from two pixels in one street picture, 2 s. The foot tells
-which mapped wall it is, the map how far away, vertical edges how the camera was tilted. `survey_place` then uses the result.
+**Agent tool:** `height_from_view(view, top, foot)`: height of a building from two pixels in one street picture, 2 s; `survey_place` then uses it.
 Checked against the airborne laser roof just behind the wall, pixels chosen before looking at the laser: 37 answers in 7 cities (Ghent 10,
 Utrecht 8, Paris 6, Lyon 4, Strasbourg 4, Toulouse 3, Nice 2), median miss 2.5 m, mean 3.1, worst 12.1; 68 % within the stated error,
 97 % within the 95 % range. **It often refuses:** 55 of 97 sightings. 26 because heights over four times apart would fit (that limit was
@@ -46,11 +44,16 @@ Needs `agentmap[ground]`, for the GLB also `[forge]`. `model.py` defines the typ
   holds the real roofs.
 - **Files:** `files/ground/<id>/scene.json` (every key present, `null` where unknown), `buildings.geojson` (degrees), `terrain.npy`, `surface.npy`, `plan.png`, `oblique.png`,
   `blocks.glb` (`ground.blocks`): terrain, one object per building, streets, trees with a known height.
-  Roofs up to 1 km: planes fitted to the laser (`ground.roofs`), else a flat lid; each building says which (`roof`, `roof_error_m`). Tuned on
-  Strasbourg only, then six other cities: 3 of 4 measured buildings get planes; laser cells kept out of the fit lie within 0.14 m (68 %, median
-  building), 1.81 m with a lid. Ridges of 60 random roofs: median miss 0.06 m, 90 % within 0.29 m, worst 0.71 m; only roofs where planes held.
+  Roofs up to 1 km: planes fitted to the laser (`ground.roofs`), else triangles along its surface, else a flat lid; each building says which
+  (`roof`, `roof_error_m`) and how high its free walls stand (`wall_height_m`, `wall_height_error_m`). Planes, tuned on Strasbourg only, six other
+  cities: 3 of 4 measured buildings; cells kept out of the fit lie within 0.14 m (68 %, median building), 1.81 m with a lid; ridges of 60 random
+  roofs: median miss 0.07 m, 90 % within 0.4 m, worst 1.1 m. Free walls in five old towns, 1692 buildings: 37 stand over 2 m above the laser behind them.
+  No corner leaves the laser cells nearest to it by over 0.7 m plus its slope. Wider scenes keep lids, so their walls end at ridge height.
+  `survey_place(photos=True)`, up to 500 m: Forge's photographs on the nearest street's fronts, roofs and ground; Dijon 500 m from nothing 137 s, 1.4 GB.
   Metres, x east, y up, -z north, origin at `center`,
   also inside the file. Materials `height_measured`, `height_recorded`, `height_guessed` (see-through). 400 m: 4 to 5 MB; 1 km of Paris: 12 MB; 2 km: 33 MB, peak 1.44 GB.
+- Trees: the laser's grid spans narrow lanes from roof to roof, like trees. Against IGN's near-infrared photo in three untuned old towns: 20 of
+  387 false ones left, 147 of 164 green ones kept. In Toulouse (tuned on) 87 of 119: trees close to walls are the ones lost.
 - **Agent tools:** `survey_place(place, size_m)`, `measure_place`. **Share-alike:** `scene.licenses`, `scene.share_alike`.
 
 ## Measured height error
@@ -81,11 +84,8 @@ Buildings in the central 1 km2, Overture 2026: a recorded height / only a floor 
 | New York 97/0/3 | Sao Paulo 93/1/6 | Warsaw 14/78/8 | Berlin 15/69/16 |
 | Sydney 9/73/19 | London 9/54/36 | Bangkok 3/35/62 | Seoul 12/18/70 |
 | Johannesburg 27/2/71 | Shanghai 0/26/74 | Lagos 0/21/79 | Lima 16/2/82 |
-| Nairobi 1/16/83 | Madrid 2/14/84 | Delhi 0/15/84 | Sharjah 4/10/86 |
-| Rome 7/6/87 | Buenos Aires 8/2/89 | Jakarta 3/8/90 | Mumbai 0/5/94 |
-| Mexico City 0/5/94 | Cairo 1/3/96 | Istanbul 0/3/97 | Dhaka 0/2/98 |
 
-In 18 of these 24 cities most buildings have neither.
+Nairobi, Madrid, Delhi, Sharjah, Rome, Buenos Aires, Jakarta, Mumbai, Mexico City, Cairo, Istanbul, Dhaka: 83 to 98 % have neither.
 
 ## Where nobody surveyed: a range for every building on Earth
 `worldwide.py`: a 95 % range from ground area and two satellite maps with 80 to 90 m cells (TEMPO 2023, WSF3D 2012), 3 s. Fitted on 36,954
@@ -110,14 +110,11 @@ recorded floors were opened. 23 could be counted; the others were cut off, behin
 
 Against the map's floors: 57 % exactly right and 83 % within one, floors in the roof included; from the laser height 13 % and 61 %.
 From laser height over many buildings: 28 % exact on 1,360 with floors in OpenStreetMap, 45 % on 3,138 in the French national data.
-The map itself errs: one building of five floors and an attic is recorded with one. `measure_place` says when a count does not fit the height.
-No tool of its own. One counter, few buildings, France only.
+`measure_place` says when a count does not fit the height. No tool of its own. One counter, few buildings, France only.
 
 ## Sources and licences
-Overture and OpenStreetMap (ODbL), Copernicus GLO-30 (free with attribution), ICESat-2 (CC0), 3D-GloBFP (CC BY 4.0 on
-Zenodo), Paris open data (ODbL), IGN BD TOPO (Etalab 2.0), PLATEAU for Japan (ODC-BY; measured heights and floors).
+Overture and OpenStreetMap (ODbL), Copernicus GLO-30 (free with attribution), ICESat-2 (CC0), 3D-GloBFP (CC BY 4.0 on Zenodo), Paris open data (ODbL), IGN BD TOPO (Etalab 2.0), PLATEAU for Japan (ODC-BY; measured heights and floors).
 Open laser surveys, 0.5 to 1 m: France (IGN), United States (3DEP, public domain; slow, about 90 s fresh), Canada
 (HRDEM), New Zealand (LINZ), Netherlands (AHN), Flanders, Switzerland, Norway, England (its service turns busy callers
 away; then a gap says so). Each file in `surfaces/` states its licence, its error and where that error comes from.
-OpenStreetMap comes from public Overpass servers, which are often overloaded; the editing API is the last resort for
-small boxes.
+OpenStreetMap comes from public Overpass servers, often overloaded; the editing API is the last resort for small boxes.

@@ -186,3 +186,5 @@ A difference is only quoted with at least three runs on each side.
 - 26 December 2026, 05:45 UTC, decided after seeing the counts: of the five district places of round 6760430 only two are run, Turin (334 open pictures
   on Panoramax and 3 on KartaView within 250 m) and Medellín (4 and 0), which follows Soacha in the list. Assiut, Ha'il and Cancún have none by our count and
   aren't replaced by easier places. Any overall figure must say: 2 of 5 drawn were run because the others had no pictures.
+- 26 December 2026, 06:50 UTC, second test of `compare_model`: the houses, models and pictures were committed at 06:12 UTC (7b45341), before the first
+  question. When the push arrived at 06:21 UTC (ead6bba), three answers were in, all about right models. Results in `proof/compare_model/README.md`.

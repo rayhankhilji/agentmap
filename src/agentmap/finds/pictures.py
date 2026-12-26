@@ -26,7 +26,7 @@ from agentmap.core.http import cache_dir
 from . import licenses, look, match, quality
 from .errands import Errands
 from .http import Http
-from .places import ALL, FEW_REQUESTS, Place, Unfetched, fold, landmarks, merge
+from .places import ALL, FEW_REQUESTS, Place, Unfetched, fold, from_street_map, landmarks, merge, same
 from .sources import Query, commons, internet_archive, ksamsok, loc, openverse
 
 # How much a kind of shot helps someone who wants to rebuild a place.
@@ -186,6 +186,8 @@ class _Search(Errands):
         self.most: float = float("inf") if seconds else max(200, 4 * wanted["limit"])
         self.ahead = 2 * wanted["limit"]  # how many to have fetched, if need be after the answer
         self.silent: list[str] = []
+        self.map_known = threading.Event()
+        self.files_from = 0.0  # when a server of files that asked for a pause may be asked again
         self.wide = False
         self.large_one = (
             threading.Lock()
@@ -217,13 +219,52 @@ class _Search(Errands):
             self.by_words([f"{which} ({years}) filetype:bitmap" for which in [*named, around]])
             self.last_page = True  # the nearest pictures are rarely old ones
         elif named:  # what was asked for by name comes first, its surroundings second
-            self.by_words(named, then=self.next_page)
+            self.by_name()
         else:
             self.next_page()
         if not self.years or self.years[1] >= 2010:
             self.begin("street pictures", lambda: self.towards(["panoramax"]), self.more_street)
         sources = FEW_REQUESTS if self.seconds else ALL
+        sources = tuple(self.from_street_map if s is from_street_map else s for s in sources)
         self.begin("landmarks", lambda: landmarks(h.lat, h.lon, r, self.http, sources=sources), self.know)
+
+    def from_street_map(self, *where) -> list[Place]:
+        """The landmarks on the street map, out of which the place asked for gets the names people there use."""
+        try:
+            places = from_street_map(*where)
+            if self.about and not self.along:
+                with self.lock:
+                    called = self.about.names[""]
+                    for twin in (p for p in places if same(self.about, p)):
+                        called += [n for n in twin.names.get("", []) if n not in called]
+            return places
+        finally:
+            self.map_known.set()
+
+    def by_name(self) -> None:
+        """One request for all names; it waits a moment for the local ones, which the street map has."""
+
+        def ask() -> list[View]:
+            self.map_known.wait(3 if self.seconds else 30)
+            with self.lock:
+                # Not all 40 names an encyclopaedia has, only those people there or the asker use.
+                called = self.about.model_copy(update={"names": {"": self.about.names[""]}})
+                words = _phrases([called])[0]
+            try:
+                return commons.glance(self.http, self.here.lat, self.here.lon, self.radius_m, words)
+            except AgentMapError as e:
+                if "too-busy" in str(e):  # their search is, for these words: meanwhile what lies around
+                    with self.lock:
+                        if not self.pages:
+                            self.next_page()
+                raise
+
+        def done(views: object) -> None:
+            self.take(views)
+            if not self.pages:
+                self.next_page()
+
+        self.begin(f"commons: pictures named {self.about.name!r}", ask, done)
 
     def next_page(self) -> None:
         page, self.pages = self.pages, self.pages + 1
@@ -452,6 +493,8 @@ class _Search(Errands):
     def next_in(self) -> int | None:
         """Seconds after which the same call will probably have more; None if nothing more is on its way."""
         pause = super().next_in()
+        if self.lost and (rest := self.files_from - time.time()) > 0:
+            return max(pause or 0, round(rest) + 5)
         unseen = len(self.taken) < self.most and any(v.id not in self.taken for v in self.sort_out()[0])
         if pause is None and (unseen or len(self.taken) > len(self.files) + len(self.lost)):
             return 5
@@ -539,6 +582,7 @@ class _Search(Errands):
                     turned = im.getexif().get(274, 1) >= 5
                     v.width, v.height = im.size[::-1] if turned else im.size
             except (AgentMapError, OSError) as e:
+                self.files_from = max(self.files_from, getattr(e, "again_at", None) or 0)
                 self.lost[v.id] = str(e) if isinstance(e, AgentMapError) else "not a readable picture"
                 continue
             with self.lock:
@@ -683,6 +727,7 @@ def find_pictures(
     radius_m: float = 500,
     *,
     name: str | None = None,
+    names: Iterable[str] = (),
     along: bool = False,
     context: list[str] | None = None,
     looking_for: str | None = None,
@@ -700,13 +745,19 @@ def find_pictures(
     the same call again goes on from there. Without a limit of time it asks every archive and looks at up to
     200 pictures, or four times `limit`, and ties pictures of the same thing together; that takes minutes.
     `name` is the landmark or street asked about: searched for by name and preferred, and
-    what neither names it nor looks towards it goes last; `along` says that it is a street. `context` adds city or
+    what neither names it nor looks towards it goes last; `along` says that it is a street, `names` how else it is called. `context` adds city or
     region names that tell this place from its namesakes. `looking_for` ranks by a description in words.
     `cover` hides the faces and number plates that small detectors find; some are missed, and `extra.privacy` says
     what was done. Pictures from before 1920 stay as they are. `shots` keeps only these kinds of `look.SHOTS`.
     """
     here, gaps = LatLon(lat=lat, lon=lon), []
-    about = name and Place(id=f"name:{name}", name=name, names={"": [name]}, position=here, distance_m=0)
+    about = name and Place(
+        id=f"name:{name}",
+        name=name,
+        names={"": [name, *list(names)[:1]], "also": list(names)[1:]},
+        position=here,
+        distance_m=0,
+    )
     http = http or Http(patience=5 if seconds else 120)
     key = (cover, along, str(ws.root), round(lat, 5), round(lon, 5), radius_m, name, years)
     with _going_lock:

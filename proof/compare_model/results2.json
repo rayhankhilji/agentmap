@@ -1,0 +1,1733 @@
+{
+ "C0": {
+  "model": "right",
+  "verdict": "cannot tell",
+  "why": "of 4 photos 0 did not settle the camera, 4 fit only in part or fit another camera as well, 0 bear the model out; two from different places are needed.",
+  "views": [
+   {
+    "found": true,
+    "speaks_for": false,
+    "contradicts": [],
+    "miss_cm": 6.2,
+    "moved": 0.33,
+    "notes": []
+   },
+   {
+    "found": true,
+    "speaks_for": false,
+    "contradicts": [],
+    "miss_cm": 7.0,
+    "moved": 0.63,
+    "notes": [
+     "the photo has clear lines where the model is plain, 1.2 m per square metre (magenta in the sheet)"
+    ]
+   },
+   {
+    "found": true,
+    "speaks_for": false,
+    "contradicts": [],
+    "miss_cm": 7.5,
+    "moved": 0.19,
+    "notes": []
+   },
+   {
+    "found": true,
+    "speaks_for": false,
+    "contradicts": [],
+    "miss_cm": 7.7,
+    "moved": 0.08,
+    "notes": []
+   }
+  ]
+ },
+ "D0": {
+  "model": "right",
+  "verdict": "cannot tell",
+  "why": "of 4 photos 3 did not settle the camera, 1 fit only in part or fit another camera as well, 0 bear the model out; two from different places are needed.",
+  "views": [
+   {
+    "found": true,
+    "speaks_for": false,
+    "contradicts": [],
+    "miss_cm": 7.8,
+    "moved": 2.32,
+    "notes": [
+     "the photo has clear lines where the model is plain, 1.0 m per square metre (magenta in the sheet)"
+    ]
+   },
+   {
+    "found": false,
+    "speaks_for": false,
+    "contradicts": [],
+    "miss_cm": null,
+    "moved": null,
+    "notes": [
+     "the sheet shows the best guess",
+     "a camera 8.4 m from this one fits 100% as well: where bays repeat, the photo does not settle which one the model's windows belong to"
+    ]
+   },
+   {
+    "found": false,
+    "speaks_for": false,
+    "contradicts": [],
+    "miss_cm": null,
+    "moved": null,
+    "notes": [
+     "the sheet shows the best guess"
+    ]
+   },
+   {
+    "found": false,
+    "speaks_for": false,
+    "contradicts": [],
+    "miss_cm": null,
+    "moved": null,
+    "notes": [
+     "the sheet shows the best guess",
+     "a camera 8.8 m from this one fits 124% as well: where bays repeat, the photo does not settle which one the model's windows belong to"
+    ]
+   }
+  ]
+ },
+ "E0": {
+  "model": "right",
+  "verdict": "contradicts",
+  "why": "1 of 4 photos: the photo has clear lines where the model is plain, 4.2 m per square metre (magenta in the sheet).",
+  "views": [
+   {
+    "found": false,
+    "speaks_for": false,
+    "contradicts": [],
+    "miss_cm": null,
+    "moved": null,
+    "notes": [
+     "the sheet shows the best guess",
+     "a camera 16.7 m from this one fits 120% as well: where bays repeat, the photo does not settle which one the model's windows belong to"
+    ]
+   },
+   {
+    "found": false,
+    "speaks_for": false,
+    "contradicts": [],
+    "miss_cm": null,
+    "moved": null,
+    "notes": [
+     "the sheet shows the best guess",
+     "a camera 28.1 m from this one fits 100% as well: where bays repeat, the photo does not settle which one the model's windows belong to"
+    ]
+   },
+   {
+    "found": false,
+    "speaks_for": false,
+    "contradicts": [],
+    "miss_cm": null,
+    "moved": null,
+    "notes": [
+     "the sheet shows the best guess",
+     "a camera 34.2 m from this one fits 99% as well: where bays repeat, the photo does not settle which one the model's windows belong to"
+    ]
+   },
+   {
+    "found": true,
+    "speaks_for": false,
+    "contradicts": [
+     "the photo has clear lines where the model is plain, 4.2 m per square metre (magenta in the sheet)"
+    ],
+    "miss_cm": 4.7,
+    "moved": 0.51,
+    "notes": []
+   }
+  ]
+ },
+ "C1": {
+  "model": "one bay to the right",
+  "verdict": "cannot tell",
+  "why": "of 4 photos 0 did not settle the camera, 4 fit only in part or fit another camera as well, 0 bear the model out; two from different places are needed.",
+  "views": [
+   {
+    "found": true,
+    "speaks_for": false,
+    "contradicts": [],
+    "miss_cm": 6.3,
+    "moved": 0.33,
+    "notes": []
+   },
+   {
+    "found": true,
+    "speaks_for": false,
+    "contradicts": [],
+    "miss_cm": 7.0,
+    "moved": 0.63,
+    "notes": [
+     "the photo has clear lines where the model is plain, 1.3 m per square metre (magenta in the sheet)"
+    ]
+   },
+   {
+    "found": true,
+    "speaks_for": false,
+    "contradicts": [],
+    "miss_cm": 7.5,
+    "moved": 0.2,
+    "notes": []
+   },
+   {
+    "found": true,
+    "speaks_for": false,
+    "contradicts": [],
+    "miss_cm": 7.7,
+    "moved": 0.07,
+    "notes": []
+   }
+  ]
+ },
+ "D1": {
+  "model": "one bay to the right",
+  "verdict": "contradicts",
+  "why": "1 of 4 photos: 31 of 86 pieces of the model fit no better where they are than 0.4 to 1.6 m aside (trim: the model has 4 rows, the photo nothing alike at 12.9 m; wall: the model has 10 rows, the photo nothing alike at 14.4, 19.3 m; windows: the model has 4 rows, the photo nothing alike at 15.0 m).",
+  "views": [
+   {
+    "found": false,
+    "speaks_for": false,
+    "contradicts": [],
+    "miss_cm": null,
+    "moved": null,
+    "notes": [
+     "the sheet shows the best guess"
+    ]
+   },
+   {
+    "found": false,
+    "speaks_for": false,
+    "contradicts": [],
+    "miss_cm": null,
+    "moved": null,
+    "notes": [
+     "the sheet shows the best guess",
+     "a camera 8.2 m from this one fits 112% as well: where bays repeat, the photo does not settle which one the model's windows belong to"
+    ]
+   },
+   {
+    "found": true,
+    "speaks_for": false,
+    "contradicts": [
+     "31 of 86 pieces of the model fit no better where they are than 0.4 to 1.6 m aside (trim: the model has 4 rows, the photo nothing alike at 12.9 m; wall: the model has 10 rows, the photo nothing alike at 14.4, 19.3 m; windows: the model has 4 rows, the photo nothing alike at 15.0 m)"
+    ],
+    "miss_cm": 11.0,
+    "moved": 1.97,
+    "notes": [
+     "a camera 6.4 m from this one fits 90% as well: where bays repeat, the photo does not settle which one the model's windows belong to"
+    ]
+   },
+   {
+    "found": false,
+    "speaks_for": false,
+    "contradicts": [],
+    "miss_cm": null,
+    "moved": null,
+    "notes": [
+     "the sheet shows the best guess",
+     "a camera 13.8 m from this one fits 131% as well: where bays repeat, the photo does not settle which one the model's windows belong to"
+    ]
+   }
+  ]
+ },
+ "E1": {
+  "model": "one bay to the right",
+  "verdict": "contradicts",
+  "why": "1 of 4 photos: 5 of 17 pieces of the model fit no better where they are than 0.4 to 1.6 m aside (wall: the model has 4 rows, the photo nothing alike at 4.0 m; door: the model has 1 row, the photo nothing alike at 1.7 m); the photo has clear lines where the model is plain, 5.1 m per square metre (magenta in the sheet).",
+  "views": [
+   {
+    "found": false,
+    "speaks_for": false,
+    "contradicts": [],
+    "miss_cm": null,
+    "moved": null,
+    "notes": [
+     "the sheet shows the best guess",
+     "a camera 10.8 m from this one fits 115% as well: where bays repeat, the photo does not settle which one the model's windows belong to"
+    ]
+   },
+   {
+    "found": false,
+    "speaks_for": false,
+    "contradicts": [],
+    "miss_cm": null,
+    "moved": null,
+    "notes": [
+     "the sheet shows the best guess",
+     "a camera 34.3 m from this one fits 119% as well: where bays repeat, the photo does not settle which one the model's windows belong to"
+    ]
+   },
+   {
+    "found": false,
+    "speaks_for": false,
+    "contradicts": [],
+    "miss_cm": null,
+    "moved": null,
+    "notes": [
+     "the sheet shows the best guess",
+     "a camera 39.2 m from this one fits 99% as well: where bays repeat, the photo does not settle which one the model's windows belong to"
+    ]
+   },
+   {
+    "found": true,
+    "speaks_for": false,
+    "contradicts": [
+     "5 of 17 pieces of the model fit no better where they are than 0.4 to 1.6 m aside (wall: the model has 4 rows, the photo nothing alike at 4.0 m; door: the model has 1 row, the photo nothing alike at 1.7 m)",
+     "the photo has clear lines where the model is plain, 5.1 m per square metre (magenta in the sheet)"
+    ],
+    "miss_cm": 4.5,
+    "moved": 0.52,
+    "notes": []
+   }
+  ]
+ },
+ "C2": {
+  "model": "one bay to the left",
+  "verdict": "cannot tell",
+  "why": "of 4 photos 0 did not settle the camera, 4 fit only in part or fit another camera as well, 0 bear the model out; two from different places are needed.",
+  "views": [
+   {
+    "found": true,
+    "speaks_for": false,
+    "contradicts": [],
+    "miss_cm": 6.3,
+    "moved": 0.33,
+    "notes": []
+   },
+   {
+    "found": true,
+    "speaks_for": false,
+    "contradicts": [],
+    "miss_cm": 7.0,
+    "moved": 0.63,
+    "notes": [
+     "the photo has clear lines where the model is plain, 1.2 m per square metre (magenta in the sheet)"
+    ]
+   },
+   {
+    "found": true,
+    "speaks_for": false,
+    "contradicts": [],
+    "miss_cm": 7.5,
+    "moved": 0.19,
+    "notes": []
+   },
+   {
+    "found": true,
+    "speaks_for": false,
+    "contradicts": [],
+    "miss_cm": 7.6,
+    "moved": 0.09,
+    "notes": []
+   }
+  ]
+ },
+ "D2": {
+  "model": "one bay to the left",
+  "verdict": "contradicts",
+  "why": "1 of 4 photos: 29 of 79 pieces of the model fit no better where they are than 0.4 to 1.6 m aside (wall: the model has 8 rows, the photo nothing alike at 19.1 m; trim: the model has 4 rows, the photo nothing alike at 12.9 m; windows: the model has 4 rows, the photo nothing alike at 15.0, 19.3 m).",
+  "views": [
+   {
+    "found": true,
+    "speaks_for": false,
+    "contradicts": [],
+    "miss_cm": 7.9,
+    "moved": 2.25,
+    "notes": [
+     "the photo has clear lines where the model is plain, 1.2 m per square metre (magenta in the sheet)",
+     "a camera 0.4 m from this one fits 92% as well: where bays repeat, the photo does not settle which one the model's windows belong to"
+    ]
+   },
+   {
+    "found": false,
+    "speaks_for": false,
+    "contradicts": [],
+    "miss_cm": null,
+    "moved": null,
+    "notes": [
+     "the sheet shows the best guess",
+     "a camera 7.9 m from this one fits 99% as well: where bays repeat, the photo does not settle which one the model's windows belong to"
+    ]
+   },
+   {
+    "found": true,
+    "speaks_for": false,
+    "contradicts": [
+     "29 of 79 pieces of the model fit no better where they are than 0.4 to 1.6 m aside (wall: the model has 8 rows, the photo nothing alike at 19.1 m; trim: the model has 4 rows, the photo nothing alike at 12.9 m; windows: the model has 4 rows, the photo nothing alike at 15.0, 19.3 m)"
+    ],
+    "miss_cm": 12.0,
+    "moved": 1.96,
+    "notes": [
+     "the photo has clear lines where the model is plain, 1.0 m per square metre (magenta in the sheet)",
+     "a camera 5.3 m from this one fits 96% as well: where bays repeat, the photo does not settle which one the model's windows belong to"
+    ]
+   },
+   {
+    "found": false,
+    "speaks_for": false,
+    "contradicts": [],
+    "miss_cm": null,
+    "moved": null,
+    "notes": [
+     "the sheet shows the best guess",
+     "a camera 9.3 m from this one fits 114% as well: where bays repeat, the photo does not settle which one the model's windows belong to"
+    ]
+   }
+  ]
+ },
+ "E2": {
+  "model": "one bay to the left",
+  "verdict": "contradicts",
+  "why": "1 of 4 photos: the photo has clear lines where the model is plain, 6.7 m per square metre (magenta in the sheet).",
+  "views": [
+   {
+    "found": false,
+    "speaks_for": false,
+    "contradicts": [],
+    "miss_cm": null,
+    "moved": null,
+    "notes": [
+     "the sheet shows the best guess",
+     "a camera 18.7 m from this one fits 107% as well: where bays repeat, the photo does not settle which one the model's windows belong to"
+    ]
+   },
+   {
+    "found": false,
+    "speaks_for": false,
+    "contradicts": [],
+    "miss_cm": null,
+    "moved": null,
+    "notes": [
+     "the sheet shows the best guess",
+     "a camera 24.6 m from this one fits 104% as well: where bays repeat, the photo does not settle which one the model's windows belong to"
+    ]
+   },
+   {
+    "found": false,
+    "speaks_for": false,
+    "contradicts": [],
+    "miss_cm": null,
+    "moved": null,
+    "notes": [
+     "the sheet shows the best guess",
+     "a camera 32.0 m from this one fits 103% as well: where bays repeat, the photo does not settle which one the model's windows belong to"
+    ]
+   },
+   {
+    "found": true,
+    "speaks_for": false,
+    "contradicts": [
+     "the photo has clear lines where the model is plain, 6.7 m per square metre (magenta in the sheet)"
+    ],
+    "miss_cm": 5.1,
+    "moved": 0.5,
+    "notes": []
+   }
+  ]
+ },
+ "C3": {
+  "model": "half a bay aside",
+  "verdict": "contradicts",
+  "why": "2 of 4 photos: 48 of 121 pieces of the model fit no better where they are than 0.4 to 1.6 m aside (window_frames: the model has 3 rows, the photo nothing alike at 5.7, 8.9, 11.9 m; wall: the model has 8 rows, the photo nothing alike at 1.2, 2.2, 3.1 m; trim: the model has 8 rows, the photo nothing alike at 1.7, 3.0 m); 76 of 162 pieces of the model fit no better where they are than 0.4 to 1.6 m aside (trim: the model has 11 rows, the photo nothing alike at 0.7, 6.4, 10.4, 11.8, 13.9, 16.3 m; window_frames: the model has 3 rows, the photo nothing alike at 5.7, 8.9, 12.1 m).",
+  "views": [
+   {
+    "found": false,
+    "speaks_for": false,
+    "contradicts": [],
+    "miss_cm": null,
+    "moved": null,
+    "notes": [
+     "the sheet shows the best guess"
+    ]
+   },
+   {
+    "found": true,
+    "speaks_for": false,
+    "contradicts": [
+     "48 of 121 pieces of the model fit no better where they are than 0.4 to 1.6 m aside (window_frames: the model has 3 rows, the photo nothing alike at 5.7, 8.9, 11.9 m; wall: the model has 8 rows, the photo nothing alike at 1.2, 2.2, 3.1 m; trim: the model has 8 rows, the photo nothing alike at 1.7, 3.0 m)"
+    ],
+    "miss_cm": 7.4,
+    "moved": 0.59,
+    "notes": [
+     "the photo has clear lines where the model is plain, 1.3 m per square metre (magenta in the sheet)"
+    ]
+   },
+   {
+    "found": false,
+    "speaks_for": false,
+    "contradicts": [],
+    "miss_cm": null,
+    "moved": null,
+    "notes": [
+     "the sheet shows the best guess"
+    ]
+   },
+   {
+    "found": true,
+    "speaks_for": false,
+    "contradicts": [
+     "76 of 162 pieces of the model fit no better where they are than 0.4 to 1.6 m aside (trim: the model has 11 rows, the photo nothing alike at 0.7, 6.4, 10.4, 11.8, 13.9, 16.3 m; window_frames: the model has 3 rows, the photo nothing alike at 5.7, 8.9, 12.1 m)"
+    ],
+    "miss_cm": 11.3,
+    "moved": 0.43,
+    "notes": [
+     "the photo has clear lines where the model is plain, 1.0 m per square metre (magenta in the sheet)"
+    ]
+   }
+  ]
+ },
+ "D3": {
+  "model": "half a bay aside",
+  "verdict": "cannot tell",
+  "why": "of 4 photos 4 did not settle the camera, 0 fit only in part or fit another camera as well, 0 bear the model out; two from different places are needed.",
+  "views": [
+   {
+    "found": false,
+    "speaks_for": false,
+    "contradicts": [],
+    "miss_cm": null,
+    "moved": null,
+    "notes": [
+     "the sheet shows the best guess"
+    ]
+   },
+   {
+    "found": false,
+    "speaks_for": false,
+    "contradicts": [],
+    "miss_cm": null,
+    "moved": null,
+    "notes": [
+     "the sheet shows the best guess",
+     "a camera 7.6 m from this one fits 114% as well: where bays repeat, the photo does not settle which one the model's windows belong to"
+    ]
+   },
+   {
+    "found": false,
+    "speaks_for": false,
+    "contradicts": [],
+    "miss_cm": null,
+    "moved": null,
+    "notes": [
+     "the sheet shows the best guess",
+     "a camera 7.1 m from this one fits 119% as well: where bays repeat, the photo does not settle which one the model's windows belong to"
+    ]
+   },
+   {
+    "found": false,
+    "speaks_for": false,
+    "contradicts": [],
+    "miss_cm": null,
+    "moved": null,
+    "notes": [
+     "the sheet shows the best guess",
+     "a camera 18.8 m from this one fits 126% as well: where bays repeat, the photo does not settle which one the model's windows belong to"
+    ]
+   }
+  ]
+ },
+ "E3": {
+  "model": "half a bay aside",
+  "verdict": "cannot tell",
+  "why": "of 4 photos 4 did not settle the camera, 0 fit only in part or fit another camera as well, 0 bear the model out; two from different places are needed.",
+  "views": [
+   {
+    "found": false,
+    "speaks_for": false,
+    "contradicts": [],
+    "miss_cm": null,
+    "moved": null,
+    "notes": [
+     "the sheet shows the best guess",
+     "a camera 10.1 m from this one fits 103% as well: where bays repeat, the photo does not settle which one the model's windows belong to"
+    ]
+   },
+   {
+    "found": false,
+    "speaks_for": false,
+    "contradicts": [],
+    "miss_cm": null,
+    "moved": null,
+    "notes": [
+     "the sheet shows the best guess",
+     "a camera 26.8 m from this one fits 122% as well: where bays repeat, the photo does not settle which one the model's windows belong to"
+    ]
+   },
+   {
+    "found": false,
+    "speaks_for": false,
+    "contradicts": [],
+    "miss_cm": null,
+    "moved": null,
+    "notes": [
+     "the sheet shows the best guess",
+     "a camera 33.4 m from this one fits 113% as well: where bays repeat, the photo does not settle which one the model's windows belong to"
+    ]
+   },
+   {
+    "found": false,
+    "speaks_for": false,
+    "contradicts": [],
+    "miss_cm": null,
+    "moved": null,
+    "notes": [
+     "the sheet shows the best guess",
+     "a camera 30.4 m from this one fits 110% as well: where bays repeat, the photo does not settle which one the model's windows belong to"
+    ]
+   }
+  ]
+ },
+ "C4": {
+  "model": "floor added",
+  "verdict": "contradicts",
+  "why": "3 of 4 photos: 47 of 121 pieces of the model fit no better where they are than 0.4 to 1.6 m aside (window_frames: the model has 3 rows, the photo nothing alike at 8.4, 11.1 m; trim: the model has 9 rows, the photo nothing alike at 7.5, 9.5, 10.8 m); 48 of 128 pieces of the model fit no better where they are than 0.4 to 1.6 m aside (trim: the model has 8 rows, the photo nothing alike at 4.9, 7.9, 9.5, 12.1 m; window_frames: the model has 3 rows, the photo nothing alike at 8.4, 11.1 m); 47 of 140 pieces of the model fit no better where they are than 0.4 to 1.6 m aside (trim: the model has 9 rows, the photo nothing alike at 10.9, 12.1, 13.1, 15.1 m; window_frames: the model has 3 rows, the photo nothing alike at 8.3, 11.1 m; wall: the model has 8 rows, the photo nothing alike at 13.7 m).",
+  "views": [
+   {
+    "found": true,
+    "speaks_for": false,
+    "contradicts": [
+     "47 of 121 pieces of the model fit no better where they are than 0.4 to 1.6 m aside (window_frames: the model has 3 rows, the photo nothing alike at 8.4, 11.1 m; trim: the model has 9 rows, the photo nothing alike at 7.5, 9.5, 10.8 m)"
+    ],
+    "miss_cm": 10.0,
+    "moved": 0.34,
+    "notes": [
+     "the photo has clear lines where the model is plain, 1.4 m per square metre (magenta in the sheet)"
+    ]
+   },
+   {
+    "found": false,
+    "speaks_for": false,
+    "contradicts": [],
+    "miss_cm": null,
+    "moved": null,
+    "notes": [
+     "the sheet shows the best guess"
+    ]
+   },
+   {
+    "found": true,
+    "speaks_for": false,
+    "contradicts": [
+     "48 of 128 pieces of the model fit no better where they are than 0.4 to 1.6 m aside (trim: the model has 8 rows, the photo nothing alike at 4.9, 7.9, 9.5, 12.1 m; window_frames: the model has 3 rows, the photo nothing alike at 8.4, 11.1 m)"
+    ],
+    "miss_cm": 10.1,
+    "moved": 0.22,
+    "notes": [
+     "the photo has clear lines where the model is plain, 1.2 m per square metre (magenta in the sheet)"
+    ]
+   },
+   {
+    "found": true,
+    "speaks_for": false,
+    "contradicts": [
+     "47 of 140 pieces of the model fit no better where they are than 0.4 to 1.6 m aside (trim: the model has 9 rows, the photo nothing alike at 10.9, 12.1, 13.1, 15.1 m; window_frames: the model has 3 rows, the photo nothing alike at 8.3, 11.1 m; wall: the model has 8 rows, the photo nothing alike at 13.7 m)"
+    ],
+    "miss_cm": 10.9,
+    "moved": 0.1,
+    "notes": [
+     "the photo has clear lines where the model is plain, 1.5 m per square metre (magenta in the sheet)"
+    ]
+   }
+  ]
+ },
+ "D4": {
+  "model": "floor added",
+  "verdict": "contradicts",
+  "why": "1 of 4 photos: 20 of 62 pieces of the model fit no better where they are than 0.4 to 1.6 m aside (wall: the model has 4 rows, the photo nothing alike at 3.6 m; window_frames: the model has 2 rows, the photo nothing alike at 9.4 m); the photo has clear lines where the model is plain, 1.9 m per square metre (magenta in the sheet).",
+  "views": [
+   {
+    "found": true,
+    "speaks_for": false,
+    "contradicts": [
+     "20 of 62 pieces of the model fit no better where they are than 0.4 to 1.6 m aside (wall: the model has 4 rows, the photo nothing alike at 3.6 m; window_frames: the model has 2 rows, the photo nothing alike at 9.4 m)",
+     "the photo has clear lines where the model is plain, 1.9 m per square metre (magenta in the sheet)"
+    ],
+    "miss_cm": 9.4,
+    "moved": 1.34,
+    "notes": [
+     "a camera 1.2 m from this one fits 95% as well: where bays repeat, the photo does not settle which one the model's windows belong to"
+    ]
+   },
+   {
+    "found": false,
+    "speaks_for": false,
+    "contradicts": [],
+    "miss_cm": null,
+    "moved": null,
+    "notes": [
+     "the sheet shows the best guess",
+     "a camera 5.3 m from this one fits 113% as well: where bays repeat, the photo does not settle which one the model's windows belong to"
+    ]
+   },
+   {
+    "found": false,
+    "speaks_for": false,
+    "contradicts": [],
+    "miss_cm": null,
+    "moved": null,
+    "notes": [
+     "the sheet shows the best guess",
+     "a camera 5.2 m from this one fits 100% as well: where bays repeat, the photo does not settle which one the model's windows belong to"
+    ]
+   },
+   {
+    "found": false,
+    "speaks_for": false,
+    "contradicts": [],
+    "miss_cm": null,
+    "moved": null,
+    "notes": [
+     "the sheet shows the best guess",
+     "a camera 12.3 m from this one fits 104% as well: where bays repeat, the photo does not settle which one the model's windows belong to"
+    ]
+   }
+  ]
+ },
+ "E4": {
+  "model": "floor added",
+  "verdict": "contradicts",
+  "why": "1 of 4 photos: the photo has clear lines where the model is plain, 4.8 m per square metre (magenta in the sheet).",
+  "views": [
+   {
+    "found": false,
+    "speaks_for": false,
+    "contradicts": [],
+    "miss_cm": null,
+    "moved": null,
+    "notes": [
+     "the sheet shows the best guess",
+     "a camera 15.1 m from this one fits 120% as well: where bays repeat, the photo does not settle which one the model's windows belong to"
+    ]
+   },
+   {
+    "found": false,
+    "speaks_for": false,
+    "contradicts": [],
+    "miss_cm": null,
+    "moved": null,
+    "notes": [
+     "the sheet shows the best guess",
+     "a camera 25.4 m from this one fits 113% as well: where bays repeat, the photo does not settle which one the model's windows belong to"
+    ]
+   },
+   {
+    "found": false,
+    "speaks_for": false,
+    "contradicts": [],
+    "miss_cm": null,
+    "moved": null,
+    "notes": [
+     "the sheet shows the best guess",
+     "a camera 36.9 m from this one fits 112% as well: where bays repeat, the photo does not settle which one the model's windows belong to"
+    ]
+   },
+   {
+    "found": true,
+    "speaks_for": false,
+    "contradicts": [
+     "the photo has clear lines where the model is plain, 4.8 m per square metre (magenta in the sheet)"
+    ],
+    "miss_cm": 4.9,
+    "moved": 0.51,
+    "notes": [
+     "a camera 29.1 m from this one fits 92% as well: where bays repeat, the photo does not settle which one the model's windows belong to"
+    ]
+   }
+  ]
+ },
+ "C5": {
+  "model": "floor removed",
+  "verdict": "contradicts",
+  "why": "3 of 4 photos: 35 of 105 pieces of the model fit no better where they are than 0.4 to 1.6 m aside (window_frames: the model has 2 rows, the photo nothing alike at 5.7, 9.6 m; trim: the model has 9 rows, the photo nothing alike at 8.8, 10.4, 11.5 m); the photo has clear lines where the model is plain, 1.5 m per square metre (magenta in the sheet); the photo has clear lines where the model is plain, 1.6 m per square metre (magenta in the sheet).",
+  "views": [
+   {
+    "found": true,
+    "speaks_for": false,
+    "contradicts": [
+     "35 of 105 pieces of the model fit no better where they are than 0.4 to 1.6 m aside (window_frames: the model has 2 rows, the photo nothing alike at 5.7, 9.6 m; trim: the model has 9 rows, the photo nothing alike at 8.8, 10.4, 11.5 m)",
+     "the photo has clear lines where the model is plain, 1.5 m per square metre (magenta in the sheet)"
+    ],
+    "miss_cm": 9.3,
+    "moved": 0.41,
+    "notes": []
+   },
+   {
+    "found": true,
+    "speaks_for": false,
+    "contradicts": [
+     "the photo has clear lines where the model is plain, 1.6 m per square metre (magenta in the sheet)"
+    ],
+    "miss_cm": 8.5,
+    "moved": 0.69,
+    "notes": []
+   },
+   {
+    "found": false,
+    "speaks_for": false,
+    "contradicts": [],
+    "miss_cm": null,
+    "moved": null,
+    "notes": [
+     "the sheet shows the best guess"
+    ]
+   },
+   {
+    "found": true,
+    "speaks_for": false,
+    "contradicts": [
+     "52 of 120 pieces of the model fit no better where they are than 0.4 to 1.6 m aside (trim: the model has 8 rows, the photo nothing alike at 11.4, 12.1, 12.8, 14.9 m; window_frames: the model has 3 rows, the photo nothing alike at 9.6, 13.3 m; wall: the model has 9 rows, the photo nothing alike at 3.3, 13.6 m)",
+     "the photo has clear lines where the model is plain, 1.7 m per square metre (magenta in the sheet)"
+    ],
+    "miss_cm": 10.0,
+    "moved": 0.08,
+    "notes": []
+   }
+  ]
+ },
+ "D5": {
+  "model": "floor removed",
+  "verdict": "cannot tell",
+  "why": "of 4 photos 4 did not settle the camera, 0 fit only in part or fit another camera as well, 0 bear the model out; two from different places are needed.",
+  "views": [
+   {
+    "found": false,
+    "speaks_for": false,
+    "contradicts": [],
+    "miss_cm": null,
+    "moved": null,
+    "notes": [
+     "the sheet shows the best guess"
+    ]
+   },
+   {
+    "found": false,
+    "speaks_for": false,
+    "contradicts": [],
+    "miss_cm": null,
+    "moved": null,
+    "notes": [
+     "the sheet shows the best guess"
+    ]
+   },
+   {
+    "found": false,
+    "speaks_for": false,
+    "contradicts": [],
+    "miss_cm": null,
+    "moved": null,
+    "notes": [
+     "the sheet shows the best guess"
+    ]
+   },
+   {
+    "found": false,
+    "speaks_for": false,
+    "contradicts": [],
+    "miss_cm": null,
+    "moved": null,
+    "notes": [
+     "the sheet shows the best guess",
+     "a camera 15.0 m from this one fits 109% as well: where bays repeat, the photo does not settle which one the model's windows belong to"
+    ]
+   }
+  ]
+ },
+ "E5": {
+  "model": "floor removed",
+  "verdict": "cannot tell",
+  "why": "of 4 photos 4 did not settle the camera, 0 fit only in part or fit another camera as well, 0 bear the model out; two from different places are needed.",
+  "views": [
+   {
+    "found": false,
+    "speaks_for": false,
+    "contradicts": [],
+    "miss_cm": null,
+    "moved": null,
+    "notes": [
+     "the sheet shows the best guess",
+     "a camera 16.7 m from this one fits 113% as well: where bays repeat, the photo does not settle which one the model's windows belong to"
+    ]
+   },
+   {
+    "found": false,
+    "speaks_for": false,
+    "contradicts": [],
+    "miss_cm": null,
+    "moved": null,
+    "notes": [
+     "the sheet shows the best guess",
+     "a camera 34.1 m from this one fits 113% as well: where bays repeat, the photo does not settle which one the model's windows belong to"
+    ]
+   },
+   {
+    "found": false,
+    "speaks_for": false,
+    "contradicts": [],
+    "miss_cm": null,
+    "moved": null,
+    "notes": [
+     "the sheet shows the best guess",
+     "a camera 37.8 m from this one fits 104% as well: where bays repeat, the photo does not settle which one the model's windows belong to"
+    ]
+   },
+   {
+    "found": false,
+    "speaks_for": false,
+    "contradicts": [],
+    "miss_cm": null,
+    "moved": null,
+    "notes": [
+     "the sheet shows the best guess",
+     "a camera 25.8 m from this one fits 103% as well: where bays repeat, the photo does not settle which one the model's windows belong to"
+    ]
+   }
+  ]
+ },
+ "C6": {
+  "model": "bay removed",
+  "verdict": "contradicts",
+  "why": "3 of 4 photos: 70 of 141 pieces of the model fit no better where they are than 0.4 to 1.6 m aside (window_frames: the model has 3 rows, the photo nothing alike at 5.7, 8.9, 12.1 m; trim: the model has 6 rows, the photo nothing alike at 1.7, 2.5 m; wall: the model has 9 rows, the photo nothing alike at 0.7, 2.7 m); 59 of 132 pieces of the model fit no better where they are than 0.4 to 1.6 m aside (window_frames: the model has 3 rows, the photo nothing alike at 5.7, 8.9, 11.8 m; trim: the model has 7 rows, the photo nothing alike at 1.8, 9.1, 11.2 m; wall: the model has 8 rows, the photo nothing alike at 2.3, 3.1 m); 71 of 155 pieces of the model fit no better where they are than 0.4 to 1.6 m aside (window_frames: the model has 3 rows, the photo nothing alike at 5.7, 8.9, 12.1 m; trim: the model has 8 rows, the photo nothing alike at 0.4, 1.7, 2.7, 9.7 m; wall: the model has 9 rows, the photo nothing alike at 14.3 m).",
+  "views": [
+   {
+    "found": true,
+    "speaks_for": false,
+    "contradicts": [
+     "70 of 141 pieces of the model fit no better where they are than 0.4 to 1.6 m aside (window_frames: the model has 3 rows, the photo nothing alike at 5.7, 8.9, 12.1 m; trim: the model has 6 rows, the photo nothing alike at 1.7, 2.5 m; wall: the model has 9 rows, the photo nothing alike at 0.7, 2.7 m)"
+    ],
+    "miss_cm": 9.8,
+    "moved": 0.96,
+    "notes": []
+   },
+   {
+    "found": true,
+    "speaks_for": false,
+    "contradicts": [
+     "59 of 132 pieces of the model fit no better where they are than 0.4 to 1.6 m aside (window_frames: the model has 3 rows, the photo nothing alike at 5.7, 8.9, 11.8 m; trim: the model has 7 rows, the photo nothing alike at 1.8, 9.1, 11.2 m; wall: the model has 8 rows, the photo nothing alike at 2.3, 3.1 m)"
+    ],
+    "miss_cm": 8.9,
+    "moved": 0.93,
+    "notes": [
+     "the photo has clear lines where the model is plain, 1.3 m per square metre (magenta in the sheet)"
+    ]
+   },
+   {
+    "found": true,
+    "speaks_for": false,
+    "contradicts": [
+     "71 of 155 pieces of the model fit no better where they are than 0.4 to 1.6 m aside (window_frames: the model has 3 rows, the photo nothing alike at 5.7, 8.9, 12.1 m; trim: the model has 8 rows, the photo nothing alike at 0.4, 1.7, 2.7, 9.7 m; wall: the model has 9 rows, the photo nothing alike at 14.3 m)"
+    ],
+    "miss_cm": 9.8,
+    "moved": 1.08,
+    "notes": [
+     "the photo has clear lines where the model is plain, 1.1 m per square metre (magenta in the sheet)"
+    ]
+   },
+   {
+    "found": false,
+    "speaks_for": false,
+    "contradicts": [],
+    "miss_cm": null,
+    "moved": null,
+    "notes": [
+     "the sheet shows the best guess"
+    ]
+   }
+  ]
+ },
+ "D6": {
+  "model": "bay removed",
+  "verdict": "contradicts",
+  "why": "1 of 4 photos: 33 of 67 pieces of the model fit no better where they are than 0.4 to 1.6 m aside (wall: the model has 5 rows, the photo nothing alike at 7.9, 10.1 m; trim: the model has 2 rows, the photo nothing alike at 8.7 m; window_frames: the model has 2 rows, the photo nothing alike at 10.4 m); the photo has clear lines where the model is plain, 2.2 m per square metre (magenta in the sheet).",
+  "views": [
+   {
+    "found": true,
+    "speaks_for": false,
+    "contradicts": [
+     "33 of 67 pieces of the model fit no better where they are than 0.4 to 1.6 m aside (wall: the model has 5 rows, the photo nothing alike at 7.9, 10.1 m; trim: the model has 2 rows, the photo nothing alike at 8.7 m; window_frames: the model has 2 rows, the photo nothing alike at 10.4 m)",
+     "the photo has clear lines where the model is plain, 2.2 m per square metre (magenta in the sheet)"
+    ],
+    "miss_cm": 9.9,
+    "moved": 1.6,
+    "notes": []
+   },
+   {
+    "found": false,
+    "speaks_for": false,
+    "contradicts": [],
+    "miss_cm": null,
+    "moved": null,
+    "notes": [
+     "the sheet shows the best guess",
+     "a camera 7.7 m from this one fits 103% as well: where bays repeat, the photo does not settle which one the model's windows belong to"
+    ]
+   },
+   {
+    "found": false,
+    "speaks_for": false,
+    "contradicts": [],
+    "miss_cm": null,
+    "moved": null,
+    "notes": [
+     "the sheet shows the best guess",
+     "a camera 6.9 m from this one fits 99% as well: where bays repeat, the photo does not settle which one the model's windows belong to"
+    ]
+   },
+   {
+    "found": false,
+    "speaks_for": false,
+    "contradicts": [],
+    "miss_cm": null,
+    "moved": null,
+    "notes": [
+     "the sheet shows the best guess",
+     "a camera 12.8 m from this one fits 116% as well: where bays repeat, the photo does not settle which one the model's windows belong to"
+    ]
+   }
+  ]
+ },
+ "E6": {
+  "model": "bay removed",
+  "verdict": "cannot tell",
+  "why": "of 4 photos 4 did not settle the camera, 0 fit only in part or fit another camera as well, 0 bear the model out; two from different places are needed.",
+  "views": [
+   {
+    "found": false,
+    "speaks_for": false,
+    "contradicts": [],
+    "miss_cm": null,
+    "moved": null,
+    "notes": [
+     "the sheet shows the best guess",
+     "a camera 20.2 m from this one fits 107% as well: where bays repeat, the photo does not settle which one the model's windows belong to"
+    ]
+   },
+   {
+    "found": false,
+    "speaks_for": false,
+    "contradicts": [],
+    "miss_cm": null,
+    "moved": null,
+    "notes": [
+     "the sheet shows the best guess",
+     "a camera 32.0 m from this one fits 119% as well: where bays repeat, the photo does not settle which one the model's windows belong to"
+    ]
+   },
+   {
+    "found": false,
+    "speaks_for": false,
+    "contradicts": [],
+    "miss_cm": null,
+    "moved": null,
+    "notes": [
+     "the sheet shows the best guess",
+     "a camera 32.8 m from this one fits 121% as well: where bays repeat, the photo does not settle which one the model's windows belong to"
+    ]
+   },
+   {
+    "found": false,
+    "speaks_for": false,
+    "contradicts": [],
+    "miss_cm": null,
+    "moved": null,
+    "notes": [
+     "the sheet shows the best guess"
+    ]
+   }
+  ]
+ },
+ "C7": {
+  "model": "mirrored",
+  "verdict": "cannot tell",
+  "why": "of 4 photos 4 did not settle the camera, 0 fit only in part or fit another camera as well, 0 bear the model out; two from different places are needed.",
+  "views": [
+   {
+    "found": false,
+    "speaks_for": false,
+    "contradicts": [],
+    "miss_cm": null,
+    "moved": null,
+    "notes": [
+     "the sheet shows the best guess"
+    ]
+   },
+   {
+    "found": false,
+    "speaks_for": false,
+    "contradicts": [],
+    "miss_cm": null,
+    "moved": null,
+    "notes": [
+     "the sheet shows the best guess"
+    ]
+   },
+   {
+    "found": false,
+    "speaks_for": false,
+    "contradicts": [],
+    "miss_cm": null,
+    "moved": null,
+    "notes": [
+     "the sheet shows the best guess"
+    ]
+   },
+   {
+    "found": false,
+    "speaks_for": false,
+    "contradicts": [],
+    "miss_cm": null,
+    "moved": null,
+    "notes": [
+     "the sheet shows the best guess",
+     "a camera 0.8 m from this one fits 97% as well: where bays repeat, the photo does not settle which one the model's windows belong to"
+    ]
+   }
+  ]
+ },
+ "D7": {
+  "model": "mirrored",
+  "verdict": "cannot tell",
+  "why": "of 4 photos 4 did not settle the camera, 0 fit only in part or fit another camera as well, 0 bear the model out; two from different places are needed.",
+  "views": [
+   {
+    "found": false,
+    "speaks_for": false,
+    "contradicts": [],
+    "miss_cm": null,
+    "moved": null,
+    "notes": [
+     "the sheet shows the best guess"
+    ]
+   },
+   {
+    "found": false,
+    "speaks_for": false,
+    "contradicts": [],
+    "miss_cm": null,
+    "moved": null,
+    "notes": [
+     "the sheet shows the best guess",
+     "a camera 7.6 m from this one fits 105% as well: where bays repeat, the photo does not settle which one the model's windows belong to"
+    ]
+   },
+   {
+    "found": false,
+    "speaks_for": false,
+    "contradicts": [],
+    "miss_cm": null,
+    "moved": null,
+    "notes": [
+     "the sheet shows the best guess",
+     "a camera 6.7 m from this one fits 102% as well: where bays repeat, the photo does not settle which one the model's windows belong to"
+    ]
+   },
+   {
+    "found": false,
+    "speaks_for": false,
+    "contradicts": [],
+    "miss_cm": null,
+    "moved": null,
+    "notes": [
+     "the sheet shows the best guess",
+     "a camera 14.0 m from this one fits 139% as well: where bays repeat, the photo does not settle which one the model's windows belong to"
+    ]
+   }
+  ]
+ },
+ "C8": {
+  "model": "heights 8 % larger",
+  "verdict": "contradicts",
+  "why": "2 of 4 photos: 72 of 153 pieces of the model fit no better where they are than 0.4 to 1.6 m aside (window_frames: the model has 3 rows, the photo nothing alike at 6.2, 9.7, 13.1 m; trim: the model has 8 rows, the photo nothing alike at 0.4, 5.4, 13.0 m; wall: the model has 7 rows, the photo nothing alike at 8.6 m); 81 of 162 pieces of the model fit no better where they are than 0.4 to 1.6 m aside (trim: the model has 10 rows, the photo nothing alike at 0.7, 2.8, 6.2, 11.5, 12.9, 17.2 m; window_frames: the model has 3 rows, the photo nothing alike at 6.2, 9.7 m; wall: the model has 12 rows, the photo nothing alike at 3.6, 14.9, 17.4 m).",
+  "views": [
+   {
+    "found": false,
+    "speaks_for": false,
+    "contradicts": [],
+    "miss_cm": null,
+    "moved": null,
+    "notes": [
+     "the sheet shows the best guess"
+    ]
+   },
+   {
+    "found": false,
+    "speaks_for": false,
+    "contradicts": [],
+    "miss_cm": null,
+    "moved": null,
+    "notes": [
+     "the sheet shows the best guess"
+    ]
+   },
+   {
+    "found": true,
+    "speaks_for": false,
+    "contradicts": [
+     "72 of 153 pieces of the model fit no better where they are than 0.4 to 1.6 m aside (window_frames: the model has 3 rows, the photo nothing alike at 6.2, 9.7, 13.1 m; trim: the model has 8 rows, the photo nothing alike at 0.4, 5.4, 13.0 m; wall: the model has 7 rows, the photo nothing alike at 8.6 m)"
+    ],
+    "miss_cm": 11.2,
+    "moved": 1.2,
+    "notes": [
+     "the photo has clear lines where the model is plain, 1.1 m per square metre (magenta in the sheet)",
+     "a camera 0.7 m from this one fits 96% as well: where bays repeat, the photo does not settle which one the model's windows belong to"
+    ]
+   },
+   {
+    "found": true,
+    "speaks_for": false,
+    "contradicts": [
+     "81 of 162 pieces of the model fit no better where they are than 0.4 to 1.6 m aside (trim: the model has 10 rows, the photo nothing alike at 0.7, 2.8, 6.2, 11.5, 12.9, 17.2 m; window_frames: the model has 3 rows, the photo nothing alike at 6.2, 9.7 m; wall: the model has 12 rows, the photo nothing alike at 3.6, 14.9, 17.4 m)"
+    ],
+    "miss_cm": 11.2,
+    "moved": 1.15,
+    "notes": [
+     "the photo has clear lines where the model is plain, 1.0 m per square metre (magenta in the sheet)"
+    ]
+   }
+  ]
+ },
+ "D8": {
+  "model": "heights 8 % larger",
+  "verdict": "cannot tell",
+  "why": "of 4 photos 4 did not settle the camera, 0 fit only in part or fit another camera as well, 0 bear the model out; two from different places are needed.",
+  "views": [
+   {
+    "found": false,
+    "speaks_for": false,
+    "contradicts": [],
+    "miss_cm": null,
+    "moved": null,
+    "notes": [
+     "the sheet shows the best guess"
+    ]
+   },
+   {
+    "found": false,
+    "speaks_for": false,
+    "contradicts": [],
+    "miss_cm": null,
+    "moved": null,
+    "notes": [
+     "the sheet shows the best guess",
+     "a camera 10.2 m from this one fits 115% as well: where bays repeat, the photo does not settle which one the model's windows belong to"
+    ]
+   },
+   {
+    "found": false,
+    "speaks_for": false,
+    "contradicts": [],
+    "miss_cm": null,
+    "moved": null,
+    "notes": [
+     "the sheet shows the best guess",
+     "a camera 7.5 m from this one fits 102% as well: where bays repeat, the photo does not settle which one the model's windows belong to"
+    ]
+   },
+   {
+    "found": false,
+    "speaks_for": false,
+    "contradicts": [],
+    "miss_cm": null,
+    "moved": null,
+    "notes": [
+     "the sheet shows the best guess",
+     "a camera 14.3 m from this one fits 133% as well: where bays repeat, the photo does not settle which one the model's windows belong to"
+    ]
+   }
+  ]
+ },
+ "E8": {
+  "model": "heights 8 % larger",
+  "verdict": "cannot tell",
+  "why": "of 4 photos 4 did not settle the camera, 0 fit only in part or fit another camera as well, 0 bear the model out; two from different places are needed.",
+  "views": [
+   {
+    "found": false,
+    "speaks_for": false,
+    "contradicts": [],
+    "miss_cm": null,
+    "moved": null,
+    "notes": [
+     "the sheet shows the best guess",
+     "a camera 11.1 m from this one fits 118% as well: where bays repeat, the photo does not settle which one the model's windows belong to"
+    ]
+   },
+   {
+    "found": false,
+    "speaks_for": false,
+    "contradicts": [],
+    "miss_cm": null,
+    "moved": null,
+    "notes": [
+     "the sheet shows the best guess",
+     "a camera 28.0 m from this one fits 109% as well: where bays repeat, the photo does not settle which one the model's windows belong to"
+    ]
+   },
+   {
+    "found": false,
+    "speaks_for": false,
+    "contradicts": [],
+    "miss_cm": null,
+    "moved": null,
+    "notes": [
+     "the sheet shows the best guess",
+     "a camera 28.1 m from this one fits 108% as well: where bays repeat, the photo does not settle which one the model's windows belong to"
+    ]
+   },
+   {
+    "found": false,
+    "speaks_for": false,
+    "contradicts": [],
+    "miss_cm": null,
+    "moved": null,
+    "notes": [
+     "the sheet shows the best guess"
+    ]
+   }
+  ]
+ },
+ "C9": {
+  "model": "another house",
+  "verdict": "contradicts",
+  "why": "1 of 4 photos: 47 of 75 pieces of the model fit no better where they are than 0.4 to 1.6 m aside (wall: the model has 9 rows, the photo nothing alike at 1.0, 3.6, 6.5, 11.1, 14.2 m; trim: the model has 3 rows, the photo nothing alike at 4.2, 12.9 m; window_frames: the model has 3 rows, the photo nothing alike at 6.2, 7.1, 10.5 m); the photo has clear lines where the model is plain, 2.3 m per square metre (magenta in the sheet).",
+  "views": [
+   {
+    "found": false,
+    "speaks_for": false,
+    "contradicts": [],
+    "miss_cm": null,
+    "moved": null,
+    "notes": [
+     "the sheet shows the best guess",
+     "a camera 3.4 m from this one fits 100% as well: where bays repeat, the photo does not settle which one the model's windows belong to"
+    ]
+   },
+   {
+    "found": false,
+    "speaks_for": false,
+    "contradicts": [],
+    "miss_cm": null,
+    "moved": null,
+    "notes": [
+     "the sheet shows the best guess",
+     "a camera 8.3 m from this one fits 125% as well: where bays repeat, the photo does not settle which one the model's windows belong to"
+    ]
+   },
+   {
+    "found": false,
+    "speaks_for": false,
+    "contradicts": [],
+    "miss_cm": null,
+    "moved": null,
+    "notes": [
+     "the sheet shows the best guess",
+     "a camera 2.0 m from this one fits 107% as well: where bays repeat, the photo does not settle which one the model's windows belong to"
+    ]
+   },
+   {
+    "found": true,
+    "speaks_for": false,
+    "contradicts": [
+     "47 of 75 pieces of the model fit no better where they are than 0.4 to 1.6 m aside (wall: the model has 9 rows, the photo nothing alike at 1.0, 3.6, 6.5, 11.1, 14.2 m; trim: the model has 3 rows, the photo nothing alike at 4.2, 12.9 m; window_frames: the model has 3 rows, the photo nothing alike at 6.2, 7.1, 10.5 m)",
+     "the photo has clear lines where the model is plain, 2.3 m per square metre (magenta in the sheet)"
+    ],
+    "miss_cm": 9.9,
+    "moved": 0.99,
+    "notes": [
+     "a camera 3.0 m from this one fits 97% as well: where bays repeat, the photo does not settle which one the model's windows belong to"
+    ]
+   }
+  ]
+ },
+ "D9": {
+  "model": "another house",
+  "verdict": "contradicts",
+  "why": "1 of 4 photos: 59 of 119 pieces of the model fit no better where they are than 0.4 to 1.6 m aside (trim: the model has 5 rows, the photo nothing alike at 1.4, 6.8, 8.6 m; wall: the model has 8 rows, the photo nothing alike at 0.4, 6.8, 9.1 m; window_frames: the model has 2 rows, the photo nothing alike at 5.7 m); the photo has clear lines where the model is plain, 3.0 m per square metre (magenta in the sheet).",
+  "views": [
+   {
+    "found": true,
+    "speaks_for": false,
+    "contradicts": [
+     "59 of 119 pieces of the model fit no better where they are than 0.4 to 1.6 m aside (trim: the model has 5 rows, the photo nothing alike at 1.4, 6.8, 8.6 m; wall: the model has 8 rows, the photo nothing alike at 0.4, 6.8, 9.1 m; window_frames: the model has 2 rows, the photo nothing alike at 5.7 m)",
+     "the photo has clear lines where the model is plain, 3.0 m per square metre (magenta in the sheet)"
+    ],
+    "miss_cm": 11.8,
+    "moved": 1.33,
+    "notes": []
+   },
+   {
+    "found": false,
+    "speaks_for": false,
+    "contradicts": [],
+    "miss_cm": null,
+    "moved": null,
+    "notes": [
+     "the sheet shows the best guess"
+    ]
+   },
+   {
+    "found": false,
+    "speaks_for": false,
+    "contradicts": [],
+    "miss_cm": null,
+    "moved": null,
+    "notes": [
+     "the sheet shows the best guess",
+     "a camera 7.8 m from this one fits 101% as well: where bays repeat, the photo does not settle which one the model's windows belong to"
+    ]
+   },
+   {
+    "found": false,
+    "speaks_for": false,
+    "contradicts": [],
+    "miss_cm": null,
+    "moved": null,
+    "notes": [
+     "the sheet shows the best guess",
+     "a camera 14.1 m from this one fits 129% as well: where bays repeat, the photo does not settle which one the model's windows belong to"
+    ]
+   }
+  ]
+ },
+ "E9": {
+  "model": "another house",
+  "verdict": "cannot tell",
+  "why": "of 4 photos 4 did not settle the camera, 0 fit only in part or fit another camera as well, 0 bear the model out; two from different places are needed.",
+  "views": [
+   {
+    "found": false,
+    "speaks_for": false,
+    "contradicts": [],
+    "miss_cm": null,
+    "moved": null,
+    "notes": [
+     "the sheet shows the best guess",
+     "a camera 19.7 m from this one fits 144% as well: where bays repeat, the photo does not settle which one the model's windows belong to"
+    ]
+   },
+   {
+    "found": false,
+    "speaks_for": false,
+    "contradicts": [],
+    "miss_cm": null,
+    "moved": null,
+    "notes": [
+     "the sheet shows the best guess",
+     "a camera 30.4 m from this one fits 143% as well: where bays repeat, the photo does not settle which one the model's windows belong to"
+    ]
+   },
+   {
+    "found": false,
+    "speaks_for": false,
+    "contradicts": [],
+    "miss_cm": null,
+    "moved": null,
+    "notes": [
+     "the sheet shows the best guess",
+     "a camera 48.5 m from this one fits 136% as well: where bays repeat, the photo does not settle which one the model's windows belong to"
+    ]
+   },
+   {
+    "found": false,
+    "speaks_for": false,
+    "contradicts": [],
+    "miss_cm": null,
+    "moved": null,
+    "notes": [
+     "the sheet shows the best guess",
+     "a camera 20.8 m from this one fits 105% as well: where bays repeat, the photo does not settle which one the model's windows belong to"
+    ]
+   }
+  ]
+ },
+ "C10": {
+  "model": "whole model 8 % larger",
+  "verdict": "cannot tell",
+  "why": "of 4 photos 1 did not settle the camera, 3 fit only in part or fit another camera as well, 0 bear the model out; two from different places are needed.",
+  "views": [
+   {
+    "found": true,
+    "speaks_for": false,
+    "contradicts": [],
+    "miss_cm": 6.6,
+    "moved": 0.8,
+    "notes": []
+   },
+   {
+    "found": false,
+    "speaks_for": false,
+    "contradicts": [],
+    "miss_cm": null,
+    "moved": null,
+    "notes": [
+     "the sheet shows the best guess"
+    ]
+   },
+   {
+    "found": true,
+    "speaks_for": false,
+    "contradicts": [],
+    "miss_cm": 7.4,
+    "moved": 0.8,
+    "notes": []
+   },
+   {
+    "found": true,
+    "speaks_for": false,
+    "contradicts": [],
+    "miss_cm": 8.2,
+    "moved": 0.98,
+    "notes": [
+     "the photo has clear lines where the model is plain, 1.1 m per square metre (magenta in the sheet)"
+    ]
+   }
+  ]
+ },
+ "D10": {
+  "model": "whole model 8 % larger",
+  "verdict": "cannot tell",
+  "why": "of 4 photos 4 did not settle the camera, 0 fit only in part or fit another camera as well, 0 bear the model out; two from different places are needed.",
+  "views": [
+   {
+    "found": false,
+    "speaks_for": false,
+    "contradicts": [],
+    "miss_cm": null,
+    "moved": null,
+    "notes": [
+     "the sheet shows the best guess",
+     "a camera 2.7 m from this one fits 97% as well: where bays repeat, the photo does not settle which one the model's windows belong to"
+    ]
+   },
+   {
+    "found": false,
+    "speaks_for": false,
+    "contradicts": [],
+    "miss_cm": null,
+    "moved": null,
+    "notes": [
+     "the sheet shows the best guess",
+     "a camera 10.2 m from this one fits 116% as well: where bays repeat, the photo does not settle which one the model's windows belong to"
+    ]
+   },
+   {
+    "found": false,
+    "speaks_for": false,
+    "contradicts": [],
+    "miss_cm": null,
+    "moved": null,
+    "notes": [
+     "the sheet shows the best guess",
+     "a camera 7.4 m from this one fits 119% as well: where bays repeat, the photo does not settle which one the model's windows belong to"
+    ]
+   },
+   {
+    "found": false,
+    "speaks_for": false,
+    "contradicts": [],
+    "miss_cm": null,
+    "moved": null,
+    "notes": [
+     "the sheet shows the best guess",
+     "a camera 16.5 m from this one fits 140% as well: where bays repeat, the photo does not settle which one the model's windows belong to"
+    ]
+   }
+  ]
+ },
+ "E10": {
+  "model": "whole model 8 % larger",
+  "verdict": "contradicts",
+  "why": "2 of 4 photos: the photo has clear lines where the model is plain, 3.1 m per square metre (magenta in the sheet); the photo has clear lines where the model is plain, 3.4 m per square metre (magenta in the sheet).",
+  "views": [
+   {
+    "found": false,
+    "speaks_for": false,
+    "contradicts": [],
+    "miss_cm": null,
+    "moved": null,
+    "notes": [
+     "the sheet shows the best guess",
+     "a camera 14.5 m from this one fits 115% as well: where bays repeat, the photo does not settle which one the model's windows belong to"
+    ]
+   },
+   {
+    "found": false,
+    "speaks_for": false,
+    "contradicts": [],
+    "miss_cm": null,
+    "moved": null,
+    "notes": [
+     "the sheet shows the best guess",
+     "a camera 39.3 m from this one fits 103% as well: where bays repeat, the photo does not settle which one the model's windows belong to"
+    ]
+   },
+   {
+    "found": true,
+    "speaks_for": false,
+    "contradicts": [
+     "the photo has clear lines where the model is plain, 3.1 m per square metre (magenta in the sheet)"
+    ],
+    "miss_cm": 5.0,
+    "moved": 0.64,
+    "notes": [
+     "a camera 52.3 m from this one fits 96% as well: where bays repeat, the photo does not settle which one the model's windows belong to"
+    ]
+   },
+   {
+    "found": true,
+    "speaks_for": false,
+    "contradicts": [
+     "the photo has clear lines where the model is plain, 3.4 m per square metre (magenta in the sheet)"
+    ],
+    "miss_cm": 5.1,
+    "moved": 0.69,
+    "notes": []
+   }
+  ]
+ },
+ "C11": {
+  "model": "moved 3 m",
+  "verdict": "cannot tell",
+  "why": "of 4 photos 1 did not settle the camera, 3 fit only in part or fit another camera as well, 0 bear the model out; two from different places are needed.",
+  "views": [
+   {
+    "found": true,
+    "speaks_for": false,
+    "contradicts": [],
+    "miss_cm": 7.4,
+    "moved": 0.37,
+    "notes": [
+     "the photo has clear lines where the model is plain, 1.1 m per square metre (magenta in the sheet)"
+    ]
+   },
+   {
+    "found": true,
+    "speaks_for": false,
+    "contradicts": [],
+    "miss_cm": 7.1,
+    "moved": 0.66,
+    "notes": [
+     "the photo has clear lines where the model is plain, 1.3 m per square metre (magenta in the sheet)"
+    ]
+   },
+   {
+    "found": false,
+    "speaks_for": false,
+    "contradicts": [],
+    "miss_cm": null,
+    "moved": null,
+    "notes": [
+     "the sheet shows the best guess"
+    ]
+   },
+   {
+    "found": true,
+    "speaks_for": false,
+    "contradicts": [],
+    "miss_cm": 8.5,
+    "moved": 0.1,
+    "notes": [
+     "the photo has clear lines where the model is plain, 1.0 m per square metre (magenta in the sheet)"
+    ]
+   }
+  ]
+ },
+ "D11": {
+  "model": "moved 3 m",
+  "verdict": "cannot tell",
+  "why": "of 4 photos 3 did not settle the camera, 0 fit only in part or fit another camera as well, 1 bear the model out; two from different places are needed.",
+  "views": [
+   {
+    "found": false,
+    "speaks_for": false,
+    "contradicts": [],
+    "miss_cm": null,
+    "moved": null,
+    "notes": [
+     "the sheet shows the best guess"
+    ]
+   },
+   {
+    "found": false,
+    "speaks_for": false,
+    "contradicts": [],
+    "miss_cm": null,
+    "moved": null,
+    "notes": [
+     "the sheet shows the best guess",
+     "a camera 6.4 m from this one fits 114% as well: where bays repeat, the photo does not settle which one the model's windows belong to"
+    ]
+   },
+   {
+    "found": true,
+    "speaks_for": true,
+    "contradicts": [],
+    "miss_cm": 9.9,
+    "moved": 2.23,
+    "notes": []
+   },
+   {
+    "found": false,
+    "speaks_for": false,
+    "contradicts": [],
+    "miss_cm": null,
+    "moved": null,
+    "notes": [
+     "the sheet shows the best guess",
+     "a camera 12.2 m from this one fits 125% as well: where bays repeat, the photo does not settle which one the model's windows belong to"
+    ]
+   }
+  ]
+ },
+ "E11": {
+  "model": "moved 3 m",
+  "verdict": "cannot tell",
+  "why": "of 4 photos 4 did not settle the camera, 0 fit only in part or fit another camera as well, 0 bear the model out; two from different places are needed.",
+  "views": [
+   {
+    "found": false,
+    "speaks_for": false,
+    "contradicts": [],
+    "miss_cm": null,
+    "moved": null,
+    "notes": [
+     "the sheet shows the best guess",
+     "a camera 16.5 m from this one fits 109% as well: where bays repeat, the photo does not settle which one the model's windows belong to"
+    ]
+   },
+   {
+    "found": false,
+    "speaks_for": false,
+    "contradicts": [],
+    "miss_cm": null,
+    "moved": null,
+    "notes": [
+     "the sheet shows the best guess",
+     "a camera 34.3 m from this one fits 139% as well: where bays repeat, the photo does not settle which one the model's windows belong to"
+    ]
+   },
+   {
+    "found": false,
+    "speaks_for": false,
+    "contradicts": [],
+    "miss_cm": null,
+    "moved": null,
+    "notes": [
+     "the sheet shows the best guess",
+     "a camera 34.4 m from this one fits 126% as well: where bays repeat, the photo does not settle which one the model's windows belong to"
+    ]
+   },
+   {
+    "found": false,
+    "speaks_for": false,
+    "contradicts": [],
+    "miss_cm": null,
+    "moved": null,
+    "notes": [
+     "the sheet shows the best guess",
+     "a camera 30.8 m from this one fits 104% as well: where bays repeat, the photo does not settle which one the model's windows belong to"
+    ]
+   }
+  ]
+ }
+}

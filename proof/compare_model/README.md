@@ -1,4 +1,43 @@
-# Does compare_model ever say a wrong model is right?
+# Can compare_model be trusted to say a model is right?
+
+**Second test, 26 December 2026, version 9590f82: it no longer calls a wrong model right, but it calls no right model right either.** Three new houses
+drawn by lot, one right model and up to eleven wrong ones each, one question each with four street pictures. Houses, models and pictures were
+committed before the first question and public before the first answer about a wrong model (`rule2.md`, `picks2.md`, `build2.py`); all answers are in `results2.json`.
+
+| | agrees | contradicts | cannot tell |
+|---|---|---|---|
+| right model (3) | **0** | **1, a false alarm** | 2 |
+| wrong model (26) | **0** | 14 | 12 |
+| 8 % larger as a whole or moved 3 m, which the camera can hide (6) | 0 | 1 | 5 |
+
+| model | C, Lyon, 21 bays | D, Lyon, 9 bays | E, Amsterdam, 1725 |
+|---|---|---|---|
+| right | cannot tell | cannot tell | contradicts |
+| one bay to the right | **cannot tell** | contradicts | contradicts |
+| one bay to the left | **cannot tell** | contradicts | contradicts* |
+| half a bay aside | contradicts | cannot tell | cannot tell |
+| floor added | contradicts | contradicts | contradicts* |
+| floor removed | contradicts | cannot tell | cannot tell |
+| bay removed | contradicts | contradicts | cannot tell |
+| mirrored | cannot tell | cannot tell | symmetric, left out |
+| heights 8 % larger | contradicts | cannot tell | cannot tell |
+| another house | contradicts | contradicts | cannot tell |
+| whole model 8 % larger | cannot tell | cannot tell | contradicts* |
+| moved 3 m | cannot tell | cannot tell | cannot tell |
+
+- \* The only reason given is "the photo has clear lines where the model is plain", the same reason that wrongly condemns the right model of E.
+  There the lines are goods and lettering in a shop window; the camera was found and the miss was 5 cm. So these three say nothing about the model.
+  That leaves 12 of 26 wrong models contradicted for a reason that holds.
+- On C the right model and the one with all windows one bay aside get the same answer. The tool found the camera in all four pictures of the right model,
+  with a miss of 6 to 8 cm, and still could not tell.
+- No reason names the change ("one floor too many"). They list rows of the model without a match in the photo.
+- One single photo spoke for a model without any objection, and that model was wrong: D moved by 3 m, which the camera hides.
+- An answer took 2.6 to 5.7 minutes, three at a time on four cores, for some minutes beside our own test suite.
+- Weak points: three houses. The pictures follow a fixed rule and stand 3 to 10 m from the wall, some far to the side; an agent that picks wide pictures by
+  hand may get more answers. The right models are plain: no glazing bars, no shop fittings, one wall colour. They were checked on a picture outside the test
+  to about 10 cm, by eye.
+
+# First test: does compare_model ever say a wrong model is right?
 
 **Yes.** This is a small test: two houses drawn by lot, for each one right model and nine wrong ones, compared once with the same street pictures
 (25 December 2026, version 1095f2a). Of 63 answers about wrong models, 15 passed, 9 named an error, 39 were refusals.
