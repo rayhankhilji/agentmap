@@ -31,6 +31,7 @@ from . import catalog
 from .present import Shown, dumps, show
 
 LONG_S = 120  # tools that may take longer than this are long ones
+FULL = 1.3 * 2**30  # of the 3 GB that all calls together may take, so that the next one has its 1.5
 WAIT_S = float(os.environ.get("AGENTMAP_WAIT_S", 25))  # the shortest documented client limit is 30 s
 
 _reporter: contextvars.ContextVar[Callable[[float, float | None, str], None] | None] = contextvars.ContextVar(
@@ -136,9 +137,18 @@ def lost(ws: Workspace | None = None) -> str | None:
     return " ".join(said) or None
 
 
+def _in_use() -> int:
+    """Bytes of memory this process holds now; 0 where the system does not say it in a file, as on macOS."""
+    try:
+        return int(Path("/proc/self/statm").read_text().split()[1]) * os.sysconf("SC_PAGE_SIZE")
+    except (OSError, ValueError, AttributeError):
+        return 0
+
+
 class _Turns:
     """Agents send many calls at once. Each may hold several panoramas of 300 MB, and together they only slow each
-    other down, so one long call and two others run at a time. What this area does itself never waits."""
+    other down, so one long call and two others run at a time, and none begins beside others while the process
+    already holds FULL. What this area does itself never waits."""
 
     def __init__(self):
         self.free = threading.Condition()
@@ -146,7 +156,7 @@ class _Turns:
 
     def take(self, job: Job, long: bool) -> None:
         with self.free:
-            while [*self.holding.values()].count(long) >= (1 if long else 2):
+            while [*self.holding.values()].count(long) >= (1 if long else 2) or self._full():
                 job.state |= {"state": "waiting", "note": "for " + ", ".join(j.id for j in self.holding)}
                 if job.visible:
                     job.save()
@@ -156,6 +166,12 @@ class _Turns:
             self.holding[job] = long
         job.state |= {"state": "running", "note": ""}
         job.began = time.time()
+
+    def _full(self) -> bool:
+        if not self.holding or _in_use() < FULL:
+            return False
+        picture.forget()  # part of it may be spare
+        return _in_use() >= FULL
 
     def give(self, job: Job) -> None:
         with self.free:
