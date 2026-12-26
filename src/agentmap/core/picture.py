@@ -25,7 +25,7 @@ from PIL import Image, ImageOps
 
 from .types import AgentMapError
 
-BUDGET = 736 * 2**20  # two survey panoramas at full size, and drawing a view from each
+BUDGET = 520 * 2**20  # one survey panorama at full size and drawing a view from it, or several smaller ones
 PROCESS = 1400 * 2**20  # pictures and everything else; a call may take 1.5 GB
 IDLE = 300 * 2**20  # kept for the next caller when nobody looks at them
 LONGEST_WAIT_S = 60  # then it goes on without a place: slow is better than two threads waiting for each other
