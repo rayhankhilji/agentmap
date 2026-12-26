@@ -9,15 +9,17 @@ from __future__ import annotations
 
 import math
 import threading
-from datetime import datetime
+from datetime import date, datetime
 from fractions import Fraction
 from typing import Any
+
+import numpy as np
 
 from agentmap.core import AgentMapError, Camera, LatLon, Projection, Provenance, View
 
 from .. import mvt
 from ..net import WEEK, Net
-from .base import UNKNOWN_LICENSE, Area, Found, license_for
+from .base import MANY, UNKNOWN_LICENSE, Area, Found, attribution_only, license_for, thinned
 
 API = "https://api.panoramax.xyz/api"
 ZOOM = 15
@@ -52,7 +54,9 @@ class Panoramax:
     def __init__(self, net: Net):
         self.net = net
 
-    def _from_atlas(self, area: Area, wait: bool) -> Found | None:
+    def _from_atlas(
+        self, area: Area, wait: bool, since: date | None = None, until: date | None = None
+    ) -> Found | None:
         """From Agent Map's own index, which reads the weekly export Panoramax offers for this purpose.
 
         The first question about a region takes it some seconds. Unless told to wait, this one is then answered
@@ -75,27 +79,67 @@ class Panoramax:
         thread.join(None if wait else 0.8)
         if not got:
             return None
-        views = [v for v in got[0].views() if v.provenance.source == self.name]
-        return Found(source=self.name, views=views)
+        from agentmap.atlas.index import LICENSES
 
-    def index(self, area: Area) -> Found:
+        # Made into objects only after choosing: a city centre lists 70,000 pictures within a kilometre.
+        p = got[0]
+        mine = np.isin(p.layer, [n for n, layer in enumerate(p.layers) if layer.source == self.name])
+        if since or until:
+            day = np.datetime64("1970-01-01") + (p.t // 86_400_000).astype("timedelta64[D]")
+            mine &= p.t > 0
+            mine &= (day >= np.datetime64(since)) if since else True
+            mine &= (day <= np.datetime64(until)) if until else True
+        p = p[mine]
+        left_out = 0
+        if self.net.no_share_alike:
+            free = np.array([attribution_only(LICENSES.get(k["license"])) for k in p.kinds()], bool)
+            left_out, p = int((~free).sum()), p[free] if len(p) else p
+        keep = thinned(p.lat, p.lon, p.heading, p.pano, p.seq, p.px_per_degree)
+        listed = None if keep.all() else len(p)
+        panoramas = None if keep.all() else int(p.pano.sum())
+        views = p[keep].views()
+        return Found(
+            source=self.name, views=views, listed=listed, listed_panoramas=panoramas, left_out=left_out
+        )
+
+    def index(self, area: Area, since: date | None = None, until: date | None = None) -> Found:
         """The live tiles do not name licences, so with a condition on those the index has to answer."""
-        if found := self._from_atlas(area, wait=self.net.no_share_alike):
+        if found := self._from_atlas(area, self.net.no_share_alike, since, until):
             return found
         w, s, e, n = area.bbox()
         x0, y0 = mvt.tile_of(n, w, ZOOM)
         x1, y1 = mvt.tile_of(s, e, ZOOM)
-        views: dict[str, View] = {}
+        raw: dict[str, tuple[dict[str, Any], float, float]] = {}
         tiles = [(x, y) for x in range(x0, x1 + 1) for y in range(y0, y1 + 1)]
         urls = [f"{API}/map/{ZOOM}/{x}/{y}.mvt" for x, y in tiles]
         files = self.net.files(urls, max_age=WEEK, suffix=".mvt", missing_ok=True)
         for (x, y), file in zip(tiles, files, strict=True):
             for f in mvt.decode(file.read_bytes(), ZOOM, x, y, {"pictures"}, (w, s, e, n)):
                 lon, lat = f.lines[0][0]
-                if area.contains(lat, lon):
-                    view = self._from_tile(f.properties, LatLon(lat=lat, lon=lon))
-                    views[view.id] = view
-        return Found(source=self.name, views=list(views.values()))
+                day = (f.properties.get("ts") or "")[:10]
+                fits = (not since or day >= since.isoformat()) and (
+                    not until or "" < day <= until.isoformat()
+                )
+                if fits and area.contains(lat, lon):
+                    raw[f.properties["id"]] = f.properties, lat, lon
+        rows = list(raw.values())
+        if len(rows) <= MANY:
+            keep, listed, panoramas = np.ones(len(rows), bool), None, None
+        else:
+            keep = thinned(
+                np.array([r[1] for r in rows]),
+                np.array([r[2] for r in rows]),
+                np.array([direction(r[0].get("heading"))[0] or 0 for r in rows], float),
+                np.array([r[0].get("type") == "equirectangular" for r in rows]),
+                np.array([r[0].get("first_sequence") or r[0]["id"] for r in rows]),
+                np.array([r[0].get("h_pixel_density") or 0 for r in rows], float),
+            )
+            listed = len(rows)
+            panoramas = sum(r[0].get("type") == "equirectangular" for r in rows)
+        views = [
+            self._from_tile(p, LatLon(lat=a, lon=o)) for (p, a, o), k in zip(rows, keep, strict=True) if k
+        ]
+        return Found(source=self.name, views=views, listed=listed, listed_panoramas=panoramas)
 
     def _from_tile(self, p: dict[str, Any], position: LatLon) -> View:
         pano = p.get("type") == "equirectangular"
