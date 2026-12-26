@@ -64,6 +64,8 @@ street.fetch(views, width=None)                           # untouched source pic
   Recorded positions were 0.3 to 1 m off to the side in Rue de l'Arbre Sec (Paris) and 0.5 m in Lyon, 5 to 20 % of the size;
   measured, the houses fill their outline to within 1 to 3 % where checked by eye (six fronts). `scale_measured` is False
   where no second picture matched or the source gives rough positions (4 m); then 20 % is possible.
+  Each front has `building` (Ground's id), `height_m` and `height_from` (the basis and its error; mostly floors, not laser).
+  Buildings at the street without a front are named in `gaps`.
   A rough position counts against a picture the more, the narrower the house; if it is used all the same, `doubt` says so.
   Ten streets drawn at random where 360 pictures exist, judged by eye: 4 fit to show someone, 1 half, 2 not (garden walls,
   hedges), 3 have no building mapped along the road.
@@ -82,6 +84,9 @@ street.fetch(views, width=None)                           # untouched source pic
   times, or say so. Of six looked at, five were as a person would choose; Strasbourg cathedral, mapped in parts, was not.
 - Where nearly every picture looks along the street, `sides` gives the views ahead and back and says so
   (Rue Sainte-Catherine, Bordeaux: 49 views in 21 s instead of 1).
+- `building`: the best eight views of each side, plus one of the whole if a picture shows it (Saint-Germain l'Auxerrois 34 s from
+  an empty cache). Open: where a church is mapped in parts and the point lies in an inner one, it finds no side (Saint-Sernin,
+  Toulouse: 0 pictures).
 - `nearby` takes the pictures that differ most in place, direction and date.
 
 - KartaView: at most 100 requests an hour for all processes of a user, pictures included (`budget.py`), and only where

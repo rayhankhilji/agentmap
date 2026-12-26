@@ -161,3 +161,9 @@ A difference is only quoted with at least three runs on each side.
   Ha'il, Turin, Cancún and again Soacha.
 - 26 December 2026: the third Paris pair and the three Mulhouse pairs on 9c03e01 were planned and dropped before they started: two pairs had
   named the cause, and it is repaired. The two finished pairs stay as they are.
+- 26 December 2026: the draw for the fronts street stopped with an error where two pieces of a street share a point. Repaired; the rule and the
+  lot are unchanged.
+- 26 December 2026: during the second pair in Le Havre, our own draw for the fronts street was asking the same map servers: during the whole
+  run with us, and for about the first ten seconds of the run without. In the run with us one map question took 83 s, in which the walk itself
+  was long finished (16 s). Whether the draw caused that is not known. The pair counts as it is; the draw was stopped, and nothing of ours runs
+  beside a timed run from here on.
