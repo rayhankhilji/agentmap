@@ -606,9 +606,9 @@ def square_on(
         "position_error_m": float(vp.error[s.index]),
     }
     if stand:
+        # Neighbours of a drive tell how the cameras stood to each other and the wall, not where along the street.
         facts |= {
             "scale_from": "measured",
             "camera_moved_m": round(float(np.linalg.norm(eye - vp.xy[s.index])), 1),
-            "position_error_m": 1.0,
         }
     return Shot(source, name, wall=wall, facts=facts)
