@@ -1,6 +1,9 @@
+import numpy as np
 import pytest
+from shapely import box
 
 from agentmap.core import Evidence, License, Provenance
+from agentmap.ground import heights
 from agentmap.ground.build import _number
 from agentmap.ground.heights import Rule, from_floors, weigh
 from agentmap.ground.licenses import ETALAB_IGN, ODBL_OSM, merged
@@ -83,3 +86,16 @@ def test_the_fit_finds_the_rule_and_its_scatter():
     r = fit(x, h + rng.normal(0, np.hypot(2, 0.1 * h)), np.repeat(list("abc"), 1000))
     assert r.base == pytest.approx(4, abs=0.5) and r.slope == pytest.approx(3, abs=0.1)
     assert np.hypot(r.fixed, r.share * 60) == pytest.approx(Rule(4, 3, 2, 0.1).height(56 / 3)[1], rel=0.25)
+
+
+def test_a_low_house_in_a_court_is_not_as_high_as_the_walls_around_it():
+    x, y = np.meshgrid(np.arange(-5, 15, 0.5), np.arange(-5, 15, 0.5))
+    annex = box(0, 0, 7, 6)
+    walls = np.where((x > 1.3) & (x < 5.7) & (y > 1.3) & (y < 4.7), 4.0, 22.0)
+    got = heights.laser(annex, heights.Patch(walls, x, y, 0.5), 0.1)
+    assert abs(got.top - 4) < 0.5 and got.top_error < 1
+
+    alone = np.where(
+        (x > 0) & (x < 7) & (y > 0) & (y < 6), np.where(x > 5.4, 9.0, 4.0), 0.0
+    )  # its own tall end
+    assert heights.laser(annex, heights.Patch(alone, x, y, 0.5), 0.1).top > 8

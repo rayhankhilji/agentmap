@@ -235,6 +235,7 @@ def laser(outline, patch: Patch, survey_error: float) -> LaserResult | None:
     coverage = known.sum() / inside.sum()
     if coverage < 0.5:
         return None
+    known &= ~_rim(patch, known, depth)
 
     tops = []
     for shrink in (0.5, 1.0, 1.5):
@@ -257,6 +258,34 @@ def laser(outline, patch: Patch, survey_error: float) -> LaserResult | None:
     eaves = float(np.median(edge))
     eaves_error = math.hypot(survey_error, float(np.subtract(*np.percentile(edge, [84, 16]))) / 2)
     return LaserResult(top, top_error, eaves, eaves_error, _roof(patch, known, depth), float(coverage))
+
+
+RIM = 2.0  # metres: a narrower high strip along an outline is the wall of a taller neighbour
+OVER = 3.0  # metres that it stands above the roof beside it
+
+
+def _rim(patch: Patch, known: np.ndarray, depth: np.ndarray) -> np.ndarray:
+    """Cells where a taller neighbour reaches over the outline: a low house in a court is not as high as its walls.
+
+    Such a strip is narrow, stands well above the roof beside it, and goes on outside the outline as high.
+    """
+    from scipy.ndimage import binary_propagation, grey_opening
+
+    none = np.zeros(known.shape, bool)
+    n, core, deep = round(RIM / patch.step), known & (depth >= 0.5), known & (depth >= 1.0)
+    if n < 2 or deep.sum() * patch.step**2 < 3:
+        return none
+    # What a square of that width can stand on inside the outline; where none fits, the roof further in.
+    wide = grey_opening(np.where(core, patch.surface, -1e6), (n, n))
+    wide = np.where(wide > -1e5, wide, np.median(patch.surface[deep]))
+    high = known & (depth < RIM + 0.5) & (patch.surface > wide + OVER)
+    if not high.any():
+        return none
+    outside = (
+        np.isfinite(patch.surface) & (depth == 0) & (patch.surface > np.median(patch.surface[deep]) + OVER)
+    )
+    rim = binary_propagation(outside, structure=np.ones((3, 3)), mask=outside | high) & high
+    return rim if (deep & ~rim).sum() * patch.step**2 >= 3 else none
 
 
 def _floor(patch: Patch, inside: np.ndarray) -> float:
