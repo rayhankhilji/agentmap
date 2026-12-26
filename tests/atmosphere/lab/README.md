@@ -31,3 +31,11 @@ Record in `three_random.json`. Photographs: Panoramax, CC BY-SA 4.0 (Hamburg by 
 etalab-2.0 (Marseille, ville de marseille); this sheet is CC BY-SA 4.0. `automatic.jpg` shows two development views, Paris
 and Lille, made the same way (Panoramax, etalab-2.0; pictures ee0f0c46-7667-4b01-a95c-897a62a4b6c0 and
 c0dffa85-8d8b-4928-80ff-38c24a5a059d).
+
+`six_random.jpg`: the six drawn views as taken; the method refused all six, three of them wrongly, so no night picture
+exists. Reasons and verdicts in `six_random.json`. Photographs: Panoramax, CC BY-SA 4.0 (Utrecht by AlvarJL, Ghent and
+Liege by Mizuna, Turin by Hindediou, Rome by NechiforCristian) and etalab-2.0 (Montpellier, montpellier méditerranée
+métropole); the sheet is CC BY-SA 4.0.
+`development.jpg`: photograph left, right **altered by algorithm**. Views the method was improved on, so no test; made
+before its last changes (see `development.json`). Photographs: Panoramax, CC BY-SA 4.0 (Tarbes by luppano, Quimper by
+geo-visit, Leuven by Mizuna) and etalab-2.0 (Laval, territoire d'energie mayenne); the sheet is CC BY-SA 4.0.

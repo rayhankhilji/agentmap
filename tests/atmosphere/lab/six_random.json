@@ -1,0 +1,167 @@
+{
+ "seed": 20261227,
+ "looked": [
+  "Lausanne: nothing in 12 points",
+  "Krakow: nothing in 12 points",
+  "Utrecht: found",
+  "Ghent: found",
+  "Bergen: nothing in 12 points",
+  "Liege: found",
+  "Turin: found",
+  "Montpellier: found",
+  "Madrid: nothing in 12 points",
+  "Rotterdam: nothing in 12 points",
+  "Barcelona: nothing in 12 points",
+  "Rome: found"
+ ],
+ "method": "as pushed before the draw (77eb6bf), unchanged",
+ "pass_mark": "four of six convincing or rightly refused, none wrongly accepted; at least three pictures drawn",
+ "result": {
+  "pictures_drawn": 0,
+  "rightly_refused": 3,
+  "wrongly_refused": 3,
+  "wrongly_accepted": 0,
+  "passed": false
+ },
+ "judged_by": "the author of the method, by eye",
+ "views": [
+  {
+   "city": "Utrecht",
+   "panoramax_id": "4e3a1ca5-6bb3-4b76-8329-23a2252dac43",
+   "page": "https://api.panoramax.xyz/#focus=pic&pic=4e3a1ca5-6bb3-4b76-8329-23a2252dac43",
+   "heading": 3.4,
+   "refused": "no photo taken by day under a dull sky within 100 m, 3 looked at; the nearest: hardly any sky to be seen, so the light cannot be judged",
+   "right": false,
+   "verdict": "Wrong. Clouds are plain to see between the bare branches; the sky is cut into pieces too small for the measure.",
+   "photos_looked_at": [
+    {
+     "id": "4e3a1ca5-6bb3-4b76-8329-23a2252dac43",
+     "metres": 0.0,
+     "taken": "2026-12-06T10:43:54+00:00",
+     "refused": "hardly any sky to be seen, so the light cannot be judged"
+    },
+    {
+     "id": "44cdbff0-4677-49d9-96df-6e2ac5508ce0",
+     "metres": 12.4,
+     "taken": "2026-12-06T10:43:56+00:00",
+     "refused": "hardly any sky to be seen, so the light cannot be judged"
+    },
+    {
+     "id": "416b7331-3137-40e6-974e-3d7ade0dfc0b",
+     "metres": 13.4,
+     "taken": "2026-12-06T10:43:52+00:00",
+     "refused": "hardly any sky to be seen, so the light cannot be judged"
+    }
+   ]
+  },
+  {
+   "city": "Ghent",
+   "panoramax_id": "34d5b8fb-b1aa-467d-991a-c9aaeb910034",
+   "page": "https://api.panoramax.xyz/#focus=pic&pic=34d5b8fb-b1aa-467d-991a-c9aaeb910034",
+   "heading": 321.2,
+   "refused": "no street lamp confirmed by a second panorama: nothing is known that could light this street at night",
+   "right": false,
+   "verdict": "Wrong. A lamp on the house wall can be seen. The panoramas on both sides could not be matched well enough (20 and 19 points agree).",
+   "photos_looked_at": [
+    {
+     "id": "34d5b8fb-b1aa-467d-991a-c9aaeb910034",
+     "metres": 0.0,
+     "taken": "2024-11-02T10:21:03+00:00",
+     "refused": null
+    }
+   ]
+  },
+  {
+   "city": "Liege",
+   "panoramax_id": "490b25e9-460a-422b-b1b0-1deb2686e3f9",
+   "page": "https://api.panoramax.xyz/#focus=pic&pic=490b25e9-460a-422b-b1b0-1deb2686e3f9",
+   "heading": 273.1,
+   "refused": "no photo taken by day under a dull sky within 100 m, 1 looked at; the nearest: the sun shines: 94 % of the sky is blue",
+   "right": true,
+   "verdict": "Right. Hard sun, long shadows. No other ride within 100 m.",
+   "photos_looked_at": [
+    {
+     "id": "490b25e9-460a-422b-b1b0-1deb2686e3f9",
+     "metres": 0.0,
+     "taken": "2025-05-08T15:17:26+00:00",
+     "refused": "the sun shines: 94 % of the sky is blue"
+    }
+   ]
+  },
+  {
+   "city": "Turin",
+   "panoramax_id": "2a46918e-d68c-463b-a399-aad95337cc86",
+   "page": "https://api.panoramax.xyz/#focus=pic&pic=2a46918e-d68c-463b-a399-aad95337cc86",
+   "heading": 22.1,
+   "refused": "no photo taken by day under a dull sky within 100 m, 1 looked at; the nearest: the sun shines: 46 % of the sky is blue",
+   "right": true,
+   "verdict": "Right. Blue sky, sun on the houses. No other ride within 100 m.",
+   "photos_looked_at": [
+    {
+     "id": "2a46918e-d68c-463b-a399-aad95337cc86",
+     "metres": 0.0,
+     "taken": "2025-11-06T13:41:16+00:00",
+     "refused": "the sun shines: 46 % of the sky is blue"
+    }
+   ]
+  },
+  {
+   "city": "Montpellier",
+   "panoramax_id": "8cd77d40-3a52-48f1-a87f-30275b576104",
+   "page": "https://api.panoramax.xyz/#focus=pic&pic=8cd77d40-3a52-48f1-a87f-30275b576104",
+   "heading": 256.0,
+   "refused": "no street lamp confirmed by a second panorama: nothing is known that could light this street at night",
+   "right": false,
+   "verdict": "Wrong. The photo asked for is sunny. The replacement 92 m away was judged dull and is sunny too; it was then refused for want of a lamp, though one can be seen.",
+   "photos_looked_at": [
+    {
+     "id": "8cd77d40-3a52-48f1-a87f-30275b576104",
+     "metres": 0.0,
+     "taken": "2022-05-10T07:59:31+00:00",
+     "refused": "the sun shines: 68 % of the sky is blue"
+    },
+    {
+     "id": "4d56f0c3-1b08-4f40-a23e-35c6455b1c13",
+     "metres": 25.0,
+     "taken": "2022-05-10T08:11:19+00:00",
+     "refused": "the sun shines: 46 % of the sky is blue"
+    },
+    {
+     "id": "19fdbfa6-dd33-4f27-b9da-ad31c63a3fc3",
+     "metres": 68.7,
+     "taken": "2022-05-10T07:30:02+00:00",
+     "refused": "the sun shines: 56 % of the sky is blue"
+    },
+    {
+     "id": "058e8fae-c37e-461b-804e-612ddfb2b584",
+     "metres": 70.5,
+     "taken": "2022-05-10T08:01:43+00:00",
+     "refused": "the sun shines: 72 % of the sky is blue"
+    },
+    {
+     "id": "f696feb1-d7f8-4868-a6a8-c3088cd195c0",
+     "metres": 91.7,
+     "taken": "2022-05-10T08:50:06+00:00",
+     "refused": null
+    }
+   ]
+  },
+  {
+   "city": "Rome",
+   "panoramax_id": "209853e4-1ea0-49a8-bf04-30be79fe8bb8",
+   "page": "https://api.panoramax.xyz/#focus=pic&pic=209853e4-1ea0-49a8-bf04-30be79fe8bb8",
+   "heading": 170.6,
+   "refused": "no photo taken by day under a dull sky within 100 m, 1 looked at; the nearest: the sun shines: 91 % of the sky is blue",
+   "right": true,
+   "verdict": "Right. Hard sun. No other ride within 100 m.",
+   "photos_looked_at": [
+    {
+     "id": "209853e4-1ea0-49a8-bf04-30be79fe8bb8",
+     "metres": 0.0,
+     "taken": "2026-06-18T14:30:58+00:00",
+     "refused": "the sun shines: 91 % of the sky is blue"
+    }
+   ]
+  }
+ ]
+}

@@ -1,7 +1,7 @@
 # atmosphere
 
-**State: working again since 26 December 2026. Order from the lead: Paris faults, then Rue Esquermoise in Lille by
-night, then the same wet; no tool until the pictures have been seen.**
+**State: resting since 26 December 2026. Three lab pictures (Paris, Lille by night, Lille wet); the night method failed its
+second test on random views, so there is no tool.**
 
 | part | state |
 |---|---|
@@ -40,30 +40,31 @@ on this street), shop light in cd/m2 from the photo, light on the ground 18 lux 
 elsewhere, and setts get their relief from the photo's dark joints. No falling rain: not tried, so not shown. Faults: the
 standing water is hardly visible, single kerb stones stay dry, walls and awnings are dry. 2.5 minutes, 2.06 GB.
 
-## The tool: built in the lab, test failed (26 December)
-`look.py` and `dark.py` make a night view of any panorama view, nothing outlined by hand. Good on the three dull-sky
-views it was developed on (`automatic.jpg` shows two).
+## The night tool: failed its test twice, so there is none (26 December)
+`prep.py`, `look.py`, `dark.py` in `tests/atmosphere/lab` make a night view of a panorama view, nothing outlined by hand.
 
-**Random test, 0 of 3** (`three_random.jpg`; rules, seed and method pushed before the draw):
-- Hamburg: refused, for the wrong reason. The photo already shows night; the method does not notice.
-- Marseille: refused, rightly (hard sun). A power pole was taken for a lamp, a whole wall for a window.
-- Zurich: **not** refused, wrongly. Hard sun not noticed, shadows stay on the walls; a clock and poles taken for lamps.
+**Second test, six drawn views: not passed** (`six_random.jpg`, `.json`; rules, seed, pass mark and method pushed before the
+draw, 77eb6bf). Asked for: four of six convincing or rightly refused, at least three pictures. Got: **no picture at all**,
+three rightly refused, three wrongly. So it says nothing about how good the pictures are. Judged by eye, by the author.
+- Right: Liege, Turin, Rome. Hard sun, and no ride on another day within 100 m.
+- Utrecht, wrong: "hardly any sky". Clouds show between bare branches; the measure only counts large pieces of sky.
+- Ghent, wrong: "no lamp confirmed". One hangs on the wall; its neighbours, 15 m off, match in 20 and 19 points, 40 needed.
+- Montpellier, wrong twice: the photo asked for is sunny, the replacement 92 m away was taken for dull and is sunny too.
+  Only the missing match of its lamp stopped it: the check for sun let one through.
+
+**First test: 0 of 3** (`three_random.jpg`). Night not noticed, sun not noticed, a clock and poles taken for lamps.
+
+**Good on views it was improved on** (`development.jpg`: Tarbes, Quimper, Leuven, Laval). That shows what it can do, not how
+often. Of the other development views, several are refused; Vannes came out bad and led to the last rule.
 
 | measured, 4 cores | time | memory |
 |---|---|---|
-| all networks, one after another, half precision | 66 to 114 s | 1.61 GB at most |
-| light, 1920 x 1080 | 89 to 160 s | 1.60 GB at most |
+| networks, one after another | 200 to 270 s, once 406 s beside other work | 1.61 to 1.65 GB at most |
+| light, 1920 x 1080 | 119 to 169 s | 1.37 to 1.50 GB |
 
-So 3 to 4 minutes, not 60 to 90 s, and just over the 1.5 GB allowed. Half precision breaks the detector unless its last
-part stays in full. No pane was wrongly lit in the test; the rule for cold white shops has never met a real one.
-
-**What the test says:** a dull sky in the photo is a condition, not a detail. Next, on new views only:
-1. Choose the photo: of all panoramas near a place, take one under a dull sky by day. Refuse only if there is none.
-2. Notice sun from the sky's colour and the shadows together, and night from the sky's brightness.
-3. A lamp counts only if two networks agree on it, or a register or the map knows it.
-4. New draw with a new seed. These three views are used up: tuning on them would prove nothing.
-
-**After that:** whole panoramas, recipe and "altered" mark in every file from one function.
+**Next, in this order, on new views only:** match neighbours over 15 m and more (it decides two of the three wrong
+refusals); see sun by its shadows where trees hide the sky; count sky between branches; tilted panoramas; 1.5 GB.
+The map as second source for lamps is untried: the public Overpass server resets every connection from here.
 
 ## Interface (Python)
 ```python
