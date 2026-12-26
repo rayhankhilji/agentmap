@@ -2,6 +2,7 @@
 
 import io
 import json
+import re
 from types import SimpleNamespace
 
 import httpx
@@ -10,10 +11,11 @@ import pytest
 from PIL import Image
 
 from agentmap import street
-from agentmap.core import AgentMapError, LatLon, View, Workspace, discover
+from agentmap.core import AgentMapError, Frame, LatLon, View, Workspace, discover
 from agentmap.street import api, facades, mvt
 from agentmap.street.car import Outline
 from agentmap.street.net import Net
+from agentmap.street.place import Place
 from agentmap.street.sources import amsterdam, kartaview, mapillary
 from agentmap.street.sources.base import license_for
 from agentmap.street.sources.panoramax import Panoramax
@@ -185,13 +187,17 @@ def test_all_angles_on_a_facade(ws):
 
 def test_every_side_of_a_building_is_shown_or_named_as_missing(ws):
     r = street.around(LatLon(lat=HERE.lat, lon=HERE.lon + 14 / 73_250), limit=8, ws=ws)
-    facing = {round(v.extra["side_facing"] / 90) % 4 for v in r.views}
+    sides = [v for v in r.views if v.extra.get("side") != "whole"]
+    assert len(r.views) - len(sides) == (
+        0 if any(g.what.startswith("a view of the building") for g in r.gaps) else 1
+    )
+    facing = {round(v.extra["side_facing"] / 90) % 4 for v in sides}
     missing = [g.what for g in r.gaps if g.what.startswith("the side")]
     # The wall is 8 m from the cameras, whichever point of the house was named.
-    assert min(v.extra["distance_m"] for v in r.views) == pytest.approx(8, abs=0.5)
+    assert min(v.extra["distance_m"] for v in sides) == pytest.approx(8, abs=0.5)
     assert 1 in facing and len(facing) + len(missing) == 4
     assert any("facing 270" in m and "60 m wide" in m for m in missing)  # the back
-    for v in r.views:
+    for v in sides:
         if v.extra.get("rectified"):
             assert v.camera.heading == pytest.approx(v.extra["side_facing"], abs=1) and v.camera.pitch == 0
 
@@ -237,7 +243,8 @@ def test_look_goes_on_from_a_view_until_pictures_end(ws):
     assert end.moved_m < 25 and any("no picture further on" in g.why for g in end.gaps)
 
 
-def test_look_faces_a_place(ws):
+def test_look_faces_a_place(ws, monkeypatch):
+    monkeypatch.setattr(api, "_hidden", lambda *_: (True, None, 0.0))
     house = LatLon(lat=HERE.lat, lon=HERE.lon + 14 / 73_250)
     r = street.look(house, ws=ws)  # from where all of it fits, so not from the nearest spot
     toward = np.degrees(np.arctan2((house.lon - r.lon) * 73_250, (house.lat - r.lat) * 111_320))
@@ -253,7 +260,8 @@ def test_a_picture_faces_the_way_that_was_asked_even_after_a_move(ws):
     assert onward.heading == pytest.approx(onward.moved_heading, abs=1)
 
 
-def test_look_says_when_the_place_to_face_is_behind_a_building(ws):
+def test_look_says_when_the_place_to_face_is_behind_a_building(ws, monkeypatch):
+    monkeypatch.setattr(api, "_hidden", lambda *_: (True, None, 0.0))
     front = LatLon(lat=HERE.lat, lon=HERE.lon + 8 / 73_250)
     behind = LatLon(lat=HERE.lat, lon=HERE.lon + 40 / 73_250)
     assert street.look("48.86,2.341", toward=front, ws=ws).target_visible
@@ -349,6 +357,7 @@ def test_every_front_of_a_street_in_one_call(ws, monkeypatch):
 def test_a_coach_in_front_makes_it_stand_elsewhere_or_say_so(ws, monkeypatch):
     place = "48.86,2.3412"
     assert api._around(Net(), HERE, 340, None, None)[1].building_at(np.array([14.6, 0.0])) is not None
+    monkeypatch.setattr(api, "_hidden", lambda *_: (True, None, 0.0))
     free = street.look(place, ws=ws)
     assert free.target_visible and not any("clear view" in g.what for g in free.gaps)
     monkeypatch.setattr(api, "_vehicles", lambda *_: 0.7)
@@ -496,3 +505,55 @@ def test_a_walk_goes_to_its_end_with_level_views_and_an_index(ws):
     assert "City survey, via Panoramax" in table[4] and table[4].startswith("| 0 | [000_ahead")
     file = table[4].split("](")[1].split(")")[0]
     assert (ws.path(r.index).parent / file).exists()
+
+
+def test_the_number_on_a_sheet_is_the_number_of_the_file(ws, monkeypatch):
+    house = LatLon(lat=HERE.lat, lon=HERE.lon + 10 / 73_250)
+    # As if judging the pictures turned their order round.
+    order = iter(range(1000))
+    monkeypatch.setattr(api, "usefulness", lambda _: next(order))
+    asked = [
+        lambda: street.angles(house, limit=5, ws=ws),
+        lambda: street.around(LatLon(lat=HERE.lat, lon=HERE.lon + 14 / 73_250), limit=8, ws=ws),
+        lambda: street.walk(HERE, street="Test Street", length_m=30, every_m=10, ws=ws),
+        lambda: street.nearby(HERE, radius_m=30, limit=4, ws=ws),
+        lambda: street.nearby(HERE, radius_m=30, limit=6, ws=ws),
+    ]
+    drawn = []
+    real = api.contact_sheet
+    monkeypatch.setattr(
+        api, "contact_sheet", lambda ws, items, *a, **k: drawn.append(items) or real(ws, items, *a, **k)
+    )
+    for ask in asked:
+        drawn.clear()
+        r = ask()
+        labelled = {path: label for items in drawn for path, label in items}
+        assert labelled and {v.path for v in r.views} - set(labelled) <= {
+            r.preview[0]
+        }  # the one of the whole
+        for path, label in labelled.items():
+            number = re.match(r"(?:rectified[ -])?(\d+)", label)[1]
+            file = ws.path(path)
+            assert int(re.match(r"(?:rectified-)?(\d+)", file.name)[1]) == int(number)
+            flat = file.name.startswith("rectified-")
+            same = [f for f in file.parent.glob(f"rectified-{number}_*" if flat else f"{int(number):03d}*")]
+            assert same == [file]  # nothing else has this number
+
+
+def test_trees_before_a_building_are_not_called_a_clear_view(ws):
+    place = Place(frame=Frame(origin=HERE))
+    view = street.look("48.86,2.341", heading=90, ws=ws)
+    view = next(v for v in ws.all("views", View) if v.id == view.id)
+    for colour, expected in (((60, 110, 40), False), ((150, 140, 130), True)):
+        Image.new("RGB", (1400, 1050), colour).save(ws.path(view.path))
+        visible, why, _ = api._hidden(ws, view, place, np.zeros(2), None, np.array([20.0, 0.0]))
+        if expected:  # without the model nobody can tell a lorry from a wall
+            assert visible is not False and (visible or "not" in why)
+        else:
+            assert visible is False and "trees" in why
+
+
+def test_the_asked_width_is_kept_when_the_camera_car_is_in_it(ws, monkeypatch):
+    monkeypatch.setattr(api.car, "of_drive", lambda *_: SimpleNamespace(highest=lambda *_: 0.6))
+    assert street.look("48.86,2.341", heading=90, hfov=100, ws=ws).hfov == 100
+    assert street.look("48.86,2.341", heading=90, ws=ws).hfov == 75

@@ -64,6 +64,8 @@ street.fetch(views, width=None)                           # untouched source pic
   Recorded positions were 0.3 to 1 m off to the side in Rue de l'Arbre Sec (Paris) and 0.5 m in Lyon, 5 to 20 % of the size;
   measured, the houses fill their outline to within 1 to 3 % where checked by eye (six fronts). `scale_measured` is False
   where no second picture matched or the source gives rough positions (4 m); then 20 % is possible.
+  Each front has `building` (Ground's id), `height_m` and `height_from` (the basis and its error; mostly floors, not laser).
+  Buildings at the street without a front are named in `gaps`.
   A rough position counts against a picture the more, the narrower the house; if it is used all the same, `doubt` says so.
   Ten streets drawn at random where 360 pictures exist, judged by eye: 4 fit to show someone, 1 half, 2 not (garden walls,
   hedges), 3 have no building mapped along the road.
@@ -82,6 +84,14 @@ street.fetch(views, width=None)                           # untouched source pic
   times, or say so. Of six looked at, five were as a person would choose; Strasbourg cathedral, mapped in parts, was not.
 - Where nearly every picture looks along the street, `sides` gives the views ahead and back and says so
   (Rue Sainte-Catherine, Bordeaux: 49 views in 21 s instead of 1).
+- `building`: the best eight views of each side (five if more than two sides show), plus one of the whole if a picture shows it (Saint-Germain l'Auxerrois 34 s from
+  an empty cache). Sides broken up by
+  buttresses are taken from the box around the outline (Basilique Saint-Sernin, Toulouse: all four sides). The view of the
+  whole is the best of six by what hides the lowest eight metres; seen by eye on three churches. A name that stands for a
+  quarter ("Saint-Sernin, Toulouse") gives the nearest house, and nothing warns of that yet. Where the only drive past a side
+  met a lorry, the lorry stays.
+- `look` says `target_visible` only if neither buildings nor trees nor vehicles hide the lowest eight metres; the limits for
+  that (30 and 80 %) are set by hand, not calibrated.
 - `nearby` takes the pictures that differ most in place, direction and date.
 
 - KartaView: at most 100 requests an hour for all processes of a user, pictures included (`budget.py`), and only where

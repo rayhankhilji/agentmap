@@ -365,13 +365,18 @@ def join(ws: Workspace, parts: Sequence[View | None], widths: Sequence[float], n
 def _evened(image: Image.Image, scale: float) -> Image.Image:
     """The front as bright as its neighbours: a bright sky made the camera darken the house below it.
 
-    Colours keep their hue, and what is bright already stays as it is.
+    Colours keep their hue. Where much of the wall is nearly white, its bright tones are drawn apart downwards;
+    what the camera has burnt out stays white.
     """
     rgb = np.asarray(image, np.float32)
     grey = rgb.mean(2)
     wall = grey[min(skyline(image, scale)[0], len(grey) - 4) :]
     middle, light = float(np.median(wall)) / 255, float(np.percentile(wall, 90)) / 255
-    if middle >= 0.38:
+    if middle >= 0.38 or light > 0.85:
+        if light > 0.8:
+            tone = np.maximum(grey, 1) / 255
+            gain = tone ** (0.8 * np.clip((tone - 0.45) / 0.4, 0, 1))
+            return Image.fromarray(np.clip(rgb * gain[..., None], 0, 255).astype(np.uint8))
         return image
     gamma = max(math.log(0.40) / math.log(max(middle, 0.02)), 0.62)
     if light > 0.6:  # part of it is in the sun
@@ -520,6 +525,45 @@ def elevation(
         tail = f"-{page // 2 + 1}" if len(rows) > 2 else ""
         paths.append(ws.write("street", f"{name}/{side}{tail}.jpg", out.getvalue()))
     return paths
+
+
+def name_buildings(fronts: Sequence[Front], place: Place, line: np.ndarray, buildings: list) -> list[Gap]:
+    """Give each front its building and that building's height; a gap for buildings at the street without a front.
+
+    `place` has the outlines in the order of `buildings`, and `line` is the way in its metres.
+    """
+    shown = set()
+    for f in fronts:
+        h = math.radians(f.facing)
+        inward = np.array([math.sin(h), math.cos(h)])
+        n = next(
+            (n for d in (1.0, 2.0, 3.5) if (n := place.building_at(place.xy(f.at) + inward * d)) is not None),
+            None,
+        )
+        if n is None:
+            continue
+        shown.add(n)
+        f.building, height = buildings[n].id, buildings[n].height
+        if height and height.value:
+            f.height_m = round(height.value, 1)
+            error = f", ± {height.error:.1f} m" if height.error else ""
+            f.height_from = f"{height.evidence.value}: {height.method or height.provenance.source}{error}"
+    out = []
+    fine = plan.finely(line)
+    middle, long = (place.a + place.b) / 2, np.linalg.norm(place.b - place.a, axis=1)
+    for n in sorted(set(place.owner.tolist()) - shown):
+        near = [
+            (float(away.min()), i, int(away.argmin()))
+            for i in np.flatnonzero((place.owner == n) & (long > 1.5))
+            if (away := np.linalg.norm(fine - middle[i], axis=1)).min() < 9
+        ]
+        near = [x for x in near if place.clear(fine[x[2]], np.array([[*middle[x[1]], 4.0]]))[0]]
+        if near:
+            _, i, k = min(near)
+            what = f"a front of building {buildings[n].id}, near {k:.0f} m"
+            why = "its walls near the way do not face it squarely, or it stands behind another front"
+            out.append(Gap(what=what, why=why, where=place.world(middle[i])))
+    return out
 
 
 def missing(notes: Sequence[tuple[Front, str, str]]) -> list[Gap]:

@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import hashlib
 import math
+import os
 import re
+import shutil
 import unicodedata
 from collections import Counter
 from collections.abc import Callable, Iterator, Sequence
@@ -13,6 +15,7 @@ from contextlib import contextmanager, suppress
 from dataclasses import replace
 from datetime import date
 from functools import partial
+from pathlib import Path
 
 import numpy as np
 from PIL import Image
@@ -336,7 +339,9 @@ def _ahead(client: Net, shots: Sequence[Shot]) -> Iterator[None]:
 LEVEL_HFOV = 75.0  # a level view is not made narrower than this to leave the camera car out
 
 
-def _without_car(client: Net, shots: list[Shot], listed: Sequence[View]) -> list[Shot]:
+def _without_car(
+    client: Net, shots: list[Shot], listed: Sequence[View], narrowest: float = LEVEL_HFOV
+) -> list[Shot]:
     """Leave the camera car out of views from panoramas, and say for flat pictures which part is free of it.
 
     A level view stays level: it is narrowed a little, and what is left of the car is stated. Others are tilted up.
@@ -369,7 +374,7 @@ def _without_car(client: Net, shots: list[Shot], listed: Sequence[View]) -> list
             if tilt > 0 and s.pitch == 0:
                 free = math.tan(math.radians(max(1.0, -highest - 1)))
                 narrow = 2 * math.degrees(math.atan(free * s.width / s.height))
-                hfov = min(s.hfov, max(narrow, LEVEL_HFOV))
+                hfov = min(s.hfov, max(narrow, narrowest))
                 half = math.tan(math.radians(hfov) / 2) * s.height / s.width
                 covers = round(50 * (1 - free / half))
                 facts = {"camera_car": f"in the lowest {covers} % of the picture"} if covers > 1 else {}
@@ -396,6 +401,8 @@ def _licenses(views: list[View]) -> dict[str, int]:
 
 def _failed(problems: list[str], where: LatLon, views: Sequence[View] = ()) -> list[Gap]:
     """What could not be fetched, and what could not be done to the pictures that were."""
+    doubts = Counter(v.extra["heading_doubt"] for v in views if v.extra.get("heading_doubt"))
+    problems = [*problems, *(f"the direction of {n} pictures: {why}" for why, n in doubts.items())]
     bare = [v.extra["privacy"]["not_covered"] for v in views if "not_covered" in v.extra.get("privacy", {})]
     if bare:
         what = f"covering of faces and number plates in {len(bare)} pictures"
@@ -537,7 +544,7 @@ def walk(
     options = repr((line.round(1).tolist(), every_m, tuple(look), since, until, no_share_alike))
     name = f"walk_{slug(street or '') or _at(start)}_{hashlib.sha256(options.encode()).hexdigest()[:4]}"
     with _ahead(client, shots):
-        views, problems = take(client, ws, shots, name, progress)
+        views, problems = take(client, ws, shots, f"{name}/made", progress)
     length = float(np.linalg.norm(np.diff(line, axis=0), axis=1).sum())
     end = place.xy(to) if to and not along else None
     if end is not None and (short := float(np.linalg.norm(line[-1] - end))) > 20:
@@ -559,6 +566,7 @@ def walk(
                 tried=tried,
             )
         )
+    views = _numbered(ws, views, name)
     labels = [
         (v.path, f"{i}  {v.extra['at_m']:.0f} m {v.extra['side']}  {_month(v)}{_under(v)}")
         for i, v in enumerate(views)
@@ -612,6 +620,37 @@ def _index(ws: Workspace, name: str, title: str, views: Sequence[View]) -> str |
     return ws.write("street", f"{name}/index.md", ("\n".join(rows) + "\n").encode())
 
 
+def _numbered(ws: Workspace, views: Sequence[View], name: str) -> list[View]:
+    """The views with files in the folder `name` whose numbers are their places in this list, as on the sheet.
+
+    Sorting comes after rendering, and a picture made for an earlier request has the number it had there. Files
+    of the same kind left over from an earlier list are removed, so no number stands for two pictures.
+    """
+    out = []
+    folder = ws.path(f"files/street/{name}")
+    for i, v in enumerate(views):
+        old = Path(v.path).name
+        kind, _, rest = re.fullmatch(r"(rectified-)?(\d+)(.*)", old, re.DOTALL).groups()
+        new = f"{kind or ''}{i}{rest}" if kind else f"{i:03d}{rest}"
+        path = f"files/street/{name}/{new}"
+        if path != v.path:
+            folder.mkdir(parents=True, exist_ok=True)
+            ws.path(path).unlink(missing_ok=True)
+            try:
+                os.link(ws.path(v.path), ws.path(path))
+            except OSError:
+                shutil.copyfile(ws.path(v.path), ws.path(path))
+            v = v.model_copy(update={"path": path})
+        out.append(v)
+    if out:
+        keep = {Path(v.path).name for v in out}
+        flat = Path(out[0].path).name.startswith("rectified-")
+        for file in folder.glob("rectified-*.jpg" if flat else "[0-9][0-9][0-9]*_*.jpg"):
+            if file.name not in keep:
+                file.unlink()
+    return out
+
+
 def _length(line: np.ndarray) -> float:
     return float(np.linalg.norm(np.diff(line, axis=0), axis=1).sum())
 
@@ -657,6 +696,10 @@ def fronts(
     if line is None:
         return Fronts(count=0, gaps=gaps)
     length = _length(line)
+    pool = ThreadPoolExecutor(1)
+    middle = place.world(plan.resample(line, 1.0)[int(length / 2)])
+    mapped = pool.submit(district.surroundings, middle, length / 2 + 20)
+    pool.shutdown(wait=False)
     name = (
         f"fronts_{slug(street or '') or _at(start)}_{hashlib.sha256(line.round(1).tobytes()).hexdigest()[:4]}"
     )
@@ -781,6 +824,14 @@ def fronts(
             f.license = ", ".join(dict.fromkeys(v.provenance.license.id for v in parts))
         out.append(f)
     gaps += facades.missing(notes)
+    try:
+        ground, _, buildings = mapped.result(timeout=30)
+        here = [place.world(p) for p in line]
+        gaps += facades.name_buildings(
+            out, ground, ground.many_xy(*np.array([(p.lat, p.lon) for p in here]).T), buildings
+        )
+    except (AgentMapError, ImportError, TimeoutError) as e:
+        gaps.append(Gap(what="the ids of the buildings", why=str(e) or "the map did not answer", where=start))
     if cut := [str(f.number) for f in out if f.roof_in_picture is False]:
         gaps.append(Gap(what=f"perhaps the roof line of fronts {', '.join(cut)}", why="no sky above them"))
     sheets = []
@@ -997,7 +1048,7 @@ def angles(
     no_share_alike: bool = False,
     ws: Workspace | None = None,
     progress: Progress = lambda *_: None,
-    _side: tuple[LatLon, LatLon, float | None] | None = None,  # left end, right end, height
+    _side: tuple[LatLon, LatLon, float | None, bool] | None = None,  # left end, right end, height, flat
     _known: tuple[list[Found], Place, plan.Viewpoints] | None = None,
 ) -> Angles:
     """Every useful view of the facade nearest to a point: all directions, distances and dates.
@@ -1036,7 +1087,8 @@ def angles(
     sights = plan.sights(vp, place, facade, reach_m)
     pool = plan.spread(vp, sights, min(round(limit * 2.2), 130))
     progress(0, limit, "checking which pictures are blocked")
-    clear, lost = _clear(client, vp, facade, pool)
+    # Where the outline is no flat wall, the pictures cannot be laid over each other to tell.
+    clear, lost = ({}, []) if _side and not _side[3] else _clear(client, vp, facade, pool)
     # Pictures that turned out to be blocked only fill up what is left, at most a quarter.
     good = [s for s in pool if clear.get(s.index) is not False]
     blocked = [s for s in pool if clear.get(s.index) is False]
@@ -1061,11 +1113,15 @@ def angles(
     lost += gone
     name = f"facade_{_at(target)}" + (f"_{facade.facing:03.0f}" if _side else "")
     with _ahead(client, shots):
-        views, problems = take(client, ws, shots, name, progress)
+        views, problems = take(client, ws, shots, f"{name}/made", progress)
     square = [v for v in views if v.extra.get("rectified")]
     progress(len(shots), len(shots), "looking for vehicles and trees in front")
     views = _with_kinds(ws, [v for v in views if not v.extra.get("rectified")])
     views.sort(key=usefulness, reverse=True)
+    if _known:  # a few views of each side: none that mostly shows a lorry, as long as there are others
+        free = [v for v in views if _in_the_way(v) < 0.5]
+        views = free if len(free) >= 2 else views
+    views, square = _numbered(ws, views, name), _numbered(ws, square, name)
     if not sights:
         why = f"{len(vp)} pictures are near, none has a clear line to it"
         gaps.append(Gap(what="views of this facade", why=why, where=target, tried=tried))
@@ -1121,7 +1177,7 @@ def around(
 ) -> Views:
     """Every side of the building at a point, one after the other, and a gap for each side without a picture.
 
-    Without a `limit` each side gets its best eight views.
+    Without a `limit` each side gets its best eight views, or five where more than two sides can be seen.
     """
     ws, client = ws or Workspace(), net()
     client.no_share_alike = no_share_alike
@@ -1148,13 +1204,21 @@ def around(
         else:
             gaps.append(missing(side, f"no picture within {reach_m:.0f} m has a clear line to it"))
     views, sheets, flats = [], [], []
-    each = max(4, limit // max(len(visible), 1)) if limit else 8
+    building = place.building_near(place.xy(target), 15)
+    large = max(side.width for side in sides) > 10  # a kiosk or a mapped part of a building is no whole
+    if large and building is not None and len(vp):
+        views, why = _whole(client, ws, vp, place, building, f"building_{_at(target)}")
+        sheets = [v.path for v in views]
+        if why:
+            what = f"{'a clear' if views else 'a'} view of the building as a whole"
+            gaps.append(Gap(what=what, why=why, where=target, tried=tried))
+    each = max(4, limit // max(len(visible), 1)) if limit else 8 if len(visible) < 3 else 5
     for n, side in enumerate(visible):
         r = angles(
             place.world(side.middle),
             reach_m=reach_m,
             limit=each,
-            rectified=rectified,
+            rectified=rectified if side.flat else 0,
             since=since,
             until=until,
             no_share_alike=no_share_alike,
@@ -1162,7 +1226,7 @@ def around(
             progress=lambda done, all, what, n=n: progress(
                 n * 100 + min(done * 100 // max(all, 1), 100), len(visible) * 100, what
             ),
-            _side=(place.world(side.left), place.world(side.right), side.height),
+            _side=(place.world(side.left), place.world(side.right), side.height, side.flat),
             _known=(found, place, vp),
         )
         facts = {"side_facing": round(side.facing)}
@@ -1178,6 +1242,41 @@ def around(
         gaps=gaps,
         views=views + flats,
     )
+
+
+def _whole(
+    client: Net, ws: Workspace, vp: plan.Viewpoints, place: Place, building: int, name: str
+) -> tuple[list[View], str | None]:
+    """One picture of all of a building with nothing in front, else the best there is and what is wrong with it."""
+    corners = place.a[place.owner == building]
+    size = float(np.linalg.norm(np.ptp(corners, axis=0)))
+    best = plan.vantages(vp, place, building, min(max(90.0, 2.5 * size), 160.0))
+    if not best:
+        return [], "no panorama near shows it from far enough back without something in between"
+    shots = [
+        Shot(vp.views[i], f"whole-{n}", f.heading, f.pitch, f.hfov, facts={"side": "whole"})
+        for n, (i, f) in enumerate(best)
+    ]
+    spots = {vp.views[i].id: (vp.xy[i], f) for i, f in best}
+    views, _ = take(client, ws, _detailed(client, shots)[0], name)
+    if not views:
+        return [], "the pictures that would show it could not be fetched"
+    judged = []
+    for n, v in enumerate(_with_kinds(ws, views)):
+        source = next(s.source.id for s in shots if s.id == v.id)
+        eye, framed = spots[source]
+        clear, why, hidden = _hidden(ws, v, place, eye, building, None)
+        wall = v.extra.get("shows", {}).get("wall", 0.5)
+        if framed.needed > 100:
+            why = "it is too large for one picture from any place with a clear line; this shows most of it"
+        # What stands in front counts most, then whether there is wall at all, then light and the order by geometry.
+        dark = abs(v.extra.get("quality", {}).get("brightness", 0.48) - 0.48)
+        hidden = hidden if hidden >= 0.3 else 0.0  # less than that is noise
+        judged.append((min(wall, 0.4) - hidden - dark / 2 - 0.05 * n, clear, wall, why, v))
+    _, clear, wall, why, v = max(judged, key=lambda j: j[0])
+    if clear is False or wall < 0.25:
+        return [], f"in all {len(judged)} pictures tried, " + (why or "hardly any wall is to be seen")
+    return [v], why
 
 
 def _clear(
@@ -1227,6 +1326,11 @@ def _with_kinds(ws: Workspace, views: list[View]) -> list[View]:
     }
     ws.put(KIND, *done.values())
     return [done.get(v.id, v) for v in views]
+
+
+def _in_the_way(view: View) -> float:
+    shows = view.extra.get("shows") or {}
+    return shows.get("vehicle", 0) + shows.get("tree", 0)
 
 
 def usefulness(view: View) -> float:
@@ -1297,7 +1401,8 @@ def nearby(
             Gap(what=f"{asked - len(shots)} listed pictures", why="their files are gone", where=center)
         )
     name = f"nearby_{_at(center)}"
-    views, problems = take(client, ws, shots, name, progress)
+    views, problems = take(client, ws, shots, f"{name}/made", progress)
+    views = _numbered(ws, views, name)
     labels = [
         (v.path, f"{i}  {v.extra['distance_m']:.0f} m  {_month(v)}{_under(v)}") for i, v in enumerate(views)
     ]
@@ -1536,7 +1641,7 @@ def look(
             Gap(what="the direction asked for", why=f"the only picture here looks at {side}", where=where)
         )
     chosen_pitch = asked_pitch is not None and vp.pano[i]
-    shots = [shot] if chosen_pitch else _without_car(client, [shot], vp.views)
+    shots = [shot] if chosen_pitch else _without_car(client, [shot], vp.views, asked_hfov or LEVEL_HFOV)
     shots, lost = _detailed(client, shots)
     views, problems = take(client, ws, shots, "look")
     if not views and _gone < 8:  # listed, but its file is gone: the next best one, then
@@ -1557,6 +1662,11 @@ def look(
         return Look(gaps=gaps + _failed(lost + problems, where))
     v = views[0]
     at = vp.xy[i]
+    if visible:
+        shown = target if building is None else None
+        visible, hides, _ = _hidden(ws, v, ground, at, building, shown)
+        if hides:
+            gaps.append(Gap(what="a clear view of the place to face", why=hides, where=aim, tried=tried))
     if framed and visible and asked_pitch is None and asked_hfov is None:
         if (share := _vehicles(client, ws, shots[0], v)) >= 0.5:
             if not picture and not move_m and len(_blocked) < 3:
@@ -1632,6 +1742,63 @@ def look(
         attribution=v.provenance.license.attribution,
         gaps=gaps + _failed(lost + problems, where, views),
     )
+
+
+def _hidden(
+    ws: Workspace, view: View, place: Place, eye: np.ndarray, building: int | None, target: np.ndarray | None
+) -> tuple[bool | None, str | None, float]:
+    """Whether trees or vehicles hide what a view faces: True for clearly visible, what stands in the way, and the share of it.
+
+    Looked at is the part of the picture where the lowest eight metres of the building have to be.
+    """
+    c = view.camera
+    if c.heading is None or not c.hfov or c.hfov > 170:
+        return None, "whether trees or vehicles hide it was not checked", 0.5
+    points = target[None] if target is not None else np.vstack([place.a[place.owner == building]])
+    away = np.linalg.norm(points - eye, axis=1)
+    off = (plan.heading_of(points - eye) - c.heading + 180) % 360 - 180
+    middle = float(np.median(off))
+    half = min(max(float(np.ptp(off)) / 2, 6.0), 20.0)
+    near = max(float(away.min()), 3.0)
+    top, bottom = (math.degrees(math.atan2(h - plan.EYE, near)) for h in (8.0, 0.5))
+    with Image.open(ws.path(view.path)) as im:
+        im = im.convert("RGB")
+        f = im.width / 2 / math.tan(math.radians(c.hfov) / 2)
+        x = [im.width / 2 + f * math.tan(math.radians(np.clip(middle + s * half, -80, 80))) for s in (-1, 1)]
+        y = [
+            im.height / 2 - f * math.tan(math.radians(np.clip(t - (c.pitch or 0), -80, 80)))
+            for t in (top, bottom)
+        ]
+        box = (
+            max(0, round(x[0])),
+            max(0, round(y[0])),
+            min(im.width, round(x[1])),
+            min(im.height, round(y[1])),
+        )
+        if box[2] - box[0] < 24 or box[3] - box[1] < 12:
+            return (
+                None,
+                "it is too small in the picture, or outside it, to tell whether something hides it",
+                0.5,
+            )
+        part = im.crop(box)
+    r, g, b = np.moveaxis(np.asarray(part, np.float32), -1, 0)
+    green = float(((2 * g - r - b) > 0.06 * (r + g + b)).mean())
+    n = max(1, min(6, round(part.width / max(part.height, 1))))
+    tiles = [part.crop((part.width * k // n, 0, part.width * (k + 1) // n, part.height)) for k in range(n)]
+    kinds = None
+    if seen.available():
+        with suppress(AgentMapError):  # the model could not be fetched
+            kinds = seen.kinds(tiles, 0.02)
+    trees = max(green, (kinds or []).count("tree") / n)
+    cars = (kinds or []).count("vehicle") / n
+    share, what = max((trees, "trees or hedges"), (cars, "vehicles"))
+    if share < 0.3 and kinds:
+        return True, None, share
+    if share < 0.3:
+        return None, "whether vehicles hide it was not checked, as the picture model is not installed", share
+    why = f"{what} hide about {share:.0%} of its lowest eight metres"
+    return (False if share > 0.8 else None), why, share
 
 
 def _vehicles(client: Net, ws: Workspace, shot: Shot, view: View) -> float:

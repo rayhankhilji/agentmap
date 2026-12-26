@@ -215,7 +215,7 @@ def oblique(scene: Scene, workspace: Workspace | None = None, pixels: int = 1600
     ws = workspace or Workspace()
     size = scene.size_m[0]
     laser = scene.surface is not None and scene.surface.native_step <= 2
-    step = 0.5 if size <= 600 else 1.0
+    step = 0.5 if size <= 600 else max(1.0, size / 1300)  # finer than a pixel is memory for nothing
     n = int(size / step)
     axis = -size / 2 + step * (np.arange(n) + 0.5)
     gx, gy = np.meshgrid(axis, axis)
@@ -229,18 +229,17 @@ def oblique(scene: Scene, workspace: Workspace | None = None, pixels: int = 1600
 
     from .local import shape_of
 
-    points = shapely.points(gx, gy)
     for b in scene.buildings:
         if b.height is None:
             continue
         x, y = np.array([p for q in b.polygons for p in q.outer]).T
         c = slice(max(0, int((x.min() + size / 2) / step)), max(0, int((x.max() + size / 2) / step) + 1))
         r = slice(max(0, int((y.min() + size / 2) / step)), max(0, int((y.max() + size / 2) / step) + 1))
-        if not points[r, c].size:
+        if not gx[r, c].size:
             continue
         shape = shape_of(b.polygons)
         shapely.prepare(shape)
-        inside = shapely.contains(shape, points[r, c])
+        inside = shapely.contains_xy(shape, gx[r, c], gy[r, c])
         tint[r, c][inside] = _paint(b.height, top)
         if not laser:
             z[r, c][inside] = np.maximum(z[r, c][inside], (b.ground_z or 0) + b.height.value)
