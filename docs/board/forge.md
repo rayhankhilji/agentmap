@@ -54,12 +54,8 @@ From facts and pictures to production-ready 3D. The agent designs, the kit makes
   - **Why roof edges in photographs are off** (Lille, 22 fronts). Scale: one house from two cameras keeps its size within 2 to
     4 %, so up to half a metre at the roof, both ways; at the seams nothing says the pictures are too large. Eaves: roofs that
     slope to the street read 80 cm too high (mean), flat ones and gables 30 cm too low; 40 cm of eaves seen from 5 m do that.
-    Laser: read half a metre behind the wall it sometimes was the street; fixed, and the same 22 fronts now hang from four
-    survey centres. Same photographs, median with sign before and after: +55 and +19 cm at one centre, +67 and +53 at another.
   - `fronts` picks one of two sets of cameras from run to run, so numbers of two runs differ by themselves.
   - Rue Clos Poncet, Villeurbanne, where proof found bad fronts: none of its 4 pictures is hung, each with a reason.
-  - Rue Mercière, Lyon, unused before: 12 of 24, median 2 m: no scale measured there, and deep eaves seen from 4 m away
-    look higher than they are; the file says so. Six pictures left out as contradicted by the laser.
   - Rue Saint-Dizier, Nancy, unused before: 2 of 30; almost no photographs exist.
   - Weak: fronts are flat, balconies too; cars and people are in the picture; light of the day is fixed.
 - **Tested on proof's two houses, 26 December.** 18 wrong models: 3 "agrees", 6 "contradicts", 9 "cannot tell". Photo by
