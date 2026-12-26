@@ -157,6 +157,9 @@ houses) comes near. Otherwise nothing moves. Set on Rue Esquermoise, Lille, wher
 than 1.5 m; made-up terraces of equal houses are never moved by a whole house.
 - Rue du Taur, Toulouse, 300 m (recorded error 4 m, found 2 to 7 m): 57 of 66 fronts shown, 6 with a doubt; before 38, all with a doubt.
   Shop signs against OpenStreetMap: 22 right, 0 wrong, 35 cannot be told. Fronts 9, 10 and 24 are still 1 to 2 m off.
+  Two independent measurements agree: Forge matched the paving stones of opposite passes and got 4.2 m ahead in riding direction,
+  about a second; the house corners give about 6 m on most of the way north and 2.5 m on the way south, 4.2 m on average. That
+  they differ by direction means it is not one constant lag: speed or a fixed offset of the receiver, not told apart yet.
 - Rue Esquermoise, 300 m: 47 of 85 shown as before; signs 26 right, 0 wrong, 21 cannot be told. 34 of the 38 others have no
   panorama within 30 m.
 - The twenty streets, judged by eye by the one who built it: 84 fronts shown, 55 with a warning; of the 29 without, 22 useful,
