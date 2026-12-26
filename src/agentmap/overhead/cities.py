@@ -15,7 +15,9 @@ import zipfile
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
+from functools import partial
 from importlib.resources import files
+from threading import Semaphore
 from urllib.parse import urljoin, urlparse
 
 import numpy as np
@@ -224,14 +226,16 @@ def _block(city: City, place: _Place, most: int) -> Block:
                 else:
                     front += kids
         done = [n for n in done if n.parts]
-        got = list(pool.map(_try, [n.parts for n in done]))
+    with ThreadPoolExecutor(
+        5
+    ) as pool:  # each holds a tile with its pictures; the server gives four at a time
+        got = list(pool.map(_try, [partial(_unpacked, n, place) for n in done]))
     pieces, lift = [], _lift(city, at)
     for one in got:
         if isinstance(one, str):
             problems.append(one)
             continue
-        for xyz, part in one:
-            part.xyz = place.local(xyz)
+        for part in one:
             part.xyz[:, 2] += lift
             if city.kind == "mesh" or part.feature is None:
                 inside = np.abs(part.xyz[part.faces][..., :2].mean(1)).max(-1) < half
@@ -252,6 +256,46 @@ def _block(city: City, place: _Place, most: int) -> Block:
     frame = Frame(origin=LatLon(lat=at.lat, lon=at.lon, alt=round(floor, 3)))
     fine = [n.detail for n in done if n.here] or [n.detail for n in done]
     return Block(city, frame, half, pieces, max(fine), sorted(set(problems)))
+
+
+_DECODING, _LARGE = Semaphore(4), Semaphore(1)  # one of 4096 pixels takes 200 MB on its way to a smaller one
+
+
+def _unpacked(node: _Node, place: _Place) -> list[gltf.Part]:
+    """The parts of a tile in local metres, their pictures no finer than a camera on `place.need` can show."""
+    out, shrink = [], {}
+    for xyz, part in node.parts():
+        part.xyz = place.local(xyz)
+        k = 1
+        if place.need:
+            p = part.xyz[:, :2]
+            low, high = p.min(0), p.max(0)
+            limit = place.need(*((low + high) / 2), float(np.hypot(*(high - low))) / 2)
+            if limit is None:
+                continue
+            k = int(limit / 1.6 / _texel(part)) if part.image is not None and part.uv is not None else 1
+        shrink[id(part.image)] = min(shrink.get(id(part.image), 1 << 12), max(k, 1))
+        out.append(part)
+    pixels = {}
+    for part in out:
+        one = id(part.image)
+        if part.image is not None and one not in pixels:
+            with _LARGE if part.image.size[0] > 2048 else _DECODING:
+                pixels[one] = part.image.pixels(shrink[one])
+    for part in out:
+        part.image = pixels.get(id(part.image)) if part.image is not None else None
+    return out
+
+
+def _texel(part: gltf.Part) -> float:
+    """Metres on the surface for one pixel of its picture."""
+    a, b, c = (part.xyz[part.faces[:, i]] for i in range(3))
+    d, e, f = (part.uv[part.faces[:, i]] * part.image.size for i in range(3))
+    ground = np.linalg.norm(np.cross(b - a, c - a), axis=1)
+    p, q = e - d, f - d
+    pixels = np.abs(p[:, 0] * q[:, 1] - p[:, 1] * q[:, 0])
+    ok = pixels > 1e-6
+    return max(float(np.median(np.sqrt(ground[ok] / pixels[ok]))), 1e-4) if ok.any() else 1e6
 
 
 def _try(job):
@@ -602,7 +646,7 @@ def _scene(layer: str, place: _Place) -> list[_Node]:
         if uv is not None and "region" in have:  # repeats inside its own corner of the picture
             r = have["region"] / 65535.0
             uv = r[:, :2] + (uv - np.floor(uv)) * (r[:, 2:] - r[:, :2])
-        image = gltf.image(_bytes(picture)) if picture and uv is not None else None
+        image = gltf.Packed(_bytes(picture)) if picture and uv is not None else None
         part = gltf.Part(xyz, np.arange(count).reshape(-1, 3), uv, image)
         return [(world(*xyz.T), part)]
 

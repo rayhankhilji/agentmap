@@ -203,7 +203,7 @@ def modelled(
     towers, zero = [], _zero(ground)
     inside = np.zeros(ground.shape, bool)
     try:
-        scene = survey(at, min(2 * half, 1000), workspace=ws)
+        scene = survey(at, min(2 * half, 2000), workspace=ws, quick=True)
     except AgentMapError as e:
         problems.append(f"buildings: {e}")
     else:
@@ -326,8 +326,10 @@ def build(
             half, CELL, np.full(z.shape, 1e3, np.float32), z - zero, z - zero, far_half, far_step, coarse,
             fine is not None, used, problems, street=street,
         )  # fmt: skip
-    if outlines_only is not None:
+    if outlines_only is not None and outlines_only.enough:
         return towers(outlines_only, far, at, half, far_half, far_step, problems)
-    if near is not None and near.dsm is not None:
+    if outlines_only is None and near is not None and near.dsm is not None:
         return measured(near, far, at, half, far_half, far_step, problems)
-    return modelled(far, at, half, far_half, far_step, problems, ws)
+    made = modelled(far, at, half, far_half, far_step, problems, ws)
+    made.recorded = outlines_only is not None
+    return made
