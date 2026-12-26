@@ -6,7 +6,7 @@ import html
 import re
 from datetime import UTC, datetime
 
-from agentmap.core import AgentMapError, Camera, LatLon, Provenance, View
+from agentmap.core import AgentMapError, Camera, LatLon, Projection, Provenance, View
 from agentmap.finds import licenses
 from agentmap.finds.http import Http
 
@@ -45,7 +45,25 @@ def _when(raw: str | None) -> tuple[datetime | None, str | None]:
             return datetime(*(int(g or 0) for g in m.groups()), tzinfo=UTC), text
         except ValueError:
             pass
+    if m := re.match(r"Taken on (\d{1,2} \w+ \d{4})(?:, (\d{2}:\d{2}:\d{2}))?$", text):
+        try:
+            return datetime.strptime(f"{m[1]} {m[2] or '00:00:00'}", "%d %B %Y %H:%M:%S").replace(
+                tzinfo=UTC
+            ), text
+        except ValueError:
+            pass
     return None, text
+
+
+def _all_around(title: str, categories: list[str], width: int, height: int) -> bool:
+    """Whether it is a panorama of all directions: twice as wide as high, and said to be one or part of a ride."""
+    told = " ".join([title, *categories])
+    return abs(width - 2 * height) <= 0.01 * width and bool(
+        _RIDE.match(title) or re.search(r"\b360|equirectangular|photosphere|spherical pano", told, re.I)
+    )
+
+
+_RIDE = re.compile(r"Mapillary \(\d+, ([\w-]{15,})\)")  # the picture, then the ride
 
 
 def _rendition(info: dict, width: int) -> tuple[str, int, int]:
@@ -91,6 +109,10 @@ def to_view(page: dict, matched: str) -> View | None:
         "media": "video" if video else "photo",
         "duration_s": info.get("duration") if video else None,
     }
+    if ride := _RIDE.match(extra["title"]):
+        extra["ride"] = ride[1]
+    if not video and _all_around(extra["title"], extra["categories"], info["width"], info["height"]):
+        camera.projection = Projection.EQUIRECTANGULAR
     return View(
         id=f"commons:{page['pageid']}",
         camera=camera,
@@ -181,13 +203,18 @@ def category(http: Http, name: str, limit: int = 200) -> list[int]:
     try:
         return text(http, f'deepcat:"{name}"', limit)
     except AgentMapError:  # refused for categories with too many branches
-        params = {
-            "cmtitle": f"Category:{name}",
-            "cmtype": "file",
-            "cmprop": "ids",
-            "cmlimit": min(limit, 500),
-        }
-        return _list(http, "categorymembers", limit, params)
+        return members(http, name, limit)
+
+
+def members(http: Http, name: str, limit: int = 2000) -> list[int]:
+    """Files directly in a category. This is no search, so it answers also when the search is too busy."""
+    params = {
+        "cmtitle": f"Category:{name}",
+        "cmtype": "file",
+        "cmprop": "ids",
+        "cmlimit": min(limit, 500),
+    }
+    return _list(http, "categorymembers", limit, params)
 
 
 def text(http: Http, words: str, limit: int = 50) -> list[int]:

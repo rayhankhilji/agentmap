@@ -125,6 +125,13 @@ Known but not open: https://archive.org/details/elshandawily11020/page/n1485 (Al
   spacing in COLMAP on two videos; what we have now places as many (51 of 51, 60 of 60), not more.
 - `extra.same_subject` ties pictures that share details, checked by geometry: 18 ties among 40 Paris pictures, all
   right. It misses many: no tie says nothing. Only in a thorough search, and with OpenCV installed.
+- `finds.rides`: street-level rides on Commons (copies from Mapillary, CC-BY-SA). `around(lat, lon)` names those that
+  pass here for one request; `views(ride)` gives all pictures in order with position, day, licence and `extra.way_deg`,
+  nothing fetched: one request and one more for every 50. `place_pictures` names a ride in its first gaps. Known from
+  the file names of one importer, seen in one city; other rides are not recognised.
+- Streets by name, 40 drawn at random in cities over 500,000 outside France and the USA: 33 right, in 4 the right one
+  was among those listed, 3 were a namesake without a word. The search ends 2 km from the centre if the name is found
+  there, so a namesake further out stays unsaid. Of the 20 drawn after the change 15 were right by distance alone, 7 before.
 - Ranking by a description, ten buildings, best pictures chosen beforehand by one person from shuffled sheets: of the
   first three, 23 of 28 possible are right, 18 before the change. The rules were made with these ten, so expect less
   elsewhere. "Whole" is hardly understood: pictures cut at the edge still come first.
