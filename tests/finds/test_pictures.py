@@ -210,8 +210,9 @@ def test_a_refusal_is_told_in_time_and_the_same_call_goes_on(tmp_path, monkeypat
     ask = search(tmp_path, monkeypatch, glance)
     first = ask(60)  # neither call uses up its time: they end when there is nothing left to wait for
     assert first.pictures == []
-    assert "300 s left" in first.gaps[1].why and "more may exist" in first.gaps[1].why
-    assert 0 < first.again_in_s <= 306 and "asking again before" in first.gaps[0].why
+    assert first.gaps[0].what == "Wikimedia Commons is still missing"
+    assert "it asks us to wait" in first.gaps[0].why and "worth asking again at" in first.gaps[0].why
+    assert 0 < first.again_in_s <= 306
     allowed.set()
     assert [v.id for v in ask(60).pictures] == ["commons:1"]
 
@@ -227,7 +228,7 @@ def test_a_slow_source_does_not_hold_back_the_others(tmp_path, monkeypatch):
     ask, started = search(tmp_path, monkeypatch, glance), time.monotonic()
     got = ask(2)
     assert time.monotonic() - started < 3.5 and [v.id for v in got.pictures] == ["commons:1"]
-    assert any("no answer within 2 s" in g.why and "Sharjah Fort" in g.what for g in got.gaps)
+    assert "no answer within 2 s" in got.gaps[0].why and any("Sharjah Fort" in t for t in got.gaps[0].tried)
 
 
 def test_an_unexpected_error_in_a_source_is_told(tmp_path, monkeypatch):

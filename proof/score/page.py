@@ -96,6 +96,7 @@ def page() -> str:
         "## What the table does not show",
         *weak,
         "- Fewer than three pairs settle nothing. Until 25 December the two runs of a pair ran side by side on one machine; since then they follow each other.",
+        "- Of the district places of the second draw, 2 of 5 are run because the others had no open pictures by our count. No figure here is an average over the world.",
         "- The agents with us are told that the tools exist. Whether an agent would pick them by itself is tested apart.",
         "",
         "## Runs outside the table",

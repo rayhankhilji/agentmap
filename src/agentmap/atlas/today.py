@@ -15,7 +15,7 @@ from pathlib import Path
 import numpy as np
 import pyarrow.parquet as pq
 
-from agentmap.overhead import cities, sources
+from agentmap.overhead import cities, dynamic, sources
 
 from .left_out import LEFT_OUT, country_of_square
 from .report import PLAIN
@@ -148,6 +148,34 @@ def ground_of_tiles(square: np.ndarray) -> np.ndarray:
     return np.minimum(area / ((111_195 / GRID) ** 2 * np.cos(lat)), 1)
 
 
+def ground_of_outlines(shapes: list[dict], square: np.ndarray, fine: int = 8) -> np.ndarray:
+    """Share of each square inside any of many small outlines, by `fine` x `fine` points in it."""
+    from collections import defaultdict
+
+    from rasterio import Affine
+    from rasterio.features import rasterize
+
+    size = 600  # squares, 5 degrees
+    blocks = defaultdict(list)
+    for g in shapes:
+        lon, lat = np.asarray(g["coordinates"][0], float)[:, :2].T
+        x = np.floor(((lon.min(), lon.max()) + np.float64(180)) * GRID - OFFSET).astype(int)
+        y = np.floor((90 - np.array([lat.max(), lat.min()])) * GRID - OFFSET).astype(int)
+        for row in range(max(y[0], 0) // size, min(y[1], ROWS - 1) // size + 1):
+            for column in range(max(x[0], 0) // size, min(x[1], COLUMNS - 1) // size + 1):
+                blocks[row, column].append(g)
+    grid = np.zeros((ROWS, COLUMNS), np.float32)
+    step = 1 / GRID / fine
+    for (row, column), mine in blocks.items():
+        north, west = 90 - (row * size + OFFSET) / GRID, (column * size + OFFSET) / GRID - 180
+        dots = np.zeros((size * fine, size * fine), np.uint8)
+        rasterize(((g, 1) for g in mine), out=dots, transform=Affine(step, 0, west, 0, -step, north))
+        share = dots.reshape(size, fine, size, fine).mean((1, 3), dtype=np.float32)
+        part = grid[row * size : (row + 1) * size, column * size : (column + 1) * size]
+        part[:] = share[: part.shape[0], : part.shape[1]]
+    return grid.ravel()[square]
+
+
 def epsg_of(zone: str) -> int:
     if zone.isdigit():
         return int(zone)
@@ -194,7 +222,25 @@ class Homes:
         tiles = ground_of_tiles(self.square).astype(np.float32)
         for name in ("aerial_1m", "aerial_1m_commercial"):
             self.sure[name] = np.maximum(self.sure[name], tiles)
-            self.claim[name] = np.minimum(self.claim[name], 1 - self.sure[name])
+        # Single pictures of drones and satellites: claims, and in a row of their own to show what they add.
+        singles = dynamic.outlines()
+        for name, finest, commercial in (
+            ("aerial_30cm", 0.3, False),
+            ("aerial_1m", 1, False),
+            ("aerial_1m_commercial", 1, True),
+        ):
+            share = ground_of_outlines(
+                [
+                    o["geometry"]
+                    for o in singles
+                    if o["gsd_m"] <= finest and (o["commercial"] or not commercial)
+                ],
+                self.square,
+            )
+            self.claim[name] = np.maximum(self.claim[name], share)
+            self.sure[f"single_{name}"], self.claim[f"single_{name}"] = np.zeros_like(share), share
+        for name in ("aerial_30cm", "aerial_1m", "aerial_1m_commercial"):
+            self.claim[name] = np.maximum(self.claim[name] - self.sure[name], 0)
         near = pq.read_table(atlas / "near100.parquet")
         street = near["street"].to_numpy().astype(float)
         i = np.clip(np.searchsorted(self.square, near["square"].to_numpy()), 0, len(self.square) - 1)

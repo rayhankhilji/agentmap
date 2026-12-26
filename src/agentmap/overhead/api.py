@@ -226,12 +226,14 @@ def look(
     until: date | None = None,
     pixels: int = PIXELS,
     ws: Workspace | None = None,
+    whole: bool = False,
 ) -> Above:
-    """The place in the middle of the picture, from `height_m` above it; a slanting view backs away from it."""
+    """The place in the middle of the picture, from `height_m` above it; a slanting view backs away from it,
+    and if `whole`, farther still until the top of the building there is in the picture."""
     at = place if isinstance(place, LatLon) else locate(place)
     ws = ws or Workspace()
     if pitch > STRAIGHT:
-        return _slanting(at, height_m, heading, pitch, hfov, source, since, until, pixels, ws)
+        return _slanting(at, height_m, heading, pitch, hfov, source, since, until, pixels, ws, whole)
     pitch = -90
     width = 2 * height_m * math.tan(math.radians(hfov) / 2)
     floor = width / pixels
@@ -322,11 +324,12 @@ class Blind(AgentMapError):
     """A slanting view that would show little but blank walls, known before anything is rendered."""
 
 
-def _slanting(at, height_m, heading, pitch, hfov, source, since, until, pixels, ws) -> Above:
+def _slanting(at, height_m, heading, pitch, hfov, source, since, until, pixels, ws, whole=False) -> Above:
     problems: list[str] = []
     shots = [(at, height_m, heading, pitch, hfov)]
     try:
-        stage, (view,) = _shoot(at, shots, source, since, until, pixels, ws, "", problems)
+        stage, (view,) = _shoot(at, shots, source, since, until, pixels, ws, "", problems, whole=whole)
+        height_m = shots[0][1]
         walls = view.extra["painted_wall"]
         why = (
             f"{walls:.0%} of it would be walls that no open picture shows"
@@ -336,7 +339,9 @@ def _slanting(at, height_m, heading, pitch, hfov, source, since, until, pixels, 
     except Blind as e:
         why = str(e)
     if why:
-        down = look(at, height_m=height_m, heading=heading, hfov=hfov, source=source, since=since, until=until, pixels=pixels, ws=ws)  # fmt: skip
+        # From as far away as the slanting view, so that it shows as much ground.
+        up = height_m / math.sin(math.radians(-pitch))
+        down = look(at, height_m=up, heading=heading, hfov=hfov, source=source, since=since, until=until, pixels=pixels, ws=ws)  # fmt: skip
         what = f"the view at a pitch of {pitch:.0f} degrees from {height_m:.0f} m"
         return down.model_copy(
             update={
@@ -395,6 +400,7 @@ def flight(
     pixels: int = PIXELS,
     ws: Workspace | None = None,
     progress: Progress | None = None,
+    whole: bool = False,
 ) -> Flight:
     """Once around a place, or in a straight line from it `to` another, looking where it flies.
 
@@ -417,7 +423,9 @@ def flight(
         steps = np.linspace(0, 1, max(count, 2))
         shots = [(_moved(at, x * t, y * t), height_m, towards, pitch, hfov) for t in steps]
     name = f"flight_{at.lat:.5f}_{at.lon:.5f}_{height_m:.0f}m"
-    stage, views = _shoot(middle, shots, source, since, until, pixels, ws, f"{name}/", problems, progress)
+    stage, views = _shoot(
+        middle, shots, source, since, until, pixels, ws, f"{name}/", problems, progress, whole and to is None
+    )
     main = stage.main
     from agentmap.surface.pictures import sheet
 
@@ -506,10 +514,8 @@ def _credits(stage) -> list[str]:
     return list(dict.fromkeys(said))
 
 
-def _shoot(at, shots, source, since, until, pixels, ws, folder, problems, progress=None):
-    """Prepare the stage around `at` and take every (subject, height, heading, pitch, hfov) from it."""
-    from . import stage as stages
-
+def _eyes(at, shots, pixels) -> tuple[list[sight.Eye], float, float, float]:
+    """The cameras, the nearest distance to a subject, how far buildings must stand, and how wide it all is."""
     farthest = nearest = None
     width, eyes = 0.0, []
     for subject, height, heading, pitch, hfov in shots:
@@ -527,17 +533,32 @@ def _shoot(at, shots, source, since, until, pixels, ws, folder, problems, progre
                 x - back * math.sin(a), y - back * math.cos(a), height, heading, pitch, hfov, pixels
             )
         )
-    detail = 2 * nearest * math.tan(math.radians(shots[0][4]) / 2) / pixels
-    near = min(max(farthest * 1.3 + 150, 250), 980)
+    return eyes, nearest, min(max(farthest * 1.3 + 150, 250), 980), width
+
+
+def _shoot(at, shots, source, since, until, pixels, ws, folder, problems, progress=None, whole=False):
+    """Prepare the stage around `at` and take every (subject, height, heading, pitch, hfov) from it.
+
+    `whole`: raise the cameras in `shots` first, until the top of the building at the subject is in the picture."""
+    from . import stage as stages
+
+    eyes, nearest, near, width = _eyes(at, shots, pixels)
     made: list[str] = []
     # The published 3D city, unless another source or time was asked for.
     own = not (since or until or (source and source not in cities.names()))
     known = [c for c in cities.covering(at) if source in (None, "", c.id)] if own else []
-    half = min(known[0].reach_m, max(math.hypot(e.x, e.y) + e.far for e in eyes)) if known else 0
 
     quick = None if known else forecast.soon(at, near)
+    if quick and whole:
+        shots[:] = [
+            (p, forecast.back_off(up, quick.top(*map(float, proj.to_local(at, p.lat, p.lon))), c, f), h, c, f)
+            for p, up, h, c, f in shots
+        ]
+        eyes, nearest, near, width = _eyes(at, shots, pixels)
+    half = min(known[0].reach_m, max(math.hypot(e.x, e.y) + e.far for e in eyes)) if known else 0
+    detail = 2 * nearest * math.tan(math.radians(shots[0][4]) / 2) / pixels
     if quick:
-        _worth_it(quick, at, shots, eyes, near)
+        _worth_it(quick, at, shots, eyes, quick.half)
 
     def model():
         try:
@@ -565,7 +586,7 @@ def _shoot(at, shots, source, since, until, pixels, ws, folder, problems, progre
         model=model if known else None,
         covers_m=half,
         has_ground=bool(known) and known[0].kind == "mesh",
-        outlines_only=quick if quick and quick.towers else None,
+        outlines_only=quick if quick and quick.towers and quick.half >= near else None,
     )
     stage.problems[:0] = problems + made
     stage.lost = "; ".join(made)
@@ -590,6 +611,9 @@ def _shoot(at, shots, source, since, until, pixels, ws, folder, problems, progre
         rgb, evidence, far = stages.render(stage, eye, heading, pitch, hfov, pixels, pixels * 3 // 4)
         hangs = _moved(at, eye[0], eye[1])
         middle, asked = float(far[far.shape[0] // 2, far.shape[1] // 2]), math.hypot(back, height)
+        over = stages.camera_rays(heading, pitch, hfov, pixels, pixels * 3 // 4)[0] * far[0][:, None] + eye
+        near_it = np.hypot(over[:, 0] - x, over[:, 1] - y) < 40
+        cut = bool((near_it & np.isfinite(far[0]) & (over[:, 2] > z + 8)).any())
         name = f"{subject.lat:.5f}_{subject.lon:.5f}_{height:.0f}m_h{heading:03.0f}_p{-pitch:.0f}_f{hfov:.0f}_{_file(main.id)}"
         classes = np.array([0, 255, 128], np.uint8)[evidence]
         views.append(
@@ -624,7 +648,8 @@ def _shoot(at, shots, source, since, until, pixels, ws, folder, problems, progre
                     "sky": round(float((evidence == stages.SKY).mean()), 3),
                     "credits": _credits(stage),
                 }
-                | ({"hidden_by_something_at_m": round(middle)} if middle < 0.75 * asked else {}),
+                | ({"hidden_by_something_at_m": round(middle)} if middle < 0.75 * asked else {})
+                | ({"top_cut_off": True} if cut else {}),
             )
         )
     ws.put(KIND, *views)
@@ -666,6 +691,10 @@ def _stage_gaps(stage, at: LatLon, views: list[View]) -> list[Gap]:
             gaps.append(
                 Gap(what=f"the place itself, looking {v.camera.heading:.0f} degrees", why=why, where=at)
             )
+    if cut := sum("top_cut_off" in v.extra for v in views):
+        why = "it is taller than the picture; more height_m or a steeper pitch shows it"
+        where = f" in {cut} of {len(views)} views" if len(views) > 1 else ""
+        gaps.insert(0, Gap(what=f"the top of what stands here{where}", why=why, where=at))
     if stage.lost:
         what = f"the 3D model that {cities.covering(at)[0].name} published"
         gaps.insert(0, Gap(what=what, why=f"{stage.lost}; plain blocks stand in its place", where=at))

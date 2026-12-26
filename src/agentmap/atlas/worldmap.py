@@ -279,14 +279,15 @@ def today(homes, land: Path, report: dict, out: Path) -> None:
     )
     text(
         (end, 144),
-        "of all people live where an agent gets nothing but a 10 m satellite picture and a map",
+        "of all people live where an agent gets nothing for sure but a 10 m satellite picture and a map",
         48,
         INK,
         500,
     )
     text(
         (end, 200),
-        f"{100 * (n['only_10m.covered'] + n['only_10m.claimed']):.0f} % if only the countries shown are counted. "
+        f"{100 * w['only_10m.covered']:.0f} % if all that is only claimed holds; "
+        f"{100 * (n['only_10m.covered'] + n['only_10m.claimed']):.0f} % for sure among the countries shown. "
         f"Of all people {100 * w['aerial_1m.covered']:.0f} % have a picture from above at 1 m or better, "
         f"{100 * w['aerial_30cm.covered']:.0f} % at 30 cm; {100 * w['street_100m.covered']:.0f} % a street picture within 100 m.",
         38,
@@ -321,7 +322,7 @@ def today(homes, land: Path, report: dict, out: Path) -> None:
         text((x + 520, y), f"{c['nothing'] / 1e6:.1f}", 26, INK, anchor="rs")
     text(
         (WIDTH / 2, height - 28),
-        f"Areas: Agent Map's catalogue of {report['sources']} sources from above.  Street pictures: "
+        f"Areas: Agent Map's catalogue of {report['sources']} sources from above; claims also from OpenAerialMap, Maxar, Vantor, Planet.  Street pictures: "
         + ", ".join(CREDIT.values())
         + ".  People: GHS-POP R2023A, European Commission JRC.  Land: Natural Earth.",
         22,

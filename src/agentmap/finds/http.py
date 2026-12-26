@@ -23,6 +23,8 @@ import httpx
 from agentmap.core import AgentMapError
 from agentmap.core import http as core
 
+from .door import guard
+
 _DAY = 86400
 _DEAD_FOR_S = 120
 
@@ -52,7 +54,8 @@ class Http:
 
     def _make(self) -> httpx.Client:
         # core tries a connection four times
-        return core.client(timeout=httpx.Timeout(min(60, self.patience), connect=min(10, self.patience / 4)))
+        timeout = httpx.Timeout(min(60, self.patience), connect=min(10, self.patience / 4))
+        return guard(core.client(timeout=timeout))
 
     def hurried(self, patience: float) -> Http:
         """The same client with less patience, for a source the caller can do without."""
