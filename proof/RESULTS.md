@@ -4,6 +4,8 @@ Written by `proof/score/page.py` from `proof/results/runs.json`; don't edit by h
 
 **Not dramatically, so far.** The same agent gets the same task with and without Agent Map, and no hint how to solve it. Ranges are the lowest and highest run.
 
+**Every scored pair under the rules in force since 25 December: quality better with us in 0, equal in 6, worse in 3; shorter with us in 5, as long in 1, longer in 3; together 110 minutes without us and 89 with us, 1,395,000 and 1,411,000 tokens.** With the earlier rules, all scored pairs: quality better with us in 0, equal in 9, worse in 5; shorter with us in 6, as long in 1, longer in 7; together 144 minutes without us and 126 with us, 2,131,000 and 2,119,000 tokens. Nearly all the time saved comes from two pairs: Villeurbanne, where our pictures were worse, and Soacha, where Wikimedia made the run without us wait ten minutes. A near tie to our disadvantage counts as worse. Pairs of different tasks are not of equal weight, so this is a count, not a rate.
+
 | task | runs each | version | minutes without / with | thousand tokens without / with | result |
 |---|---|---|---|---|---|
 | Walk down a street in Paris, first version | 3 | af11b25 | 2.3 to 2.4 / 2.5 to 3.3 | 92 to 106 / 87 to 105 | Worse: same pictures, more time. |
@@ -36,4 +38,4 @@ Written by `proof/score/page.py` from `proof/results/runs.json`; don't edit by h
 
 ## Tests of single tools
 - `compare_model`, first test, version 1095f2a: a wrong model passed in 15 of 63 answers about single photos.
-- `compare_model`, second test, version 9590f82, three new houses: 0 of 26 wrong models passed, but 0 of 3 right models did either, and one of them was rejected. It can object, it can't confirm yet. `proof/compare_model/README.md`.
+- `compare_model`, second test, version 9590f82, three new houses: 0 of 26 wrong models passed, but 0 of 3 right models did either, and one of them was rejected. It can object, it can't confirm yet. The cause of that rejection is repaired (7a3845e), checked on the same house; a third test on new houses is still to come. `proof/compare_model/README.md`.

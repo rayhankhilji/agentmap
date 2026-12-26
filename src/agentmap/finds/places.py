@@ -9,6 +9,7 @@ import difflib
 import math
 import os
 import re
+from collections.abc import Iterable
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
 from statistics import median
@@ -519,7 +520,7 @@ _KIND_WORDS = {
 _KIND_OF = {fold(w): kind for kind, words in _KIND_WORDS.items() for w in words.split()}
 _STREET = re.compile(
     r"\b(street|st|rue|avenue|ave|av|road|rd|boulevard|bd|lane|quai|calle|carrer|via|viale|rua|avenida|weg|"
-    r"allee|platz|place|square|plaza|piazza|ulica|caddesi|sokak|شارع)\b|(strasse|gasse|weg|platz|straat|laan|plein|"
+    r"allee|platz|place|square|plaza|piazza|ulica|caddesi|sokak|شارع|carrera|cra|jalan|улица|проспект)\b|(strasse|gasse|weg|platz|straat|laan|plein|"
     r"gata|gade|vej)\b"
 )
 
@@ -828,7 +829,7 @@ def _apart(points: list[tuple[float, float]], town: LatLon) -> list[LatLon]:
         while edge:
             p = edge.pop()
             street.append(p)
-            edge += [q for q in left if distance(p, q) < 500]
+            edge += [q for q in left if distance(p, q) < 1200]
             left = [q for q in left if q not in edge]
         lat, lon = median(p.lat for p in street), median(p.lon for p in street)
         middle = min(street, key=lambda p: distance(p, LatLon(lat=lat, lon=lon)))
@@ -841,24 +842,57 @@ def _digits(text: str) -> list[str]:
     return re.findall(r"\d+", text)  # 2nd Street is not 42nd Street
 
 
+_WAYS = {"cra": "carrera", "cr": "carrera", "kra": "carrera", "cl": "calle", "cll": "calle", "jl": "jalan"}
+
+
+def _way(name: str) -> str:
+    """A street name as it is compared: "Cra. 70" is "Carrera 70"."""
+    from agentmap.street.place import _plain
+
+    first, *rest = _plain(name).split() or [""]
+    return " ".join([_WAYS.get(first, first) if rest else first, *rest])
+
+
+def _misspelt(wanted: str, streets: Iterable[str]) -> str | None:
+    """The street that is probably meant. Every word has to be nearly right: West is not East."""
+
+    def near(a: str, b: str) -> bool:
+        return a == b or (min(len(a), len(b)) > 3 and difflib.SequenceMatcher(None, a, b).ratio() >= 0.85)
+
+    close = difflib.get_close_matches(wanted, [k for k in streets if _digits(k) == _digits(wanted)], 5, 0.88)
+    words = wanted.split()
+    alike = (
+        k
+        for k in close
+        if len(k.split()) != len(words) or all(near(a, b) for a, b in zip(words, k.split(), strict=True))
+    )
+    return next(alike, None)
+
+
 def _by_street_map(http: Http, asked: str) -> list[tuple[float, Match]]:
     """A street named together with its city, "Moi Avenue, Nairobi", read from the tiles of the street map.
 
-    This works in every country, but knows no house numbers: then the middle of the street is a half answer.
+    This works in every country, but knows no house numbers: then the middle of the street is a half answer. A number
+    may be the name itself, "Carrera 70", so the whole is looked for first.
     """
     from agentmap.street import mvt
     from agentmap.street.net import Net
-    from agentmap.street.place import TILES, ZOOM, _plain
+    from agentmap.street.place import TILES, ZOOM
 
     from . import gazetteer
 
-    wanted = _plain(re.sub(r"^\d+\s*(bis|ter|[a-z])?\b|\b\d+\s*[a-z]?$", "", asked.split(",")[0].strip()))
+    head = asked.split(",")[0].strip()
+    whole = _way(head)
+    street = _way(re.sub(r"^\d+\s*(bis|ter|[a-z])?\b|\b\d+\s*[a-z]?$", "", head))
     towns = gazetteer.cities(asked)[:1]
-    if not towns or not wanted:
+    if not towns or not whole:
         return []
     town, net, seen = towns[0].at, Net(), set()
     template = net.json(TILES)["tiles"][0]
-    for reach in (2000, 6000):
+    lines: dict[str, list[tuple[float, float]]] = {}
+    spelled: dict[str, str] = {}
+    near, exact = None, False
+    for reach in (2000, 6000, 10000) if towns[0].people > 1_000_000 else (2000, 6000):
         up = reach / 111320
         side = up / max(0.01, math.cos(math.radians(town.lat)))
         w, s, e, n = town.lon - side, town.lat - up, town.lon + side, town.lat + up
@@ -868,42 +902,36 @@ def _by_street_map(http: Http, asked: str) -> list[tuple[float, Match]]:
         files = net.files(
             [template.format(z=ZOOM, x=x, y=y) for x, y in tiles], suffix=".mvt", missing_ok=True
         )
-        streets: dict[str, list[tuple[float, float]]] = {}
-        spelled: dict[str, str] = {}
         for (x, y), file in zip(tiles, files, strict=True):
-            for f in mvt.decode(file.read_bytes(), ZOOM, x, y, {"transportation_name"}, (w, s, e, n)):
-                if name := f.properties.get("name"):
-                    spelled.setdefault(_plain(name), name)
-                    streets.setdefault(_plain(name), []).extend(p for line in f.lines for p in line)
-        near = (
-            wanted
-            if wanted in streets
-            else next(
-                iter(
-                    difflib.get_close_matches(
-                        wanted, [k for k in streets if streets[k] and _digits(k) == _digits(wanted)], 1, 0.88
-                    )
-                ),
-                None,
-            )
-        )
-        if near and streets[near]:
-            odbl = License(
-                id="ODbL-1.0",
-                attribution="OpenStreetMap contributors",
-                share_alike=True,
-                commercial=True,
-                derivatives=True,
-            )
-            about = Provenance(source="openfreemap", license=odbl, retrieved_at=datetime.now(UTC))
-            half = bool(re.search(r"\d", asked.split(",")[0]))
-            what = "street; the house number is not known" if half else "street"
-            score = 0.7 if half else 0.95 if near == wanted else 0.9
-            return [
-                (score - 0.01 * i, Match(name=spelled[near], position=at, kind=what, provenance=about))
-                for i, at in enumerate(_apart(streets[near], town)[:4])
-            ]
-    return []
+            for f in mvt.decode(file.read_bytes(), ZOOM, x, y, {"transportation_name"}):
+                points = [p for line in f.lines for p in line]
+                called = [f.properties.get(k) for k in ("name", "name:latin", "name:en", "name_int")]
+                for name in dict.fromkeys(filter(None, called)):
+                    spelled.setdefault(_way(name), name)
+                    lines.setdefault(_way(name), []).extend(points)
+        near = next((k for k in (whole, street) if k and k in lines), None)
+        if near == whole or (near and reach >= 6000):
+            exact = True
+            break
+    near = near or _misspelt(whole, lines) or (_misspelt(street, lines) if street else None)
+    if not near:
+        return []
+    odbl = License(
+        id="ODbL-1.0",
+        attribution="OpenStreetMap contributors",
+        share_alike=True,
+        commercial=True,
+        derivatives=True,
+    )
+    about = Provenance(source="openfreemap", license=odbl, retrieved_at=datetime.now(UTC))
+    half = _digits(near) != _digits(whole)
+    what = "street; the house number is not known" if half else "street"
+    # A name that is only similar is a guess, and `resolve` says so.
+    score = 0.7 if half else 0.95 if exact else 0.74
+    return [
+        (score - 0.01 * i, Match(name=spelled[near], position=at, kind=what, provenance=about))
+        for i, at in enumerate(_apart(lines[near], town)[:4])
+    ]
 
 
 def _alike(a: str, b: str) -> bool:
