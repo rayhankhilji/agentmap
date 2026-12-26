@@ -31,6 +31,10 @@ From facts and pictures to production-ready 3D. The agent designs, the kit makes
   - **From above:** `forge.above.lay(model, survey)` puts Overhead's best open picture on roofs, streets and terrain. Lille:
     5 cm picture, roofs lean 1.1 m per 10 m of height; roof edges off 146 cm before, 89 cm after (median, each building
     searched on its own, so partly noise). Ground hidden by leaning roofs is plain. 20 MB, 0.93 GB, half a minute.
+  - **In one call:** `forge.street.photographed(survey)` takes the named street nearest to the middle and writes one GLB with
+    fronts, roofs and ground; `.said()` tells how many fronts are plain and why. Lille 60 s after a kept survey, 1.25 GB, 19 MB,
+    22 of 36 fronts with Street's newer pictures (median 80 cm). Rue Mercière 2 of 24: positions known to 4 m only.
+    Without fronts (Saint-Étienne, a field) roofs and ground still come. Not yet a tool: proposed to Ground and Surface.
   - Rue Clos Poncet, Villeurbanne, where proof found bad fronts: none of its 4 pictures is hung, each with a reason.
   - Rue Mercière, Lyon, unused before: 12 of 24, median 2 m: no scale measured there, and deep eaves seen from 4 m away
     look higher than they are; the file says so. Six pictures left out as contradicted by the laser.

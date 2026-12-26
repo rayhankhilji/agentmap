@@ -4,10 +4,22 @@ import numpy as np
 import pytest
 from PIL import Image
 
-from agentmap.core import Camera, Evidence, Frame, Gap, LatLon, License, Provenance, View, Workspace
+from agentmap.core import (
+    AgentMapError,
+    Camera,
+    Evidence,
+    Frame,
+    Gap,
+    LatLon,
+    License,
+    Provenance,
+    View,
+    Workspace,
+)
+from agentmap.forge.above import Laid
 from agentmap.forge.load import load_glb
-from agentmap.forge.street import credits, save, street
-from agentmap.ground.model import Building, Polygon, Quantity, Raster
+from agentmap.forge.street import credits, photographed, save, street
+from agentmap.ground.model import Building, Polygon, Quantity, Raster, Road
 from agentmap.ground.model import Scene as Survey
 from agentmap.street.models import Front, Fronts
 
@@ -151,3 +163,47 @@ def test_the_file_says_whose_photograph_is_on_which_wall(place):
     panel = back.root.find("front_001 [h1]")
     assert panel.extra["share_alike"] is True and panel.extra["credit"] == "someone 1"
     assert back.materials["front_001"].unlit and back.materials["front_001"].pictures == ("street:1",)
+
+
+def road(name, *line):
+    return Road(id=name, name=name, kind="street", line=[list(q) for q in line], provenance=made("map"))
+
+
+def test_one_call_takes_the_street_nearest_to_the_middle(place, monkeypatch):
+    ws, survey, fronts = place
+    survey = survey.model_copy(
+        update={
+            "roads": [
+                road("Far", (-25, 20), (25, 20)),
+                road("Near", (-25, -4), (0, -4)),
+                road("Near", (0, -4), (25, -4)),
+            ]
+        }
+    )
+    asked = {}
+    monkeypatch.setattr(
+        "agentmap.street.api.fronts", lambda start, **k: asked.update(k, start=start) or fronts
+    )
+    monkeypatch.setattr("agentmap.forge.above.lay", lambda *_: Laid(why_not="no open picture"))
+    made_of = photographed(survey, ws, length_m=30)
+    a, b = (survey.frame.to_local(asked[k])[:2] for k in ("start", "to"))
+    assert asked["street"] == "Near" and abs(b[0] - a[0]) == pytest.approx(30, abs=0.1)
+    assert (made_of.fronts, made_of.with_photo, sum(made_of.plain.values())) == (
+        4,
+        2,
+        2,
+    ) and made_of.share_alike
+    assert (
+        "2 of 4 fronts of Rue" in made_of.said()
+        and "Roofs and ground plain: no open picture" in made_of.said()
+    )
+    assert load_glb(ws.path(made_of.model_glb)).root.find("front_000 [h0]")
+
+
+def test_a_place_without_streets_still_gives_its_blocks(place, monkeypatch):
+    ws, survey, _ = place
+    monkeypatch.setattr("agentmap.forge.above.lay", lambda *_: Laid(why_not="no open picture"))
+    got = photographed(survey, ws)
+    assert got.fronts == 0 and "no named street" in got.said() and ws.path(got.model_glb).exists()
+    with pytest.raises(AgentMapError, match="nothing to save"):
+        photographed(survey.model_copy(update={"buildings": []}), ws)
