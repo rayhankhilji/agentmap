@@ -22,5 +22,7 @@ Checking and handing over
     render     pictures of a model without a graphics card: `Scene(model).render(pose)`
     compare    `compare(model, shot)`: photo and model through one camera, each part's error in centimetres; `.sheet()`
     check      `against_views(file, views)`, the tool `compare_model`: the same, camera search included, for View objects too
+    street     `street(survey, fronts, ws)`: surveyed blocks with the photograph of each front before its wall, from
+               `agentmap.ground.survey` and `agentmap.street.fronts`; `save` writes the file and its credits
     glb, load  `save_glb(model, file)`, `load_glb(file)`; `export` writes for Unreal, Unity, Godot, Blender, CAD, USD, IFC
 """
