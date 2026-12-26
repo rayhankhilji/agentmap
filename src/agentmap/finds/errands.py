@@ -43,12 +43,14 @@ class Errands:
 
     def begin(self, name: str, job: Callable[[], object], done: Callable[[object], None]) -> None:
         def patiently() -> object:
+            refused = 0
             for _ in range(3):
                 try:
                     return job()
                 except AgentMapError as e:
                     wait = _pause(e)
-                    if not wait or wait > 90:
+                    refused += getattr(e, "status", None) == 429
+                    if not wait or wait > 90 or refused > 1 or getattr(e, "final", False):
                         raise
                     with self.lock:
                         self.paused[name] = time.monotonic() + wait + 1
