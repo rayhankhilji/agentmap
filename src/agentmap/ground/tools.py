@@ -10,11 +10,10 @@ from pydantic import BaseModel, Field
 from agentmap.core import AgentMapError, LatLon, Workspace, tool
 
 READING = (
-    "± is one sigma, 'a to b' a 95 % range. Kinds of evidence: measured by a laser survey (in "
-    "Lyon 1 height in 13 differed by over 3 m from another flight, mostly too high, among them "
-    "low houses in courts; ± does not cover that); observed, recorded in a map; "
+    "± is one sigma, 'a to b' a 95 % range. Kinds of evidence: measured by a laser survey; observed, recorded in a map; "
     "derived, such as floors times storey height; assumed, nobody knows, judged from ground area and satellite maps "
-    "of the surroundings. Scene metres: x east, y north, z up, from the centre."
+    "of the surroundings. Heights run from the lowest ground at the walls to the top of the roof without its highest "
+    "5 %. Scene metres: x east, y north, z up, from the centre."
 )
 
 
@@ -68,6 +67,12 @@ def _find(place: str) -> LatLon:
     from agentmap.street.api import locate
 
     return locate(place)[0]
+
+
+def _height(b) -> str:
+    from .heights import DOUBT
+
+    return _say(b.height) + (f"; {DOUBT}" if b.height and DOUBT in (b.height.method or "") else "")
 
 
 def _say(q, digits: int = 1) -> str:
@@ -213,7 +218,7 @@ def survey_place(place: str, size_m: float = 500, photos: bool = False) -> Surve
         surface_grid=s.surface.path if s.surface else None,
         size_m=size_m,
         center=[round(s.center.lat, 6), round(s.center.lon, 6)],
-        here=[f"{d:.0f} m: {b.name or b.use or 'building'} [{b.id}]: {_say(b.height)}" for d, b in near[:3]],
+        here=[f"{d:.0f} m: {b.name or b.use or 'building'} [{b.id}]: {_height(b)}" for d, b in near[:3]],
         counts={k: len(getattr(s, k)) for k in ("buildings", "roads", "trees", "things", "areas", "lines")},
         building_heights=dict(
             Counter(str(b.height.evidence) if b.height else "unknown" for b in s.buildings)
@@ -221,7 +226,7 @@ def survey_place(place: str, size_m: float = 500, photos: bool = False) -> Surve
         heights_not_known_well_enough=sum(b.height is None or b.height.vague for b in s.buildings),
         median_height_error_m=errors[len(errors) // 2] if errors else None,
         tallest=_tallest(s, ws),
-        named=[f"{b.name} [{b.id}]: {_say(b.height)}" for b in s.buildings if b.name][:20],
+        named=[f"{b.name} [{b.id}]: {_height(b)}" for b in s.buildings if b.name][:20],
         streets=[text for _, text in list(streets.values())[:20]],
         gaps=[f"{g.what}: {g.why}" for g in s.gaps][:20],
         licenses=sorted({f"{x.id}: {x.attribution}" for x in s.licenses}),
