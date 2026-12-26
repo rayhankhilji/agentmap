@@ -45,10 +45,10 @@ Needs `agentmap[ground]`, for the GLB also `[forge]`. `model.py` defines the typ
 - **Files:** `files/ground/<id>/scene.json` (every key present, `null` where unknown), `buildings.geojson` (degrees), `terrain.npy`, `surface.npy`, `plan.png`, `oblique.png`,
   `blocks.glb` (`ground.blocks`): terrain, one object per building, streets, trees with a known height.
   Roofs up to 1 km: a few planes fitted to the laser (`ground.roofs`), else the roof cut step by step until a plane holds on each piece, else
-  (46 of 1,724 in five old towns) triangles, else a flat lid. Each building says which (`roof`, `roof_error_m`) and how high its free walls stand
+  (47 of 1,725 in five old towns) triangles, else a flat lid. Each building says which (`roof`, `roof_error_m`) and how high its free walls stand
   (`wall_height_m`, `wall_height_error_m`). Before and after for Lille: `pics/ground/roofs_lille.jpg`. Ridges of 60 random roofs in six cities: median
-  miss 0.08 m, 90 % within 0.3 m, worst 0.4 m. Five old towns: 43 of 1,692 free walls end over 2 m above the laser behind them; 71 of 9,142 wall
-  tops have a point that the laser does not show, mostly half a metre wide. Paris 1 km: 33 s for the roofs. Wider scenes keep lids at ridge height.
+  miss 0.08 m, 90 % within 0.3 m, worst 0.4 m. Five old towns: 43 of 1,692 free walls end over 2 m above the laser behind them; 69 of 9,151 wall
+  tops have a point that the laser does not show, mostly half a metre wide. No face is steeper than 68 degrees. Paris 1 km: 33 s for the roofs. Wider scenes keep lids at ridge height.
   `survey_place(photos=True)`, up to 500 m: Forge's photographs on the nearest street's fronts, roofs and ground; Dijon 500 m from nothing 137 s, 1.4 GB.
   Metres, x east, y up, -z north, origin at `center`,
   also inside the file. Materials `height_measured`, `height_recorded`, `height_guessed` (see-through). 400 m: 4 to 5 MB; 1 km of Paris: 15 MB; 2 km: 33 MB, peak 1.44 GB.
