@@ -116,7 +116,8 @@ Everything above is in place and tested. `docs/install.md` has the installer and
 - Memory: the same 43 recorded calls of an agent at a Paris church peaked at 3.17 GB before and 2.28 GB after no call begins beside others while the server holds 1.3 GB (one replay each, filled cache). `place_pictures` at the Louvre alone still took 2.05 GB, over the 1.5 GB for one call.
 - psutil (BSD-3-Clause) reads the memory in use on Linux, macOS and Windows.
 - The church task by MCP from an empty cache: about 5 minutes, one run on 26 December. The run before it ended when the server ran out of memory.
-- Open: ask a fresh agent again which tool it takes first, now that tools were merged; the church run again with an empty cache to see its peak.
+- First tool by first sentence, after the merging (26 December, one fresh agent, 16 plain requests): 16 sensible choices, 3 hesitations. For "a 3D model of these blocks" no sentence but that of `city_block` names a model.
+- Open: the church run again with an empty cache to see its peak.
 - Fresh agents without hints: Paris church by MCP only (toured it; names, height and "walk around" missing), Sharjah
   by shell (usable block-out; wrong heights, a missing landmark), Paris street (cut off by a usage limit).
 - Names as places: a church 3.6 s with its picture; a street without a number is not found yet.
