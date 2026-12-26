@@ -37,6 +37,7 @@ MOST = 10  # panoramas for one texture; more only take memory
 UNLIKE = 3.4  # grey levels between two pictures, over 1 m: more than that, and something stands there
 TRACK = 1.3  # metres beside the way of the camera that are free, since it went there
 LIFT = 0.14  # metres above the terrain at least: just above the plain street
+NO_TIME = "no time was left to lay the panoramas flat; the same call again goes on with it"
 LAST = 40  # seconds that have to be left for the file when the next stretch is drawn
 
 
@@ -564,6 +565,8 @@ def pave(model: Model, panos: list[Pano], line: np.ndarray, ground, outlines, on
         free = cv2.resize(free.astype(np.uint8), count.shape[::-1], interpolation=cv2.INTER_NEAREST) > 0
         stood = (differ > UNLIKE) & ~free
         tiles.append((columns, picture.copy(), count.astype(np.uint8), differ[::8, ::8].copy(), stood, sharp))
+    if not tiles and out.cut:
+        return Paved(why_not=NO_TIME, cut=True)
     if not tiles:
         return Paved(why_not="none of its panoramas shows the ground of this street")
     if not _in_place(tiles, strip, outlines):

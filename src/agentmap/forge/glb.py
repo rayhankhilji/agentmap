@@ -67,11 +67,11 @@ def _trs(m: np.ndarray) -> dict:
 
 
 def image_bytes(source, *, limit: int | None = None) -> tuple[bytes, str]:
-    """Encode a texture. PNG and JPEG files pass through untouched unless larger than `limit`."""
+    """Encode a texture. PNG and JPEG files, or their bytes, pass through untouched unless larger than `limit`."""
     from PIL import Image
 
-    if isinstance(source, (str, Path)):
-        raw = Path(source).read_bytes()
+    if isinstance(source, (str, Path, bytes)):
+        raw = source if isinstance(source, bytes) else Path(source).read_bytes()
         im = Image.open(io.BytesIO(raw))
         if im.format in ("PNG", "JPEG") and (limit is None or max(im.size) <= limit):
             return raw, f"image/{im.format.lower()}"

@@ -348,7 +348,7 @@ def test_no_photograph_hangs_that_was_not_looked_through_for_people(place, finde
     (_, height), panorama, careful, row = finder[0]
     assert careful and not panorama and (height - row.row) * PX == pytest.approx(FOOT + 3, abs=0.1)
     assert (height - row.people_from) * PX == pytest.approx(FOOT + 5, abs=0.1)
-    assert (model.materials["front_000"].texture[-115, 70] == 0).all()
+    assert (model.materials["front_000"].pixels()[-115, 70] < 25).all()
     assert "Faces, heads and number plates" in credits(model, placed)
 
     def fails(*_, **__):
@@ -356,7 +356,7 @@ def test_no_photograph_hangs_that_was_not_looked_through_for_people(place, finde
 
     again, placed = street(survey, fronts, ws)  # known from the first time
     assert len(finder) == 2 and [p.covered for p in placed] == [1, 1, 0, 0]
-    assert (again.materials["front_000"].texture == model.materials["front_000"].texture).all()
+    assert again.materials["front_000"].texture == model.materials["front_000"].texture
 
     def forget():
         shutil.rmtree(ws.path("files/forge/covers"))

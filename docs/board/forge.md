@@ -54,10 +54,11 @@ From facts and pictures to production-ready 3D. The agent designs, the kit makes
     street inside the square as the time allows, the middle first; each step stops in time with what it has.
     - **The same call again goes on** (`forge/pieces.py`): fronts, covers and paving stay in the workspace for 7 days (1 hour
       where no front got a photograph). Lille, 300 m square: 116 m in 253 s, 225 m after the second call (273 s), all 350 m
-      after four; 48 of 97 fronts, 200 m of paving, 40 MB, 1.49 GB at most. 39 fronts stay plain: from 186 m on there are only
+      after four; 48 of 97 fronts, 200 m of paving, 40 MB. Memory in one lasting process: 1.25 GB, second
+      call 1.38 (1.38 and 1.56 before pictures were kept packed); over MCP not yet measured with this. 39 fronts stay plain: from 186 m on there are only
       flat pictures that look along the street.
     - Bondgenotenlaan, Leuven, positions corrected by Street: 113 m, 209 m, 304 m (all) in three calls of 203, 202 and 154 s;
-      37 of 62 fronts, 22 MB, 1.45 GB at most. 18 are plain because roof edge and laser differ by more than this file allows.
+      37 of 62 fronts, 22 MB. 18 are plain because roof edge and laser differ by more than this file allows.
       All 37 looked at by eye, lowest third: one uncovered head, a black outline inside a bus. A bus and a van hide two shops.
     - 120 s is not reached. Lille, 253 s: fronts 78, covering 35 to 50, paving 89, roofs 11. Where to get it: leave the
       paving to the second call (about 90 s, only a choice); then the fronts, which are Street's code and the largest part

@@ -81,7 +81,6 @@ class Scene:
     def __init__(self, model: Model):
         import embreex.rtcore_scene as rtcs
         from embreex.mesh_construction import TriangleMesh
-        from PIL import Image
 
         self.names, self.material_names = [], sorted(model.materials)
         index = {k: i for i, k in enumerate(self.material_names)}
@@ -125,9 +124,7 @@ class Scene:
         self.unlit = np.array([m.unlit for m in ms])
         self.tex = []
         for m in ms:
-            t = m.texture
-            if t is not None and not isinstance(t, np.ndarray):
-                t = np.asarray(Image.open(t).convert("RGB"))
+            t = m.pixels()
             to_linear = np.array(linear(np.arange(256) / 255), np.float32)
             self.tex.append(None if t is None else _smaller(to_linear[t[..., :3]]))
         # Metres that one pixel of each texture covers, from the triangles, as files do not state it.

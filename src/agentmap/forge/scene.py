@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import io
 import re
 from collections.abc import Iterator
 from dataclasses import dataclass, field, replace
@@ -51,7 +52,7 @@ def family(name: str) -> str:
 class Material:
     """A physically based surface. Colours are sRGB 0 to 1, as picked from a picture.
 
-    Textures are image arrays or files covering `size` metres (width, height) and repeating:
+    Textures are image arrays, files or the bytes of a PNG or JPEG file, covering `size` metres (width, height) and repeating:
     `texture` base colour, `normal` tangent-space (OpenGL, green up), `orm` occlusion/roughness/metal.
     """
 
@@ -61,7 +62,7 @@ class Material:
     metallic: float = 0.0
     opacity: float = 1.0
     emission: tuple[float, float, float] = (0.0, 0.0, 0.0)
-    texture: np.ndarray | Path | str | None = None
+    texture: np.ndarray | Path | str | bytes | None = None
     normal: np.ndarray | Path | str | None = None
     orm: np.ndarray | Path | str | None = None
     size: tuple[float, float] = (1.0, 1.0)
@@ -71,6 +72,22 @@ class Material:
     reflect: float = 0.04  # share of light mirrored head-on: 0.04 one pane or varnish, 0.15 double glazing
     unlit: bool = False  # shown as it is, for photographs that carry their own light
     pictures: tuple[str, ...] = ()  # keys of `Model.sources` whose pixels were copied into the textures
+
+    def pixels(self) -> np.ndarray | None:
+        """The base colour texture as an array, however it is held."""
+        if self.texture is None or isinstance(self.texture, np.ndarray):
+            return self.texture
+        from PIL import Image
+
+        with Image.open(io.BytesIO(self.texture) if isinstance(self.texture, bytes) else self.texture) as im:
+            return np.asarray(im.convert("RGB"))
+
+    def pack(self) -> None:
+        """Holds the base colour texture as the JPEG or PNG that the file will carry: a tenth of the memory."""
+        if isinstance(self.texture, np.ndarray):
+            from .glb import image_bytes
+
+            self.texture = image_bytes(self.texture)[0]
 
 
 @dataclass

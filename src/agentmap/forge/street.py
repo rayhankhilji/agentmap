@@ -14,6 +14,7 @@ import math
 import re
 import time
 from dataclasses import asdict, dataclass
+from functools import lru_cache, partial
 
 import numpy as np
 
@@ -98,12 +99,17 @@ def street(scene, fronts, ws: Workspace | None = None) -> tuple[Model, list[Plac
         if m := re.match(r"(\d{3})-\d", v.path.rsplit("/", 1)[-1]):
             views.setdefault(int(m[1]), []).append(v)
     ground, laser = blocks._Ground(scene, ws), _Laser(scene, ws)
-    photos = {}
-    for f in fronts.fronts:
-        if f.preview:
-            with Image.open(ws.path(f.preview)) as im:
-                photos[f.number] = np.asarray(im.convert("RGB"))
-    feet = _feet({f.number: (photos[f.number], f.metres_per_pixel) for f in fronts.fronts if f.preview})
+    files = {f.number: ws.path(f.preview) for f in fronts.fronts if f.preview}
+
+    @lru_cache(2)  # opened when needed: all photographs of a long street together take half a gigabyte
+    def photo_of(n: int, covered: bool = True) -> np.ndarray:
+        with Image.open(files[n]) as im:
+            photo = np.asarray(im.convert("RGB"))
+        return _known(ws, photo)[0] if covered else photo
+
+    feet = _feet(
+        (f.number, photo_of(f.number, False), f.metres_per_pixel) for f in fronts.fronts if f.preview
+    )
 
     hung, out, ready = Node("fronts", kind="fronts"), [], {}
     for f in fronts.fronts:
@@ -124,7 +130,7 @@ def street(scene, fronts, ws: Workspace | None = None) -> tuple[Model, list[Plac
             if house is not None:
                 house.extra["front"] = f"no photograph: {p.plain}"
             continue
-        photo, (foot, p.foot_seen) = photos[f.number], feet[f.number]
+        photo, (foot, p.foot_seen) = photo_of(f.number, False), feet[f.number]
         p.foot_cm = round(100 * (foot - BELOW))
         wall = _Wall(f, model.frame, ground)
         behind = laser.behind(wall)
@@ -160,15 +166,15 @@ def street(scene, fronts, ws: Workspace | None = None) -> tuple[Model, list[Plac
         ready = {}
     try:
         for n, (f, p, *_, foot) in ready.items():
-            done = _known(ws, photos[n])
+            photo = photo_of(n, False)
+            done = _known(ws, photo)
             if done is None and time_left() < LAST:
                 p.plain = "no time was left to look for passers-by in its photograph"
             else:
-                done = done or _cover(ws, photos[n], f.metres_per_pixel, foot)
+                done = done or _cover(ws, photo, f.metres_per_pixel, foot)
                 p.covered = done[1]
-                if (done[0] != photos[n]).any(2).mean() > SPOILT:
+                if (done[0] != photo).any(2).mean() > SPOILT:
                     p.plain = "most of it had to be covered, because something stands close before the camera"
-                photos[n] = done[0]
             if p.plain:
                 ready[n][2].extra["front"] = f"photograph left out: {p.plain}"
         ready = {n: x for n, x in ready.items() if not x[1].plain}
@@ -179,9 +185,9 @@ def street(scene, fronts, ws: Workspace | None = None) -> tuple[Model, list[Plac
         ready = {}
     finally:
         release()  # half a gigabyte, which the rest of the work needs
-    moved = _aside({n: (x[3], photos[n], x[0].metres_per_pixel, x[7]) for n, x in ready.items()})
+    moved = _aside({n: (x[3], partial(photo_of, n), x[0].metres_per_pixel, x[7]) for n, x in ready.items()})
     for n, (f, p, house, wall, behind, edge, line, foot) in ready.items():
-        photo = photos[n]
+        photo = photo_of(n)
         shift, p.seam_cm = moved[n]
         p.aside_cm = round(100 * shift)
         wall.picture = wall.picture + wall.along * shift
@@ -205,6 +211,7 @@ def street(scene, fronts, ws: Workspace | None = None) -> tuple[Model, list[Plac
         geo = geo.material(name)
         p.wall_m2 = round(sum(_area(q) for q in geo.parts.values()), 1)
         model.paint(Material(name, (1, 1, 1), 1.0, texture=photo, size=size, unlit=True, pictures=p.pictures))
+        model.materials[name].pack()
         about = {k: v for k, v in asdict(p).items() if v not in (None, "", ()) and k != "pictures"}
         about |= {"captured": f.captured, "license": f.license, "doubt": f.doubt}
         about["share_alike"] = any(v.provenance.license.share_alike for v in used)
@@ -372,8 +379,8 @@ def _eaves(views, seen: float, true: float, foot: float) -> float | None:
     return round(out, 2) if out <= EAVES else None
 
 
-def _feet(photos: dict[int, tuple[np.ndarray, float]]) -> dict[int, tuple[float, bool]]:
-    """Metres from the lower edge of each picture up to where its wall meets the pavement, and whether that is seen.
+def _feet(photos) -> dict[int, tuple[float, bool]]:
+    """From (number, picture, metres per pixel): metres from the lower edge of each picture up to where its wall meets the pavement, and whether that is seen.
 
     The line is sought as an edge that runs across much of the picture. One drive has one camera height, so all
     pictures together say about where, which keeps parked cars and window sills from being taken for it.
@@ -382,7 +389,7 @@ def _feet(photos: dict[int, tuple[np.ndarray, float]]) -> dict[int, tuple[float,
 
     rows = 150  # of 2 cm
     curves = {}
-    for n, (photo, scale) in photos.items():
+    for n, photo, scale in photos:
         low = cv2.cvtColor(photo[-round(3 / scale) :], cv2.COLOR_RGB2LAB).astype(np.float32)
         low = cv2.resize(
             low, (max(20, round(low.shape[1] * scale / 0.02)), rows), interpolation=cv2.INTER_AREA
@@ -459,7 +466,7 @@ def _seam(photo_a, scale_a, foot_a, photo_b, scale_b, foot_b, both: float) -> fl
         grey = cv2.resize(grey, size, interpolation=cv2.INTER_AREA)
         return (grey - cv2.GaussianBlur(grey, (0, 0), 8))[::-1]  # from the ground up
 
-    a, b = flat(photo_a, scale_a, foot_a), flat(photo_b, scale_b, foot_b)
+    a, b = flat(photo_a(), scale_a, foot_a), flat(photo_b(), scale_b, foot_b)
     tall = min(len(a), len(b)) - 10
     if tall < 100:
         return None
@@ -758,6 +765,8 @@ def photographed(
     model, placed = street(scene, fronts, ws)
     picture.forget()
     laid = above.lay(model, scene, ws)
+    for look in model.materials.values():
+        look.pack()
     model.root.extra["from_above"] = above.facts(laid)
     picture.forget()
     paved = paving.Paved(why_not="no panoramas along this street")
@@ -816,6 +825,8 @@ def _pave(model: Model, scene, ws, done, piece, street_name: str) -> None:
     for group in [n for n in model.root.children if n.name == "paving"]:
         model.root.children.remove(group)
         piece.tiles = [(model.materials.pop(n.name), n) for n in group.children]
+        for look, _ in piece.tiles:
+            look.pack()
     if not piece.paved.cut:
         done.keep(piece)
 

@@ -147,6 +147,12 @@ def test_pictures_too_far_apart_are_said(stones):
     assert "12 m apart" in paved.why_not
 
 
+def test_out_of_time_before_the_first_stretch_is_not_called_missing(stones, monkeypatch):
+    monkeypatch.setattr(paving, "time_left", lambda: 10)
+    paved = paving.pave(Model("street", Node("street")), drive(stones, count=5), LINE, Hill(), houses())
+    assert paved.cut and "no time was left" in paved.why_not and "same call again" in paved.why_not
+
+
 def test_out_of_time_it_lays_what_it_has(stones, monkeypatch):
     left = iter([100, 10])
     monkeypatch.setattr(paving, "time_left", lambda: next(left))
