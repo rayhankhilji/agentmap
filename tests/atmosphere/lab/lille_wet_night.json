@@ -91,5 +91,28 @@
    "colour_k": 2700,
    "strength_colour_and_burning": "assumed"
   }
- ]
+ ],
+ "networks": [
+  {
+   "network": "Depth Anything 3 Mono Large",
+   "licence": "Apache-2.0",
+   "decided": "how far each pixel is, and where the sky is"
+  },
+  {
+   "network": "EoMT Large, trained on ADE20K",
+   "licence": "MIT",
+   "decided": "which material each area is"
+  },
+  {
+   "network": "Grounding DINO base",
+   "licence": "Apache-2.0",
+   "decided": "where dark window panes are"
+  },
+  {
+   "network": "SAM 2.1 Hiera Base Plus",
+   "licence": "Apache-2.0",
+   "decided": "their outlines"
+  }
+ ],
+ "networks_note": "They judge what is there. None of them makes a pixel."
 }
