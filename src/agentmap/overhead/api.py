@@ -16,6 +16,7 @@ import numpy as np
 from PIL import Image
 
 from agentmap.core import AgentMapError, Camera, Gap, LatLon, Provenance, View, Workspace
+from agentmap.core.http import HttpError
 
 from . import cities, dates, dynamic, forecast, proj, register, sight
 from .model import Above, CityBlock, Flight, Offer, Source
@@ -38,6 +39,16 @@ class Picture:
     layer: np.ndarray  # [h, w] uint8: 0 nothing, 1 the first source, 2 the second ...
     sources: list[Source]
     problems: list[str] = field(default_factory=list)
+    silent: list[tuple[Source, str]] = field(default_factory=list)  # did not answer; may have a picture here
+
+    @property
+    def missed(self) -> str:
+        """The sharpest source that did not answer although it is better than what is shown; '' if there is none."""
+        best = self.sources[0].gsd_m if self.sources else math.inf
+        s, why = min(self.silent, key=lambda x: x[0].gsd_m, default=(None, ""))
+        if s is None or s.gsd_m >= best:
+            return ""
+        return f"{s.name}, {s.gsd_m:g} m per pixel, did not answer; asked again later it may ({why})"
 
     @property
     def shares(self) -> list[float]:
@@ -166,6 +177,8 @@ def picture(
             s, rgb, valid = early.pop(s.id).result() if s.id in early else fetch(s)
         except AgentMapError as e:
             problems.append(f"{s.name}: {e}")
+            if isinstance(e, HttpError) and (e.status or 503) in (408, 429, *range(500, 600)):
+                out.silent.append((s, str(e)))
             return False
         middle = valid[h * 2 // 5 : h * 3 // 5 + 1, w * 2 // 5 : w * 3 // 5 + 1]
         if not out.sources and middle.mean() < 0.5:
@@ -260,12 +273,12 @@ def look(
     shown = {s.id for s in got.sources}
     others = _others(candidates, shown, width)
     if not got.sources:
-        why = "; ".join(got.problems[:4]) or "no source lists one"
+        why = got.missed or "; ".join(got.problems[:4]) or "no source lists one"
         return Above(others=others, gaps=[Gap(what="an open picture from above", why=why, where=at)])
     main = got.sources[0]
     captured, gsd = dates.lookup(main, at)
     captured, gsd = captured or main.captured, gsd or main.gsd_m
-    gaps = _blur(gsd, width, at) + _gaps(got, at) + _doubts(main, captured, at)
+    gaps = _missed(got, at) + _blur(gsd, width, at) + _gaps(got, at) + _doubts(main, captured, at)
     name = f"{at.lat:.5f}_{at.lon:.5f}_{height_m:.0f}m_h{heading % 360:03.0f}_{_file(main.id)}"
     camera = Camera(
         position=at, height_above_ground_m=height_m, heading=heading % 360, pitch=pitch, roll=0, hfov=hfov
@@ -700,6 +713,7 @@ def _stage_gaps(stage, at: LatLon, views: list[View]) -> list[Gap]:
     across = 2 * first.height_above_ground_m / math.sin(math.radians(-first.pitch))
     across *= math.tan(math.radians(first.hfov) / 2)
     gaps = _blur(views[0].extra["gsd_m"], across, at) if isinstance(main, Source) else []
+    gaps[:0] = _missed(stage.rings[0].picture, at)
     for v in views:
         if "hidden_by_something_at_m" in v.extra:
             why = f"something taller stands {v.extra['hidden_by_something_at_m']} m in front of the camera"
@@ -781,6 +795,10 @@ def _commercial(licenses) -> bool | None:
     """One picture out of several sources is as free as the least free of them."""
     said = [x.commercial for x in licenses]
     return False if False in said else None if None in said else True
+
+
+def _missed(got: Picture, at: LatLon) -> list[Gap]:
+    return [Gap(what="a sharper picture that exists", why=got.missed, where=at)] if got.missed else []
 
 
 def _blur(gsd: float | None, width: float, at: LatLon) -> list[Gap]:

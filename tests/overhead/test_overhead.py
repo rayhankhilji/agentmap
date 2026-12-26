@@ -614,3 +614,35 @@ def test_a_picture_that_shows_too_little_says_so_first():
     coarse = [s for s in sources.covering(at) if s.gsd_m >= 9]
     assert coarse and not api._others(coarse, set(), 267)
     assert api._others(coarse, set(), 5000)
+
+
+def test_a_service_that_was_silent_is_not_a_place_without_pictures(monkeypatch):
+    from agentmap.core.http import HttpError
+    from agentmap.overhead import api
+
+    at = LatLon(lat=51.0548, lon=3.7213)
+    sharp = next(s for s in sources.covering(at) if s.id == "be-vlg-winter")
+    coarse = next(s for s in sources.covering(at) if s.gsd_m == 10)
+    window = api.Window(at, 100, 100, 1)
+
+    def answers(error):
+        def read(s, w):
+            if s.id == sharp.id:
+                raise error
+            return np.full((100, 100, 3), 90, np.uint8), np.ones((100, 100), bool)
+
+        monkeypatch.setattr(api, "read", read)
+        monkeypatch.setattr(api.dynamic, "sentinel2", lambda *a: [])
+        return [
+            api.picture(window, candidates=c, floor=f) for c, f in (([sharp], False), ([sharp, coarse], True))
+        ]
+
+    for got in answers(HttpError("the host did not answer in time")):
+        assert "did not answer" in got.missed and "0.15 m" in got.missed
+        assert api._missed(got, at)
+    for error in (
+        HttpError("not found", 404),
+        HttpError("forbidden", 403),
+        api.AgentMapError("an empty one"),
+    ):
+        assert not any(got.missed for got in answers(error))

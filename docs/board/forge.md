@@ -34,25 +34,32 @@ From facts and pictures to production-ready 3D. The agent designs, the kit makes
   - **From above:** `forge.above.lay(model, survey)` puts Overhead's best open picture on roofs, streets and terrain. Lille:
     5 cm picture, roofs lean 1.1 m per 10 m of height; roof edges off 146 cm before, 89 cm after (median, each building
     searched on its own, so partly noise). Ground hidden by leaning roofs is plain. 20 MB, 0.93 GB, half a minute.
+  - **The street's ground:** `forge/paving.py` lays the panoramas of one drive flat on the terrain, fits them by the stones
+    they share, and joins them at 2 cm per pixel. The camera car is learned from the pictures. Cells where two pictures differ
+    (cars, tables) are left out and show the aerial picture. A drive whose walls do not end where the houses stand is refused.
+    - Lille 88 of 119 m, neighbours 2.4 cm apart (median); walls fit the map best at 0 m aside. Rue Mercière, Lyon: 145 of
+      160 m, 26 % of the ground left out for tables. Tested on a made-up street climbing 3 %, where the truth is known.
+    - Weak: rails, bollards and people leave flat traces. A plain white van that looks alike from all sides can pass. The step
+      of the kerb is flat. Only one drive per street, so a stretch it did not take shows the aerial picture.
+    - Toulouse, none: the drive's positions are 4.2 m behind the camera (17 pairs of opposite passes, 3.3 to 4.7 m), about one
+      second at riding speed. That is also why its fronts are shifted. With Street to repair.
+  - **People:** every photograph goes through `finds.blur` (careful, less certainty needed below 3 m) before it hangs; if
+    the finder cannot run, none hangs. Lille, 48 fronts looked at by eye, lowest 3 m only: every passer-by I saw has a covered
+    head, one cyclist the source had missed included; dark shop windows I could not judge. By Surface's list 9 of 12
+    people covered, 2 partly. Some 620 places covered, so most are signs and goods. 2.5 to 3 s a front. The paving is not searched.
   - **In one call:** `forge.street.photographed(survey)` takes the named street nearest to the middle and writes one GLB with
     fronts, roofs and ground; `.said()` tells how many fronts are plain and why. As much of the
-    street inside the square as the time allows (0.9 s per metre); it says how much. Lille, 220 m square: 96 s, 1.32 GB, 19 MB;
-    300 m square without a time limit: 350 m of street, 46 of 97 fronts, 205 s, 1.40 GB, 31 MB.
+    street inside the square as the time allows (1.6 s per metre, at least 120 m); it says how much. Lille, 300 m square, no time limit:
+    350 m of street, 47 of 97 fronts, 181 m of paving, 9 minutes, 1.63 GB.
     Rue Mercière 2 of 24: positions known to 4 m only.
     Without fronts (Saint-Étienne, a field) roofs and ground still come. Agents get it by `survey_place(photos=True)`.
-  - **Shifted streets:** in Rue du Taur, Toulouse, the pictures lie metres along the street (house borders run through their
-    middle); 10 of 16 fail against the laser. If over a quarter fail, none is hung: Toulouse 0 of 32. Single fronts stay plain above 1.2 m, or 2.5 m where eaves explain it: Lille 22 of 37.
-  - **Memory with an empty cache:** Toulouse, Rue du Taur, 1.78 and 1.90 GB: Arrow keeps some 400 MB that it does not use. With
-    `ARROW_DEFAULT_MEMORY_POOL=system` 1.37 and 1.44 GB; to be set in core (Lyon 2.10 -> 1.45). With a full cache 1.31 to 1.33 GB.
+  - **When a front stays plain:** 1.2 m off the laser, or 2.5 m where eaves explain it; if over a quarter of a street fail,
+    none is hung (Toulouse 0 of 32, Lille 22 of 37).
   - **Why roof edges in photographs are off** (Lille, 22 fronts). Scale: one house from two cameras keeps its size within 2 to
     4 %, so up to half a metre at the roof, both ways; at the seams nothing says the pictures are too large. Eaves: roofs that
     slope to the street read 80 cm too high (mean), flat ones and gables 30 cm too low; 40 cm of eaves seen from 5 m do that.
-    Laser: read half a metre behind the wall it sometimes was the street; fixed, and the same 22 fronts now hang from four
-    survey centres. Same photographs, median with sign before and after: +55 and +19 cm at one centre, +67 and +53 at another.
   - `fronts` picks one of two sets of cameras from run to run, so numbers of two runs differ by themselves.
   - Rue Clos Poncet, Villeurbanne, where proof found bad fronts: none of its 4 pictures is hung, each with a reason.
-  - Rue Mercière, Lyon, unused before: 12 of 24, median 2 m: no scale measured there, and deep eaves seen from 4 m away
-    look higher than they are; the file says so. Six pictures left out as contradicted by the laser.
   - Rue Saint-Dizier, Nancy, unused before: 2 of 30; almost no photographs exist.
   - Weak: fronts are flat, balconies too; cars and people are in the picture; light of the day is fixed.
 - **Tested on proof's two houses, 26 December.** 18 wrong models: 3 "agrees", 6 "contradicts", 9 "cannot tell". Photo by

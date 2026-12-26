@@ -7,6 +7,7 @@ camera's heading. The mounting does not change within a drive, so one angle from
 
 from __future__ import annotations
 
+import itertools
 import json
 import math
 from collections.abc import Callable, Sequence
@@ -21,6 +22,9 @@ from agentmap.core import AgentMapError, Projection, View
 from . import budget
 from .net import Net
 
+BY_TRAVEL = "only the line of travel: the record gives the way to the next picture, not what a compass said"
+TURNED = "the way turned sharply where it was taken and the record follows the way, so it may look elsewhere than stated"
+SHARP = 50  # degrees from one picture to the next
 USUAL_HFOV = 65  # of a phone, where the source does not say; the angle found depends on it only weakly
 PAIRS = 10
 WIDTH = 1280
@@ -298,8 +302,43 @@ def astray(drive: Sequence[View]) -> set[str]:
     return out
 
 
+def turning(drive: Sequence[View]) -> set[str]:
+    """Panoramas taken where somebody on foot turned sharply, by id: no record taken from the way fits there.
+
+    In a walk across a square in Turin the record was 96 degrees off at such a spot and right 5 m on.
+    """
+    run = sorted((v for v in drive if v.provenance.captured_at), key=lambda v: v.provenance.captured_at)
+    out = set()
+    for a, v, b in zip(run, run[1:], run[2:], strict=False):
+        (come, before), (go, after) = _bearing(a, v), _bearing(v, b)
+        if v.camera.heading is None or not (1 < before < 4 and 1 < after < 4):
+            continue
+        turn = (go - come + 180) % 360 - 180
+        since = (v.camera.heading - come + 180) % 360 - 180
+        # Between the way in and the way out: a compass would seldom say just that.
+        if abs(turn) > SHARP and -10 < since * np.sign(turn) < abs(turn) + 10:
+            out.add(v.id)
+    return out
+
+
+def by_travel(drive: Sequence[View]) -> bool:
+    """Whether the recorded headings of a drive are only the way to the next picture, not what a compass said."""
+    run = sorted((v for v in drive if v.provenance.captured_at), key=lambda v: v.provenance.captured_at)
+    off = []
+    for v, after in itertools.pairwise(run):
+        way, metres = _bearing(v, after)
+        if v.camera.heading is not None and 0.8 < metres < 40:
+            off.append((v.camera.heading - way + 180) % 360 - 180)
+    if len(off) < 8:
+        return False
+    # Of the drives looked at it is 99 % within 1.5 degrees where this is so, else at most 29 %.
+    return float(np.mean([min(abs(o), 180 - abs(o)) < 1.5 for o in off])) > 0.9
+
+
 def doubted(views: Sequence[View], listed: Sequence[View]) -> list[View]:
     """The same views, with a doubt noted on panoramas whose heading does not fit the track of their drive.
+
+    Where the heading is nothing but the line of travel, `extra["heading_from"]` says so.
 
     `listed` are all pictures known near, for the track. A single one can be a jump of the position, so a doubt
     needs three in the drive.
@@ -314,12 +353,22 @@ def doubted(views: Sequence[View], listed: Sequence[View]) -> list[View]:
         if (key := v.extra.get("sequence")) in drives:
             drives[key].append(full.get(v.id, v))  # the full record is newer than the list
     bad = {id for run in drives.values() if len(found := astray(run)) >= 3 for id in found}
+    along = {key for key, run in drives.items() if by_travel(run)}
+    views = [
+        v.model_copy(update={"extra": {"heading_from": BY_TRAVEL} | v.extra})
+        if v.extra.get("sequence") in along and v.id in full
+        else v
+        for v in views
+    ]
     why = (
         "the recorded heading does not fit the track of its drive, so the view may look elsewhere than stated"
     )
+    whys = {id: TURNED for run in drives.values() for id in turning(run)} | dict.fromkeys(bad, why)
     return [
-        v.model_copy(update={"extra": v.extra | {"heading_doubt": v.extra.get("heading_doubt") or why}})
-        if v.id in bad
+        v.model_copy(
+            update={"extra": v.extra | {"heading_doubt": v.extra.get("heading_doubt") or whys[v.id]}}
+        )
+        if v.id in whys
         else v
         for v in views
     ]

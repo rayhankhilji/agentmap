@@ -51,6 +51,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from agentmap.core import AgentMapError
 from agentmap.core.http import cache_dir, download
+from agentmap.core.picture import forget
 from agentmap.core.picture import picture as shared_picture
 
 Picture = str | Path | Image.Image
@@ -147,11 +148,22 @@ def prepare() -> None:
             _session(name)
 
 
+def release() -> None:
+    """Give the memory of the detectors back to the system, once a picture in work is done; the next picture loads
+    them again. Also drops the pictures that `core.picture` keeps for the next reader."""
+    with _one_at_a_time, _loading:
+        _load.cache_clear()
+    forget()  # without it the C library keeps on to what is free
+
+
 class Below(NamedTuple):
     """A flat picture's part from a row down to its lower edge, where people pass and less certainty is enough."""
 
     row: int  # of the picture as covered, so after `width`
     score: float = 0.1  # 0.05 to 1; elsewhere a small face needs 0.25, a large one 0.4 to 0.5
+    people_from: int = (
+        0  # `careful` heads and plates are looked for only from this row down, faces everywhere
+    )
 
 
 def blur(
@@ -319,10 +331,22 @@ def _detect(image: np.ndarray, careful: bool, below: Below | None = None) -> tup
     """Padded boxes to cover: faces and heads, plates."""
     found = _faces(image, below)
     faces = [_padded(b, _PAD_FACE) for b in found]
+    top = min(max(0, below.people_from), image.shape[0] - 1) if below else 0
+    part = image[top:]
+
+    def fits(b: _Box) -> bool:
+        """Nobody and no plate at street level fills a quarter of a front; a white van seen from close by does."""
+        return not below or (b.right - b.left) * (b.bottom - b.top) <= 0.25 * part.shape[0] * part.shape[1]
+
     if careful:
         # A weak hit beside someone, let in by `below`, must not take the cover from their head.
-        faces += _heads(_people(image), [f for f in found if f.score >= _usual(f, image.shape[0])])
-    return faces, [_padded(b, _PAD_PLATE) for b in _plates(image)]
+        sure = [_moved(f, -top) for f in found if f.score >= _usual(f, image.shape[0])]
+        faces += [_moved(b, top) for b in _heads(_people(part), sure) if fits(b)]
+    return faces, [_moved(_padded(b, _PAD_PLATE), top) for b in _plates(part) if fits(b)]
+
+
+def _moved(box: _Box, down: float) -> _Box:
+    return box._replace(top=box.top + down, bottom=box.bottom + down)
 
 
 def _faces(image: np.ndarray, below: Below | None = None) -> list[_Box]:

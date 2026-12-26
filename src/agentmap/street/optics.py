@@ -14,6 +14,8 @@ from PIL import Image
 
 from agentmap.core import AgentMapError, Camera, Projection
 
+STRIP = 256  # rows
+
 
 def rotation(heading: float, pitch: float = 0.0, roll: float = 0.0) -> np.ndarray:
     """World to camera: the rows are the camera's right, up and forward axes in the world."""
@@ -68,6 +70,11 @@ def plane_rays(
 
 def pixels_of(rays: np.ndarray, camera: Camera, size: tuple[int, int]) -> tuple[np.ndarray, np.ndarray]:
     """Where world directions land in a picture of `size` (width, height); NaN where it does not look."""
+    if rays.ndim == 3 and rays.shape[0] > STRIP:  # turning all at once takes several times their memory
+        out = np.empty((2, *rays.shape[:2]), np.float32)
+        for k in range(0, rays.shape[0], STRIP):
+            out[:, k : k + STRIP] = pixels_of(rays[k : k + STRIP], camera, size)
+        return out[0], out[1]
     w, h = size
     m = camera_rotation(camera).astype(np.float32)
     x, y, z = np.moveaxis(rays @ m.T, -1, 0)

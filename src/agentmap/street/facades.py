@@ -257,6 +257,8 @@ def _whole_front(
     return span * s.visible * min(ends) / max(ends), shot
 
 
+LEAN = 2.5  # degrees by which ledges may lean
+MENDED = 12.0  # up to there the camera is turned by what they lean, and the picture judged again
 BARE = "hardly any wall is seen where it should stand"
 GREEN = "trees or a hedge stand before it"
 UNSEEN = (BARE, GREEN)  # another camera pose or a view from the side does not help
@@ -433,7 +435,7 @@ def fault(view: View) -> tuple[float, str]:
         (max((x.get("leafy") or 0) * 2, 1.0 if (x.get("green") or 0) >= 0.5 else 0.0), GREEN),
         (1.0 if bare(x) else 0.0, BARE),
         (_astray(x), "the position of the camera is too rough to tell this house from the next"),
-        (abs(x.get("slant") or 0) / 2.5, "its ledges lean, so the pose of the camera is wrong"),
+        (abs(x.get("slant") or 0) / LEAN, "its ledges lean, so the pose of the camera is wrong"),
         (abs(x.get("plumb") or 0) / 3.5, "its edges are not upright, so the pose of the camera is wrong"),
         (1.0 if x.get("seen_height_m", 9) < 2.2 else 0.0, "nothing as high as a house stands there"),
         (_doubt(x), "neither the picture nor its ledges confirm that the camera faced this wall"),
@@ -758,5 +760,5 @@ def nearest(vp: plan.Viewpoints, front: Facade) -> str:
         return "no panorama was taken on this side of the wall"
     away = float(np.linalg.norm(offset[ahead], axis=1).min())
     if away > 30:
-        return "the nearest panorama is more than 30 m away"
+        return "no 360 degree panorama within 30 m"
     return "the panoramas near it see it too slantingly or behind something"

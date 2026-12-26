@@ -4,6 +4,7 @@ import io
 import json
 import re
 from types import SimpleNamespace
+from typing import get_args, get_type_hints
 
 import httpx
 import numpy as np
@@ -12,7 +13,7 @@ from PIL import Image
 
 from agentmap import street
 from agentmap.core import AgentMapError, Frame, LatLon, View, Workspace, discover
-from agentmap.street import api, facades, mvt
+from agentmap.street import api, facades, mvt, tools
 from agentmap.street.car import Outline
 from agentmap.street.net import Net
 from agentmap.street.place import Place
@@ -421,6 +422,44 @@ def test_tools_are_registered():
     assert {"look", "collect", "street_coverage"} <= {t.name for t in discover()}
 
 
+FACE = f"{HERE.lat},{HERE.lon + 10 / 73_250}"  # on the wall of the only house
+SPOT = f"{HERE.lat},{HERE.lon}"
+
+
+@pytest.mark.parametrize(
+    ("what", "place", "more", "sides"),
+    [
+        ("sides", SPOT, {"length_m": 30, "every_m": 10}, {"left", "right"}),
+        ("ahead", SPOT, {"length_m": 30, "every_m": 10}, {"ahead"}),
+        ("fronts", SPOT, {"length_m": 40}, None),
+        ("streets", SPOT, {"reach_m": 40, "limit": 12}, None),
+        ("facade", FACE, {"limit": 5}, None),
+        ("building", FACE, {"limit": 5}, None),
+        ("nearby", SPOT, {"reach_m": 20, "limit": 5}, None),
+    ],
+)
+def test_collect_does_each_thing_it_offers(ws, monkeypatch, what, place, more, sides):
+    monkeypatch.setenv("AGENTMAP_HOME", str(ws.root))
+    monkeypatch.setattr(facades, "WORST", 3.0)  # the pictures here are noise
+    r = tools.collect(place, what, **more)
+    assert r.count == len(r.views) > 0 or (what == "fronts" and r.count > 0)
+    assert r.preview and all(ws.path(p).exists() for p in r.preview)
+    assert all(ws.path(v.path).exists() and v.provenance.license.id == "etalab-2.0" for v in r.views)
+    assert all(v.camera.position and v.camera.heading is not None for v in r.views)
+    if sides:
+        assert {v.extra["side"] for v in r.views} == sides
+    if what == "fronts":
+        assert {f.side for f in r.fronts} == {"right"} and any(f.width_m > 50 for f in r.fronts)
+    if what in ("streets", "facade", "building"):  # the house stands east of the cameras
+        assert any(45 < v.camera.heading < 135 for v in r.views)
+
+
+def test_every_offer_of_collect_is_tried():
+    offered = get_args(get_args(get_type_hints(tools.collect, include_extras=True)["what"])[0])
+    tried = {p[0] for m in test_collect_does_each_thing_it_offers.pytestmark for p in m.args[1]}
+    assert set(offered) == tried
+
+
 def test_many_pictures_lost_for_one_reason_are_one_sentence():
     gap = api._failed(["panoramax:a: no answer", "panoramax:b: no answer", "kartaview:c: gone"], HERE)[0]
     assert (gap.what, gap.why) == ("3 pictures", "no answer (2 of them); gone")
@@ -492,7 +531,6 @@ def test_a_doubtful_place_is_said_to_be_one(ws, monkeypatch):
     from types import SimpleNamespace
 
     from agentmap.finds import places
-    from agentmap.street import tools
 
     assert api.doubt("48.86,2.341") is None and api.doubt("panoramax:pic3") is None
     meant = SimpleNamespace(doubt="it is 90 km from the town named", position=HERE)

@@ -11,7 +11,8 @@
 `agentmap.forge.street` makes.
 
 - Photographs on the fronts: Panoramax, September 2026. Credit: métropole européenne de Lille. Licence: etalab-2.0.
-  Changed: straightened, cut along the roof line, placed on the walls.
+  Changed: straightened, cut along the roof line, placed on the walls; faces, heads and plates that a program found are covered.
+- Paving in `street_eye.jpg` and `street_close.jpg`: 21 of the same panoramas, same credit and licence. Changed: laid flat, joined.
 - Blocks, streets, terrain, trees: IGN (LiDAR HD, BD TOPO), etalab-2.0; © OpenStreetMap contributors, ODbL-1.0;
   Microsoft Building Density & Height (TEMPO) and WSF3D (DLR), CC-BY-4.0 and CDLA-Permissive-2.0.
 - Roofs and ground: PCRS raster régional Hauts-de-France, 2021/2023, Geo2France, etalab-2.0; put on the roofs where they

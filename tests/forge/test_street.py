@@ -1,5 +1,8 @@
 """A made-up street of three houses, photographed by a camera that stood lower, and further aside, than recorded."""
 
+import math
+from types import SimpleNamespace
+
 import numpy as np
 import pytest
 from PIL import Image
@@ -16,9 +19,10 @@ from agentmap.core import (
     View,
     Workspace,
 )
-from agentmap.forge.above import Laid
+from agentmap.forge.above import Laid  # noqa: E402
 from agentmap.forge.load import load_glb
-from agentmap.forge.street import credits, photographed, save, street
+from agentmap.forge.paving import Paved
+from agentmap.forge.street import _stretch, _whole_way, credits, photographed, save, street
 from agentmap.ground.model import Building, Polygon, Quantity, Raster, Road
 from agentmap.ground.model import Scene as Survey
 from agentmap.street.models import Front, Fronts
@@ -50,6 +54,21 @@ def wall(x0, x1, top, aside=0.0):
     grain = np.random.default_rng(1).integers(-14, 14, x.shape)[..., None]
     picture = np.where((y < 0)[..., None], 105 + grain, picture)
     return np.where((y > top)[..., None], [150, 190, 235], picture).astype(np.uint8)
+
+
+@pytest.fixture(autouse=True)
+def finder(monkeypatch):
+    """Stands in for the models that look for people: covers one place in the first metre above the pavement."""
+    asked = []
+
+    def blur(picture, *, panorama, careful, below):
+        asked.append((picture.size, panorama, careful, below.row))
+        out = np.array(picture)
+        out[-120:-100, 60:80] = 0
+        return SimpleNamespace(picture=Image.fromarray(out), faces=1, plates=0)
+
+    monkeypatch.setattr("agentmap.finds.blur.blur", blur)
+    return asked
 
 
 @pytest.fixture
@@ -185,7 +204,10 @@ def test_one_call_takes_the_street_nearest_to_the_middle(place, monkeypatch):
         "agentmap.street.api.fronts", lambda start, **k: asked.update(k, start=start) or fronts
     )
     monkeypatch.setattr("agentmap.forge.above.lay", lambda *_: Laid(why_not="no open picture"))
+    laid = Paved(length_m=28.0, pictures=7, off_cm=3.0)
+    monkeypatch.setattr("agentmap.forge.paving.along", lambda *a: asked.update(paved=a[-2:]) or laid)
     made_of = photographed(survey, ws, length_m=30)
+    assert asked["paved"] == ("Near", 30) and "28 m of the street's ground are 7 panoramas" in made_of.said()
     a, b = (survey.frame.to_local(asked[k])[:2] for k in ("start", "to"))
     assert asked["street"] == "Near" and abs(b[0] - a[0]) == pytest.approx(30, abs=0.1)
     assert (made_of.fronts, made_of.with_photo, sum(made_of.plain.values())) == (
@@ -204,6 +226,30 @@ def test_one_call_takes_the_street_nearest_to_the_middle(place, monkeypatch):
     photographed(survey, ws)  # outside a tool call there is time for all of the street
     a, b = (survey.frame.to_local(asked[k])[:2] for k in ("start", "to"))
     assert abs(b[0] - a[0]) == pytest.approx(49, abs=0.1)
+
+
+def test_a_square_in_pieces_is_taken_whole_and_not_its_tram_or_nearest_stub(place):
+    _, survey, _ = place
+    pieces = [((0, -20), (0, 0)), ((0, 0), (0, 22)), ((0, 0), (-6, 1))]
+    roads = [road("Market", *p) for p in pieces]
+    tram = road("Market", (1, -24), (1, 24)).model_copy(update={"kind": "rail:tram"})
+    ends, name, long = _stretch(survey.model_copy(update={"roads": [roads[2], tram, *roads[:2]]}), math.inf)
+    assert name == "Market" and long == pytest.approx(42, abs=0.5)
+    assert abs(survey.frame.to_local(ends[0])[0]) < 0.1
+    ways = [_whole_way(survey.model_copy(update={"roads": r}))[0] for r in (roads, roads[::-1])]
+    assert list(ways[0].coords) == list(ways[1].coords)
+
+
+def test_no_front_at_all_is_said_in_words(place, monkeypatch):
+    ws, survey, fronts = place
+    none = fronts.model_copy(
+        update={"count": 0, "fronts": [], "gaps": [Gap(what="building fronts", why="none mapped")]}
+    )
+    monkeypatch.setattr("agentmap.street.api.fronts", lambda *a, **k: none)
+    monkeypatch.setattr("agentmap.forge.above.lay", lambda *_: Laid(why_not="no open picture"))
+    survey = survey.model_copy(update={"roads": [road("Rue", (-25, -4), (25, -4))]})
+    said = photographed(survey, ws).said()
+    assert said.startswith("No front has a photograph: no house stands within 30 m") and "0 of 0" not in said
 
 
 def test_a_place_without_streets_still_gives_its_blocks(place, monkeypatch):
@@ -234,3 +280,27 @@ def test_where_many_photographs_fail_none_is_trusted(place):
     assert all(p.plain for p in placed) and "3 of the 9 photographs" in placed[0].plain
     _, placed = street(survey, fronts.model_copy(update={"fronts": many[:7]}), ws)
     assert not any(p.plain for p in placed[:6]) and placed[6].plain
+
+
+def test_no_photograph_hangs_that_was_not_looked_through_for_people(place, finder, monkeypatch):
+    ws, survey, fronts = place
+    model, placed = street(survey, fronts, ws)
+    assert [p.covered for p in placed] == [1, 1, 0, 0] and len(finder) == 2
+    (_, height), panorama, careful, row = finder[0]
+    assert careful and not panorama and (height - row) * PX == pytest.approx(FOOT + 3, abs=0.1)
+    assert (model.materials["front_000"].texture[-115, 70] == 0).all()
+    assert "Faces, heads and number plates" in credits(model, placed)
+
+    def fails(*_, **__):
+        raise AgentMapError("no network")
+
+    monkeypatch.setattr("agentmap.finds.blur.blur", fails)
+    model, placed = street(survey, fronts, ws)
+    assert "front_000" not in model.materials and "could not be looked for: no network" in placed[0].plain
+
+    def everywhere(picture, **_):
+        return SimpleNamespace(picture=Image.new("RGB", picture.size), faces=1, plates=0)
+
+    monkeypatch.setattr("agentmap.finds.blur.blur", everywhere)
+    model, placed = street(survey, fronts, ws)
+    assert "front_000" not in model.materials and "most of it" in placed[0].plain

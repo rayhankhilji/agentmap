@@ -10,6 +10,7 @@ from collections.abc import Callable, Iterable, Iterator
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
+from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -172,12 +173,14 @@ def _take(net: Net, ws: Workspace, shot: Shot, folder: str) -> View:
         "levelled": src.extra.get("levelled"),
         "recorded_heading": src.extra.get("recorded_heading"),
         "heading_doubt": src.extra.get("heading_doubt"),
+        "heading_from": src.extra.get("heading_from", "the picture's own record, not checked"),
+        "heading_error_deg": src.extra.get("heading_error_deg"),
     }
     if shot.wall:
         wall = shot.wall
         w, h = round(wall.width_m / wall.px_m), round(wall.height_m / wall.px_m)
         along, up = np.array([*wall.along, 0.0]), np.array([0.0, 0.0, 1.0])
-        rays = optics.plane_rays(np.zeros(3), np.array(wall.corner), along, up, w, h, wall.px_m)
+        rays = partial(optics.plane_rays, np.zeros(3), np.array(wall.corner), along, up, w, h, wall.px_m)
         nearest = abs(wall.corner[0] * wall.along[1] - wall.corner[1] * wall.along[0])
         # Pixels per degree where the wall is closest to the camera; further out the source is the limit.
         wanted = nearest * math.radians(1) / wall.px_m
@@ -195,7 +198,7 @@ def _take(net: Net, ws: Workspace, shot: Shot, folder: str) -> View:
         extra |= {"rectified": True, "metres_per_pixel": wall.px_m}
     elif shot.heading is not None:
         w, h = shot.width, shot.height
-        rays = optics.view_rays(shot.heading, shot.pitch, shot.hfov, w, h)
+        rays = partial(optics.view_rays, shot.heading, shot.pitch, shot.hfov, w, h)
         camera = Camera(
             position=cam.position,
             position_error_m=cam.position_error_m,
@@ -218,7 +221,7 @@ def _take(net: Net, ws: Workspace, shot: Shot, folder: str) -> View:
         needed = min(full, math.ceil(full * wanted / optics.density(cam, full)))
         with _opened(source_file(net, src, needed), needed, w * h * BYTES) as source:
             extra["source_px_per_degree"] = round(optics.density(cam, source.width), 1)
-            image = optics.reproject(source, cam, rays, wanted)
+            image = optics.reproject(source, cam, rays(), wanted)  # made only now that there is room
     w, h = image.size
     extra["quality"] = quality.measure(image)
     covered = ""

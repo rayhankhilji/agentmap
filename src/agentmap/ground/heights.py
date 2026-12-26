@@ -196,20 +196,22 @@ def weigh(id: str, claims: list[Quantity], what: str = "height") -> tuple[Quanti
     )
 
 
-# Two flights over Lyon, 2018 and 2021, differ twice as much as the survey and the choice of percentile explain: for
-# 0.15 m, 68 % of the differences lie within 0.31 m. A tail beyond 3 m remains, which no one sigma can tell.
-SEEN = 2.0
+# Against another flight (2023) on six places in Lyon, 1,740 houses that did not change since 2018: the stated error
+# holds for all but one kind, small houses with several levels or a taller neighbour along the edge (14 % of all). Of
+# those 1 in 5 is over 1.5 m off, of the others 1 in 250. No bell curve fits such misses: 68 % lie within 0.4 m, 90 %
+# within 3.2 m, so this number is a warning between the two.
+DOUBTED = 1.5
+DOUBT = "small, with several levels or against a taller house: 1 in 5 such heights is over 1.5 m off"
 
 
-def as_seen(best: Quantity | None, claims: list[Quantity], survey: str) -> Quantity | None:
-    """The chosen height with the error that a second flight showed, where a laser survey stands behind it.
+SLOPE = "built against its neighbours on a slope: counted from its low side it may be taller"
+JUTS = "a small uneven part stands far above the rest of the roof: a tower, or a tree or neighbour over it"
 
-    Only what is said is widened, not what was weighed: how much maps should count against a laser was not tested.
-    """
-    laser = [c.error for c in claims if c.id.endswith(f"/{survey}") and c.error]
-    if best is None or not laser or best.evidence != Evidence.MEASURED:
-        return best
-    return best.model_copy(update={"error": round(max(best.error, SEEN * laser[0]), 2)})
+
+def doubted(best: Quantity, why: str, error: float = DOUBTED) -> Quantity:
+    """The chosen height of such a house. Only what is said is widened, not what was weighed."""
+    method = f"{best.method}; {why}" if best.method else why
+    return best.model_copy(update={"error": round(max(best.error, error), 2), "method": method})
 
 
 @dataclass
@@ -230,6 +232,8 @@ class LaserResult:
     eaves_error: float
     roof: Roof
     coverage: float
+    doubt: bool = False  # which level is the roof, or whose, is not clear
+    juts: float = 0.0  # metres that a small uneven part stands above the rest of the roof
 
 
 def laser(outline, patch: Patch, survey_error: float) -> LaserResult | None:
@@ -251,7 +255,9 @@ def laser(outline, patch: Patch, survey_error: float) -> LaserResult | None:
     coverage = known.sum() / inside.sum()
     if coverage < 0.5:
         return None
+    doubt = _doubt(patch, known, depth)
     known &= ~_rim(patch, known, depth)
+    juts = _juts(patch, known)
 
     tops = []
     for shrink in (0.5, 1.0, 1.5):
@@ -273,11 +279,46 @@ def laser(outline, patch: Patch, survey_error: float) -> LaserResult | None:
         edge = np.array([top])
     eaves = float(np.median(edge))
     eaves_error = math.hypot(survey_error, float(np.subtract(*np.percentile(edge, [84, 16]))) / 2)
-    return LaserResult(top, top_error, eaves, eaves_error, _roof(patch, known, depth), float(coverage))
+    return LaserResult(
+        top, top_error, eaves, eaves_error, _roof(patch, known, depth), float(coverage), doubt, juts
+    )
 
 
 RIM = 2.0  # metres: a narrower high strip along an outline is the wall of a taller neighbour
 OVER = 3.0  # metres that it stands above the roof beside it
+
+
+def _doubt(patch: Patch, known: np.ndarray, depth: np.ndarray) -> bool:
+    """Whether a small outline holds more than one level, so that its height depends on which of them is the house."""
+    cell = patch.step**2
+    roof, core = patch.surface[known & (depth >= 0.5)], patch.surface[known & (depth >= 1.5)]
+    if not len(roof) or (depth > 0).sum() * cell >= 100:
+        return False
+    top = np.percentile(roof, 95)
+    if len(core) * cell >= 1.5 and top - np.percentile(core, 95) > 0.3:
+        return True  # the highest part lies along the edge only
+    return bool(2 * depth.max() < 6 and top - np.median(roof) > 2)
+
+
+def _juts(patch: Patch, known: np.ndarray) -> float:
+    """How far a small uneven part stands above the rest of the roof, 0 when there is none.
+
+    The height is read near the top of the roof, so a crown over a tenth of a low house would decide it.
+    """
+    z = patch.surface
+    if known.sum() * patch.step**2 < 10:
+        return 0.0
+    rest, top = np.percentile(z[known], [75, 95])
+    high = known & (z > max(rest + 2, top - 2.5))
+    if top - rest < 2 or not high.any():
+        return 0.0
+    p = np.pad(z, 1, mode="edge")
+    bend = np.fmax(
+        abs(p[1:-1, 2:] + p[1:-1, :-2] - 2 * z),
+        abs(p[2:, 1:-1] + p[:-2, 1:-1] - 2 * z),
+    )
+    uneven = np.nanmedian(bend[high]) > 1.2 and np.nanmedian(bend[known & ~high]) < 0.6
+    return float(top - rest) if uneven else 0.0
 
 
 def _rim(patch: Patch, known: np.ndarray, depth: np.ndarray) -> np.ndarray:

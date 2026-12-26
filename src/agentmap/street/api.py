@@ -36,7 +36,21 @@ from agentmap.core import (
     time_left,
 )
 
-from . import agreement, align, car, district, facades, level, motion, optics, pavement, plan, scale, seen
+from . import (
+    agreement,
+    align,
+    car,
+    district,
+    drift,
+    facades,
+    level,
+    motion,
+    optics,
+    pavement,
+    plan,
+    scale,
+    seen,
+)
 from .models import (
     Angles,
     Coverage,
@@ -71,6 +85,8 @@ PLENTY = 200  # pictures; with as many around a place, what a slow or closed sou
 Progress = Callable[[int, int, str], None]
 
 
+RIDES = 3  # whose positions are compared with the corners of the houses
+SETTLE_SECONDS = 20  # for that; what is loaded stays, so a second call gets further
 ALIGN_SECONDS = 30  # at most, for putting the cameras of long fronts right
 
 
@@ -415,7 +431,8 @@ def _licenses(views: list[View]) -> dict[str, int]:
 def _failed(problems: list[str], where: LatLon, views: Sequence[View] = ()) -> list[Gap]:
     """What could not be fetched, and what could not be done to the pictures that were."""
     doubts = Counter(v.extra["heading_doubt"] for v in views if v.extra.get("heading_doubt"))
-    problems = [*problems, *(f"the direction of {n} pictures: {why}" for why, n in doubts.items())]
+    doubts[motion.BY_TRAVEL] += sum(v.extra.get("heading_from") == motion.BY_TRAVEL for v in views)
+    problems = [*problems, *(f"the direction of {n} pictures: {why}" for why, n in doubts.items() if n)]
     bare = [v.extra["privacy"]["not_covered"] for v in views if "not_covered" in v.extra.get("privacy", {})]
     if bare:
         what = f"covering of faces and number plates in {len(bare)} pictures"
@@ -731,6 +748,9 @@ def fronts(
     if not stretches:
         gaps.append(Gap(what="building fronts", why="no building is mapped along this way", where=start))
 
+    progress(0, 1, "comparing where the cameras stood with the corners of the houses")
+    gaps += _settled(client, vp, place, line)
+
     # For every piece of every front: the shots worth making, best first, all pieces of a front at one scale.
     options: dict[tuple[int, int], list[Shot]] = {}
     standing = [[facades.cameras(vp, place, p) for p in w.pieces] for w in stretches]
@@ -762,6 +782,7 @@ def fronts(
     lost: list[str] = []
     best: dict[tuple[int, int], View] = {}
     stood: dict[tuple[int, int], int] = {}  # which panorama that is
+    shown: dict[tuple[int, int], Shot] = {}  # and how it was made
     verdicts: dict[tuple[int, int], str] = {}
     for attempt in range(4):
         wanted = {
@@ -785,6 +806,26 @@ def fronts(
             if key not in best or facades.fault(v)[0] < facades.fault(best[key])[0]:
                 best[key] = v
                 stood[key] = standing[key[0]][key[1]][attempt].index
+                shown[key] = next(s for s in full if s.id == v.id)
+    # Ledges that lean say by how many degrees the camera was turned otherwise than stated.
+    askew = {}
+    for key, v in best.items():
+        slant = v.extra.get("slant") or 0
+        if facades.fault(v)[0] > facades.FAULT and facades.LEAN < abs(slant) <= facades.MENDED:
+            s = shown[key]
+            camera = s.source.camera
+            turned = camera.model_copy(update={"heading": (camera.heading + slant) % 360})
+            source = s.source.model_copy(update={"camera": turned})
+            askew[f"{s.name}t"] = key, replace(s, source=source, name=f"{s.name}t")
+    if askew:
+        views, problems = take(client, ws, [s for _, s in askew.values()], name, progress)
+        lost += problems
+        facades.judge(ws, views)
+        names = {s.id: s.name for _, s in askew.values()}
+        for v in views:
+            key = askew[names[v.id]][0]
+            if v.extra.get("slant") is not None and facades.fault(v)[0] < facades.fault(best[key])[0]:
+                best[key] = v
     for n, w in enumerate(stretches):
         facades.vouch([best[n, k] for k in range(len(w.pieces)) if (n, k) in best])
     for key, v in list(best.items()):
@@ -911,6 +952,86 @@ def fronts(
         route=[place.world(p) for p in plan.resample(line, 10)],
         fronts=out,
     )
+
+
+def _edges(client: Net, ride: dict[int, View], place: Place, stop: float) -> dict[int, np.ndarray]:
+    """`drift.uprights` of the pictures of a ride, as far as the time allows, spread over the whole way."""
+
+    def one(k: int) -> tuple[int, np.ndarray | None]:
+        source = sources.get(ride[k].id)
+        if time.monotonic() > stop or source is None:
+            return k, None
+        solved = level.apply(client, [source], place, small=10).get(source.id)
+        return k, drift.uprights(client, solved) if solved else None
+
+    keys, out = list(ride), {}
+    # Every eighth first, then those between.
+    for some in (keys[::8], keys[4::8], keys[2::4], keys[1::2]):
+        if time.monotonic() > stop:
+            break
+        sources = {s.source.id: s.source for s in _detailed(client, [Shot(ride[k], "") for k in some])[0]}
+        with ThreadPoolExecutor(4) as pool:
+            out |= {k: v for k, v in pool.map(one, some) if v is not None}
+    return out
+
+
+def _settled(client: Net, vp: plan.Viewpoints, place: Place, line: np.ndarray) -> list[Gap]:
+    """Move the panoramas of each ride along the way to where the corners of the houses say they were taken.
+
+    Changes `vp`. Says which rides were moved; what is not certain stays as recorded, with its error.
+    """
+    try:
+        import cv2  # noqa: F401
+    except ImportError:
+        return []
+    way = plan.resample(line, 2.0)
+    away = np.linalg.norm(vp.xy[:, None] - way[None], axis=2).min(1)
+    # What the ride did before and after says the same; a short street alone is often not enough.
+    near = vp.pano & vp.outside & (away < 40)
+    rides: dict[tuple[str, str], list[int]] = {}
+    for i in np.flatnonzero(near):
+        rides.setdefault((vp.sequence[i], vp.day[i]), []).append(int(i))
+    cost, gaps = vp.cost(), []
+    stop = time.monotonic() + SETTLE_SECONDS
+    ranked = sorted(
+        (r for r in rides.values() if len(r) >= drift.FEWEST and (away[r] < 12).any()),
+        key=lambda r: np.median(cost[r]),
+    )
+    for ride in ranked[:RIDES]:
+        ride.sort(
+            key=lambda i: (vp.views[i].provenance.captured_at is None, vp.views[i].provenance.captured_at)
+        )
+        long = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(vp.xy[ride], axis=0), axis=1))])
+        # Enough to tell, evenly along the way; a camera that stood still counts once.
+        pick = np.unique(np.searchsorted(long, np.arange(0, long[-1], max(2.0, long[-1] / 160))))
+        votes = _edges(client, {int(k): vp.views[ride[k]] for k in pick}, place, stop)
+        use = sorted(votes)
+        if len(use) < drift.FEWEST:
+            continue
+        found, off = drift.solve(place, vp.xy[[ride[k] for k in use]], [votes[k] for k in use])
+        sure = np.flatnonzero(np.isfinite(found[:, 0]))
+        if not len(sure):
+            continue
+        at = long[use][sure]
+        # Those next to a picture that is certain, too.
+        close = np.abs(long[:, None] - at[None]).min(1) < max(5, np.median(np.diff(long[use])))
+        move = np.column_stack([np.interp(long, at, found[sure, c]) for c in (0, 1)])[close]
+        ride = [i for i, c in zip(ride, close, strict=True) if c]
+        # Less than 1 m is below what this can tell, and so is less than half of what the receiver states.
+        small = np.linalg.norm(move, axis=1) < np.maximum(1, 0.5 * vp.error[ride])
+        move[small | (vp.error[ride] <= 1)] = 0
+        vp.xy[ride] += move
+        vp.error[ride] = np.where(
+            move.any(1), np.interp(long, at, off[sure])[close], np.minimum(vp.error[ride], 2.0)
+        )
+        far = float(np.median(np.linalg.norm(move, axis=1)))
+        if far >= 1:
+            why = (
+                f"the corners of the houses say the pictures were taken about {far:.0f} m from there; used so"
+            )
+            what = f"the recorded positions of {len(ride)} panoramas of {vp.day[ride[0]]}"
+            gaps.append(Gap(what=what, why=why, where=place.world(way[len(way) // 2])))
+    return gaps
 
 
 def _joined(

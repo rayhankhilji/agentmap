@@ -31,10 +31,15 @@ COVERED = (
 )
 EAVES = 1.2  # metres that eaves may stand out from a wall; from a near camera they then seem much higher
 SUSPECT = 0.25  # share of a street's photographs that may fail before none of them is trusted
-PER_METRE, AFTERWARDS = 0.9, 80  # seconds that fronts take per metre of street, and what comes after them
+PAVING = 0.5  # seconds per metre of street that its ground takes
+PER_METRE, AFTERWARDS = 1.1, 80  # seconds that fronts take per metre of street, and what comes after them
+PASSING = 3.0  # metres above the pavement in which passers-by are looked for with less certainty
+SPOILT = 0.3  # share of a photograph that may be covered before it is no picture of the front
 STEEPEST = 2.0  # metres that a roof may rise in half a metre, a mansard included
 BEHIND = (0.5, 1.0, 1.5, 2.5, 4.0)  # metres behind the wall where the laser surface is read
 LIGHT = "The photographs carry the light of their day and are marked unlit. What stood before a house is in its picture."
+
+COVER = "Faces, heads and number plates that a program found in the photographs are covered. It misses some."
 
 
 @dataclass
@@ -60,6 +65,7 @@ class Placed:
     seam_cm: int | None = None  # what is still doubled (+) or missing (-) at the worse of its measured seams
     foot_seen: bool = True  # False: hidden, taken from the other pictures of the drive
     scale_measured: bool | None = None
+    covered: int = 0  # places in the photograph covered as faces, heads or number plates
     pictures: tuple[str, ...] = ()
 
 
@@ -141,6 +147,21 @@ def street(scene, fronts, ws: Workspace | None = None) -> tuple[Model, list[Plac
             )
             house.extra["front"] = f"photograph left out: {p.plain}"
         ready = {}
+    try:
+        for n, (f, p, *_, foot) in ready.items():
+            done, p.covered = _cover(photos[n], f.metres_per_pixel, foot)
+            if (done != photos[n]).any(2).mean() > SPOILT:
+                p.plain = "most of it had to be covered, because something stands close before the camera"
+                ready[n][2].extra["front"] = f"photograph left out: {p.plain}"
+            photos[n] = done
+        ready = {n: x for n, x in ready.items() if not x[1].plain}
+    except AgentMapError as e:  # a file made to be passed on carries no picture that was not looked through
+        for _, p, house, *_ in ready.values():
+            p.plain = f"passers-by in its photograph could not be looked for: {e}"
+            house.extra["front"] = f"photograph left out: {p.plain}"
+        ready = {}
+    finally:
+        _forget_finders()
     moved = _aside({n: (x[3], photos[n], x[0].metres_per_pixel, x[7]) for n, x in ready.items()})
     for n, (f, p, house, wall, behind, edge, line, foot) in ready.items():
         photo = photos[n]
@@ -191,9 +212,27 @@ def street(scene, fronts, ws: Workspace | None = None) -> tuple[Model, list[Plac
     return model, out
 
 
+def _cover(photo: np.ndarray, per_pixel: float, foot: float) -> tuple[np.ndarray, int]:
+    """The photograph without the faces and number plates that a program finds, and how many places it covered."""
+    from PIL import Image
+
+    from agentmap.finds.blur import Below, blur
+
+    row = max(0, round(len(photo) - (foot + PASSING) / per_pixel))
+    done = blur(Image.fromarray(photo), panorama=False, careful=True, below=Below(row=row))
+    return np.asarray(done.picture), done.faces + done.plates
+
+
+def _forget_finders() -> None:
+    """The models that look for people keep half a gigabyte, which the rest of the work needs."""
+    from agentmap.finds import blur
+
+    blur._load.cache_clear()
+
+
 def credits(model: Model, placed: list[Placed]) -> str:
     """Which photograph is on which wall, whose it is and under what licence, as plain text."""
-    lines = [f"{model.name}: photographs on the walls", LIGHT, ""]
+    lines = [f"{model.name}: photographs on the walls", LIGHT, COVER, ""]
     shared = False
     for p in placed:
         head = f"front {p.number}, {p.side}, {p.width_m} m wide, building {p.building}"
@@ -214,11 +253,22 @@ def credits(model: Model, placed: list[Placed]) -> str:
             lines.append(
                 f"    {s.license.attribution or s.source}, {s.license.id}, {day}, {s.url or s.source_id}"
             )
+    used = {k for p in placed for k in p.pictures}
+    if ground := sorted(
+        {k for m in model.materials.values() if m.name.startswith("paving") for k in m.pictures}
+    ):
+        lines += ["", "On the ground of the street:"]
+        for s in (model.sources[k] for k in ground):
+            shared |= s.license.share_alike
+            day = f"{s.captured_at:%Y-%m-%d}" if s.captured_at else "date unknown"
+            lines.append(
+                f"    {s.license.attribution or s.source}, {s.license.id}, {day}, {s.url or s.source_id}"
+            )
+        used |= set(ground)
     if shared:
         lines.insert(
-            2, "SHARE-ALIKE: some photographs ask that work made from them carries the same licence."
+            3, "SHARE-ALIKE: some photographs ask that work made from them carries the same licence."
         )
-    used = {k for p in placed for k in p.pictures}
     lines += ["", "Blocks, streets, terrain and trees:"]
     rest = (s for k, s in model.sources.items() if k not in used)
     lines += sorted({f"    {s.license.attribution or s.source}, {s.license.id}" for s in rest})
@@ -577,6 +627,7 @@ class Photographed:
     plain: dict[str, int]  # why the others are plain, and how many
     median_misfit_cm: int | None  # between roof edges in the photographs and the laser
     from_above: dict
+    paving: dict  # the ground of the street from its panoramas
     share_alike: bool
     gaps: list
     placed: list[Placed]
@@ -592,6 +643,13 @@ class Photographed:
             f"{self.with_photo} of {self.fronts} fronts along {self.length_m:.0f} m{part} of {self.street or 'the street'} "
             "have their photograph"
         ]
+        if not self.fronts:
+            out = ["No front has a photograph"]
+            if any(g.what == "building fronts" for g in self.gaps):
+                out[0] += (
+                    f": no house stands within 30 m of the middle of {self.street or 'the street'}, "
+                    "as on a wide square"
+                )
         if self.plain:
             why, most = next(iter(self.plain.items()))
             others = sum(self.plain.values()) - most
@@ -604,6 +662,11 @@ class Photographed:
                 f"Roof edges in the photographs are {self.median_misfit_cm} cm off the laser (median): eaves seen from "
                 "below read too high, and a picture's scale is good to 2 to 4 %"
             )
+        if self.with_photo:
+            covered = sum(p.covered for p in self.placed if not p.plain)
+            out.append(
+                f"Faces, heads and number plates found by a program are covered ({covered} places); it misses some, so look before you publish"
+            )
         if why := self.from_above.get("why_not"):
             out.append(f"Roofs and ground plain: {why}")
         else:
@@ -611,7 +674,16 @@ class Photographed:
             out.append(
                 f"Roofs and ground: {a['picture']}, {a.get('captured', 'date unknown')}, {a['metres_per_pixel']:g} m per pixel"
             )
-        out += [f"{g.what}: {g.why}" for g in self.gaps if not self.fronts]
+        if why := self.paving.get("why_not"):
+            if self.fronts:
+                out.append(f"No close paving: {why}")
+        else:
+            p = self.paving
+            out.append(
+                f"{p['length_m']:.0f} m of the street's ground are {p['pictures']} panoramas laid flat, {p['off_cm']:g} cm off "
+                "each other (median); left out where cars or tables stand, but rails and people leave flat traces"
+            )
+        out += [f"{g.what}: {g.why}" for g in self.gaps if not self.fronts and g.what != "building fronts"]
         return ". ".join(out) + "."
 
 
@@ -624,13 +696,13 @@ def photographed(
     from agentmap.core import Gap, picture, time_left
     from agentmap.street import api
 
-    from . import above
+    from . import above, paving
 
-    ws, whole = ws or Workspace(), 0.0
+    ws, whole, ends = ws or Workspace(), 0.0, None
     try:
         whole = _stretch(scene, math.inf)[2]
         if length_m is None:  # a call that is cut off gives nothing at all
-            length_m = max(120.0, (time_left() - AFTERWARDS) / PER_METRE)
+            length_m = max(120.0, (time_left() - AFTERWARDS) / (PER_METRE + PAVING))
         length_m = min(length_m, whole)
         ends, street_name, _ = _stretch(scene, length_m)
         fronts = api.fronts(ends[0], to=ends[1], street=street_name, length_m=length_m, ws=ws)
@@ -641,6 +713,17 @@ def photographed(
     picture.forget()
     laid = above.lay(model, scene, ws)
     model.root.extra["from_above"] = above.facts(laid)
+    picture.forget()
+    paved = paving.Paved(why_not="no panoramas along this street")
+    if fronts.fronts:
+        if time_left() < PAVING * length_m:
+            paved.why_not = "no time was left to lay the panoramas flat"
+        else:
+            try:
+                paved = paving.along(model, scene, ws, ends, street_name, length_m)
+            except AgentMapError as e:
+                paved.why_not = str(e)
+    model.root.extra["paving"] = {k: v for k, v in vars(paved).items() if k != "keys"}
     glb, text = save(model, placed, ws, name or scene.id)
     why: dict[str, int] = {}
     for p in placed:
@@ -663,32 +746,47 @@ def photographed(
         plain=dict(sorted(why.items(), key=lambda x: -x[1])),
         median_misfit_cm=round(float(np.median(off))) if off else None,
         from_above=above.facts(laid),
+        paving=model.root.extra["paving"],
         share_alike=any(s.license.share_alike for s in model.sources.values()),
         gaps=list(fronts.gaps),
         placed=placed,
     )
 
 
-def _stretch(scene, length_m: float):
-    """Both ends, as places, of the stretch of named street nearest to the centre of the scene, its name, and how long
-    that street is inside the scene."""
+def _whole_way(scene):
+    """The named street nearest to the centre of the scene, inside the scene: its line in local metres, and its name.
+
+    The same scene gives the same line in the same direction, so pieces of it can be counted from its start."""
     import shapely
-    from shapely.ops import linemerge
+
+    from agentmap.street.place import joined
 
     ways: dict[str, list] = {}
     for r in scene.roads:
-        if r.name and r.level == 0 and len(r.line) > 1:
+        if r.name and r.level == 0 and len(r.line) > 1 and not r.kind.startswith("rail"):
             ways.setdefault(r.name, []).append(shapely.LineString([q[:2] for q in r.line]))
     if not ways:
         raise AgentMapError("no named street in the surveyed place")
     here = shapely.Point(0, 0)
-    name = min(ways, key=lambda k: min(w.distance(here) for w in ways[k]))
-    line = linemerge(ways[name]) if len(ways[name]) > 1 else ways[name][0]
-    line = min(getattr(line, "geoms", [line]), key=lambda w: w.distance(here))
+    name = min(ways, key=lambda k: (min(w.distance(here) for w in ways[k]), k))
+    # Not simply the nearest piece: a square is mapped as several, and the nearest may be a few metres to a corner.
+    pieces = sorted(
+        ways[name], key=lambda w: (-w.length, *w.coords)
+    )  # long ones find each other before a stub does
+    chains = [shapely.LineString(c) for c in joined([np.asarray(w.coords) for w in pieces])]
+    line = min(chains, key=lambda w: w.distance(here) - 0.2 * w.length)
     half = 0.49 * scene.size_m[0]
     line = line.intersection(shapely.box(-half, -half, half, half))
-    line = min(getattr(line, "geoms", [line]), key=lambda w: w.distance(here))
-    middle = line.project(here)
+    return min(getattr(line, "geoms", [line]), key=lambda w: w.distance(here)), name
+
+
+def _stretch(scene, length_m: float):
+    """Both ends, as places, of the stretch of that street nearest to the centre of the scene, its name, and how long
+    the street is inside the scene."""
+    import shapely
+
+    line, name = _whole_way(scene)
+    middle = line.project(shapely.Point(0, 0))
     first = max(0.0, min(middle - length_m / 2, line.length - length_m))
     ends = (line.interpolate(d) for d in (first, min(line.length, first + length_m)))
     return [scene.frame.to_world((p.x, p.y, 0.0)) for p in ends], name, line.length
