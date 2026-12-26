@@ -5,6 +5,7 @@ import subprocess
 import sys
 import threading
 from pathlib import Path
+from types import SimpleNamespace
 
 import fake
 import httpx
@@ -75,6 +76,7 @@ def test_a_silent_call_shows_that_it_is_running(capfd, monkeypatch):
 def test_python(tmp_path):
     assert agentmap.slow(steps=1, step_s=0).count == 1
     assert "show" in dir(agentmap)
+    assert "agentmap.forge" in agentmap.__doc__ and "A kit for modelling" in agentmap.forge.__doc__
     with pytest.raises(AttributeError, match="its tools are"):
         agentmap.nothing  # noqa: B018
 
@@ -253,3 +255,44 @@ def test_what_agents_naturally_write_is_understood():
     assert catalog.validate(tool, {"address": "Louvre", "half_m": "50"})["radius_m"] == 50
     with pytest.raises(AgentMapError, match="no parameter 'size_m'"):  # two that disagree are not guessed at
         catalog.validate(tool, {"place": "Louvre", "size_m": 400, "radius_m": 100})
+
+
+def test_what_was_made_on_the_way_is_not_among_the_results(tmp_path):
+    from agentmap.surface import tools
+
+    ws = Workspace(tmp_path)
+    for name in ("walk/0.jpg", "walk/made/1.jpg"):
+        ws.write("street", name, b"x")
+    assert tools._expand(ws, "files/street") == ["files/street/walk/0.jpg"]
+    assert tools._expand(ws, "files/street/walk/made") == ["files/street/walk/made/1.jpg"]
+    assert tools.workspace().files == {"street": 1}
+
+
+def test_a_result_begins_with_what_a_name_was_taken_for(monkeypatch):
+    from agentmap.finds import places
+
+    asked = []
+
+    def resolve(place):
+        asked.append(place)
+        if place == "Nowhere":
+            raise AgentMapError("not found")
+        doubt = "took Springfield (town); also named so: Springfield (city) at 39.8,-89.6"
+        found = {"Springfield": doubt, "Paris": "Paris (Texas) fits as well"}.get(place)
+        return SimpleNamespace(name=place, kind="town", position=LatLon(lat=1, lon=2), doubt=found)
+
+    monkeypatch.setattr(places, "resolve", resolve)
+    tool = catalog.find("look")
+    said = catalog.taken_for(tool, {"place": "Springfield", "toward": "Lyon", "heading": None})
+    assert said["place_taken_for"].startswith("took Springfield")
+    assert said["toward_taken_for"] == "Lyon (town) at 1.0000,2.0000"
+    said |= catalog.taken_for(tool, {"place": "Springfield", "toward": "Paris"})
+    assert said["toward_taken_for"] == "Paris (town) at 1.0000,2.0000; Paris (Texas) fits as well"
+    asked.clear()
+    for given in ("48.86, 2.34", "panoramax:12-ab", "", "Nowhere"):
+        assert catalog.taken_for(tool, {"place": given}) == {}
+    assert asked == ["Nowhere"]
+    gaps = [Gap(what="certainty", why=said["place_taken_for"]), Gap(what="north", why="no pictures")]
+    gaps.append(Gap(what="certainty", why="Paris (Texas) fits as well"))
+    data = present.show("look", {"count": 1, "gaps": gaps}, first=said).data
+    assert list(data)[0] == "place_taken_for" and [g["what"] for g in data["gaps"]] == ["north"]

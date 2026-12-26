@@ -4,7 +4,7 @@ from types import SimpleNamespace
 import pytest
 
 from agentmap.core import AgentMapError, LatLon
-from agentmap.finds import gazetteer
+from agentmap.finds import gazetteer, places
 from agentmap.finds.places import resolve
 
 
@@ -41,10 +41,8 @@ def files(tmp_path, monkeypatch):
     for name, rows in content.items():
         with zipfile.ZipFile(tmp_path / "geonames" / f"{name}.zip", "w") as z:
             z.writestr(f"{name}.txt", "\n".join(rows))
-    gazetteer._text.cache_clear()
     gazetteer._cities.cache_clear()
     yield
-    gazetteer._text.cache_clear()
     gazetteer._cities.cache_clear()
 
 
@@ -102,3 +100,39 @@ def test_with_a_city_after_the_comma_no_other_word_is_taken_for_one(monkeypatch)
         patch.setattr(gazetteer, "_cities", lambda: {"paris": [paris], "of": [of]})
         assert gazetteer._split("church of X, Paris") == [("church of X", paris)]
         assert {c.name for _, c in gazetteer._split("church of X Paris")} == {"Paris", "Of"}
+
+
+def test_a_saint_in_a_city_is_the_church_and_what_else_is_called_so_is_named(monkeypatch):
+    def entry(id, name, kind, lat, people=0):
+        return gazetteer.Entry(id, name, (name,), LatLon(lat=lat, lon=2.0), kind, "FR", people)
+
+    city, suburb = entry("1", "Paris", "PPLC", 48.85, 2_000_000), entry("2", "Saint-Denis", "PPL", 48.93, 1e5)
+    church, quarter = entry("3", "Basilique Saint-X", "CH", 48.86), entry("4", "Saint-X", "PPLX", 48.863)
+    known = {"paris": [city], "saint denis": [suburb]}
+    with monkeypatch.context() as patch:
+        patch.setattr(gazetteer, "_cities", lambda: known)
+        patch.setattr(gazetteer, "_famous", lambda: {"basilique saint x": [church]})
+        patch.setattr(gazetteer, "search", lambda asked: [(1.0, quarter)])
+        got = places._church_first("Saint-X, Paris", None)
+        assert (
+            got.name == "Basilique Saint-X" and "Saint-X (place or district) at 48.8630,2.0000" in got.doubt
+        )
+        assert places._as_church("Saint-Denis, Paris") is None  # a town of its own
+        for other in (
+            "Rue Saint-X, Paris",
+            "St X Park, Paris",
+            "Saint-X, Atlantis",
+            "Louvre, Paris",
+            "Saint-X",
+        ):
+            assert places._as_church(other) is None
+        known["saint x"] = [quarter]
+        patch.setattr(gazetteer, "_famous", dict)
+        assert places._church_first("Saint-X, Paris", None) is None  # a quarter of its own, like St. Pauli
+
+
+def test_a_city_with_its_state_is_no_landmark_of_that_name(monkeypatch):
+    city = SimpleNamespace(name="San Francisco", people=800_000)
+    with monkeypatch.context() as patch:
+        patch.setattr(gazetteer, "_cities", lambda: {"san francisco": [city]})
+        assert gazetteer._split("San Francisco, California") == []

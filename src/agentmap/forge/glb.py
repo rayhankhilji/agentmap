@@ -201,6 +201,8 @@ def glb(model: Model, *, texture_limit: int | None = 4096) -> bytes:
                 "NORMAL": w.accessor(_unit(nor @ turn.T), "VEC3", _FLOAT, 34962),
             }
             m = model.materials[name]
+            if m.normal is not None:
+                attr["TANGENT"] = w.accessor(_tangents(pos, nor, uv, idx, turn), "VEC4", _FLOAT, 34962)
             if m.texture is not None or m.normal is not None or m.orm is not None:
                 attr["TEXCOORD_0"] = w.accessor(uv / size * (1, -1), "VEC2", _FLOAT, 34962)
             prims.append(
@@ -275,6 +277,29 @@ def glb(model: Model, *, texture_limit: int | None = 4096) -> bytes:
             bytes(w.blob),
         ]
     )
+
+
+def _tangents(pos, nor, uv, idx, turn) -> np.ndarray:
+    """The direction in which u grows, per vertex: without it every program works out its own for a normal map.
+
+    The fourth number is always 1 here or -1 where the picture is mirrored: v grows upwards in the kit."""
+    p, q = pos[idx], uv[idx]
+    e1, e2 = p[:, 1] - p[:, 0], p[:, 2] - p[:, 0]
+    (u1, v1), (u2, v2) = (q[:, 1] - q[:, 0]).T, (q[:, 2] - q[:, 0]).T
+    det = u1 * v2 - u2 * v1
+    sign = np.where(det < 0, -1.0, 1.0)[:, None]
+    along, across = (e1 * v2[:, None] - e2 * v1[:, None]) * sign, (e2 * u1[:, None] - e1 * u2[:, None]) * sign
+    t, b = np.zeros_like(pos, float), np.zeros_like(pos, float)
+    for k in range(3):
+        np.add.at(t, idx[:, k], along)
+        np.add.at(b, idx[:, k], across)
+    t -= nor * (t * nor).sum(1, keepdims=True)
+    lost = np.linalg.norm(t, axis=1) < 1e-9
+    if lost.any():  # no direction from the picture: any along the surface will do
+        axis = np.eye(3)[np.abs(nor[lost]).argmin(1)]
+        t[lost] = np.cross(nor[lost], axis)
+    side = np.where((np.cross(nor, t) * b).sum(1) < 0, -1.0, 1.0)
+    return np.column_stack([_unit(t @ turn.T), side]).astype(np.float32)
 
 
 def _unit(n: np.ndarray) -> np.ndarray:

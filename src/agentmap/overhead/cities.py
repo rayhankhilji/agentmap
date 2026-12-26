@@ -13,9 +13,11 @@ import json
 import math
 import zipfile
 from collections.abc import Callable
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import dataclass, field
+from functools import partial
 from importlib.resources import files
+from threading import Lock, Semaphore
 from urllib.parse import urljoin, urlparse
 
 import numpy as np
@@ -25,7 +27,7 @@ from agentmap.core import AgentMapError, Frame, LatLon, License
 
 from . import gltf
 from .model import Terms
-from .net import get, ranged
+from .net import get, ranged, tail
 from .sources import covers
 
 Need = Callable[[float, float, float], float | None]
@@ -224,24 +226,16 @@ def _block(city: City, place: _Place, most: int) -> Block:
                 else:
                     front += kids
         done = [n for n in done if n.parts]
-        got = list(pool.map(_try, [n.parts for n in done]))
+    with ThreadPoolExecutor(5) as pool:  # each holds a tile with its pictures
+        got = list(pool.map(_try, [partial(_unpacked, n, place, city.kind == "mesh") for n in done]))
     pieces, lift = [], _lift(city, at)
     for one in got:
         if isinstance(one, str):
             problems.append(one)
             continue
-        for xyz, part in one:
-            part.xyz = place.local(xyz)
+        for part in one:
             part.xyz[:, 2] += lift
-            if city.kind == "mesh" or part.feature is None:
-                inside = np.abs(part.xyz[part.faces][..., :2].mean(1)).max(-1) < half
-            else:  # whole buildings: cut through, they would lose their walls
-                ids, back = np.unique(part.feature, return_inverse=True)
-                size = np.bincount(back)
-                mid = np.stack([np.bincount(back, part.xyz[:, k]) / size for k in (0, 1)], -1)
-                inside = (np.abs(mid).max(-1) < half)[back][part.faces[:, 0]]
-            if inside.any():
-                pieces.append(_only(part, inside))
+            pieces.append(part)
     if not pieces:
         raise AgentMapError(f"nothing of it at this place{'; ' + problems[0] if problems else ''}")
     floor = float(np.percentile(np.concatenate([p.xyz[:: max(len(p.xyz) // 5000, 1), 2] for p in pieces]), 2))
@@ -252,6 +246,76 @@ def _block(city: City, place: _Place, most: int) -> Block:
     frame = Frame(origin=LatLon(lat=at.lat, lon=at.lon, alt=round(floor, 3)))
     fine = [n.detail for n in done if n.here] or [n.detail for n in done]
     return Block(city, frame, half, pieces, max(fine), sorted(set(problems)))
+
+
+_DECODING, _LARGE = Semaphore(4), Semaphore(1)  # one of 4096 pixels takes 200 MB on its way to a smaller one
+
+
+def _inside(part: gltf.Part, half: float, cut: bool) -> np.ndarray:
+    """Which triangles lie in the square; without `cut`, whole buildings, which would lose their walls."""
+    if cut or part.feature is None:
+        return np.abs(part.xyz[part.faces][..., :2].mean(1)).max(-1) < half
+    back = np.unique(part.feature, return_inverse=True)[1]
+    size = np.bincount(back)
+    mid = np.stack([np.bincount(back, part.xyz[:, k]) / size for k in (0, 1)], -1)
+    return (np.abs(mid).max(-1) < half)[back][part.faces[:, 0]]
+
+
+def _trim(part: gltf.Part) -> None:
+    """Leave out the margins of a picture that no triangle of the part uses."""
+    h, w = part.image.shape[:2]
+    low, high = part.uv.min(0), part.uv.max(0)
+    if low.min() < 0 or high.max() > 1:  # it repeats
+        return
+    x0, y0 = (max(int(v) - 2, 0) for v in low * (w, h))
+    x1, y1 = (min(int(v) + 3, n) for v, n in zip(high * (w, h), (w, h), strict=True))
+    if (x1 - x0) * (y1 - y0) < 0.7 * w * h:
+        part.image = part.image[y0:y1, x0:x1].copy()
+        part.uv = ((part.uv * (w, h) - (x0, y0)) / (x1 - x0, y1 - y0)).astype(np.float32)
+
+
+def _unpacked(node: _Node, place: _Place, cut: bool) -> list[gltf.Part]:
+    """What a tile holds of the place, in local metres, its pictures no finer than the camera can show."""
+    out, shrink = [], {}
+    for xyz, part in node.parts():
+        part.xyz = place.local(xyz)
+        inside = _inside(part, place.half, cut)
+        if not inside.any():
+            continue
+        part, k = _only(part, inside), 1
+        if place.need:
+            p = part.xyz[:, :2]
+            low, high = p.min(0), p.max(0)
+            limit = place.need(*((low + high) / 2), float(np.hypot(*(high - low))) / 2)
+            if limit is None:
+                continue
+            k = int(limit / 1.6 / _texel(part)) if part.image is not None and part.uv is not None else 1
+        shrink[id(part.image)] = min(shrink.get(id(part.image), 1 << 12), max(k, 1))
+        out.append(part)
+    pixels = {}
+    for part in out:
+        one = id(part.image)
+        if part.image is not None and one not in pixels:
+            with _LARGE if part.image.size[0] > 2048 else _DECODING:
+                pixels[one] = part.image.pixels(shrink[one])
+    for part in out:
+        part.image = pixels.get(id(part.image)) if part.image is not None else None
+    if len(pixels) == len(out):  # shared by several parts, it is better kept whole
+        for part in out:
+            if part.image is not None and part.uv is not None:
+                _trim(part)
+    return out
+
+
+def _texel(part: gltf.Part) -> float:
+    """Metres on the surface for one pixel of its picture."""
+    a, b, c = (part.xyz[part.faces[:, i]] for i in range(3))
+    d, e, f = (part.uv[part.faces[:, i]] * part.image.size for i in range(3))
+    ground = np.linalg.norm(np.cross(b - a, c - a), axis=1)
+    p, q = e - d, f - d
+    pixels = np.abs(p[:, 0] * q[:, 1] - p[:, 1] * q[:, 0])
+    ok = pixels > 1e-6
+    return max(float(np.median(np.sqrt(ground[ok] / pixels[ok]))), 1e-4) if ok.any() else 1e6
 
 
 def _try(job):
@@ -406,19 +470,68 @@ def _plateau(city: City, place: _Place) -> list[_Node]:
     ]  # fmt: skip
     if not found:
         raise AgentMapError("this town has no textured buildings")
-    return [n for x in found for n in _tileset(x["url"], place, np.eye(4))]
+    return [n for url in _finest(found) for n in _tileset(url, place, np.eye(4))]
+
+
+def _finest(sets: list[dict]) -> list[str]:
+    """One set for each town. A town with some buildings in more detail repeats all the others in that set too."""
+    best = {}
+    for x in sorted(sets, key=lambda x: float(x["lod"])):
+        best[x.get("ward_code") or x.get("city_code")] = x["url"]
+    return list(best.values())
 
 
 class _Far(io.RawIOBase):
-    """A file on a server, or a stretch of it, read in pieces of 256 KB."""
+    """A file on a server, or a stretch of it, in pieces of 256 KB that all threads share.
 
-    PIECE = 1 << 18
+    What lies side by side in a zip is mostly wanted together, and every request costs half a second."""
+
+    PIECE, KEPT = 1 << 18, 32
 
     def __init__(self, url: str, start: int = 0, size: int | None = None):
-        from .net import client
-
         self.url, self.start, self.at = url, start, 0
-        self.size = size or int(client().head(url).headers["content-length"])
+        self.lock, self.pieces, self.end = Lock(), {}, b""
+        if size is None:
+            self.end, size = tail(url, 1 << 16)
+        self.size = size
+
+    def part(self, start: int, size: int) -> bytes:
+        stop = min(start + size, self.size)
+        if start >= self.size - len(self.end):
+            skip = start - (self.size - len(self.end))
+            return self.end[skip : skip + stop - start]
+        first, last = start // self.PIECE, (stop - 1) // self.PIECE
+        with self.lock:
+            mine = [i for i in range(first, last + 1) if i not in self.pieces]
+            self.pieces.update((i, Future()) for i in mine)
+            got = {i: self.pieces[i] for i in range(first, last + 1)}
+        runs: list[list[int]] = []
+        for i in mine:
+            if runs and runs[-1][-1] == i - 1:
+                runs[-1].append(i)
+            else:
+                runs.append([i])
+        for run in runs:
+            self._load(run, got)
+        data = b"".join(got[i].result() for i in range(first, last + 1))
+        with self.lock:
+            for i in [i for i, f in self.pieces.items() if f.done()][: -self.KEPT]:
+                del self.pieces[i]
+        return data[start - first * self.PIECE : stop - first * self.PIECE]
+
+    def _load(self, run: list[int], got: dict[int, Future]) -> None:
+        begin = run[0] * self.PIECE
+        try:
+            data = ranged(self.url, self.start + begin, min(len(run) * self.PIECE, self.size - begin))
+        except BaseException as e:
+            with self.lock:  # the next one to ask tries again
+                for i in run:
+                    self.pieces.pop(i, None)
+            for i in run:
+                got[i].set_exception(e)
+            return
+        for k, i in enumerate(run):
+            got[i].set_result(data[k * self.PIECE : (k + 1) * self.PIECE])
 
     def seekable(self):
         return True
@@ -435,16 +548,9 @@ class _Far(io.RawIOBase):
 
     def readinto(self, b):
         n = max(min(len(b), self.size - self.at), 0)
-        if not n:
-            return 0
-        first, last = self.at // self.PIECE, (self.at + n - 1) // self.PIECE
-        data = b"".join(
-            ranged(self.url, self.start + i * self.PIECE, min(self.PIECE, self.size - i * self.PIECE))
-            for i in range(first, last + 1)
-        )
-        skip = self.at - first * self.PIECE
-        b[:n] = data[skip : skip + n]
-        self.at += n
+        if n:
+            b[:n] = self.part(self.at, n)
+            self.at += n
         return n
 
 
@@ -460,7 +566,7 @@ def _reader(far: _Far) -> Callable[[str], bytes]:
         i = names[name]
         # The name and the extra field are repeated in front of the data, the latter with a length of its own.
         size = min(30 + len(name.encode()) + 256 + i.compress_size, far.size - i.header_offset)
-        raw = ranged(far.url, far.start + i.header_offset, size)
+        raw = far.part(i.header_offset, size)
         begin = 30 + int.from_bytes(raw[26:28], "little") + int.from_bytes(raw[28:30], "little")
         body = raw[begin : begin + i.compress_size]
         if i.compress_type not in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED):
@@ -602,7 +708,7 @@ def _scene(layer: str, place: _Place) -> list[_Node]:
         if uv is not None and "region" in have:  # repeats inside its own corner of the picture
             r = have["region"] / 65535.0
             uv = r[:, :2] + (uv - np.floor(uv)) * (r[:, 2:] - r[:, :2])
-        image = gltf.image(_bytes(picture)) if picture and uv is not None else None
+        image = gltf.Packed(_bytes(picture)) if picture and uv is not None else None
         part = gltf.Part(xyz, np.arange(count).reshape(-1, 3), uv, image)
         return [(world(*xyz.T), part)]
 

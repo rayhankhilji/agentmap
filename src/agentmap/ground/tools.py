@@ -22,6 +22,11 @@ class SurveySummary(BaseModel):
     buildings_geojson: str = Field(description="Outlines in degrees with height, error, evidence and name")
     plan_image: str
     oblique_image: str
+    model_glb: str | None = Field(
+        description="Terrain, buildings, streets, trees. Materials height_measured, height_recorded, "
+        "height_guessed (see-through)"
+    )
+    model_placed: str = Field(description="Axes of the 3D file, or why there is none")
     terrain_grid: str | None
     surface_grid: str | None
     size_m: float
@@ -81,24 +86,73 @@ def _floors(b) -> str | None:
     return said
 
 
+def _tallest(s, ws, many: int = 5) -> list[str]:
+    """The tallest buildings, each at its tallest part, and the highest laser point where that is higher still.
+
+    A height leaves out the top 5 % of a roof, so a narrow tower on a wide church shows in the laser surface only.
+    """
+    import numpy as np
+    import shapely
+
+    from .build import raster
+    from .local import shape_of
+
+    top = {b.id: b for b in s.buildings if b.height and not b.part_of}
+    whole = {b.id: b for b in s.buildings if not b.part_of}
+    for b in s.buildings:
+        if b.part_of in whole and b.height:
+            best = top.get(b.part_of)
+            if best is None or b.height.value > best.height.value:
+                top[b.part_of] = b
+    point: dict[str, float] = {}
+    if s.surface and s.surface.native_step <= 2:
+        z, r = raster(s, "surface", ws), s.surface
+        axis = r.x0 + r.step * np.arange(z.shape[1]), r.y0 + r.step * np.arange(z.shape[0])
+        for id in top:
+            shape = shape_of(whole[id].polygons).buffer(-1)
+            if shape.is_empty:
+                continue
+            x1, y1, x2, y2 = shape.bounds
+            cut = slice(*np.searchsorted(axis[1], (y1, y2))), slice(*np.searchsorted(axis[0], (x1, x2)))
+            if z[cut].size:
+                x, y = np.meshgrid(axis[0][cut[1]], axis[1][cut[0]])
+                on = z[cut][shapely.contains_xy(shape, x, y) & np.isfinite(z[cut])]
+                if len(on) > 4:  # the fifth highest cell: a bird or a wire is one or two
+                    point[id] = float(np.sort(on)[-5]) - (whole[id].ground_z or 0)
+    said = []
+    for id in sorted(top, key=lambda i: -max(top[i].height.value, point.get(i, 0)))[:many]:
+        b, w = top[id], whole[id]
+        text = f"{w.name or w.use or 'building'} [{id}]: {_say(b.height)}"
+        if b is not w:
+            text += f" at its tallest part [{b.id}]"
+        if point.get(id, 0) > b.height.value + 2 * b.height.error:
+            text += f"; its highest laser point stands at {point[id]:.0f} m"
+        said.append(text)
+    return said
+
+
 @tool("survey_place", read_only=True, within_s=300)
 def survey_place(place: str, size_m: float = 500) -> SurveySummary:
-    """Heights of buildings, widths of streets, terrain and trees of a place, in metres, each with its error and source.
+    """Heights of buildings, widths of streets, terrain and trees of a place in metres, and a 3D file (.glb) of it.
 
     `place` is an address or name, 'lat,lon', or the id of a street view; the square around it is size_m wide, 20 to
-    2000. Returns a summary and writes the scene as JSON and GeoJSON, two pictures and height grids.
-    Takes 15 seconds to 2 minutes. No shops or interiors.
+    2000. Returns a summary with errors and sources; writes the scene as JSON, GeoJSON and GLB, two pictures and
+    height grids. Takes 15 seconds to 2 minutes. No shops or interiors.
     """
     import shapely
 
+    from . import blocks
     from .build import geojson, survey
     from .local import shape_of
     from .render import oblique, plan
 
     ws = Workspace()
     s = survey(_find(place), size_m, workspace=ws)
+    try:
+        block_model, placed = blocks.save(s, ws), blocks.PLACED
+    except AgentMapError as e:
+        block_model, placed = None, f"no 3D file: {e}"
     known = [b for b in s.buildings if b.height]
-    tall = sorted((b for b in known if not b.part_of), key=lambda b: -b.height.value)[:5]
     errors = sorted(b.height.error for b in known)
     streets = {}
     for r in s.roads:
@@ -113,6 +167,8 @@ def survey_place(place: str, size_m: float = 500) -> SurveySummary:
         buildings_geojson=geojson(s, ws),
         plan_image=plan(s, ws),
         oblique_image=oblique(s, ws),
+        model_glb=block_model,
+        model_placed=placed,
         terrain_grid=s.terrain.path if s.terrain else None,
         surface_grid=s.surface.path if s.surface else None,
         size_m=size_m,
@@ -124,7 +180,7 @@ def survey_place(place: str, size_m: float = 500) -> SurveySummary:
         ),
         heights_not_known_well_enough=sum(b.height is None or b.height.vague for b in s.buildings),
         median_height_error_m=errors[len(errors) // 2] if errors else None,
-        tallest=[f"{b.name or b.use or 'building'} [{b.id}]: {_say(b.height)}" for b in tall],
+        tallest=_tallest(s, ws),
         named=[f"{b.name} [{b.id}]: {_say(b.height)}" for b in s.buildings if b.name][:20],
         streets=[text for _, text in list(streets.values())[:20]],
         gaps=[f"{g.what}: {g.why}" for g in s.gaps][:20],

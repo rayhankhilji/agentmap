@@ -400,3 +400,149 @@ def test_whose_pictures_count():
     assert not credible("satellite", "somebody", 0.15)  # no satellite sees this
     assert not credible("aircraft", "somebody", 0.15) and not credible("uav", "somebody", 0.5)
     assert not credible("uav", "somebody", 0.05, "", "Google Satellite export")
+
+
+def test_a_square_fits_the_picture():
+    from agentmap.overhead.tools import _height
+
+    assert round(2 * _height(400, -90) * np.tan(np.radians(30)) * 0.75) == 400
+    slanting = _height(130, -35) / np.sin(np.radians(35))
+    assert 130 < 2 * slanting * np.tan(np.radians(30)) < 150
+
+
+def test_textures_shrink_while_they_are_read():
+    from PIL import Image
+
+    from agentmap.overhead import gltf
+
+    a = np.zeros((512, 1024, 3), np.uint8)
+    a[:, 512:] = 200
+    for kind in ("WEBP", "JPEG", "PNG"):
+        data = io.BytesIO()
+        Image.fromarray(a).save(data, kind)
+        packed = gltf.Packed(data.getvalue())
+        assert packed.size == (1024, 512) and packed.pixels().shape == a.shape
+        for k in (4, 5, 60):
+            small = packed.pixels(k)
+            assert abs(small.shape[1] - 1024 / k) < 0.5 * 1024 / k
+            assert small[0, 0].max() < 10 and small[-1, -1].min() > 190
+
+
+def test_strips_do_not_show():
+    from agentmap.overhead import readers
+
+    at = LatLon(lat=48.0, lon=7.0)
+    x, y = (float(v) for v in proj.project(3857, np.array(48.0), np.array(7.0)))
+    ramp = np.tile(np.linspace(0, 250, 900)[:, None, None], (1, 900, 3)).astype(np.uint8)
+    raster = readers.Raster(ramp, np.ones((900, 900), bool), 3857, x - 900, y + 900, 2, 2)
+    rgb, ok = readers.warp(raster, readers.Window(at, 600, 600, 1))
+    assert ok.all() and np.abs(np.diff(rgb[:, 300, 0].astype(int))).max() <= 1
+
+
+def test_a_town_published_twice_is_loaded_once():
+    from agentmap.overhead.cities import _finest
+
+    sets = [("13103", None, "3", "a"), ("13103", None, "2", "b"), ("14100", "14103", "2", "c")]
+    named = [dict(zip(("city_code", "ward_code", "lod", "url"), s, strict=True)) for s in sets]
+    assert sorted(_finest(named)) == ["a", "c"]
+
+
+def test_a_picture_is_cut_to_what_is_used():
+    from agentmap.overhead import cities, gltf
+
+    image = np.arange(100 * 200 * 3, dtype=np.uint32).reshape(100, 200, 3)
+    uv = np.array([[0.5, 0.25], [0.6, 0.25], [0.5, 0.5]])
+    part = gltf.Part(np.zeros((3, 3)), np.array([[0, 1, 2]]), uv.copy(), image)
+    cities._trim(part)
+    h, w = part.image.shape[:2]
+    assert h < 35 and w < 30
+    for old, new in zip(uv, part.uv, strict=True):
+        a = image[round(old[1] * 100), round(old[0] * 200)]
+        assert (a == part.image[round(new[1] * h), round(new[0] * w)]).all()
+
+
+def test_a_look_does_not_wait_for_a_slow_forecast(monkeypatch):
+    import time
+
+    from agentmap.overhead import forecast
+
+    at = LatLon(lat=1, lon=1)
+    monkeypatch.setattr(forecast, "raised", lambda at, half: time.sleep(1))
+    start = time.monotonic()
+    assert forecast.soon(at, 100, wait_s=0.05) is None and time.monotonic() - start < 0.5
+    monkeypatch.setattr(forecast, "raised", lambda at, half: "heights")
+    assert forecast.soon(at, 100) == "heights"
+
+
+def test_tiles_that_are_not_there_are_not_all_asked_for(monkeypatch):
+    from agentmap.core import AgentMapError
+    from agentmap.overhead import readers
+    from agentmap.overhead.model import Access
+
+    asked = []
+
+    def missing(url, *a, **k):
+        asked.append(url)
+        raise AgentMapError("404")
+
+    monkeypatch.setattr(readers, "get", missing)
+    window = readers.Window(LatLon(lat=35, lon=139), 4000, 4000, 4.9)
+    with pytest.raises(AgentMapError):
+        readers._tiles(Access(kind="tiles", url="https://example.org/{z}/{x}/{y}.png"), window)
+    assert len(asked) == 5
+
+
+def test_pieces_of_a_far_file_are_asked_for_once(monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+
+    data = np.random.default_rng(1).integers(0, 256, 3_000_000, np.uint8).tobytes()
+    asked, broken = [], [True]
+
+    def ranged(url, start, size):
+        asked.append((start, size))
+        if broken[0]:
+            raise cities.AgentMapError("busy")
+        return data[start : start + size]
+
+    monkeypatch.setattr(cities, "ranged", ranged)
+    monkeypatch.setattr(cities, "tail", lambda url, size: (data[-size:], len(data)))
+    far = cities._Far("http://zip")
+    with pytest.raises(cities.AgentMapError):
+        far.part(0, 10)
+    broken[0] = False
+    asked.clear()
+    wanted = [(k * 40_000, 50_000) for k in range(74)] + [(len(data) - 100, 500)]
+    with ThreadPoolExecutor(8) as pool:
+        got = list(pool.map(lambda w: far.part(*w), wanted))
+    assert got == [data[a : a + n] for a, n in wanted]
+    assert sum(n for _, n in asked) <= len(data) and len(set(asked)) == len(asked)
+
+
+def test_a_glaring_roof_is_not_a_gap_where_gaps_are_not_painted(monkeypatch):
+    from agentmap.overhead import readers, sources
+
+    toronto = next(s for s in sources.catalog() if s.id == "ca-toronto-ortho")
+    rgb = np.random.default_rng(0).integers(0, 200, (256, 256, 3), np.uint8)
+    rgb[:, :128] = 255
+    window = readers.Window(LatLon(lat=43.6426, lon=-79.3871), 256, 256, 1)
+    x, y = (float(v) for v in proj.project(3857, np.array(43.6426), np.array(-79.3871)))
+    raster = readers.Raster(
+        np.repeat(np.repeat(rgb, 2, 0), 2, 1), np.ones((512, 512), bool), 3857, x - 256, y + 256, 1, 1
+    )
+    monkeypatch.setitem(readers.READERS, "tiles", lambda a, w: raster)
+    assert readers.read(toronto, window)[1].all()
+    paints = toronto.model_copy(update={"access": toronto.access.model_copy(update={"paints_gaps": True})})
+    assert readers.read(paints, window)[1].mean() < 0.6
+
+
+def test_a_map_drawn_around_a_picture_is_no_picture(monkeypatch):
+    from agentmap.overhead import readers, sources
+
+    city = next(s for s in sources.catalog() if s.id == "ar-buenos-aires-2017")
+    rgb = np.random.default_rng(0).integers(0, 200, (512, 512, 3), np.uint8)
+    lat, lon = -34.6165, -58.5307  # General Paz avenue, the city's western edge
+    x, y = (float(v) for v in proj.project(3857, np.array(lat), np.array(lon)))
+    raster = readers.Raster(rgb, np.ones((512, 512), bool), 3857, x - 1024, y + 1024, 4, 4)
+    monkeypatch.setitem(readers.READERS, "tiles", lambda a, w: raster)
+    seen = readers.read(city, readers.Window(LatLon(lat=lat, lon=lon), 1000, 1000, 4))[1]
+    assert not seen[:, :60].any() and seen[125, 200:].all()

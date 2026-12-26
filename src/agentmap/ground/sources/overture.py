@@ -6,8 +6,10 @@ costs a few range requests, not a download. Requests are unsigned: ambient AWS c
 
 from __future__ import annotations
 
+import gzip
 import json
 from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 
 from agentmap.core import AgentMapError
 
@@ -16,6 +18,8 @@ from ..net import cache_dir, fetch, put_atomic
 
 STAC = "https://stac.overturemaps.org"
 FALLBACK_RELEASE = "2026-12-16.0"
+SHIPPED = Path(__file__).with_name("overture_files.json.gz")  # its list of files, boxes rounded outwards
+PATIENCE_S = 5
 
 THEMES = {
     "building": "buildings",
@@ -29,23 +33,39 @@ THEMES = {
 
 
 def latest_release() -> str:
+    """The newest release whose list of files can be had now.
+
+    The catalogue often asks for a pause of a minute. Then a list from before does: the newest one on disk, or the one
+    that ships with the package. Overture deletes old releases, so the shipped one must be renewed every month or two.
+    """
     try:
-        catalog = json.loads(fetch(f"{STAC}/catalog.json", max_age_days=1))
+        catalog = json.loads(fetch(f"{STAC}/catalog.json", max_age_days=1, patience=PATIENCE_S))
+        names = [x["href"].rstrip("/").split("/")[-2] for x in catalog["links"] if x["rel"] == "child"]
+        release = max(names, default=FALLBACK_RELEASE)
+        _boxes(release)
+        return release
     except AgentMapError:
-        return FALLBACK_RELEASE
-    names = [link["href"].rstrip("/").split("/")[-2] for link in catalog["links"] if link["rel"] == "child"]
-    return max(names, default=FALLBACK_RELEASE)
+        had = [p.parent.name for p in (cache_dir() / "overture").glob("*/index.json")]
+        return max([*had, FALLBACK_RELEASE])
+
+
+def _boxes(release: str) -> dict[str, list]:
+    """Type -> [bucket path, box] of every file of a release."""
+    index = cache_dir() / "overture" / release / "index.json"
+    if index.exists():
+        return json.loads(index.read_text())
+    if release == FALLBACK_RELEASE:
+        return json.loads(gzip.decompress(SHIPPED.read_bytes()))
+    boxes = _index(fetch(f"{STAC}/{release}/collections.parquet", patience=PATIENCE_S))
+    put_atomic(index, json.dumps(boxes).encode())
+    return boxes
 
 
 def _files(release: str, kind: str, where: Bounds) -> list[str]:
     """Bucket paths of the files whose box touches `where`."""
-    index = cache_dir() / "overture" / release / "index.json"
-    if index.exists():
-        boxes = json.loads(index.read_text())
-    else:
-        boxes = _index(fetch(f"{STAC}/{release}/collections.parquet"))
-        put_atomic(index, json.dumps(boxes).encode())
-    return [path for path, (w, s, e, n) in boxes.get(kind, []) if where.intersects(Bounds(s, w, n, e))]
+    return [
+        path for path, (w, s, e, n) in _boxes(release).get(kind, []) if where.intersects(Bounds(s, w, n, e))
+    ]
 
 
 def _index(table: bytes) -> dict[str, list]:

@@ -17,7 +17,8 @@ from ..net import fetch
 WMS = "https://data.geopf.fr/wms-r/wms"
 WFS = "https://data.geopf.fr/wfs/ows"
 STEP = 0.5
-MAX_PIXELS = 4000
+FINE = 1200.0  # metres; a scene wider than this is kept in cells of 1 m, so nothing finer is fetched for it
+MAX_PIXELS = 4000  # in one request
 
 
 class _Source:
@@ -33,12 +34,13 @@ class _Source:
         )
         left, right = np.floor(min(xs)), np.ceil(max(xs))
         bottom, top = np.floor(min(ys)), np.ceil(max(ys))
+        step = STEP if max(right - left, top - bottom) <= FINE else 2 * STEP
         # Cell centres of the original tiles lie on whole and half metres; asking for them avoids resampling.
-        left, bottom = left - 0.25, bottom - 0.25
-        nx, ny = int((right - left) / STEP), int((top - bottom) / STEP)
+        left, bottom = left - step / 2, bottom - step / 2
+        nx, ny = int((right - left) / step), int((top - bottom) / step)
         if max(nx, ny) > MAX_PIXELS:
-            raise AgentMapError(f"IGN LiDAR HD is read in boxes of up to {MAX_PIXELS * STEP:.0f} m")
-        right, top = left + nx * STEP, bottom + ny * STEP
+            raise AgentMapError(f"IGN LiDAR HD is read in boxes of up to {MAX_PIXELS * step:.0f} m")
+        right, top = left + nx * step, bottom + ny * step
 
         def layer(name: str) -> Grid | None:
             import rasterio
@@ -65,7 +67,7 @@ class _Source:
             except rasterio.errors.RasterioError as e:
                 raise AgentMapError(f"IGN returned no elevation grid: {raw[:200]!r}") from e
             z[z < -500] = np.nan
-            return None if np.isnan(z).mean() > 0.95 else Grid(z, left, top, STEP, 2154)
+            return None if np.isnan(z).mean() > 0.95 else Grid(z, left, top, step, 2154)
 
         dsm = layer("MNS")
         if dsm is None:
@@ -86,7 +88,7 @@ class _Source:
             # IGN specifies 10 cm RMS for the points; gridding a hard, level surface adds little.
             error=0.15,
             vertical="EPSG:5720",
-            native_step=STEP,
+            native_step=step,
         )
 
     def _flight(self, left, bottom, right, top):

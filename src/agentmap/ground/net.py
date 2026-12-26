@@ -36,10 +36,16 @@ def fetch(
     data: dict | None = None,
     max_age_days: float = 30,
     timeout: float | None = None,
+    patience: float = http.LONGEST_WAIT_S,
     **_,
 ) -> bytes:
-    """`http.get` with a time limit per call, for services that rather hang than refuse."""
+    """`http.get` with a time limit per call, for services that rather hang than refuse.
+
+    `patience` is the longest pause to sit out when the service asks for one.
+    """
     if timeout is None:
-        return http.get(url, params, data=data, max_age_s=max_age_days * http.DAY)
+        return http.get(url, params, data=data, max_age_s=max_age_days * http.DAY, patience_s=patience)
     with http.client(timeout=httpx.Timeout(timeout, connect=10)) as c:
-        return http.get(url, params, data=data, max_age_s=max_age_days * http.DAY, client=c)
+        return http.get(
+            url, params, data=data, max_age_s=max_age_days * http.DAY, patience_s=patience, client=c
+        )

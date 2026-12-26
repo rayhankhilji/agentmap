@@ -245,6 +245,92 @@ def missing(world: World, land: Path, report: dict, out: Path) -> None:
     image.save(out, optimize=True)
 
 
+FINE, FAIR = WALK, (34, 104, 176)
+
+
+def today(homes, land: Path, report: dict, out: Path) -> None:
+    """What is best at home: a sharp picture from above, a fair one, something else, or only 10 m (atlas/today.py)."""
+    canvas = Canvas(land, True)
+    image, height, head = canvas.image, canvas.height, canvas.head
+    lon, lat = places(homes)
+    x, y = canvas.pixel(lon, lat)
+    ok = (y >= head) & (y < height) & (x >= 0) & (x < WIDTH) & homes.shown
+    at = y[ok].astype(int) * WIDTH + x[ok].astype(int)
+
+    def pile(values: np.ndarray) -> np.ndarray:
+        return np.bincount(at, values[ok], WIDTH * height).reshape(height, WIDTH)
+
+    people = pile(homes.people)
+    sharp, some = homes.sure["aerial_30cm"], homes.sure["aerial_1m"]
+    other = 1 - some - homes.sure["only_10m"] - homes.claim["only_10m"]
+    light = np.clip((np.log10(np.maximum(people, 1)) - 2) / 4, 0, 1)
+    pixels = np.asarray(image, float)
+    grey = (light * 0.6)[..., None]
+    pixels = pixels * (1 - grey) + np.array(PEOPLE) * grey
+    for colour, share in ((PHOTO, np.maximum(other, 0)), (FAIR, some - sharp), (FINE, sharp)):
+        part = np.divide(pile(homes.people * share), people, out=np.zeros_like(people), where=people > 0)
+        part = (np.where(people > 1, part, 0) * (0.35 + 0.65 * light))[..., None]
+        pixels = pixels * (1 - part) + np.array(colour) * part
+    image = Image.fromarray(np.clip(pixels, 0, 255).astype(np.uint8))
+    pen, text = writer(image)
+    w, n = report["world"], report["shown"]
+    end = 110 + text(
+        (80, 200), f"{100 * (w['only_10m.covered'] + w['only_10m.claimed']):.0f} %", 150, INK, 700
+    )
+    text(
+        (end, 144),
+        "of all people live where an agent gets nothing but a 10 m satellite picture and a map",
+        48,
+        INK,
+        500,
+    )
+    text(
+        (end, 200),
+        f"{100 * (n['only_10m.covered'] + n['only_10m.claimed']):.0f} % if only the countries shown are counted. "
+        f"Of all people {100 * w['aerial_1m.covered']:.0f} % have a picture from above at 1 m or better, "
+        f"{100 * w['aerial_30cm.covered']:.0f} % at 30 cm; {100 * w['street_100m.covered']:.0f} % a street picture within 100 m.",
+        38,
+        QUIET,
+    )
+    twenty = [c for c in report["cities"] if c["shown"]][:20]
+    size = int(homes.city.max()) + 1
+    here = homes.city >= 0
+    weight = np.maximum(np.bincount(homes.city[here], homes.people[here], size), 1e-9)
+    centre = [np.bincount(homes.city[here], (homes.people * v)[here], size) / weight for v in (lon, lat)]
+    for i, c in reversed(list(enumerate(twenty, 1))):
+        cx, cy = (float(v) for v in canvas.pixel(centre[0][c["id"]], centre[1][c["id"]]))
+        pen.ellipse((cx - 17, cy - 17, cx + 17, cy + 17), fill=GROUND, outline=INK, width=2)
+        text((cx, cy), str(i), 20, INK, 700, "mm")
+    x, y = 80, height - 1010
+    for colour, words in (
+        (FINE, "from above at 30 cm or better"),
+        (FAIR, "from above at 1 m or better"),
+        (PHOTO, "only a street picture or measured heights"),
+        (PEOPLE, "nothing but 10 m"),
+    ):
+        pen.ellipse((x, y - 24, x + 24, y), fill=colour)
+        text((x + 42, y - 1), words, 34, INK)
+        y += 50
+    explain(image, text, 80, height - 78)
+    y = height - 770
+    text((x, y), "Most people with nothing but 10 m, in millions", 34, INK, 600)
+    for i, c in enumerate(twenty, 1):
+        y += 32
+        text((x, y), f"{i}", 26, QUIET)
+        text((x + 44, y), c["name"], 26, INK)
+        text((x + 520, y), f"{c['nothing'] / 1e6:.1f}", 26, INK, anchor="rs")
+    text(
+        (WIDTH / 2, height - 28),
+        "Areas: Agent Map's catalogue of 265 sources from above.  Street pictures: "
+        + ", ".join(CREDIT.values())
+        + ".  People: GHS-POP R2023A, European Commission JRC.  Land: Natural Earth.",
+        22,
+        QUIET,
+        anchor="ms",
+    )
+    image.save(out, optimize=True)
+
+
 def main() -> None:
     atlas, people, report, out = map(Path, sys.argv[1:5])
     r = json.loads(report.read_text())

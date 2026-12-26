@@ -10,18 +10,21 @@ Cyprus, Japan, Hong Kong, east Australia, New Zealand, Africa. Missing: Americas
 
 `docs/board/pics/overhead/strasbourg_rise.jpg`: one heading from the street, from 100 m slanting and from straight above.
 
-## Times, first call with an empty cache, one run each (25 December 2026)
-| view | time | what takes it |
-|---|---|---|
-| straight down | 1 to 10 s | the picture service |
-| slanting, Midtown New York / Chicago | 13 / 13 s | outlines with recorded heights, no laser |
-| the same refused (Times Square, 220 m, -35) | 5 s | forecast from outlines, then the picture from above |
-| slanting, Sharjah / Strasbourg | 18 / 19 s | building survey / model tiles |
-| slanting, Paris / Tokyo Tower | 27 / 28 s | laser and its sums / map tiles |
-| slanting, Hong Kong Central | 47 s | 400 small reads from a slow server |
-| slanting, Miami (Brickell) | 80 s | 400 laser files; a third of the heights is on no record |
+## Times and memory, first call with an empty cache, one run each (26 December 2026)
+| view | time | peak memory | what takes it |
+|---|---|---|---|
+| straight down | 1 to 10 s | 0.4 GB | the picture service; satellite pictures are put in place |
+| slanting, Midtown New York / Chicago | 13 / 13 s | 1.4 GB | outlines with recorded heights, no laser |
+| refused (Times Square, 220 m, -35) | 5 s | 0.5 GB | forecast from outlines, then from above |
+| slanting, Miami | 72 s | 1.2 GB | 62 s of it before the first picture, waiting for Overture; then quick survey, no laser |
+| slanting, Sharjah / Strasbourg / Hamburg | 13 / 18 / 16 s | 1.4 / 1.3 / 1.3 GB | quick survey / model tiles / model tiles out of one zip |
+| slanting, Paris / Tokyo Tower | 24 / 26 s | 1.2 / 1.3 GB | laser and its sums / map tiles of the distance |
+| slanting, Hong Kong Central | 37 s | 1.3 GB | 8 s for the publisher's list, then some 200 reads of half a second |
+| slanting, Toronto, by laser | 78 s | 1.65 GB | over the limit; only when the forecast of heights is late, else 1.2 GB |
 
-Target 15 s. Four requests at a time to one host is the project's rule.
+Target 15 s and 1.5 GB, four requests at a time to one host. Miami waited for a pause that Overture's index server asked for;
+since then the forecast waits 8 s at most and ground's survey 5 s (not measured again).
+Textures are decoded only as fine as the camera needs, and a Japanese town published at two levels is loaded once.
 
 ## Agent tools
 `look_from_above(place, height_m, heading, pitch, size_m, views, to, source, since, until)`: one picture, or with `views` or
@@ -54,7 +57,7 @@ overhead.picture(overhead.Window(LatLon(...), width=400, height=400, step=0.2)) 
 - `forecast.py` counts the walls of a slanting view from Overture's outlines before anything else is fetched (New York 68%
   forecast, 70% rendered; Sharjah 15%, 14%). Over 65% the answer is the picture from straight above, and `gaps` names an
   angle that works. A flight raises instead. Roof pictures of towers are shifted where the orthophoto leans.
-- Where buildings average over 25 m and 75% of the built ground has a recorded height, outlines replace the laser.
+- Where buildings average over 25 m and 60% of the built ground has a recorded height, outlines replace the laser.
 - `sight.Eye` says what a camera sees and how fine it needs it; model tiles, pictures and lasers are fetched by it.
 - A view whose middle is blocked by something taller says so in `gaps`.
 - `commercial` on every answer: false as soon as one source in the picture is NC. `city_block` adds `share_alike` and
@@ -63,10 +66,19 @@ overhead.picture(overhead.Window(LatLon(...), width=400, height=400, step=0.2)) 
   Left out for want of a clear grant: Ohio (15 cm, 11.8 million people, worth an email), Chicago, Florida, Houston, Seattle.
 - Hong Kong's terms allow copying and commercial use and do not mention derivatives: `derivatives` is unknown there.
   For supply to ask. Queensland is NC. Croatia's 2024 pictures carry the publisher's mark. Malta's open service is down.
-- London is open but not readable: the Environment Agency gives 40 cm (2008) and 20 cm at night (2012) under OGL, as ECW
-  files only. ECW is a closed format and we have no open decoder for it. Its picture service holds only index maps. So
-  London stays at 10 m until another source is found or the agency is asked for GeoTIFF.
 - "Best" weighs detail against age: eight years count as much as one doubling of the pixel size.
+
+## Large cities without a sharp picture (26 December 2026, one hour of looking)
+| place | today | looked at |
+|---|---|---|
+| Toronto | 8 cm, 2025 | added: the city's tile service, OGL Toronto, with ten older years |
+| Buenos Aires | 49 cm, 2017; 1 m, 2022 | added 2017: city tiles, CC BY 2.5 AR, street names printed in. 2021 is on the server, but not in the open record |
+| São Paulo | 10 m | 10 cm of 2020 is served; its record says "semRestricoes" and "intellectualPropertyRights". The licence page refuses programs: a person has to read "Licença para uso de dados do GeoSampa" (said to be CC BY-SA 4.0) |
+| Bogotá | 10 m | 2017 is served at 30 cm tiles. OpenStreetMap's list says CC BY 4.0; the publisher's page is gone (404) and the portal is down (500). 1998 and 2009 are said to be NC |
+| Johannesburg | 10 m | city pictures are marked copyright; the state's 25 cm (NGI) has no licence in the maker's words, only hearsay of CC BY |
+| London | 10 m | Environment Agency, OGL: 40 cm (2008) and 20 cm at night (2012), only as ECW, which we cannot read. Ask for GeoTIFF |
+| Istanbul, Jakarta, Bandung, Ho Chi Minh City, Kuala Lumpur | 10 m | one or two searches, the last two in one shared search: nothing open found |
+| Manila, Dhaka, Dar es Salaam, Lagos, Luanda | 8 cm to 1 m at the centre | single OpenAerialMap or Satellogic pictures, not the whole city; nothing open from the state found. Dhaka and Dar es Salaam NC |
 
 ## Fifty places
 `python -m agentmap.overhead.trial --out DIR` asks for fifty places on every continent, among them 78 degrees north, the

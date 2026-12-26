@@ -29,6 +29,7 @@ class Net:
     def __init__(self, root: Path | None = None, transport: httpx.BaseTransport | None = None):
         self.live = transport is None
         self.no_share_alike = False  # what the request at hand accepts; see `api.index`
+        self.listed: list = []  # the pictures known round the place asked for last
         self.withheld = 0  # requests not made because of a source's limit
         self.root = root or http.cache_dir() / "street"
         self._client = httpx.Client(transport=transport) if transport else http.client()

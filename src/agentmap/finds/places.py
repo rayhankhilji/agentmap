@@ -535,18 +535,107 @@ def _without_kind(asked: str) -> str | None:
     return ",".join([" ".join(left), *rest]) if left and len(left) < len(words) else None
 
 
+_SAINT = re.compile(
+    r"(st|saint|sainte|ste|sankt|san|santa|santo|sant|sao|sint|notre dame|sacre c\w+ur|our lady|nossa senhora)\s+\w"
+)
+_NOT_A_CHURCH = re.compile(
+    r"\b(park|parc|parque|jardin|gardens?|hospital|hopital|hotel|college|school|university|market|marche|mercado|"
+    r"island|airport|quarter|quartier|barrio|district|canal|hill|bay|beach|cemetery|cimetiere)\b"
+)
+
+
+def _as_church(asked: str) -> str | None:
+    """ "Saint-Sernin, Toulouse" as "church Saint-Sernin, Toulouse": quarters and streets are named after the church.
+
+    None for a town of its own, such as Saint-Denis near Paris, and when more words say what it is.
+    """
+    from . import gazetteer
+
+    head, comma, tail = asked.partition(",")
+    said = fold(head)
+    first = _SAINT.match(said)
+    if not (comma and first) or _kinds_in(head) or _NOT_A_CHURCH.search(said):
+        return None
+    if _STREET.search(said[len(first[1]) :]) or re.search(r"\d", said):
+        return None
+    try:
+        if not gazetteer.cities(asked) or gazetteer.town(asked):
+            return None
+    except AgentMapError:
+        return None
+    return f"church {head.strip()},{tail}"
+
+
+def _church_first(asked: str, http: Http) -> Resolved | None:
+    """The church that a saint's name stands for, naming what else is called so; None if there is none."""
+    church = _as_church(asked)
+    if not church:
+        return None
+    from . import gazetteer
+
+    try:
+        if known := gazetteer.best_known(asked, "CH"):
+            got = Resolved(**dict(_from_gazetteer(0.99, known)[1]))
+        elif gazetteer.quarter(asked):
+            return None
+        else:
+            got = resolve(church, http, _quick=True)
+        plain = _by_gazetteer(http, asked)
+    except AgentMapError:
+        return None
+    if not known:
+        if "church" not in _kinds_in(f"{got.name} {got.kind}"):
+            return None
+        # The street map is searched loosely: Saint-Michael is not Saint-Michel. GeoNames knows other languages.
+        by_name = gazetteer.core(asked.split(",")[0]) <= gazetteer.core(got.name)
+        if not by_name and not (got.id or "").startswith("geonames:"):
+            return None
+    if "agrees only in part" in (got.doubt or ""):  # "Santo Domingo de Guzman" is enough for Santo Domingo
+        got.doubt = None
+    others = [
+        m
+        for score, m in plain
+        if score >= 0.9 and 100 < distance(m.position, got.position) < _IN_CITY and m.id != got.id
+    ][:3]
+    if others and not (got.doubt or "").startswith("took "):
+        got.doubt = "; ".join([_took(got, others), *([got.doubt] if got.doubt else [])])
+        got.alternatives = [*others, *got.alternatives][:5]
+    return got
+
+
+def _took(best: Match, others: list[Match]) -> str:
+    def said(m: Match) -> str:
+        return f"{m.name} ({(m.kind or 'place').split(',')[0]})"
+
+    also = ", ".join(f"{said(m)} at {m.position.lat:.4f},{m.position.lon:.4f}" for m in others)
+    return f"took {said(best)}; also named so: {also}"
+
+
 def _only_named_after(kinds: set[str], m: Match) -> bool:
-    """Whether this is a street or a stop, and the words asked for something else."""
+    """Whether this is a street, a stop or a quarter, and the words asked for something else."""
     said = fold(m.kind or "")
     if said.startswith(("street", "address")):
         return bool(kinds - _kinds_in(m.name))
-    stop = said.startswith(("subway", "station", "mtro", "railway station", "metro"))
-    return stop and bool(kinds) and "station" not in kinds
+    if said.startswith("place or district"):
+        return bool(kinds - _kinds_in(m.name))
+    return _is_stop(m) and bool(kinds) and "station" not in kinds
+
+
+def _is_stop(m: Match) -> bool:
+    return fold(m.kind or "").startswith(("subway", "station", "mtro", "railway station", "metro"))
+
+
+def _is_street(m: Match) -> bool:
+    return bool(re.match(r"(street|address|road|square|rda?\b|st\b|sqr\b)", (m.kind or "").lower()))
 
 
 def _judged(asked: str, hits: list[tuple[float, Match]]) -> list[tuple[float, Match]]:
     """Less for a street or a stop where none was asked for: it is often only named after what was."""
     head = fold(asked.split(",")[0])
+    if _house_number(asked):  # a house in a street, not the station named after it
+        return [(s if _is_street(m) else min(s, 0.65), m) for s, m in hits]
+    if _STREET.search(head) and not _kinds_in(head):
+        return [(min(s, 0.65) if _is_stop(m) else s, m) for s, m in hits]
     if _STREET.search(head) or re.search(r"\d", head):
         return hits
     judged, kinds = [], _kinds_in(head)
@@ -562,9 +651,7 @@ def _judged(asked: str, hits: list[tuple[float, Match]]) -> list[tuple[float, Ma
 def _by_gazetteer(http: Http, asked: str) -> list[tuple[float, Match]]:
     from . import gazetteer
 
-    def kind(code: str) -> str:
-        return gazetteer.KINDS.get(code) or ("place or district" if code[:3] in ("PPL", "ADM") else code)
-
+    kind = _said_kind
     hits = gazetteer.search(asked)[:12]
     # "church of X" is filed as "Église X" or as X, a church; only what is of that kind counts.
     if (plain := _without_kind(asked)) and (kinds := _kinds_in(asked.split(",")[0])):
@@ -572,19 +659,33 @@ def _by_gazetteer(http: Http, asked: str) -> list[tuple[float, Match]]:
             (s, e) for s, e in gazetteer.search(plain)[:12] if kinds & _kinds_in(f"{e.name} {kind(e.kind)}")
         ]
         hits = sorted([*hits, *alike], key=lambda hit: -hit[0])
-    return [
-        (
-            score,
-            Match(
-                name=e.name,
-                position=e.at,
-                kind=f"{kind(e.kind)}, {e.country}",
-                id=f"geonames:{e.id}",
-                provenance=e.provenance(),
-            ),
-        )
+    # A town of that name nearby is better known than a quarter: Saint-Denis for "Saint-Denis, Paris".
+    # A village far outside comes after what is in the city: Saint-Michel-sur-Orge for "Saint-Michel, Paris".
+    near = gazetteer.cities(asked)
+    hits = [
+        (score - 0.15 * (_said_kind(e.kind) == "place or district" and _far(e.at, near)), e)
         for score, e in hits
     ]
+    if town := gazetteer.town(asked):
+        hits = [(1.01, town), *hits]
+    return [_from_gazetteer(score, e) for score, e in hits]
+
+
+def _far(at: LatLon, cities: list) -> bool:
+    return bool(cities) and min(distance(at, c.at) for c in cities) > 10_000
+
+
+def _said_kind(code: str) -> str:
+    from . import gazetteer
+
+    return gazetteer.KINDS.get(code) or ("place or district" if code[:3] in ("PPL", "ADM") else code)
+
+
+def _from_gazetteer(score: float, e) -> tuple[float, Match]:
+    kind = f"{_said_kind(e.kind)}, {e.country}"
+    return score, Match(
+        name=e.name, position=e.at, kind=kind, id=f"geonames:{e.id}", provenance=e.provenance()
+    )
 
 
 def _by_landmark(http: Http, asked: str) -> list[tuple[float, Match]]:
@@ -684,7 +785,22 @@ def _by_photos(http: Http, asked: str) -> list[tuple[float, Match]]:
     return [(0.9, Match(name=asked, position=middle, kind=kind, provenance=provenance))]
 
 
+def _house_number(asked: str) -> str | None:
+    """The 100 of "100 rue X, Paris", "rue X 100, Paris" or "X-Straße 100, Berlin"; not that of "Pier 39"."""
+    head = fold(asked.split(",")[0])
+    number = re.search(r"^\d+\s?(?:bis|ter|[a-z]\b)?(?=\s)|(?<=\s)\d+\s?(?:bis|ter|[a-z])?$", head)
+    return number[0].strip() if number and _STREET.search(head) else None
+
+
+def _number_first(asked: str) -> str:
+    """ "rue X 100, Paris" as "100 rue X, Paris", the only order that the French and American services read."""
+    head, *rest = asked.split(",")
+    last = re.fullmatch(r"\s*(\D.*?)\s+(\d+\s?(?:bis|ter|[a-z])?)\s*", head, re.I)
+    return ",".join([f"{last[2]} {last[1]}", *rest]) if last and _house_number(asked) else asked
+
+
 def _by_french_address(http: Http, asked: str) -> list[tuple[float, Match]]:
+    asked = _number_first(asked)
     answer = http.json("https://data.geopf.fr/geocodage/search", {"q": asked, "limit": 5})
     open_licence = License(
         id="etalab-2.0", attribution="IGN, Base Adresse Nationale", commercial=True, derivatives=True
@@ -711,6 +827,10 @@ def _apart(points: list[tuple[float, float]], town: LatLon) -> list[LatLon]:
         length = max(distance(middle, p) for p in street)
         streets.append((length / (2000 + distance(middle, town)), middle))
     return [middle for _, middle in sorted(streets, key=lambda s: -s[0])]
+
+
+def _digits(text: str) -> list[str]:
+    return re.findall(r"\d+", text)  # 2nd Street is not 42nd Street
 
 
 def _by_street_map(http: Http, asked: str) -> list[tuple[float, Match]]:
@@ -751,7 +871,12 @@ def _by_street_map(http: Http, asked: str) -> list[tuple[float, Match]]:
             wanted
             if wanted in streets
             else next(
-                iter(difflib.get_close_matches(wanted, [k for k in streets if streets[k]], 1, 0.88)), None
+                iter(
+                    difflib.get_close_matches(
+                        wanted, [k for k in streets if streets[k] and _digits(k) == _digits(wanted)], 1, 0.88
+                    )
+                ),
+                None,
             )
         )
         if near and streets[near]:
@@ -810,6 +935,7 @@ def _by_sights(http: Http, asked: str) -> list[tuple[float, Match]]:
 
 
 def _by_us_address(http: Http, asked: str) -> list[tuple[float, Match]]:
+    asked = _number_first(asked)
     url = "https://geocoding.geo.census.gov/geocoder/locations/onelineaddress"
     answer = http.json(url, {"address": asked, "benchmark": "Public_AR_Current", "format": "json"})
     public = License(id="public-domain", attribution="US Census Bureau", commercial=True, derivatives=True)
@@ -881,7 +1007,7 @@ def _cities_named(asked: str, silent: list[str]) -> list:
 _resolved: dict[str, Resolved] = {}  # for the next call about the same place
 
 
-def resolve(place: str, http: Http | None = None) -> Resolved:
+def resolve(place: str, http: Http | None = None, *, _quick: bool = False) -> Resolved:
     """Coordinates for "48.8606,2.3376", a landmark in any language ("Louvre, Paris"), or a street address.
 
     The best known landmarks come with the package, others from GeoNames when the city is named too, then from
@@ -910,6 +1036,10 @@ def resolve(place: str, http: Http | None = None) -> Resolved:
 
         http = Http(patience=45)
 
+    if church := _church_first(asked, http):
+        if remember:
+            _resolved[asked] = church.model_copy(deep=True)
+        return church
     has_number = bool(re.search(r"\d", asked))
     # Files on this machine and address services first; the encyclopaedias allow only a few requests a minute.
     steps = [
@@ -921,6 +1051,8 @@ def resolve(place: str, http: Http | None = None) -> Resolved:
     ]
     if has_number:  # most likely a house, and the file of a large country takes a while to read
         steps = [[_by_french_address, _by_us_address], [_by_gazetteer], *steps[1:]]
+    if _quick:  # not the encyclopaedias
+        steps = steps[:2]
     if os.environ.get("AGENTMAP_GEOCODER"):
         steps.insert(0, [_by_own_geocoder])
     found: list[tuple[float, Match]] = []
@@ -961,8 +1093,11 @@ def resolve(place: str, http: Http | None = None) -> Resolved:
         if away(best) > _IN_CITY:
             nearest = min(named, key=lambda c: distance(best.position, c.at))
             doubts.append(f"{best.name} is {away(best) / 1000:.0f} km from {nearest.name}")
-        if score < 0.75:
+        if score < 0.75 and not _house_number(asked):
             doubts.append(f"the name agrees only in part with {best.name!r}")
+        number = _house_number(asked)
+        if number and not re.search(rf"\b{number}\b", fold(best.name)):
+            doubts.append(f"house number {number} is not known; this is a point on {best.name}")
         kinds = _kinds_in(asked.split(",")[0])
         if _only_named_after(kinds, best):
             what = best.kind.split(",")[0]
@@ -974,16 +1109,14 @@ def resolve(place: str, http: Http | None = None) -> Resolved:
                 where = f"{rival.position.lat:.4f},{rival.position.lon:.4f}"
                 doubts.append(f"{rival.name} at {where} fits as well")
             elif also := [
-                f"{m.name} ({(m.kind or 'place').split(',')[0]}) at {m.position.lat:.4f},{m.position.lon:.4f}"
+                m
                 for m in others
                 if max(s for s, x in found if x is m) >= score - 0.11
                 and distance(m.position, best.position) > 150
                 and away(m) <= _IN_CITY
                 and (not kinds or kinds & _kinds_in(f"{m.name} {m.kind}"))
             ][:3]:
-                doubts.append(
-                    f"took {best.name} ({(best.kind or 'place').split(',')[0]}); also named so: {', '.join(also)}"
-                )
+                doubts.append(_took(best, also))
             answer = Resolved(**dict(best), alternatives=others[:5], doubt="; ".join(doubts) or None)
             if remember:
                 _resolved[asked] = answer.model_copy(deep=True)

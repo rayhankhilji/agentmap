@@ -30,7 +30,7 @@ class Part:
     xyz: np.ndarray  # n x 3
     faces: np.ndarray  # m x 3
     uv: np.ndarray | None = None  # n x 2, v down from the top of the picture
-    image: np.ndarray | None = None
+    image: np.ndarray | Packed | None = None
     color: tuple[int, int, int] = PLAIN
     feature: np.ndarray | None = None  # n, which building a corner belongs to
 
@@ -56,17 +56,46 @@ def unwrap(b: bytes) -> list[tuple[bytes, list[float] | None]]:
     return []
 
 
-def image(raw: bytes) -> np.ndarray | None:
-    from PIL import Image
+class Packed:
+    """A picture as it came, decoded only once it is known how large it has to be."""
 
-    if raw[:12] == b"\xabKTX 20\xbb\r\n\x1a\n":
-        kind, _, w, h = struct.unpack("<4I", raw[12:28])
-        if kind not in (23, 29, 37, 43) or struct.unpack("<I", raw[44:48])[0]:
+    def __init__(self, raw: bytes):
+        self.raw = raw
+        self.plain = None  # uncompressed: (width, height, bands, where the pixels start)
+        if raw[:12] == b"\xabKTX 20\xbb\r\n\x1a\n":
+            kind, _, w, h = struct.unpack("<4I", raw[12:28])
+            known = kind in (23, 29, 37, 43) and not struct.unpack("<I", raw[44:48])[0]
+            self.size = (w, h) if known else (0, 0)
+            self.plain = (w, h, 3 if kind in (23, 29) else 4, struct.unpack("<Q", raw[80:88])[0])
+        else:
+            self.size = self._open().size
+
+    def _open(self):
+        from PIL import Image
+
+        return Image.open(io.BytesIO(self.raw))
+
+    def pixels(self, shrink: int = 1) -> np.ndarray | None:
+        """[h, w, 3], every `shrink` x `shrink` pixels averaged to one."""
+        from PIL import Image
+
+        w, h = self.size
+        if not w:
             return None
-        k = 3 if kind in (23, 29) else 4
-        start = struct.unpack("<Q", raw[80:88])[0]
-        return np.frombuffer(raw, np.uint8, w * h * k, start).reshape(h, w, k)[..., :3].copy()
-    return np.asarray(Image.open(io.BytesIO(raw)).convert("RGB"))
+        shrink = max(1, min(shrink, w, h))
+        if self.plain:
+            _, _, k, start = self.plain
+            a = np.frombuffer(self.raw, np.uint8, w * h * k, start).reshape(h, w, k)[..., :3]
+            if shrink == 1:
+                return a.copy()
+            return np.asarray(Image.fromarray(np.ascontiguousarray(a)).reduce(shrink))
+        im = self._open()
+        if shrink > 1:
+            im.draft("RGB", (w // shrink, h // shrink))  # JPEG can leave out detail while it decodes
+        rest = round(w / shrink)
+        if im.width > 1.5 * rest and im.mode != "P":
+            im = im.reduce(round(im.width / rest))
+        return np.asarray(im if im.mode == "RGB" else im.convert("RGB"))
 
 
 def decode(b: bytes, load: Callable[[str], bytes]) -> tuple[list[Part], list[float] | None]:
@@ -133,7 +162,7 @@ def _first(js: dict, body: bytes) -> tuple[list[Part], list[float] | None]:
         if not isinstance(d, str):
             return None
         im = js["images"][js["textures"][d]["source"]]
-        return image(view(im["extensions"]["KHR_binary_glTF"]["bufferView"]))
+        return Packed(view(im["extensions"]["KHR_binary_glTF"]["bufferView"]))
 
     def walk(name, m):
         node = js["nodes"][name]
@@ -209,7 +238,7 @@ def _second(js: dict, body: bytes, load) -> tuple[list[Part], list[float] | None
             for e in t.get("extensions", {}).values():
                 source = e.get("source", source)
             im = js["images"][source]
-            pictures[i] = image(view(im["bufferView"])[0] if "bufferView" in im else uri(im["uri"]))
+            pictures[i] = Packed(view(im["bufferView"])[0] if "bufferView" in im else uri(im["uri"]))
         return pictures[i]
 
     def dress(part: Part, m: dict) -> None:
