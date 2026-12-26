@@ -63,7 +63,9 @@ def sun_disc(sun: np.ndarray, parts: int = 8, radius: float = 0.2665) -> np.ndar
     side /= np.linalg.norm(side)
     up = np.cross(side, sun)
     k = np.arange(parts)
-    k = np.concatenate([k[:: max(1, parts // 4)][:4], np.delete(k, np.arange(0, parts, max(1, parts // 4))[:4])])
+    k = np.concatenate(
+        [k[:: max(1, parts // 4)][:4], np.delete(k, np.arange(0, parts, max(1, parts // 4))[:4])]
+    )
     r = np.radians(radius) * np.sqrt((k + 0.5) / parts)
     a = k * 2.399963
     d = sun + (r * np.cos(a))[:, None] * side + (r * np.sin(a))[:, None] * up
@@ -74,7 +76,7 @@ def direct(points: np.ndarray, normal: np.ndarray, light: Light, place: Place, p
     """Illuminance from sun and lamps, with shadows."""
     out = np.zeros_like(points)
     if light.sun is not None and light.sunlight.max() > 0:
-        seen = shine(points, normal, sun_disc(light.sun, parts), 0.0, place.dist, place.thick)
+        seen = shine(points, normal, sun_disc(light.sun, parts), 0.0, place.dist, place.blocks)
         out += (seen * np.maximum(normal @ light.sun, 0))[..., None] * light.sunlight
     for number, lamp in enumerate(light.lamps):
         way = lamp.position - points
@@ -85,7 +87,7 @@ def direct(points: np.ndarray, normal: np.ndarray, light: Light, place: Place, p
             continue
         rng = np.random.default_rng(number)
         spots = lamp.position + rng.normal(size=(parts, 3)) * lamp.radius * 0.6
-        seen = shine(points, normal, spots.astype(np.float32), 0.55 + lamp.radius, place.dist, place.thick)
+        seen = shine(points, normal, spots.astype(np.float32), 0.55 + lamp.radius, place.dist, place.blocks)
         out += (seen * power)[..., None] * lamp.colour
     return out.astype(np.float32)
 

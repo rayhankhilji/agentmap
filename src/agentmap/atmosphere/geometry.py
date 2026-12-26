@@ -32,9 +32,17 @@ def _slant(camera: Camera, dirs: np.ndarray) -> np.ndarray:
     return dirs @ axis
 
 
-def fuse(tiles: list[DepthTile], camera: Camera, width: int, height: int, camera_height: float) -> np.ndarray:
-    """Distances in metres from the camera, first for every pixel of `camera` (NaN where no tile looks), then for
-    each tile's own pixels. The sky is `FAR`."""
+def fuse(
+    tiles: list[DepthTile],
+    camera: Camera,
+    width: int,
+    height: int,
+    camera_height: float,
+    first: int | None = None,
+) -> np.ndarray:
+    """Distances in metres from the camera, first for every pixel of `camera` (NaN where no tile looks), then
+    for each tile's own pixels. The sky is `FAR`. Tile `first` is taken as it is wherever it looks: a picture
+    whose own distances differ from the panorama's by a hand's breadth would throw shadows on itself."""
     # Compare the tiles on a coarse grid of directions.
     probe = Camera(projection=Projection.EQUIRECTANGULAR)
     dirs = rays(probe, 360, 180).reshape(-1, 3)
@@ -56,7 +64,8 @@ def fuse(tiles: list[DepthTile], camera: Camera, width: int, height: int, camera
     level = camera_height / np.maximum(-dirs[:, 2], 1e-3)
     if not any(f.sum() > 20 for f in floor):
         raise AgentMapError("no ground is visible in this picture, so the scale of its depth is unknown")
-    # Start from the scale at which each view's own ground is where it should be; then let go of what disagrees.
+    # Start from the scale at which each view's own ground is where it should be; then let go of what
+    # disagrees.
     start = [np.median(level[f] / values[i][f, 0]) if f.sum() > 20 else np.nan for i, f in enumerate(floor)]
     start = np.where(np.isfinite(start), start, np.nanmedian(start))
     solution = np.stack([start, np.zeros(n)], -1).ravel()
@@ -102,6 +111,8 @@ def fuse(tiles: list[DepthTile], camera: Camera, width: int, height: int, camera
         # The centre of a view counts most, and quickly: two depth edges a pixel apart should not be averaged.
         border = np.minimum(np.minimum(x, w - 1 - x) / w, np.minimum(y, h - 1 - y) / h)
         weight = np.where(inside, (border + 1e-3) ** 4, 0).astype(np.float32)
+        if i == first:
+            weight *= np.clip(border / 0.02, 0, 1).astype(np.float32) * 1e9
         sky = sample(tile.sky.astype(np.float32), x, y, how=cv2.INTER_NEAREST) > 0.5
         skies += weight * sky
         weight = np.where(sky, 0, weight)
