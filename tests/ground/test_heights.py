@@ -101,9 +101,15 @@ def test_a_low_house_in_a_court_is_not_as_high_as_the_walls_around_it():
     assert heights.laser(annex, heights.Patch(alone, x, y, 0.5), 0.1).top > 8
 
 
-def test_a_height_from_the_laser_says_the_error_that_a_second_flight_showed_and_keeps_its_value():
-    claims = [claim("lidar", 20.0, 0.15, Evidence.MEASURED), claim("map", 25.0, 2.6)]
-    best, _ = weigh("b", claims)
-    said = heights.as_seen(best, claims, "lidar")
-    assert (said.value, said.error) == (20.0, 0.3) and claims[0].error == 0.15
-    assert heights.as_seen(best, claims[1:], "lidar") is best
+def test_a_small_house_with_two_levels_says_so_and_a_plain_one_keeps_its_small_error():
+    x, y = np.meshgrid(np.arange(-5, 15, 0.5), np.arange(-5, 15, 0.5))
+    house = box(0, 0, 9, 5)
+    inside = (x > 0) & (x < 9) & (y > 0) & (y < 5)
+    plain = heights.laser(house, heights.Patch(np.where(inside, 6.0, 0.0), x, y, 0.5), 0.15)
+    levels = np.where(inside, np.where(x > 6, 9.0, 4.0), 0.0)
+    stepped = heights.laser(house, heights.Patch(levels, x, y, 0.5), 0.15)
+    assert (plain.doubt, stepped.doubt) == (False, True) and plain.top_error < 0.2
+
+    best, _ = weigh("b", [claim("lidar", 9.0, 0.15, Evidence.MEASURED), claim("map", 25.0, 2.6)])
+    said = heights.doubted(best)
+    assert (said.value, said.error) == (9.0, heights.DOUBTED) and heights.DOUBT in said.method
