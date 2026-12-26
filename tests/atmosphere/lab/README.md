@@ -17,10 +17,14 @@ In order: `pano.py`, `tri.py` (lanterns from neighbouring panoramas), `panes.py`
 `lille_wet_night.jpg` is **altered by algorithm** too: the same night on wet ground (`lille_wet.py` after `lille_night.py`),
 with its record in `lille_wet_night.json`. Same source and licence.
 
-`look.py` and `dark.py` turn any street view of a panorama into a night view with nothing outlined by hand: `look.py cut`,
-`depth`, `kinds`, `find`, `outline`, each in its own process (1.4 to 1.65 GB), then `dark.py`. Networks (depth, materials,
-panes and lamps, outlines) judge what is there; none of them makes a pixel. Developed on views in Lille and Paris only.
-`draw.py` holds the rules and the seed of the test on three random views, written before the first draw.
+`prep.py`, `look.py` and `dark.py` turn a street view of a panorama into a night view with nothing outlined by hand.
+`prep.py` takes the nearest panorama shot by day under a dull sky within 100 m (`choose.py`, `daylight.py`: judged from
+the sky, no network) and its neighbours before and behind. `look.py cut`, `depth`, `kinds`, `find`, `outline` run one
+after another, each in its own process. In `dark.py` a lamp counts only if its lines of sight from two panoramas meet
+and its size agrees (`align.py` finds how the panoramas stand to each other). Networks (depth, materials, panes and
+lamps, outlines) judge what is there; none of them makes a pixel. Developed on views in small towns, Lille and Paris.
+`draw.py`: rules and seed of the first test; `draw_six.py`: rules, seed and pass mark of the second. Both were written
+and pushed, with the method, before the draw. `first/` holds `look.py` and `dark.py` as they were in the first test.
 
 `three_random.jpg`: the test on three random views, photograph left, result right, **altered by algorithm**; none passed.
 Record in `three_random.json`. Photographs: Panoramax, CC BY-SA 4.0 (Hamburg by mbuege, Zurich by OneOSMUser) and
