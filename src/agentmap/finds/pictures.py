@@ -180,13 +180,16 @@ class _Search(Errands):
         self.cover: bool = wanted["cover"]
         self.uncovered: str | None = None  # why faces were not covered
         self.about: Place | None = wanted["about"]
+        self.along: bool = wanted["along"]  # a street or address: its both sides are what was asked for
         self.context: list[str] = wanted["context"]
         self.years: tuple[int, int] | None = wanted["years"]
         self.most: float = float("inf") if seconds else max(200, 4 * wanted["limit"])
         self.ahead = 2 * wanted["limit"]  # how many to have fetched, if need be after the answer
         self.silent: list[str] = []
         self.wide = False
-        self.one_street = threading.Lock()  # full panoramas are large: one job at a time opens them
+        self.large_one = (
+            threading.Lock()
+        )  # one at a time: panoramas are large, and so is the model that reads
         self.offered: dict[str, View] = {}
         self.filed: dict[str, set[str]] = {}
         self.places: list[Place] = [self.about] if self.about else []
@@ -332,7 +335,8 @@ class _Search(Errands):
             )
         else:
             self.begin("more street pictures", lambda: self.towards(["kartaview"], True), list)
-        self.begin("street pictures of both sides", lambda: self.from_street(60), list)
+        if not views or not self.about or self.along:
+            self.begin("street pictures of both sides", lambda: self.from_street(60), list)
 
     def towards(self, sources: list[str], fine: bool = False) -> list[View]:
         """The place from up to eight sides, out of what the street-level services have within 200 m."""
@@ -391,7 +395,7 @@ class _Search(Errands):
                     )
                 )
         folder = f"towards_{self.here.lat:.5f}_{self.here.lon:.5f}"
-        with self.one_street:
+        with self.large_one:
             views = []
             for i in range(0, len(shots), 2):  # it opens all it is given at once, 300 MB each
                 views += take(client, self.ws, shots[i : i + 2], folder)[0]
@@ -406,7 +410,7 @@ class _Search(Errands):
         from agentmap import street
 
         first, last = self.dates()
-        with self.one_street:
+        with self.large_one:
             found = street.walk(
                 self.here,
                 length_m=length_m,
@@ -447,11 +451,11 @@ class _Search(Errands):
 
     def next_in(self) -> int | None:
         """Seconds after which the same call will probably have more; None if nothing more is on its way."""
-        if any(v.id not in self.taken for v in self.sort_out()[0]) or len(self.taken) > len(self.files) + len(
-            self.lost
-        ):
+        pause = super().next_in()
+        unseen = len(self.taken) < self.most and any(v.id not in self.taken for v in self.sort_out()[0])
+        if pause is None and (unseen or len(self.taken) > len(self.files) + len(self.lost)):
             return 5
-        return super().next_in()
+        return pause  # a few more of what is known already are not worth asking twice
 
     # candidates
 
@@ -498,7 +502,7 @@ class _Search(Errands):
                 v.extra["privacy"] = f"not covered: taken in {seen}"
                 return sink
             try:
-                done = blur.blur_file(sink, kept)
+                done = blur.blur_file(sink, kept, width=WIDE_ENOUGH)
                 said = {"faces_covered": done.faces, "plates_covered": done.plates, "by": done.version}
             except AgentMapError as e:
                 self.uncovered = str(e)
@@ -579,6 +583,13 @@ def _unfit(
     return None
 
 
+def _beside(v: View, about: Place) -> bool:
+    """Whether nothing says that it shows the place asked for."""
+    if v.extra.get("matched") == "street":
+        return v.extra.get("side") != "towards the place"
+    return not any(s["place"] == about.id for s in v.extra["shows"])
+
+
 def _promise(view: View, about: Place | None) -> float:
     """How much a picture nobody has looked at yet is likely to help, from its words and size."""
     text = fold(" ".join([view.extra.get("title", ""), *view.extra.get("categories", [])]))
@@ -598,7 +609,7 @@ def _look(search: _Search, looking_for: str | None, until: float, progress) -> t
             look.embed([Image.new("RGB", (224, 224))])
             ready.set()
             if looking_for:
-                notes["wanted"] = look.encode([looking_for])[0]
+                notes["wanted"] = look.encode([looking_for], search.large_one)[0]
         except AgentMapError as e:
             notes["failure"] = str(e)
 
@@ -656,6 +667,7 @@ def _look(search: _Search, looking_for: str | None, until: float, progress) -> t
 
 
 MORE_IF_EMPTY_S = 7
+WIDE_ENOUGH = 4096  # pixels; scans of 20,000 are opened at a quarter
 CLEAR_M = 8  # a street picture with a wall closer than this in front of it shows stones, not a building
 NOBODY_ALIVE = 1920  # nobody recognisable in a picture from before this year needs hiding
 
@@ -670,6 +682,7 @@ def find_pictures(
     radius_m: float = 500,
     *,
     name: str | None = None,
+    along: bool = False,
     context: list[str] | None = None,
     looking_for: str | None = None,
     shots: Iterable[str] | None = None,
@@ -685,7 +698,8 @@ def find_pictures(
     After `seconds` it answers with the best so far and says what is missing. Everything fetched is kept, so
     the same call again goes on from there. Without a limit of time it asks every archive and looks at up to
     200 pictures, or four times `limit`, and ties pictures of the same thing together; that takes minutes.
-    `name` is the landmark or street asked about: searched for by name and preferred. `context` adds city or
+    `name` is the landmark or street asked about: searched for by name and preferred, and
+    what neither names it nor looks towards it goes last; `along` says that it is a street. `context` adds city or
     region names that tell this place from its namesakes. `looking_for` ranks by a description in words.
     `cover` hides the faces and number plates that small detectors find; some are missed, and `extra.privacy` says
     what was done. Pictures from before 1920 stay as they are. `shots` keeps only these kinds of `look.SHOTS`.
@@ -693,7 +707,7 @@ def find_pictures(
     here, gaps = LatLon(lat=lat, lon=lon), []
     about = name and Place(id=f"name:{name}", name=name, names={"": [name]}, position=here, distance_m=0)
     http = http or Http(patience=5 if seconds else 120)
-    key = (cover, str(ws.root), round(lat, 5), round(lon, 5), radius_m, name, years)
+    key = (cover, along, str(ws.root), round(lat, 5), round(lon, 5), radius_m, name, years)
     with _going_lock:
         for k in [k for k, old in _going.items() if old.left() < -600]:
             del _going[k]
@@ -709,6 +723,7 @@ def find_pictures(
                 ws=ws,
                 cover=cover,
                 about=about or None,
+                along=along,
                 context=context or [],
                 years=years,
                 limit=limit,
@@ -783,6 +798,8 @@ def find_pictures(
     groups = [next((s["place"] for s in ranked[n].extra["shows"]), "") for n in rows]
     order = _order([scores[keep[n]] for n in rows], chosen[rows] if chosen is not None else None, groups)
     best = [ranked[rows[k]] for k in order]
+    if about and not along:
+        best.sort(key=lambda v: _beside(v, about))
 
     pictures = best[:limit]
     own = [v for v in pictures if v.extra.get("matched") != "street"]

@@ -7,6 +7,7 @@ around its city, so a query needs one: "Louvre, Paris", "Sharjah Fort". Without 
 from __future__ import annotations
 
 import gzip
+import hashlib
 import lzma
 import math
 import re
@@ -18,6 +19,8 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from functools import lru_cache
 from pathlib import Path
+
+import numpy as np
 
 from agentmap.core import LatLon, License, Provenance, distance
 from agentmap.core import http as net
@@ -70,7 +73,6 @@ def _file(name: str) -> Path:
     return path if path.exists() else net.download(f"{_FILES}/{name}.zip", path)
 
 
-@lru_cache(maxsize=1)
 def _text(name: str) -> str:
     with zipfile.ZipFile(_file(name)) as z:
         return z.read(f"{name}.txt").decode()
@@ -124,17 +126,40 @@ def _entry(line: str) -> Entry:
     return Entry(c[0], c[1], names, at, c[7], c[8], int(c[14] or 0))
 
 
+class _Cities:
+    """Cities of more than 15,000 people by any folded name. As objects they would take 170 MB."""
+
+    def __init__(self, text: str) -> None:
+        self.lines = [line.encode() for line in text.splitlines()]
+        named = [
+            (_key(name), i)
+            for i, line in enumerate(self.lines)
+            for name in {fold(n) for n in _entry(line.decode()).names}
+        ]
+        named.sort()
+        self.lat = np.array([float(line.split(b"\t")[4]) for line in self.lines], np.float32)
+        self.keys = np.array([k for k, _ in named], np.uint64)
+        self.at = np.array([i for _, i in named], np.uint32)
+
+    def at_latitude(self, lat: float) -> list[Entry]:
+        return [_entry(self.lines[i].decode()) for i in np.flatnonzero(abs(self.lat - lat) < 0.5)]
+
+    def get(self, name: str, default: list[Entry] | None = None) -> list[Entry]:
+        """The largest first."""
+        key = np.uint64(_key(name))
+        first, last = (int(np.searchsorted(self.keys, key, side)) for side in ("left", "right"))
+        cities = [_entry(self.lines[i].decode()) for i in self.at[first:last]]
+        cities = [c for c in cities if any(fold(n) == name for n in c.names)]
+        return sorted(cities, key=lambda c: -c.people) or default or []
+
+
+def _key(name: str) -> int:
+    return int.from_bytes(hashlib.blake2b(name.encode(), digest_size=8).digest(), "big")
+
+
 @lru_cache(maxsize=1)
-def _cities() -> dict[str, list[Entry]]:
-    """Cities of more than 15,000 people by every folded name, the largest first."""
-    found: dict[str, list[Entry]] = {}
-    for line in _text("cities15000").splitlines():
-        city = _entry(line)
-        for name in {fold(n) for n in city.names}:
-            found.setdefault(name, []).append(city)
-    for group in found.values():
-        group.sort(key=lambda c: -c.people)
-    return found
+def _cities() -> _Cities:
+    return _Cities(_text("cities15000"))
 
 
 @lru_cache(maxsize=1)
@@ -221,14 +246,9 @@ def search(asked: str) -> list[tuple[float, Entry]]:
 
 def near(at: LatLon, radius_m: float) -> tuple[Entry | None, list[Entry]]:
     """The city a point belongs to, and the things one can see within the radius, nearest first."""
-    every = {
-        c.id: c
-        for group in _cities().values()
-        for c in group
-        if abs(c.at.lat - at.lat) < 0.5 and c.kind != "PPLX"
-    }  # PPLX: a district
+    around = [c for c in _cities().at_latitude(at.lat) if c.kind != "PPLX"]  # a district
     # A big city reaches further than the small one next to it.
-    city = min(every.values(), key=lambda c: distance(c.at, at) / (c.people or 1) ** 0.5, default=None)
+    city = min(around, key=lambda c: distance(c.at, at) / (c.people or 1) ** 0.5, default=None)
     if city is None or distance(city.at, at) > 50000:
         return None, []
     span = radius_m / 111000

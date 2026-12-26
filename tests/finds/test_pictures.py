@@ -150,7 +150,7 @@ def test_commons_text_is_cleaned_and_positions_keep_their_meaning():
 
 
 def test_faces_are_covered_and_the_download_is_not_kept(tmp_path, monkeypatch):
-    def cover(source, target):
+    def cover(source, target, width):
         Image.open(source).save(target)
         return blur.Blurred(picture=Image.new("RGB", (1, 1)), faces=2, plates=0, version="blur 1", seconds=0)
 
@@ -306,7 +306,14 @@ def test_street_pictures_right_in_front_of_a_wall_are_passed_over(tmp_path, monk
     monkeypatch.setattr(street_place, "load", lambda client, area: walls)
     shots = []
     monkeypatch.setattr(street_shots, "take", lambda client, ws, s, folder: (shots.extend(s) or [], []))
-    wanted = {"ws": Workspace(tmp_path), "cover": False, "about": None, "context": [], "years": None}
+    wanted = {
+        "ws": Workspace(tmp_path),
+        "cover": False,
+        "along": False,
+        "about": None,
+        "context": [],
+        "years": None,
+    }
     TOWARDS(pictures._Search(None, HERE, 300, 5, limit=8, **wanted), ["panoramax"])
     (shot,) = shots
     assert shot.source.id == "panoramax:south" and shot.heading == pytest.approx(0, abs=0.5)
@@ -380,3 +387,24 @@ def test_a_source_that_failed_just_now_is_asked_again():
     while len(asked) < 2 and time.monotonic() < until:
         time.sleep(0.01)
     assert len(asked) == 2
+
+
+def test_after_a_refusal_the_same_call_is_not_invited_every_five_seconds():
+    e = Errands(1)
+    e.jobs["commons"], e.failed["commons"] = (print, print), "429"
+    e.paused["commons"] = time.monotonic() - 100  # over: it may be asked again, but not in a rush
+    assert e.next_in() == 15
+    e.paused["commons"] = 0  # failed for good
+    assert e.next_in() is None
+
+
+def test_what_does_not_show_the_place_asked_for_goes_last():
+    about = Place(id="name:x", name="X", names={}, position=HERE, distance_m=0)
+
+    def one(**extra):
+        return SimpleNamespace(extra={"shows": [], **extra})
+
+    assert not pictures._beside(one(shows=[{"place": "name:x"}]), about)
+    assert not pictures._beside(one(matched="street", side="towards the place"), about)
+    assert pictures._beside(one(matched="street", side="left"), about)
+    assert pictures._beside(one(matched="text", title="A house"), about)

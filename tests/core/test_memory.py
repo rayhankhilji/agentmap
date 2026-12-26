@@ -16,7 +16,7 @@ from PIL import Image
 pytestmark = pytest.mark.skipif(sys.platform != "linux", reason="peak memory is read the way Linux gives it")
 
 START = """
-import resource, sys, threading
+import sys, threading
 from pathlib import Path
 from agentmap.core import Camera, LatLon, License, Provenance, View, Workspace, picture
 picture.keep_no_spare_memory()
@@ -43,7 +43,25 @@ def walk(name, hfov=90):
     made, problems = shots.take(Net(), Workspace(folder / name), asked, "walk")
     assert len(made) == len(asked), problems
 """
+BLUR = """
+import numpy as np
+from agentmap.finds import blur, look
+class Session:  # as much memory as the detectors take, and what they answer when they see nothing
+    def __init__(self, name): self.name = name
+    def get_outputs(self): return []
+    def run(self, names, given):
+        work = np.ones(150 * 2**20, np.uint8)
+        return [np.full((1, 300, 1), -9, np.float32), np.zeros((1, 300, 4), np.float32)]
+blur._load = Session
+blur._faces_in = lambda part: blur._load("faces").run(None, None) and []
+threads = [threading.Thread(target=blur.blur_file, args=(f, folder / f"{f.stem}_covered{WIDTH}.jpg"),
+                            kwargs={"panorama": False, "width": WIDTH}) for f in files[:4]]
+[t.start() for t in threads]
+[t.join() for t in threads]
+assert len(list(folder.glob(f"*_covered{WIDTH}.jpg"))) == 4
+"""
 CASES = {
+    "covering large scans, four at once": (1.5, "WIDTH = 4096" + BLUR),
     "views along a street": (1.5, WALK + "walk('one')"),
     "close-ups, which need every pixel": (1.5, WALK + "walk('near', 30)"),
     "four walks at once": (
@@ -72,8 +90,11 @@ def panoramas(tmp_path_factory):
 def test_peak(name, panoramas):
     pytest.importorskip("cv2")
     limit, code = CASES[name]
-    end = "\nprint(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss)"
-    done = subprocess.run([sys.executable, "-c", START + code + end, panoramas], capture_output=True, text=True)
+    # Not ru_maxrss: a new process inherits that from the one that started it, here all of pytest.
+    end = "\nprint(Path('/proc/self/status').read_text().split('VmHWM:')[1].split()[0])"
+    done = subprocess.run(
+        [sys.executable, "-c", START + code + end, panoramas], capture_output=True, text=True
+    )
     assert done.returncode == 0, done.stderr[-2000:]
     peak = int(done.stdout.split()[-1]) / 2**20
     print(f"{name}: {peak:.2f} GB")

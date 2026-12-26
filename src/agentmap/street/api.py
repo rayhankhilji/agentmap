@@ -163,6 +163,7 @@ def _around(
                 if f.source == KartaView.name:
                     f.views = motion.aim(client, f.views, KartaView(client).hfov)
                 f.views = motion.check(client, f.views, 4)
+        client.listed = [v for f in found for v in f.views]
         return found, place.result()
 
 
@@ -296,7 +297,7 @@ def _detailed(client: Net, shots: list[Shot]) -> tuple[list[Shot], list[str]]:
         mine = [v for v in needed.values() if v.provenance.source == source.name]
         if mine:
             try:
-                full |= {v.id: v for v in source.detail(mine)}
+                full |= {v.id: v for v in motion.doubted(source.detail(mine), client.listed)}
             except AgentMapError as e:
                 problems.append(f"{source.name}: {e}")
     if client.no_share_alike:  # the index can be a week old, the full record is the present state
@@ -412,7 +413,9 @@ def _failed(problems: list[str], where: LatLon, views: Sequence[View] = ()) -> l
     # The same reason for many pictures is said once.
     reasons = Counter(p.split(": ", 1)[-1] for p in problems)
     why = "; ".join(f"{r} ({n} of them)" if n > 1 else r for r, n in reasons.most_common(3))
-    return [Gap(what=f"{len(problems)} picture{'s' * (len(problems) > 1)}", why=why, where=where)]
+    return [
+        Gap(what=f"{len(problems)} picture{'s' * (len(problems) > 1)}", why=why, where=where),
+    ]
 
 
 def _way(

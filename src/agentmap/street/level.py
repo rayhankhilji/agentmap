@@ -214,7 +214,8 @@ def apply(net: Net, views: Sequence[View], place: Place) -> dict[str, View]:
         return {}
 
     def one(view: View) -> tuple[str, View | None]:
-        kept = Path(net.root) / "levels" / f"{VERSION}-{view.id.replace(':', '-').replace('/', '-')}.json"
+        name = view.id.replace(":", "-").replace("/", "-")
+        kept = Path(net.root) / "levels" / f"{VERSION}-{name}-{view.camera.heading or 0:.0f}.json"
         if kept.exists():
             found = json.loads(kept.read_text())
         else:

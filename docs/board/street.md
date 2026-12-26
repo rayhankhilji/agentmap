@@ -90,6 +90,12 @@ street.fetch(views, width=None)                           # untouched source pic
   whole is the best of six by what hides the lowest eight metres; seen by eye on three churches. A name that stands for a
   quarter ("Saint-Sernin, Toulouse") gives the nearest house, and nothing warns of that yet. Where the only drive past a side
   met a lorry, the lorry stays.
+- Recorded directions of panoramas: a heading stored without its minus sign is put right from its value. Any other is checked
+  against the track of its drive and only doubted (in `gaps`), never turned. Turning by the track was tried and dropped: where
+  the pictures could be compared, the recorded headings were right and the car was backing up or standing. The doubt is for
+  headings askew to the track by 27 to 63 degrees from the nearest usual mounting (forwards, backwards, sideways).
+  In six French city centres it marks 18 of 14,697 panoramas; with the lost sign put back in on purpose, 5,834 of 7,429
+  (79 %). A fault of 90 or 180 degrees goes unnoticed, and so does one where the camera hardly moves.
 - `look` says `target_visible` only if neither buildings nor trees nor vehicles hide the lowest eight metres; the limits for
   that (30 and 80 %) are set by hand, not calibrated.
 - `nearby` takes the pictures that differ most in place, direction and date.
