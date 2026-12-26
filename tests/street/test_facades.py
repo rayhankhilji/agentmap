@@ -308,3 +308,17 @@ def test_a_picture_without_a_wall_is_no_front(tmp_path, monkeypatch):
     assert judged(0, 0.2, 1, 1)[0] is None  # a shop front below a wall
     assert judged(0, 0.2, 0, 0)[0] == facades.BARE
     assert judged(0.2, 0.2, 0, 0, high=22)[0] is None
+
+
+def test_a_front_is_kept_with_more_of_its_neighbours_than_the_preview_shows(tmp_path):
+    ws, px = Workspace(tmp_path), 0.02
+    shown = plan.beside(4.0)
+    assert shown == 0.6 and plan.beside(20.0) == pytest.approx(0.8)
+    view = pano(place_with([]), 0, 0)
+    view.path = ws.write("street", "p.jpg", b"")
+    view.width, view.height = 260, 300
+    view.extra["metres_per_pixel"] = px
+    Image.new("RGB", (260, 300), (120, 110, 100)).save(ws.path(view.path))  # 4 m of wall, 60 cm on each side
+    path, _, wide, more = facades.join(ws, [view], [4.0], "f")
+    assert Image.open(ws.path(wide)).width == 260 and more == pytest.approx((0.44, 0.44), abs=0.02)
+    assert Image.open(ws.path(path)).width == pytest.approx(4.0 * 1.08 / px, abs=2)

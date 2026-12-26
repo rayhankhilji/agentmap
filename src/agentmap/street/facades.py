@@ -143,6 +143,18 @@ def cameras(vp: plan.Viewpoints, place: Place, piece: Facade, most: int = 4) -> 
     return out
 
 
+def _margin(width_px: float, metres_per_pixel: float) -> float:
+    """Pixels on each side of a straightened piece that belong to its neighbours; see `plan.beside`."""
+    return max(width_px * 0.04 / 1.08, 0.6 / metres_per_pixel)
+
+
+def _own(image: Image.Image, metres_per_pixel: float) -> Image.Image:
+    """A straightened piece with no more than 4 % of its neighbours, by which it is judged."""
+    margin = _margin(image.width, metres_per_pixel)
+    spare = max(0, round(margin - (image.width - 2 * margin) * 0.04))
+    return image.crop((spare, 0, image.width - spare, image.height))
+
+
 def tiles(image: Image.Image, metres_per_pixel: float) -> list[Image.Image]:
     """The wall from 1.5 to 4.5 m above the pavement in squares: above parked cars, where a lorry would stand."""
     foot = image.height - 1.0 / metres_per_pixel  # the picture begins a metre below the pavement
@@ -259,6 +271,7 @@ def judge(ws: Workspace, views: Sequence[View]) -> None:
         parts, ends = [], [0]
         for v in asked:
             with Image.open(ws.path(v.path)) as im:
+                im = _own(im, v.extra["metres_per_pixel"])
                 parts += cells(im.convert("RGB"), v.extra["metres_per_pixel"])
             ends.append(len(parts))
         kinds = seen.kinds(parts, sure) if parts else []
@@ -270,6 +283,7 @@ def judge(ws: Workspace, views: Sequence[View]) -> None:
 
     for v in views:
         with Image.open(ws.path(v.path)) as im:
+            im = _own(im, v.extra["metres_per_pixel"])
             im = im.convert("RGB")
         v.extra["slant"] = slant(im)
         across = im.crop((0, im.height // 4, im.width, im.height)).transpose(Image.Transpose.ROTATE_90)
@@ -468,22 +482,27 @@ def join(
     widths: Sequence[float],
     name: str,
     apart: Sequence[int] = (),
-) -> tuple[str, bool]:
+) -> tuple[str, bool, str, tuple[float, float]]:
     """One picture of a front from its pieces, which share scale and height, with a metre of sky above.
 
-    A piece without a picture stays grey. After the pieces in `apart` a line says that the next does not fit. Returns the path, and whether the roof line is in the picture.
+    A piece without a picture stays grey. After the pieces in `apart` a line says that the next does not fit. Returns the path, whether the roof line is in the picture, the
+    path of the same picture with more of the neighbours, and how many metres more on the left and on the right.
     """
     made = [v for v in parts if v]
     scale, height = made[0].extra["metres_per_pixel"], made[0].height
-    images = []
+    images, ends = [], [0, 0]
     for k, (v, width) in enumerate(zip(parts, widths, strict=True)):
         if v is None:
             margin = 0.04 * width * ((k == 0) + (k == len(parts) - 1))
             images.append(Image.new("RGB", (round((width + margin) / scale), height), (70, 70, 70)))
             continue
         with Image.open(ws.path(v.path)) as im:
-            margin = round(im.width * 0.04 / 1.08)
+            margin = round(_margin(im.width, scale))
             left, right = 0 if k == 0 else margin, im.width - (0 if k == len(parts) - 1 else margin)
+            spare = max(
+                0, margin - round((im.width - 2 * margin) * 0.04)
+            )  # more of the neighbours than the preview shows
+            ends = [spare if k == 0 else ends[0], spare if k == len(parts) - 1 else ends[1]]
             images.append(im.convert("RGB").crop((left, 0, right, im.height)))
     whole = Image.new("RGB", (sum(i.width for i in images), height))
     x = 0
@@ -496,11 +515,16 @@ def join(
         at, half = sum(i.width for i in images[: k + 1]), max(1, round(0.06 / scale))
         whole.paste((70, 70, 70), (at - half, 0, at + half, height))
     whole = whole.crop((0, max(0, round(sky - 1 / scale)), whole.width, whole.height))
+    narrow = whole.crop((ends[0], 0, whole.width - ends[1], whole.height))
     licences = [v.provenance.license for v in made]
     credit = "; ".join(dict.fromkeys(x.attribution for x in licences if x.attribution))
     ids = ", ".join(dict.fromkeys(x.id for x in licences))
-    data = shots._jpeg(whole, made[0].camera, credit, ids, made[0].provenance.url, "straightened and joined")
-    return ws.write("street", f"{name}.jpg", data), roof
+    told = made[0].camera, credit, ids, made[0].provenance.url, "straightened and joined"
+    wide = None
+    if any(ends):
+        wide = ws.write("street", f"{name}-wide.jpg", shots._jpeg(whole, *told))
+    path = ws.write("street", f"{name}.jpg", shots._jpeg(narrow, *told))
+    return path, roof, wide or path, (round(ends[0] * scale, 3), round(ends[1] * scale, 3))
 
 
 def _evened(image: Image.Image, scale: float) -> Image.Image:
