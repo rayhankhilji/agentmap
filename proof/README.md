@@ -203,3 +203,8 @@ A difference is only quoted with at least three runs on each side.
   Directions were checked without the agents' own values: each cut-out was found again in its panorama, north came from the skyline against the
   map, and every panorama where these disagreed was looked at; in one of them the skyline was wrong and the agent right. The four KartaView photos
   there are left out, because their picture server answers with an error.
+- 26 December 2026, 08:16 UTC: Wikimedia throttles by address, and the two runs of a pair share one. In Turin the run with us started less than three minutes after
+  the last refusal of the run without us, and Wikimedia asked it to wait nearly ten minutes. That may have cost it pictures from Commons; the score without
+  Commons (30 % and 28 %) is not touched by it. From Medellín on, at least ten minutes lie between the last request of one run and the start of the next.
+- 26 December 2026, 08:16 UTC, before the run with us: Medellín runs on 55abbbb, the version with the repaired call, tried once on another place. The
+  stricter measure written for Turin counts there too, for both sides, with pictures from every source.

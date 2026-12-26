@@ -690,6 +690,20 @@
         "sha256_of_answer": "5cf7fed19ebb53909d544ee8f62f5e9bb4359803ac1a3ae6224b4a19f760deac"
       },
       "note": "Our collect crashed (streets, a function defined twice). The agent repaired our code in its own process, then built its own list of fronts and its own cut-outs with our inner functions, because our result skips the squares. 9 of the 16 wrong directions are called 'measured' and come from our levelling. Asked Wikimedia again too early, against rules 3; one loop sent nine searches in a row into its refusal."
+    },
+    {
+      "run": "district-medellin-1",
+      "arm": "without",
+      "rules": 3,
+      "status": "done",
+      "tokens": 253136,
+      "tool_calls": 60,
+      "minutes": 16.2,
+      "district": {
+        "pictures": 139,
+        "sha256_of_answer": "65720f4f41488a968219f5ef95e5254c851e061778be572dd433828677a760f5"
+      },
+      "note": "Not scored yet. Asked Wikimedia again too early after 'too many requests', against rules 3."
     }
   ]
 }
