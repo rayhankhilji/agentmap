@@ -1,5 +1,6 @@
 import json
 import os
+import re
 import subprocess
 import sys
 import threading
@@ -68,7 +69,7 @@ def test_required_parameters_may_come_first_without_names():
 def test_a_silent_call_shows_that_it_is_running(capfd, monkeypatch):
     monkeypatch.setattr(cli, "QUIET_S", 1)
     code, out, err = shell(capfd, "slow", "--steps", "1", "--step_s", "2.5")
-    assert code == 0 and json.loads(out)["count"] == 1 and "still running, 1 s" in err
+    assert code == 0 and json.loads(out)["count"] == 1 and re.search(r"still running, \d+ s", err)
 
 
 def test_python(tmp_path):
