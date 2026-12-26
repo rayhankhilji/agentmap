@@ -12,6 +12,7 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager, suppress
 from dataclasses import replace
 from datetime import date
+from functools import partial
 
 import numpy as np
 from PIL import Image
@@ -30,7 +31,7 @@ from agentmap.core import (
     time_left,
 )
 
-from . import agreement, car, district, facades, level, motion, optics, plan, seen
+from . import agreement, car, district, facades, level, motion, optics, plan, scale, seen
 from .models import (
     Angles,
     Coverage,
@@ -277,6 +278,10 @@ def coverage(
         drives=drives,
         gaps=gaps,
     )
+
+
+def _records(client: Net, views: list[View]) -> dict[str, View]:
+    return {s.source.id: s.source for s in _detailed(client, [Shot(v, "") for v in views])[0]}
 
 
 def _detailed(client: Net, shots: list[Shot]) -> tuple[list[Shot], list[str]]:
@@ -664,15 +669,30 @@ def fronts(
 
     # For every piece of every front: the shots worth making, best first, all pieces of a front at one scale.
     options: dict[tuple[int, int], list[Shot]] = {}
+    standing = [[facades.cameras(vp, place, p) for p in w.pieces] for w in stretches]
+    seen_from = {
+        (n, k, c.index): scale.Seen(p, w.side, w.from_m, c.index, j < 2)
+        for n, w in enumerate(stretches)
+        for k, (p, cams) in enumerate(zip(w.pieces, standing[n], strict=True))
+        for j, c in enumerate(cams)
+    }
+    progress(0, len(stretches), "measuring how far the cameras stood from the walls")
+    further = scale.measure(client, vp, place, list(seen_from.values()), partial(_records, client))
     for n, w in enumerate(stretches):
-        pieces = w.pieces
-        sights = [facades.cameras(vp, place, p) for p in pieces]
+        pieces, sights = w.pieces, standing[n]
         natural = [
             plan.square_on(vp, p, c[0], "").wall.px_m for p, c in zip(pieces, sights, strict=True) if c
         ]
         for k, (p, cams) in enumerate(zip(pieces, sights, strict=True)):
             options[n, k] = [
-                plan.square_on(vp, p, c, f"{n:03d}-{k}{'abcd'[j]}", max(facades.FINEST, *natural))
+                plan.square_on(
+                    vp,
+                    p,
+                    c,
+                    f"{n:03d}-{k}{'abcd'[j]}",
+                    max(facades.FINEST, *natural),
+                    further.get(seen_from.get((n, k, c.index))),
+                )
                 for j, c in enumerate(cams)
             ]
     lost: list[str] = []
@@ -749,6 +769,11 @@ def fronts(
             widths = [p.width for p in w.pieces]
             f.preview, f.roof_in_picture = facades.join(ws, all_parts, widths, f"{name}/{n:03d}_{w.side}")
             f.metres_per_pixel = parts[0].extra["metres_per_pixel"]
+            f.scale_measured = all(v.extra.get("scale_from") == "measured" for v in parts)
+            if any(facades._astray(v.extra) > 0.3 for v in parts):
+                f.doubt = (
+                    "the camera's position is only known to about 4 m, so this may be the house next door"
+                )
             if all("hidden" in v.extra for v in parts):
                 f.hidden = max(v.extra["hidden"] for v in parts)
             f.slant_deg = max((v.extra["slant"] or 0 for v in parts), key=abs)
@@ -973,6 +998,7 @@ def angles(
     ws: Workspace | None = None,
     progress: Progress = lambda *_: None,
     _side: tuple[LatLon, LatLon, float | None] | None = None,  # left end, right end, height
+    _known: tuple[list[Found], Place, plan.Viewpoints] | None = None,
 ) -> Angles:
     """Every useful view of the facade nearest to a point: all directions, distances and dates.
 
@@ -981,9 +1007,12 @@ def angles(
     """
     ws, client = ws or Workspace(), net()
     client.no_share_alike = no_share_alike
-    found, place = _around(client, target, reach_m + 40, since, until, quick=False)
-    vp = plan.Viewpoints([v for f in found for v in f.views], place)
-    gaps = _source_gaps(found, target) + place.gaps
+    if _known:
+        (found, place, vp), gaps = _known, []
+    else:
+        found, place = _around(client, target, reach_m + 40, since, until, quick=False)
+        vp = plan.Viewpoints([v for f in found for v in f.views], place)
+        gaps = _source_gaps(found, target) + place.gaps
     tried = [f.source for f in found if not f.problem]
     if not len(vp):
         gaps.append(Gap(what="views of this place", why="no source lists one", where=target, tried=tried))
@@ -1019,11 +1048,20 @@ def angles(
             shot = replace(shot, facts=shot.facts | {"clear": clear[s.index]})
         shots.append(shot)
     flat = _best_square(vp, [s for s in good if clear.get(s.index)] or good, rectified)
-    shots += [plan.square_on(vp, facade, s, f"rectified-{i}") for i, s in enumerate(flat)]
+    # Others of the same drives that face it help to measure how far the cameras stood from the wall.
+    drives = {vp.sequence[s.index] for s in flat}
+    more = [s for s in sights if vp.pano[s.index] and abs(s.side) < 40 and vp.sequence[s.index] in drives]
+    standing = {s.index: scale.Seen(facade, "left", 0.0, s.index) for s in [*flat, *more[:10]]}
+    further = scale.measure(client, vp, place, list(standing.values()), partial(_records, client))
+    shots += [
+        plan.square_on(vp, facade, s, f"rectified-{i}", further=further.get(standing[s.index]))
+        for i, s in enumerate(flat)
+    ]
     shots, gone = _detailed(client, shots)
     lost += gone
     name = f"facade_{_at(target)}" + (f"_{facade.facing:03.0f}" if _side else "")
-    views, problems = take(client, ws, shots, name, progress)
+    with _ahead(client, shots):
+        views, problems = take(client, ws, shots, name, progress)
     square = [v for v in views if v.extra.get("rectified")]
     progress(len(shots), len(shots), "looking for vehicles and trees in front")
     views = _with_kinds(ws, [v for v in views if not v.extra.get("rectified")])
@@ -1073,7 +1111,7 @@ def around(
     target: LatLon,
     *,
     reach_m: float = 60,
-    limit: int = 80,
+    limit: int | None = None,
     rectified: int = 1,
     since: date | None = None,
     until: date | None = None,
@@ -1081,7 +1119,10 @@ def around(
     ws: Workspace | None = None,
     progress: Progress = lambda *_: None,
 ) -> Views:
-    """Every side of the building at a point, one after the other, and a gap for each side without a picture."""
+    """Every side of the building at a point, one after the other, and a gap for each side without a picture.
+
+    Without a `limit` each side gets its best eight views.
+    """
     ws, client = ws or Workspace(), net()
     client.no_share_alike = no_share_alike
     reach = reach_m + 100  # the far side of a large building is that much further away
@@ -1107,7 +1148,7 @@ def around(
         else:
             gaps.append(missing(side, f"no picture within {reach_m:.0f} m has a clear line to it"))
     views, sheets, flats = [], [], []
-    each = max(4, limit // max(len(visible), 1))
+    each = max(4, limit // max(len(visible), 1)) if limit else 8
     for n, side in enumerate(visible):
         r = angles(
             place.world(side.middle),
@@ -1122,6 +1163,7 @@ def around(
                 n * 100 + min(done * 100 // max(all, 1), 100), len(visible) * 100, what
             ),
             _side=(place.world(side.left), place.world(side.right), side.height),
+            _known=(found, place, vp),
         )
         facts = {"side_facing": round(side.facing)}
         views += [v.model_copy(update={"extra": v.extra | facts}) for v in r.views]
@@ -1143,8 +1185,8 @@ def _clear(
 ) -> tuple[dict[int, bool], list[str]]:
     """Which candidates show the facade itself, by comparing them with each other. Undecided ones are absent."""
     known = [s for s in pool if vp.views[s.index].camera.hfov]
-    scale = plan.survey_scale(facade)
-    walls = [plan.square_on(vp, facade, s, str(s.index), scale) for s in known]
+    size = plan.survey_scale(facade)
+    walls = [plan.square_on(vp, facade, s, str(s.index), size) for s in known]
     walls, lost = _detailed(client, walls)
     if len(walls) < 5:
         return {}, lost
