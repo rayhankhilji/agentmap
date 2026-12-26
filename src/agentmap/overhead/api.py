@@ -258,7 +258,7 @@ def look(
     got = picture(window, source=source, since=since, until=until, candidates=candidates)
     got.problems[:0] = problems
     shown = {s.id for s in got.sources}
-    others = [_offer(s) for s in candidates if s.id not in shown]
+    others = _others(candidates, shown, width)
     if not got.sources:
         why = "; ".join(got.problems[:4]) or "no source lists one"
         return Above(others=others, gaps=[Gap(what="an open picture from above", why=why, where=at)])
@@ -387,11 +387,11 @@ def _slanting(at, height_m, heading, pitch, hfov, source, since, until, pixels, 
         license=main.license.id,
         commercial=_commercial(_licenses(stage)),
         attribution="; ".join(_credits(stage)),
-        others=[
-            _offer(s)
-            for s in available(at, since=since, until=until)
-            if s.id not in {x.id for x in stage.sources}
-        ],
+        others=_others(
+            available(at, since=since, until=until),
+            {x.id for x in stage.sources},
+            2 * distance * math.tan(math.radians(hfov) / 2),
+        ),
         gaps=_stage_gaps(stage, at, [view]),
     )
 
@@ -788,7 +788,15 @@ def _blur(gsd: float | None, width: float, at: LatLon) -> list[Gap]:
     if not gsd or width / gsd >= 150:
         return []
     why = f"the sharpest open picture found here has {gsd:g} m per pixel, {width / gsd:.0f} pixels across {width:.0f} m"
-    return [Gap(what="single buildings and streets" if gsd > 3 else "fine detail", why=why, where=at)]
+    what = (
+        "single buildings and streets: the picture is too coarse to show them" if gsd > 3 else "fine detail"
+    )
+    return [Gap(what=what, why=why, where=at)]
+
+
+def _others(candidates: list[Source], shown: set[str], width: float) -> list[Offer]:
+    """What else can be asked for; not what would be a few dozen pixels across."""
+    return [_offer(s) for s in candidates if s.id not in shown and width / s.gsd_m >= 60]
 
 
 def _offer(s: Source) -> Offer:

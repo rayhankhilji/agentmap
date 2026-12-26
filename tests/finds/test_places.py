@@ -266,3 +266,55 @@ def test_a_house_number_that_is_not_known_is_told(monkeypatch):
     monkeypatch.setattr(places, "_cities_named", lambda asked, silent: [])
     got = resolve("X-Straße 100, Berlin", Fake())
     assert got.name == "X-Straße" and "house number 100 is not known" in got.doubt
+
+
+def test_a_number_may_be_the_name_of_a_street_and_the_exact_name_beats_a_similar_one(monkeypatch, tmp_path):
+    from types import SimpleNamespace
+
+    from agentmap.finds import gazetteer
+    from agentmap.street import mvt, net
+
+    town = LatLon(lat=6.25, lon=-75.57)
+    near = {
+        "Carrera 71": 0.001,
+        "Queen's Road East": 0.001,
+    }  # km from the centre: the first look finds only these
+    far = {"Carrera 70": 0.04, "Queen's Road West": 0.04, "улица Воровского": 0.04}
+    calls = []
+
+    def decode(data, z, x, y, layers, bbox=None):
+        if (x, y) != calls[-1][0]:
+            return []
+        streets = near if len(calls) == 1 else far
+        latin = {"улица Воровского": "ulitsa Vorovskogo"}
+        return [
+            SimpleNamespace(
+                properties={"name": n, "name:latin": latin.get(n, n)}, lines=[[(town.lon + d, town.lat)]]
+            )
+            for n, d in streets.items()
+        ]
+
+    class Net:
+        def json(self, url):
+            return {"tiles": ["{z}/{x}/{y}"]}
+
+        def files(self, urls, **k):
+            calls.append([tuple(map(int, u.split("/")[1:])) for u in urls])
+            (tmp_path / "tile").write_bytes(b"")
+            return [tmp_path / "tile"] * len(urls)
+
+    monkeypatch.setattr(mvt, "decode", decode)
+    monkeypatch.setattr(net, "Net", Net)
+    entry = SimpleNamespace(at=town, people=500_000)
+    monkeypatch.setattr(gazetteer, "cities", lambda asked: [entry])
+
+    def found(asked):
+        calls.clear()
+        return [(m.name, m.kind, s) for s, m in places._by_street_map(None, asked)]
+
+    assert found("Carrera 70, Medellín") == [("Carrera 70", "street", 0.95)]
+    assert found("Cra. 70, Medellín") == found("Carrera 70, Medellín")
+    assert found("Queen's Road West, Hong Kong")[0][0] == "Queen's Road West"
+    assert found("Ulitsa Vorovskogo, Orenburg")[0][0] == "ulitsa Vorovskogo"
+    assert found("Queen's Road Wesst, Hong Kong")[0][2] < 0.75  # a guess, which `resolve` says
+    assert found("Queen's Road North, Hong Kong") == []
