@@ -82,8 +82,38 @@ def schema(tool: Tool) -> dict[str, Any]:
     return {"type": "object", "properties": {}, **_slim(raw, defs)}
 
 
+# Ways to say how large an area is, and how many of each make its full width.
+_SPANS = {"size_m": 1, "width_m": 1, "diameter_m": 1, "radius_m": 2, "half_m": 2}
+_PLACES = ("location", "address", "position", "where", "at")
+
+
+def _meant(model: type[BaseModel], given: dict[str, Any]) -> dict[str, Any]:
+    """Other tools call the same things by other names. What can only mean one thing is taken as that."""
+    known, out = model.model_fields, dict(given)
+    if "place" in known and "place" not in out:
+        if {"lat", "lon"} <= out.keys() and not {"lat", "lon"} & known.keys():
+            out["place"] = f"{out.pop('lat')},{out.pop('lon')}"
+        elif len(named := [n for n in _PLACES if n in out and n not in known]) == 1:
+            out["place"] = out.pop(named[0])
+    spans = [n for n in _SPANS if n in known]
+    unknown = [n for n in _SPANS if n in out and n not in known]
+    if len(spans) == len(unknown) == 1 and spans[0] not in out:
+        try:
+            out[spans[0]] = float(out[unknown[0]]) * _SPANS[unknown[0]] / _SPANS[spans[0]]
+            del out[unknown[0]]
+        except (TypeError, ValueError):
+            pass
+    return out
+
+
+def chosen(tool: Tool, given: dict[str, Any], args: dict[str, Any]) -> dict[str, Any]:
+    """The validated arguments that were given, without the defaults."""
+    return {k: args[k] for k in _meant(arguments(tool), given) if k in args}
+
+
 def _lenient(model: type[BaseModel], given: dict[str, Any]) -> dict[str, Any]:
     """Clients send lists as JSON strings or as one bare item; both are unambiguous."""
+    given = _meant(model, given)
     out = dict(given)
     for name, value in given.items():
         field = model.model_fields.get(name)

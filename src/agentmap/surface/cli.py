@@ -275,7 +275,7 @@ def _call(name: str, rest: list[str]) -> int:
         try:
             shown = show(tool.name, catalog.run(tool, args), limit=None if full else LIMIT)
         finally:
-            journal.record(tool, {k: args[k] for k in given}, started, shown, Workspace())
+            journal.record(tool, catalog.chosen(tool, given, args), started, shown, Workspace())
         real.write(
             (shown.data if isinstance(shown.data, str) else json.dumps(shown.data, ensure_ascii=False)) + "\n"
         )

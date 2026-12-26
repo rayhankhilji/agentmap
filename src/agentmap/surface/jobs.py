@@ -8,6 +8,7 @@ tools skip what they find in the workspace, so work goes on from where it stoppe
 
 from __future__ import annotations
 
+import contextlib
 import contextvars
 import hashlib
 import json
@@ -17,6 +18,8 @@ import re
 import sys
 import threading
 import time
+import uuid
+from collections import Counter
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -77,6 +80,60 @@ class _Lock:
 
     def release(self) -> None:
         self.file.close()
+
+
+class _Log:
+    """What this process is working on, on disk, so that the next one can say what was lost if this one is killed.
+
+    The file is locked while its process lives, and gone when nothing was running at the end.
+    """
+
+    def __init__(self):
+        self.guard = threading.Lock()
+        self.calls: dict[str, float] = {}
+        self.lock: _Lock | None = None
+        self.file: Path | None = None
+
+    def note(self, job: Job, begins: bool) -> None:
+        with self.guard, contextlib.suppress(OSError):
+            if begins:
+                self.calls[job.id] = job.began
+            else:
+                self.calls.pop(job.id, None)
+            if not self.file:
+                self.file = job.ws.root / "jobs" / f"process-{os.getpid()}-{uuid.uuid4().hex[:6]}.txt"
+                self.lock = _Lock(self.file.with_suffix(".lock"))
+                self.lock.take()
+            self.file.write_text(dumps(self.calls), encoding="utf-8")
+
+
+_log = _Log()
+
+
+def lost(ws: Workspace | None = None) -> str | None:
+    """Said once: which calls an earlier process was working on when it ended, and what they had saved."""
+    ws = ws or Workspace()
+    said = []
+    for file in sorted((ws.root / "jobs").glob("process-*.txt")):
+        lock = _Lock(file.with_suffix(".lock"))
+        if not lock.take():
+            continue
+        with contextlib.suppress(OSError, ValueError):
+            calls = json.loads(file.read_text(encoding="utf-8"))
+            file.unlink()
+            if calls:
+                since = min(calls.values()) - 1
+                kept = [p for p in (ws.root / "files").rglob("*") if p.is_file() and p.stat().st_mtime > since]
+                folders = Counter(p.parent.relative_to(ws.root).as_posix() for p in kept)
+                saved = ", ".join(f"{n} in {f}" for f, n in folders.most_common(5)) or "none"
+                said.append(
+                    f"The server ended during {', '.join(calls)} and was started again. Files saved until then: "
+                    f"{saved}. The same call again continues from there."
+                )
+        lock.release()
+        with contextlib.suppress(OSError):
+            file.with_suffix(".lock").unlink()
+    return " ".join(said) or None
 
 
 class _Turns:
@@ -142,6 +199,7 @@ class Job:
         try:
             if tool.area != "surface":
                 _turns.take(self, tool.within_s > LONG_S)
+                _log.note(self, True)
             with within(math.inf) as self.allotted:
                 result = catalog.run(tool, args)
             if self.cancelled:
@@ -156,9 +214,11 @@ class Job:
             self.error, self.state["state"] = AgentMapError(f"{type(e).__name__}: {e}"), "failed"
         finally:
             _turns.give(self)
+            if tool.area != "surface":
+                _log.note(self, False)
         from . import journal
 
-        journal.record(tool, {k: args[k] for k in self.given}, self.began, self.shown, self.ws)
+        journal.record(tool, catalog.chosen(tool, self.given, args), self.began, self.shown, self.ws)
         with self._guard:
             self.finished.set()
             if self.visible:

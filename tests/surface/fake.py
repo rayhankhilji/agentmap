@@ -61,9 +61,15 @@ def fails(how: str = "expected") -> Out:
     raise KeyError("oops")
 
 
+def dies() -> Out:
+    """Is killed after its first step, as for lack of memory."""
+    Workspace().write("slow", "0", b"x")
+    os._exit(9)
+
+
 def install() -> None:
     known = catalog.tools()
-    for fn in (slow, noisy, picture, long, fails):
+    for fn in (slow, noisy, picture, long, fails, dies):
         known[fn.__name__] = Tool(fn.__name__, fn.__doc__, fn, "recon", False)
 
 
