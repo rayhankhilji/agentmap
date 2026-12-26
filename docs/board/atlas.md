@@ -124,14 +124,14 @@ claims (a bounding box, or its own note says there are holes) and is never count
 |---|---|---|---|---|---|---|---|
 | people, million | 8,192 | 1,530 | 4,816 | 741 | 675 | 383 | 47 |
 | (a) from above, 30 cm or better | 7.2 +0.3 | 0.5 +0.3 | 1.0 | 37.0 +0.1 | 0.7 | 64.0 +0.3 | 12.4 +30.0 |
-| (a) from above, 1 m or better | 13.2 +0.1 | 3.9 +0.3 | 5.4 | 44.5 +0.1 | 9.4 | 90.9 | 46.9 +0.6 |
-| (a) only 10 m from above | 86.7 | 95.8 | 94.6 | 55.5 | 90.6 | 9.1 | 52.5 |
+| (a) from above, 1 m or better | 13.2 +0.1 | 3.9 +0.3 | 5.4 | 44.5 +0.1 | 9.5 | 90.9 | 46.9 +0.6 |
+| (a) only 10 m from above | 86.7 | 95.8 | 94.6 | 55.5 | 90.5 | 9.1 | 52.5 |
 | (b) building outlines | +100 | +100 | +100 | +100 | +100 | +100 | +100 |
 | (b) measured heights | 1.3 +7.0 | 0 | 0 +2.5 | 14.2 +8.9 | 0 +0.1 | 0 +99.8 | 0 +11.0 |
 | (c) a city's own textured 3D model | 0.04 +1.6 | 0 | 0 +2.6 | 0.5 +0.7 | 0 | 0 | 0 +1.5 |
 | (d) a street picture within 100 m | 3.9 | 2.2 | 1.6 | 15.4 | 8.0 | 9.0 | 9.0 |
 | (d) of them 360 degrees | 0.6 | 0.1 | 0.2 | 4.6 | 0.4 | 0.7 | 0.5 |
-| **(e) nothing but 10 m** | **83.5 +1.2** | 94.0 +0.3 | 93.4 | 42.3 +8.1 | 84.1 | 0.1 +8.4 | 48.2 +1.1 |
+| **(e) nothing but 10 m** | **83.5 +1.2** | 94.0 +0.3 | 93.4 | 42.3 +8.1 | 84.0 | 0.1 +8.4 | 48.2 +1.1 |
 
 In row (e) the "+" are people who have something only if a claim holds; the 85 % counts them as having nothing.
 
@@ -152,14 +152,15 @@ What it does not mean:
 - One picture within 100 m is far less than a walkable street: 3.9 % here, 0.33 % there.
 
 **Shopping list for overhead:** cities with most people in (e), in millions, among countries shown. Jakarta 37.3, Dhaka 31.2, Manila 22.3,
-São Paulo 15.8, Ho Chi Minh City 14.1, Lagos 11.2, Istanbul 11.0, London 8.5, Buenos Aires 8.4, Kuala Lumpur 7.9, Dar es Salaam 7.8,
+São Paulo 15.8, Ho Chi Minh City 14.1, Lagos 11.2, Istanbul 11.0, London 8.5, Kuala Lumpur 7.9, Dar es Salaam 7.8, Buenos Aires 7.8,
 Bogota 7.8, Bandung 7.8, Luanda 7.1, Khartoum 7.1, Surabaya 6.7, Bangkok 6.4, Mexico City 6.3, Addis Ababa 6.3, Johannesburg 6.3.
-London has a claim on measured heights. Buenos Aires, Luanda, Bangkok and Mexico City are covered in part (28, 38, 64, 63 %) by the 1 m
-tiles of Satellogic, which reach 319 million people worldwide. In Europe the most people in (e)
+London has a claim on measured heights. Luanda, Bangkok and Mexico City are covered in part (38, 64, 63 %) by the 1 m
+tiles of Satellogic, Buenos Aires (34 %) by them and by its own pictures of 2017. The tiles reach 319 million people worldwide.
+What Overhead has already looked for in these cities: `overhead.md`, "Large cities without a sharp picture". In Europe the most people in (e)
 live in Britain (61 M), Poland (34 M), Romania (17 M) and Germany (14 M: the catalogue has no entry for Schleswig-Holstein, Hamburg,
 Bremen, Saxony-Anhalt, and North Rhine-Westphalia outside the Ruhr and Cologne).
 
-Catalogue as of 26 December 2026, 05:15 UTC: 266 sources, with Toronto at 8 cm.
+Catalogue as of 26 December 2026, 05:23 UTC: 267 sources, with Toronto at 8 cm and Buenos Aires 2017.
 
 Checks: for 4,000 random people Overhead's own code names the same sources; (d) computed a second time by another way for 40 squares, 33.8 km
 both times.
