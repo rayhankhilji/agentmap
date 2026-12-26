@@ -18,6 +18,7 @@ from __future__ import annotations
 import math
 from typing import Protocol
 
+import numpy as np
 from pydantic import BaseModel, ConfigDict, Field
 
 from agentmap.core import LatLon, License, View
@@ -72,8 +73,59 @@ class Found(BaseModel):
     source: str
     views: list[View] = Field(default_factory=list)
     complete: bool = Field(default=True, description="False if the source holds more than was returned")
+    listed: int | None = Field(
+        default=None, description="How many there are, if `views` is a selection of them"
+    )
+    listed_panoramas: int | None = None
     left_out: int = Field(default=0, description="Listed, but not under a licence the request accepts")
     problem: str | None = Field(default=None, description="Why the source could not be asked, or not fully")
+
+
+def attribution_only(licence: License | None) -> bool:
+    """Neither share-alike nor of unknown terms."""
+    return bool(licence and not licence.share_alike and licence.commercial and licence.derivatives)
+
+
+MANY = 25_000  # a record takes 7 kB as an object, so this is 170 MB
+
+
+def thinned(
+    lat: np.ndarray,
+    lon: np.ndarray,
+    heading: np.ndarray,
+    pano: np.ndarray,
+    drive: np.ndarray,
+    density: np.ndarray,
+) -> np.ndarray:
+    """Which of very many pictures to keep, as a mask: at most MANY, evenly spread over the area.
+
+    Of each drive one picture per five metres and direction stays; then, in every ten metres, the drives with
+    panoramas and the finer pictures come first. Whole drives stay together, since neighbours are compared later.
+    """
+    if len(lat) <= MANY:
+        return np.ones(len(lat), bool)
+    north = lat * 111_320
+    east = lon * 111_320 * math.cos(math.radians(float(lat.mean())))
+    way = np.where(pano, 8, np.nan_to_num(heading) % 360 // 45).astype(int)
+    _, drive = np.unique(drive, axis=0 if drive.ndim > 1 else None, return_inverse=True)
+    drive = drive.ravel()
+    value = pano * 1000 + np.nan_to_num(density)
+    order = np.argsort(-value, kind="stable")
+    fine = np.column_stack([east // 5, north // 5, way, drive]).astype(np.int64)[order]
+    kept = order[np.unique(fine, axis=0, return_index=True)[1]]
+    # The rank of a drive among those that pass the same ten metres.
+    worth = np.bincount(drive, value) / np.maximum(np.bincount(drive), 1)
+    cell = np.unique(
+        np.column_stack([east // 10, north // 10]).astype(np.int64)[kept], axis=0, return_inverse=True
+    )[1]
+    pairs, back = np.unique(np.column_stack([cell.ravel(), drive[kept]]), axis=0, return_inverse=True)
+    by = np.lexsort((-worth[pairs[:, 1]], pairs[:, 0]))
+    firsts = np.flatnonzero(np.diff(pairs[by, 0], prepend=-1))
+    rank = np.empty(len(pairs), int)
+    rank[by] = np.arange(len(pairs)) - np.repeat(firsts, np.diff([*firsts, len(pairs)]))
+    out = np.zeros(len(lat), bool)
+    out[kept[np.argsort(rank[back.ravel()], kind="stable")[:MANY]]] = True
+    return out
 
 
 class Source(Protocol):

@@ -56,7 +56,7 @@ from .place import Facade, Place, load
 from .sheet import contact_sheet
 from .shots import KIND, Shot, source_file, take
 from .sources import all_sources
-from .sources.base import Area, Found
+from .sources.base import Area, Found, attribution_only
 from .sources.kartaview import KartaView
 from .sources.mapillary import NO_TOKEN
 
@@ -119,7 +119,7 @@ def index(
 
     def ask(source) -> Found:
         try:
-            dated = {"since": since, "until": until} if source.name == "amsterdam" else {}
+            dated = {"since": since, "until": until} if source.name in ("amsterdam", "panoramax") else {}
             found = source.index(area, **dated)
         except AgentMapError as e:
             return Found(source=source.name, complete=False, problem=str(e))
@@ -132,7 +132,8 @@ def index(
             found.views = [v for v in found.views if fits(v)]
         if client.no_share_alike:
             free = [v for v in found.views if _attribution_only(v)]
-            found.left_out, found.views = len(found.views) - len(free), free
+            found.left_out += len(found.views) - len(free)
+            found.views = free
         return found
 
     with ThreadPoolExecutor(max(len(chosen), 1)) as pool:
@@ -141,8 +142,7 @@ def index(
 
 def _attribution_only(v: View) -> bool:
     """Neither share-alike nor of unknown terms."""
-    licence = v.provenance.license
-    return not licence.share_alike and bool(licence.commercial) and bool(licence.derivatives)
+    return attribution_only(v.provenance.license)
 
 
 def _around(
@@ -176,6 +176,11 @@ def _source_gaps(found: list[Found], where: LatLon) -> list[Gap]:
         listed = ", ".join(f"{n} from {source}" for source, n in left.items())
         why = "share-alike or unknown licence, which this request does not accept"
         out.append(Gap(what=f"pictures left out: {listed}", why=why, where=where))
+    for f in found:
+        if f.listed:
+            what = f"{f.listed - len(f.views)} of {f.listed} pictures {f.source} lists here"
+            why = "so many are thinned out evenly over the area; a smaller area is searched completely"
+            out.append(Gap(what=what, why=why, where=where))
     return out + [
         Gap(what=f"pictures from {f.source}", why=f.problem, where=where)
         for f in found
@@ -205,8 +210,9 @@ def coverage(
         sources.append(
             SourceCoverage(
                 source=f.source,
-                pictures=len(f.views),
-                panoramas=sum(v.camera.projection == Projection.EQUIRECTANGULAR for v in f.views),
+                pictures=f.listed or len(f.views),
+                panoramas=f.listed_panoramas
+                or sum(v.camera.projection == Projection.EQUIRECTANGULAR for v in f.views),
                 first=min(days, default=None),
                 last=max(days, default=None),
                 problem=f.problem,
@@ -489,6 +495,11 @@ def _way(
             )
         )
         line = None
+    else:  # the others only cost memory from here on
+        close = [i for i, d in enumerate(plan.off_line(vp.xy, line)) if d < 100]
+        if len(close) < len(vp) / 2 and close:
+            vp = plan.Viewpoints([vp.views[i] for i in close], place)
+            client.listed = vp.views
     return vp, place, line, street, start, ends, along, tried, gaps
 
 

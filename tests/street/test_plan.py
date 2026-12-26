@@ -216,3 +216,20 @@ def test_a_direction_stored_without_its_sign_is_put_right():
     assert direction(None) == (None, None)
     heading, doubt = direction(4321.0)
     assert heading == 1 and "4321" in doubt
+
+
+def test_very_many_pictures_are_thinned_evenly_and_drives_stay_whole(monkeypatch):
+    from agentmap.street.sources import base
+
+    monkeypatch.setattr(base, "MANY", 400)
+    # Ten drives along the same 500 m, a picture a metre; the first has the finest panoramas.
+    drive, k = np.divmod(np.arange(5000), 500)
+    lat, lon = 48.86 + k / 111_320, np.full(5000, 2.341)
+    pano, density = drive < 5, np.where(drive == 0, 30.0, 10.0)
+    keep = base.thinned(lat, lon, np.zeros(5000), pano, drive, density)
+    assert keep.sum() == 400
+    assert keep[drive == 0].sum() >= 99 and not keep[drive >= 5].any()
+    first = k[keep & (drive == 0)]
+    assert np.diff(first).max() <= 10  # nowhere a hole
+    monkeypatch.setattr(base, "MANY", 5000)
+    assert base.thinned(lat, lon, np.zeros(5000), pano, drive, density).all()
