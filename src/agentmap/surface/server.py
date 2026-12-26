@@ -211,10 +211,23 @@ def build() -> Server:
         ]
         return [*offered, JOB, FEEDBACK]
 
+    first = [True]
+
     @server.call_tool(validate_input=False)
     async def call_tool(name: str, given: dict[str, Any]) -> types.CallToolResult:
-        try:
+        notice = None
+        with anyio.CancelScope(shield=True):
             await _settle(server)
+            if first[0]:
+                first[0] = False
+                notice = await to_thread.run_sync(jobs.lost)
+        result = await answer(name, given)
+        if notice:
+            result.content.append(types.TextContent(type="text", text=notice))
+        return result
+
+    async def answer(name: str, given: dict[str, Any]) -> types.CallToolResult:
+        try:
             if name == "job":
                 unknown = set(given) - {"id", "cancel"}
                 if unknown:
