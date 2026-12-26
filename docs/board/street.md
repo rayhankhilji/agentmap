@@ -51,7 +51,7 @@ street.fetch(views, width=None)                           # untouched source pic
   without recording it still gives a leaning picture. A walk now ends in the middle of the street named in `to`, and every
   walk writes `index.md` (`index` in the answer): file, metres, side, position, heading, pitch, date, credit, original.
   Tried on Rue de l'Arbre Sec, Rue Mouffetard, Rue de la Bourse (Lyon) and Rue Nationale (Lille): all reach the end street,
-  15 to 24 s.
+  15 to 24 s. 350 m from an empty cache take about 20 s (Toulouse 20 s, Bordeaux 22 s).
 - `collect(what="fronts")` / `street.fronts(...)`: every front on both sides of a street, straightened, with side, metres
   along the way, width, height, what hides it (`hidden`), lean and roof line, plus one drawing per side at one scale.
   Fronts over 16 m are joined from several cameras; missing parts stay grey. The drawing has a ruler in metres and

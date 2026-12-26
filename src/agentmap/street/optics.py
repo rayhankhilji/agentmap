@@ -96,11 +96,24 @@ def density(camera: Camera, width: int) -> float:
 
 
 def sample(image: np.ndarray, u: np.ndarray, v: np.ndarray, *, wrap: bool) -> np.ndarray:
-    """Catmull-Rom interpolation of an RGB uint8 image at pixel positions; black where NaN.
+    """Cubic interpolation of an RGB uint8 image at pixel positions; black where NaN.
 
-    `wrap` joins the left and right edge, as a full panorama does.
+    `wrap` joins the left and right edge, as a full panorama does. Without OpenCV it is the same but slow.
     """
     h, w = image.shape[:2]
+    try:
+        import cv2
+    except ImportError:
+        cv2 = None
+    if cv2 is not None and max(h, w) < 32_000:
+        if wrap:
+            image = np.concatenate([image[:, -4:], image, image[:, :4]], axis=1)
+            u = u % w + 4
+        ok = np.isfinite(u) & np.isfinite(v)
+        x, y = (np.where(ok, m, 0).astype(np.float32) - 0.5 for m in (u, v))
+        out = cv2.remap(image, x, y, cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE)
+        out[~ok] = 0
+        return out
     out = np.zeros((*u.shape, 3), np.uint8)
     flat = image.reshape(-1, 3)
     for row in range(0, u.shape[0], 64):
