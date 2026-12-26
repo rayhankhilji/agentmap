@@ -64,7 +64,7 @@ towers more. Each height says how it is known and how large its error may be; wh
 
 With `photos=True`, `survey_place` also puts photographs on the 3D file and writes a page to walk through it. House fronts
 get theirs in French cities that survey their own streets, Lille for one: there 23 of 40 did. In seven places tried in Belgium,
-Germany, Poland, Italy and Hungary none could; there the measured model stays plain, and the photos lie beside it.
+Germany, Poland, Italy and Hungary none could; there the walls stay plain, and photos come beside the model, from `look` and `place_pictures`.
 
 ## Good to know
 
