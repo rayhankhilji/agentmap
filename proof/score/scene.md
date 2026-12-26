@@ -7,21 +7,21 @@ Written on 26 December 2026, before the street was drawn, before any run, and be
 task where shape, scale and position are needed together. A win here is a win in our best case, not on average.
 
 **Where.** Two streets, one in France and one outside, 100 to 250 m long, at least five buildings on each side, open street pictures along the whole
-length, and two laser flights independent of each other, both open. By Atlas's shares of walkable streets, that is true for roughly
-0.02 % of all people: a rough estimate, good to a factor of two. For everyone else this test says nothing.
-The list of places and the way the street is drawn are sealed: SHA-256 `@@`, opened with the result. The lot is drawn only once
+length, and two laser flights independent of each other, both open. By Atlas's shares of walkable streets, our list of places covers roughly
+0.01 to 0.02 % of all people; other places with two open flights exist that we didn't look for. For everyone else this test says nothing.
+The list of places and the way the street is drawn are sealed: SHA-256 `aef108f225e4c2ffbb74c5173bda584f6936edc1b7c009393d0a762669570754`, opened with the result. The lot is drawn only once
 our version is fixed: its commit is pushed first, and the first drand round at least ten minutes after that push counts. So nobody can
 tune to the street, and nobody can pick one. If the lot gives a street that one of us has used before, the next one counts.
 
 **Runs.** One pair on each street, one run at a time, at least ten minutes apart. With us first on one street, without us first on the other. More pairs only
 if both sides get them. If a side delivers no page or no GLB, that is its result, not a reason to repeat. Cut off by a usage limit: void on both
-sides. Our version isn't changed between the two streets.
+sides. Our version isn't changed between the two streets. The street begins and ends where the lot says, at named crossings.
 
 ## What is measured
 1. **Opens and can be walked.** (a) index.html opens in Chromium with the network switched off, shows the street, and the keyboard moves the view along
    it: yes or no for each. (b) `scene.py` walks the GLB from end to end: share of steps one can take.
 2. **Heights and places.** Against the laser flight that neither answer used, by `scene.py`: share of buildings within 1 m of the surveyed height, and
-   the middle error. If both flights were used by somebody, both comparisons are given, and the one with the answer's own source is called "agreement with
+   the middle error. Counted are the buildings of the list in 3, those with a front on the street; the others within 20 m are given beside it. If both flights were used by somebody, both comparisons are given, and the one with the answer's own source is called "agreement with
    its own source". Buildings on which the two flights differ by more than 1.5 m are left out for both sides. Position: the move in metres that fits
    the model best on the reference, as in `shape.py`.
 3. **Right fronts.** Share of the street's front length whose wall in the model shows the picture of the right house. The list of fronts is made before
@@ -56,3 +56,6 @@ Two pairs settle nothing about how often this happens; they can show whether the
 results page in the same size as a win would.
 
 Nothing here is changed after the first run starts; a mistake in the rule is reported beside the result.
+
+**Tried before the draw** (26 December, 09:22 UTC) on one finished scene of a street that is now excluded, to see whether the scripts work: they do. The scene
+came from `survey_place(photos=True)` on 0382f59, so we know roughly how our own side does here. The margins above were written before that trial.
