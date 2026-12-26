@@ -753,9 +753,10 @@ def photographed(
     )
 
 
-def _stretch(scene, length_m: float):
-    """Both ends, as places, of the stretch of named street nearest to the centre of the scene, its name, and how long
-    that street is inside the scene."""
+def _whole_way(scene):
+    """The named street nearest to the centre of the scene, inside the scene: its line in local metres, and its name.
+
+    The same scene gives the same line in the same direction, so pieces of it can be counted from its start."""
     import shapely
 
     from agentmap.street.place import joined
@@ -767,15 +768,25 @@ def _stretch(scene, length_m: float):
     if not ways:
         raise AgentMapError("no named street in the surveyed place")
     here = shapely.Point(0, 0)
-    name = min(ways, key=lambda k: min(w.distance(here) for w in ways[k]))
+    name = min(ways, key=lambda k: (min(w.distance(here) for w in ways[k]), k))
     # Not simply the nearest piece: a square is mapped as several, and the nearest may be a few metres to a corner.
-    pieces = sorted(ways[name], key=lambda w: -w.length)  # the long ones find each other before a stub does
+    pieces = sorted(
+        ways[name], key=lambda w: (-w.length, *w.coords)
+    )  # long ones find each other before a stub does
     chains = [shapely.LineString(c) for c in joined([np.asarray(w.coords) for w in pieces])]
     line = min(chains, key=lambda w: w.distance(here) - 0.2 * w.length)
     half = 0.49 * scene.size_m[0]
     line = line.intersection(shapely.box(-half, -half, half, half))
-    line = min(getattr(line, "geoms", [line]), key=lambda w: w.distance(here))
-    middle = line.project(here)
+    return min(getattr(line, "geoms", [line]), key=lambda w: w.distance(here)), name
+
+
+def _stretch(scene, length_m: float):
+    """Both ends, as places, of the stretch of that street nearest to the centre of the scene, its name, and how long
+    the street is inside the scene."""
+    import shapely
+
+    line, name = _whole_way(scene)
+    middle = line.project(shapely.Point(0, 0))
     first = max(0.0, min(middle - length_m / 2, line.length - length_m))
     ends = (line.interpolate(d) for d in (first, min(line.length, first + length_m)))
     return [scene.frame.to_world((p.x, p.y, 0.0)) for p in ends], name, line.length
