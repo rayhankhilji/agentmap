@@ -170,6 +170,7 @@ def _take(net: Net, ws: Workspace, shot: Shot, folder: str) -> View:
         "sequence": src.extra.get("sequence"),
         "levelled": src.extra.get("levelled"),
         "recorded_heading": src.extra.get("recorded_heading"),
+        "heading_doubt": src.extra.get("heading_doubt"),
     }
     if shot.wall:
         wall = shot.wall
