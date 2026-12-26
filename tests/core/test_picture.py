@@ -1,3 +1,6 @@
+import os
+import subprocess
+import sys
 import threading
 import time
 
@@ -133,3 +136,11 @@ def test_a_process_that_holds_much_leaves_less_for_pictures(monkeypatch):
     assert module._budget() == module.BUDGET
     monkeypatch.setattr(module, "PROCESS", 0)
     assert module._budget() == 0  # then one at a time
+
+
+def test_arrow_gives_memory_back():
+    pytest.importorskip("pyarrow")
+    code = "from agentmap.core import picture; picture.keep_no_spare_memory(); import pyarrow; print(pyarrow.default_memory_pool().backend_name)"
+    env = {k: v for k, v in os.environ.items() if k != "ARROW_DEFAULT_MEMORY_POOL"}
+    done = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, env=env)
+    assert done.stdout.strip() == "system", done.stderr

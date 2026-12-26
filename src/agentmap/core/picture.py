@@ -26,8 +26,8 @@ from PIL import Image, ImageOps
 
 from .types import AgentMapError
 
-BUDGET = 520 * 2**20  # one survey panorama at full size and drawing a view from it, or several smaller ones
-PROCESS = 1400 * 2**20  # pictures and everything else; a call may take 1.5 GB
+BUDGET = 736 * 2**20  # two survey panoramas at full size, and drawing a view from each
+PROCESS = 1200 * 2**20  # pictures and everything else; a call may take 1.5 GB
 IDLE = 300 * 2**20  # kept for the next caller when nobody looks at them
 LONGEST_WAIT_S = 60  # then it goes on without a place: slow is better than two threads waiting for each other
 Image.MAX_IMAGE_PIXELS = 400_000_000  # Pillow warns above this, and refuses twice as much
