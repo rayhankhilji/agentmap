@@ -1,5 +1,7 @@
 """A made-up street of three houses, photographed by a camera that stood lower, and further aside, than recorded."""
 
+from types import SimpleNamespace
+
 import numpy as np
 import pytest
 from PIL import Image
@@ -51,6 +53,21 @@ def wall(x0, x1, top, aside=0.0):
     grain = np.random.default_rng(1).integers(-14, 14, x.shape)[..., None]
     picture = np.where((y < 0)[..., None], 105 + grain, picture)
     return np.where((y > top)[..., None], [150, 190, 235], picture).astype(np.uint8)
+
+
+@pytest.fixture(autouse=True)
+def finder(monkeypatch):
+    """Stands in for the models that look for people: covers one place in the first metre above the pavement."""
+    asked = []
+
+    def blur(picture, *, panorama, careful, below):
+        asked.append((picture.size, panorama, careful, below.row))
+        out = np.array(picture)
+        out[-120:-100, 60:80] = 0
+        return SimpleNamespace(picture=Image.fromarray(out), faces=1, plates=0)
+
+    monkeypatch.setattr("agentmap.finds.blur.blur", blur)
+    return asked
 
 
 @pytest.fixture
@@ -238,3 +255,27 @@ def test_where_many_photographs_fail_none_is_trusted(place):
     assert all(p.plain for p in placed) and "3 of the 9 photographs" in placed[0].plain
     _, placed = street(survey, fronts.model_copy(update={"fronts": many[:7]}), ws)
     assert not any(p.plain for p in placed[:6]) and placed[6].plain
+
+
+def test_no_photograph_hangs_that_was_not_looked_through_for_people(place, finder, monkeypatch):
+    ws, survey, fronts = place
+    model, placed = street(survey, fronts, ws)
+    assert [p.covered for p in placed] == [1, 1, 0, 0] and len(finder) == 2
+    (_, height), panorama, careful, row = finder[0]
+    assert careful and not panorama and (height - row) * PX == pytest.approx(FOOT + 3, abs=0.1)
+    assert (model.materials["front_000"].texture[-115, 70] == 0).all()
+    assert "Faces, heads and number plates" in credits(model, placed)
+
+    def fails(*_, **__):
+        raise AgentMapError("no network")
+
+    monkeypatch.setattr("agentmap.finds.blur.blur", fails)
+    model, placed = street(survey, fronts, ws)
+    assert "front_000" not in model.materials and "could not be looked for: no network" in placed[0].plain
+
+    def everywhere(picture, **_):
+        return SimpleNamespace(picture=Image.new("RGB", picture.size), faces=1, plates=0)
+
+    monkeypatch.setattr("agentmap.finds.blur.blur", everywhere)
+    model, placed = street(survey, fronts, ws)
+    assert "front_000" not in model.materials and "most of it" in placed[0].plain
