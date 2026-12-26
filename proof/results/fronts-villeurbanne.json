@@ -1,0 +1,334 @@
+{
+ "rule": "proof/score/fronts.md",
+ "street": "Rue Clos Poncet, Villeurbanne",
+ "judge": "a fresh agent that knew neither the runs nor the tools; 15 pictures mixed and renamed; it was not given the map widths",
+ "fronts_counted_m": {
+  "84590805": 45.38,
+  "84590006": 38.93,
+  "823170458": 21.22,
+  "84590555": 23.46,
+  "84590197": 4.33,
+  "84590862": 5.79,
+  "820466258": 34.0
+ },
+ "total_m": 173.1,
+ "taken_out": {
+  "84590548": "behind 84590006",
+  "84590477": "behind 84590006",
+  "84591034": "behind 823170458",
+  "820466252": "behind 820466258",
+  "84590713": "behind 84590996",
+  "84590996": "hidden by a hedge in every open picture found",
+  "84590786": "hidden by a wall, bamboo and trees",
+  "820466253": "part of the same wall as 820466258, already counted there"
+ },
+ "result": {
+  "fronts-1": {
+   "all_three_percent": 63,
+   "shown": 86,
+   "straight": 77,
+   "beside_percent": 100,
+   "pictures": 8
+  },
+  "fronts-with-1": {
+   "all_three_percent": 51,
+   "shown": 100,
+   "straight": 51,
+   "beside_percent": 54,
+   "pictures": 7
+  }
+ },
+ "beside": "beside_percent accepts two pictures for one building where the national map has two, and leaves out the comparison of top and bottom where it measures the building's own shape (820466258: the ground floor stands further out) or a broken wall edge (84590862)",
+ "remarks": [
+  "Width near the ground is compared with the map, else the first height that could be read.",
+  "O: the right end lies 10 to 15 pixels outside the picture; its width follows from the judge's comparison with L.",
+  "Lean: the judge's value for windows, floor lines and wall edges; roof edges are left out, as the rule names wall edges and window rows."
+ ],
+ "pictures": [
+  {
+   "picture": "A",
+   "run": "fronts-1",
+   "building": "84590555",
+   "widths_m": [
+    null,
+    15.35,
+    15.34
+   ],
+   "map_width_m": 23.46,
+   "lean_deg": 1.4,
+   "taper_percent": 0.1,
+   "shown": false,
+   "straight": true,
+   "to_scale": false,
+   "passes": false,
+   "notes_judge": "left_x near the ground is null: below about y=1750 the wall runs on without a mark into the lower part shown in G. right_x is the corner of the flat wall (the arris of the plaster; near the ground the outer side of the corner column). The bevelled side face is seen beyond it, up to about x=1565 at mid height and x=1600 at the ground; do not take its slanting outline (3 to 4 deg) for a lean of the front. Middle ground_y is an estimate: the ground floor is recessed there and a car stands in front. eaves_y is the middle of a dark roof edge blurred over about 30 px, good to about 10 px. Above about y=1000 the picture is increasingly blurred. The 1.4 deg is the left half of the roof edge; window sills stay within 0.8 deg. The car at x=760-1010 is joined from two photos.",
+   "joint_errors": 2
+  },
+  {
+   "picture": "B",
+   "run": "fronts-with-1",
+   "building": "823170458",
+   "widths_m": [
+    21.09,
+    21.02,
+    20.99
+   ],
+   "map_width_m": 21.22,
+   "lean_deg": 0.5,
+   "taper_percent": 0.5,
+   "shown": true,
+   "straight": true,
+   "to_scale": true,
+   "passes": true,
+   "notes_judge": "The wall has two heights: eaves_y left is the lower part (x=10-750), right the higher part (x=1100-2110). The middle of the front is the glazed staircase, which rises above the walls (glass ends about y=320 to 370, canopy about y=10 to 160); the middle value 475 was taken at x=1210, the nearest wall top. Right end near the ground is 1 px from the picture's edge. Right ground_y is an estimate from the wall foot at x=1430-1500; a white car hides the rest, a grey car hides x=965-1430. The upper right wall is overexposed, so its edges are weak. 2.4 deg is the roof edge at x=0-420; window rows are within 0.5 deg. Uneven tone of the wall at x=390-440 and x=1435-1510 marks the joins.",
+   "joint_errors": 6
+  },
+  {
+   "picture": "C",
+   "run": "fronts-1",
+   "building": "84590197",
+   "widths_m": [
+    4.26,
+    4.27,
+    null
+   ],
+   "map_width_m": 4.33,
+   "lean_deg": 0.4,
+   "taper_percent": 0.2,
+   "shown": true,
+   "straight": true,
+   "to_scale": true,
+   "passes": true,
+   "notes_judge": "The left end is the pair of white pipes at x=107-123 that covers the edge, so left_x is good to about 8 px. Under the eaves the left end is hidden by a large shrub (wall free from about x=215); the roof can be followed left to x=165. eaves_y is the lower edge of the sloping fascia, on the wall side; first free value y=101 at x=215; the right value is extended from the visible slope because ivy covers x=490-580. The roof slope is real (about 13 deg here, about 17 deg in D for the same roof, so one of the two is distorted near the top). Left ground_y is estimated behind a bicycle and a railing. Few long straight lines exist, so the tilts rest on the wall foot, the right edge and the pipes.",
+   "joint_errors": 0
+  },
+  {
+   "picture": "D",
+   "run": "fronts-with-1",
+   "building": "84590197",
+   "widths_m": [
+    4.41,
+    4.37,
+    null
+   ],
+   "map_width_m": 4.33,
+   "lean_deg": 1.5,
+   "taper_percent": 0.9,
+   "shown": true,
+   "straight": true,
+   "to_scale": true,
+   "passes": true,
+   "notes_judge": "The left end is the pair of white pipes at x=4-22, close to the picture's edge; left_x is good to about 8 px. Under the eaves it is hidden by a shrub (wall free from about x=130). eaves_y is the lower edge of the sloping fascia; first free value y=341 at x=130; the right value is extended because ivy covers x=400-470. Left ground_y is estimated behind a bicycle and a railing. The pipes lean 1.3 to 1.6 deg, the right wall edge only about 0.5 deg. The railing in front (1 deg) is not part of the wall. Roof slope about 17 deg here against about 13 deg in C. The upper third is sky.",
+   "joint_errors": 0
+  },
+  {
+   "picture": "E",
+   "run": "fronts-1",
+   "building": "84590862",
+   "widths_m": [
+    5.68,
+    5.78,
+    5.6
+   ],
+   "map_width_m": 5.79,
+   "lean_deg": 0.6,
+   "taper_percent": 3.2,
+   "shown": true,
+   "straight": false,
+   "to_scale": true,
+   "passes": false,
+   "notes_judge": "The gable rises to a ridge: the middle eaves_y is the underside of the fascia at the ridge (its top is y=68), left and right are where the wall meets the roof. The right end is a broken plaster edge, so right_x is good to about 8 px; the right end of the roof overhang is cut off by the picture's edge. Left foot is behind a scooter: estimate from the wall foot at x=100.",
+   "joint_errors": 0
+  },
+  {
+   "picture": "F",
+   "run": "fronts-1",
+   "building": "823170458",
+   "widths_m": [
+    21.09,
+    21.11,
+    21.2
+   ],
+   "map_width_m": 21.22,
+   "lean_deg": 0.5,
+   "taper_percent": 0.5,
+   "shown": true,
+   "straight": true,
+   "to_scale": true,
+   "passes": true,
+   "notes_judge": "Two heights: eaves_y left is the lower part (x=15-760), right the higher part (x=1125-2135); the middle of the front is the glazed staircase, so the middle value was taken at x=1220, the nearest wall top. The canopy touches the top of the picture. Straight joins at x=459 and x=1294 cut a bollard (half its width missing), a car and a drying rack, none part of the building. The wall between x=385 and x=476 is about 26 px narrower than B leads one to expect; it cannot be told which is wrong. Right ground_y is an estimate behind a white car (wall foot visible at x=1300-1450). 2.0 deg is the roof edge at x=15-440; window rows are within 0.5 deg.",
+   "joint_errors": 4
+  },
+  {
+   "picture": "G",
+   "run": "fronts-1",
+   "building": "84590555",
+   "widths_m": [
+    null,
+    null,
+    8.05
+   ],
+   "map_width_m": 23.46,
+   "lean_deg": 0.8,
+   "taper_percent": null,
+   "shown": false,
+   "straight": true,
+   "to_scale": false,
+   "passes": false,
+   "notes_judge": "The right end can only be read under the eaves, where the coping stops (x=812) and the higher block begins (about x=822); below, the wall runs on without a mark, therefore null. Near the ground a low neighbouring wall covers the left end up to x=35; the wall line above it is x=12. Right foot is hidden by a shrub: estimate. A reed screen stands above the coping to y=60-90. The steps are in the lines of the coping and lintel; no straight join is visible.",
+   "joint_errors": 2
+  },
+  {
+   "picture": "H",
+   "run": "fronts-with-1",
+   "building": "84590805",
+   "widths_m": [
+    38.67,
+    38.53,
+    38.6
+   ],
+   "map_width_m": 45.38,
+   "lean_deg": 4.5,
+   "taper_percent": 0.4,
+   "shown": true,
+   "straight": false,
+   "to_scale": null,
+   "passes": false,
+   "notes_judge": "corner_x is the edge of the canopy over the ground floor; the wall itself reaches about x=505 at the ground and x=515 above. The high block (x=993-1860) has its roof edge at y=440 left and y=370 right; it slopes 4 to 5 deg, as do the upper window rows and balconies (4 deg at y=850, about 1 deg at y=1800, near 0 at the ground). The front has several heights: middle and right eaves_y are the top of the parapet of the three-storey part, without the railing (y=1668). Roof edges above y=600 are blurred by 30 px or more. The outline left of x=993 (6 to 7 deg) belongs to the side face of the high block, not to the front. The front from the window at x=2905 to that at x=3834 is also about 50 px wider than K leads one to expect; no clear doubling was found there. Bollards and railings are cut by the joins.",
+   "joint_errors": 7
+  },
+  {
+   "picture": "I",
+   "run": "fronts-with-1",
+   "building": "84590862",
+   "widths_m": [
+    5.67,
+    5.75,
+    5.56
+   ],
+   "map_width_m": 5.79,
+   "lean_deg": 0.8,
+   "taper_percent": 3.4,
+   "shown": true,
+   "straight": false,
+   "to_scale": true,
+   "passes": false,
+   "notes_judge": "Middle eaves_y is the underside of the fascia at the ridge (top y=108). The right end is a broken plaster edge against the garden wall, good to about 8 px. The right end of the roof overhang is outside the picture. Left foot is behind a scooter: estimate. Door slats and lintel fall evenly by 0.8 deg to the right over 270 px.",
+   "joint_errors": 0
+  },
+  {
+   "picture": "J",
+   "run": "fronts-with-1",
+   "building": "820466258",
+   "widths_m": [
+    33.23,
+    31.99,
+    32.09
+   ],
+   "map_width_m": 34.0,
+   "lean_deg": 4.5,
+   "taper_percent": 3.9,
+   "shown": true,
+   "straight": false,
+   "to_scale": true,
+   "passes": false,
+   "notes_judge": "The ground storey stands about 130 px further out at the left than the wall above (left_x 182 against 312); the projecting band above it reaches x=150. eaves_y left belongs to the high block (roof edge y=160 at its left, y=97 at its right end, x=1445), middle and right to the lower part. The slope of 3 to 4.5 deg occurs only in the upper part of the high block; the lower part stays within 1 deg. The left part of the front (x=182-790) is about 6 % narrower relative to its height than in M; it cannot be told from the pictures which is right. A car is put together from two cars at x=2360-2420. Right foot is hidden by a scooter: value taken at x=3200. Wall tone changes at x=2450-2540 are joins only.",
+   "joint_errors": 6
+  },
+  {
+   "picture": "K",
+   "run": "fronts-1",
+   "building": "84590805",
+   "widths_m": [
+    39.2,
+    39.18,
+    39.22
+   ],
+   "map_width_m": 45.38,
+   "lean_deg": 1.1,
+   "taper_percent": 0.1,
+   "shown": true,
+   "straight": true,
+   "to_scale": null,
+   "passes": true,
+   "notes_judge": "corner_x is the edge of the canopy over the ground floor and of the planter wall; the wall above reaches about x=45. eaves_y left is the high block (its roof edge runs from y=130 at x=560 to about y=115 at x=1430); middle and right are the top of the parapet of the three-storey part, without the railing (y=1490). Roof edges above y=350 are blurred by 30 px. Straight joins at x=785, 1435, 2488 and 3390 change the tone; they cut railings, a plant and the roof shelter, but the wall fits. The outline left of x=560 (7 deg) is the side face of the high block, not the front.",
+   "joint_errors": 3
+  },
+  {
+   "picture": "L",
+   "run": "fronts-1",
+   "building": "84590006",
+   "widths_m": [
+    38.4,
+    38.42,
+    38.5
+   ],
+   "map_width_m": 38.93,
+   "lean_deg": 0.8,
+   "taper_percent": 0.3,
+   "shown": true,
+   "straight": true,
+   "to_scale": true,
+   "passes": true,
+   "notes_judge": "eaves_y is where the wall meets the soffit. The roof overhang stands in front of the wall and therefore appears higher: top of the gutter y=188 left, y=190 middle, y=115 to 130 right. Between the bays (x=919-1600 and x=1930-2816) there are open terraces and no eaves. The jump of the gutter between the left and right bays also appears in O, so it is not counted as a joint error. The 1.6 deg is the gutter at x=3425-3825; windows and floor lines are within 0.5 deg. The left end is marked by a downpipe, good to about 8 px. Left ground_y is estimated behind plants and bicycles.",
+   "joint_errors": 5
+  },
+  {
+   "picture": "M",
+   "run": "fronts-1",
+   "building": "820466258",
+   "widths_m": [
+    34.36,
+    33.04,
+    33.03
+   ],
+   "map_width_m": 34.0,
+   "lean_deg": 1.0,
+   "taper_percent": 4.0,
+   "shown": true,
+   "straight": false,
+   "to_scale": true,
+   "passes": false,
+   "notes_judge": "The ground storey stands about 134 px further out at the left than the wall above (left_x 78 against 212); the projecting band above it reaches about x=45. eaves_y left is the high block (y=132 to 145, x=211-1420), middle and right the lower part. Straight joins at x=625, 1425, 2344 and 3104; the one at 2344 cuts two cars together. Balconies of the side face are visible left of the front. Right foot is partly hidden by a scooter and railing: value from x=3100-3300. Roof edge of the high block is blurred by about 25 px. See J for the difference in proportion of the left part.",
+   "joint_errors": 5
+  },
+  {
+   "picture": "N",
+   "run": "fronts-with-1",
+   "building": "84590555",
+   "widths_m": [
+    22.88,
+    23.11,
+    23.17
+   ],
+   "map_width_m": 23.46,
+   "lean_deg": 0.8,
+   "taper_percent": 1.3,
+   "shown": true,
+   "straight": true,
+   "to_scale": true,
+   "passes": true,
+   "notes_judge": "Do not measure widths across x=455-515 or x=1890-2062; the two errors nearly cancel in the total width. eaves_y left is the lower part (x=8-830), middle and right the high block (x=833-2325); its left edge is x=833 at all heights. right_x is the corner of the flat wall, near the ground the outer side of the corner column; the bevelled side face is seen beyond it, to about x=2375 at the ground. Near the ground a low neighbouring wall covers the left end up to x=30; above it the edge is x=7. 2.0 deg occurs only in short stretches of roof edge and the upper left balcony; most window rows are within 0.8 deg. Middle ground_y was read at x=1000; the ground floor right of it is recessed and partly behind a car. Shrub hides the foot at x=480-850. Roof edge is blurred by about 35 px.",
+   "joint_errors": 4
+  },
+  {
+   "picture": "O",
+   "run": "fronts-with-1",
+   "building": "84590006",
+   "widths_m": [
+    null,
+    null,
+    null
+   ],
+   "map_width_m": 38.93,
+   "lean_deg": 0.8,
+   "taper_percent": null,
+   "shown": true,
+   "straight": true,
+   "to_scale": true,
+   "passes": true,
+   "notes_judge": "The right end lies just outside the picture: compared with L about 10 to 15 px are missing, therefore right_x is null. eaves_y is where the wall meets the soffit; right value at x=3850. The overhang appears higher: top of the gutter y=162 left, y=105 middle, y=95 right. Between the bays (x=930-1640 and x=1960-2860) are open terraces and no eaves. 2.0 deg is only in the roof line of the projecting frame at x=2200-2620; windows and floor lines are within 0.8 deg. Left ground_y is estimated behind bicycles and plants. The changes of wall tone at x=865 and x=2960-3000 are joins only.",
+   "joint_errors": 6
+  }
+ ]
+}
