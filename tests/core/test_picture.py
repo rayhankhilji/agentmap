@@ -10,6 +10,11 @@ from agentmap.core.picture import picture
 
 
 @pytest.fixture(autouse=True)
+def whatever_other_tests_left_in_this_process(monkeypatch):
+    monkeypatch.setattr(module, "PROCESS", 2**50)
+
+
+@pytest.fixture(autouse=True)
 def empty():
     yield
     module.forget()
@@ -122,3 +127,9 @@ def test_an_error_of_the_caller_stays_theirs(photo):
         raise ValueError("mine")
     with pytest.raises(OSError, match="disk full"), picture(photo()):
         raise OSError("disk full")
+
+
+def test_a_process_that_holds_much_leaves_less_for_pictures(monkeypatch):
+    assert module._budget() == module.BUDGET
+    monkeypatch.setattr(module, "PROCESS", 0)
+    assert module._budget() == 0  # then one at a time

@@ -5,7 +5,8 @@
 
 A survey panorama has 75 million pixels: 300 MB unpacked, and tools look at dozens of them in several threads. Here
 the threads share one copy of a picture, a JPEG is unpacked at a half, a quarter or an eighth if that is enough, and
-all pictures open in this process stay within `BUDGET` bytes together. Who comes later waits.
+all pictures open in this process stay within `BUDGET` bytes together, or less if the process already holds much
+else. Who comes later waits.
 """
 
 from __future__ import annotations
@@ -25,6 +26,7 @@ from PIL import Image, ImageOps
 from .types import AgentMapError
 
 BUDGET = 736 * 2**20  # two survey panoramas at full size, and drawing a view from each
+PROCESS = 1400 * 2**20  # pictures and everything else; a call may take 1.5 GB
 IDLE = 300 * 2**20  # kept for the next caller when nobody looks at them
 LONGEST_WAIT_S = 60  # then it goes on without a place: slow is better than two threads waiting for each other
 Image.MAX_IMAGE_PIXELS = 400_000_000  # Pillow warns above this, and refuses twice as much
@@ -130,17 +132,26 @@ def _unpack(opened: Image.Image) -> Image.Image:
     return image
 
 
+def _budget() -> int:
+    """What pictures and the work on them may take now, beside what else this process holds."""
+    import psutil
+
+    pictures = sum(s.cost for s in _known.values() if s.image)
+    return max(0, min(BUDGET, PROCESS - (psutil.Process().memory_info().rss - pictures)))
+
+
 def _join(key: tuple, cost: int, room: int) -> tuple[_Shared, bool]:
     held = getattr(_mine, "held", 0)
     until = time.monotonic() + LONGEST_WAIT_S
     with _changed:
         while True:
+            budget = _budget()
             more = room + (0 if key in _known else cost)
-            _drop(BUDGET - more - _rooms[0], but=key)
+            _drop(budget - more - _rooms[0], but=key)
             used = _rooms[0] + sum(s.cost for s in _known.values())
             # What is larger than the budget goes alone. A thread that already holds a picture never waits.
             busy = _rooms[0] or any(s.users for s in _known.values())
-            if not busy or used + more <= BUDGET or held or time.monotonic() > until:
+            if not busy or used + more <= budget or held or time.monotonic() > until:
                 break
             _changed.wait(1)
         first = key not in _known
