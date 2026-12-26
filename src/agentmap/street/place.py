@@ -168,13 +168,12 @@ class Place:
             return np.ones(len(targets), bool)
         d = targets[:, :2] - eye
         length = np.linalg.norm(d, axis=1)
-        # Only walls in the box around the eye and the targets can stand between them. Every target against all the
-        # 40,000 walls of a town centre takes 300 MB, and four threads ask at once.
-        low = np.minimum(targets[:, :2].min(0), eye) - 0.01
-        high = np.maximum(targets[:, :2].max(0), eye) + 0.01
+        # A wall outside the box around the eye and the targets stands between none of them.
+        low, high = np.minimum(targets[:, :2].min(0), eye), np.maximum(targets[:, :2].max(0), eye)
         near = ((np.maximum(self.a, self.b) >= low) & (np.minimum(self.a, self.b) <= high)).all(1)
-        a, b, top = self.a[near], self.b[near], self.top[near]
-        s, q = b - a, a - eye
+        a, top = self.a[near], self.top[near]
+        s = self.b[near] - a
+        q = a - eye
         cross = d[:, :1] * s[:, 1] - d[:, 1:] * s[:, 0]
         with np.errstate(divide="ignore", invalid="ignore"):
             t = (q[:, 0] * s[:, 1] - q[:, 1] * s[:, 0]) / cross
