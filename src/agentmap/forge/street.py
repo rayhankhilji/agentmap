@@ -32,10 +32,14 @@ COVERED = (
 EAVES = 1.2  # metres that eaves may stand out from a wall; from a near camera they then seem much higher
 SUSPECT = 0.25  # share of a street's photographs that may fail before none of them is trusted
 PAVING = 0.5  # seconds per metre of street that its ground takes
-PER_METRE, AFTERWARDS = 0.9, 80  # seconds that fronts take per metre of street, and what comes after them
+PER_METRE, AFTERWARDS = 1.1, 80  # seconds that fronts take per metre of street, and what comes after them
+PASSING = 3.0  # metres above the pavement in which passers-by are looked for with less certainty
+SPOILT = 0.3  # share of a photograph that may be covered before it is no picture of the front
 STEEPEST = 2.0  # metres that a roof may rise in half a metre, a mansard included
 BEHIND = (0.5, 1.0, 1.5, 2.5, 4.0)  # metres behind the wall where the laser surface is read
 LIGHT = "The photographs carry the light of their day and are marked unlit. What stood before a house is in its picture."
+
+COVER = "Faces, heads and number plates that a program found in the photographs are covered. It misses some."
 
 
 @dataclass
@@ -61,6 +65,7 @@ class Placed:
     seam_cm: int | None = None  # what is still doubled (+) or missing (-) at the worse of its measured seams
     foot_seen: bool = True  # False: hidden, taken from the other pictures of the drive
     scale_measured: bool | None = None
+    covered: int = 0  # places in the photograph covered as faces, heads or number plates
     pictures: tuple[str, ...] = ()
 
 
@@ -142,6 +147,21 @@ def street(scene, fronts, ws: Workspace | None = None) -> tuple[Model, list[Plac
             )
             house.extra["front"] = f"photograph left out: {p.plain}"
         ready = {}
+    try:
+        for n, (f, p, *_, foot) in ready.items():
+            done, p.covered = _cover(photos[n], f.metres_per_pixel, foot)
+            if (done != photos[n]).any(2).mean() > SPOILT:
+                p.plain = "most of it had to be covered, because something stands close before the camera"
+                ready[n][2].extra["front"] = f"photograph left out: {p.plain}"
+            photos[n] = done
+        ready = {n: x for n, x in ready.items() if not x[1].plain}
+    except AgentMapError as e:  # a file made to be passed on carries no picture that was not looked through
+        for _, p, house, *_ in ready.values():
+            p.plain = f"passers-by in its photograph could not be looked for: {e}"
+            house.extra["front"] = f"photograph left out: {p.plain}"
+        ready = {}
+    finally:
+        _forget_finders()
     moved = _aside({n: (x[3], photos[n], x[0].metres_per_pixel, x[7]) for n, x in ready.items()})
     for n, (f, p, house, wall, behind, edge, line, foot) in ready.items():
         photo = photos[n]
@@ -192,9 +212,27 @@ def street(scene, fronts, ws: Workspace | None = None) -> tuple[Model, list[Plac
     return model, out
 
 
+def _cover(photo: np.ndarray, per_pixel: float, foot: float) -> tuple[np.ndarray, int]:
+    """The photograph without the faces and number plates that a program finds, and how many places it covered."""
+    from PIL import Image
+
+    from agentmap.finds.blur import Below, blur
+
+    row = max(0, round(len(photo) - (foot + PASSING) / per_pixel))
+    done = blur(Image.fromarray(photo), panorama=False, careful=True, below=Below(row=row))
+    return np.asarray(done.picture), done.faces + done.plates
+
+
+def _forget_finders() -> None:
+    """The models that look for people keep half a gigabyte, which the rest of the work needs."""
+    from agentmap.finds import blur
+
+    blur._load.cache_clear()
+
+
 def credits(model: Model, placed: list[Placed]) -> str:
     """Which photograph is on which wall, whose it is and under what licence, as plain text."""
-    lines = [f"{model.name}: photographs on the walls", LIGHT, ""]
+    lines = [f"{model.name}: photographs on the walls", LIGHT, COVER, ""]
     shared = False
     for p in placed:
         head = f"front {p.number}, {p.side}, {p.width_m} m wide, building {p.building}"
@@ -229,7 +267,7 @@ def credits(model: Model, placed: list[Placed]) -> str:
         used |= set(ground)
     if shared:
         lines.insert(
-            2, "SHARE-ALIKE: some photographs ask that work made from them carries the same licence."
+            3, "SHARE-ALIKE: some photographs ask that work made from them carries the same licence."
         )
     lines += ["", "Blocks, streets, terrain and trees:"]
     rest = (s for k, s in model.sources.items() if k not in used)
@@ -616,6 +654,11 @@ class Photographed:
             out.append(
                 f"Roof edges in the photographs are {self.median_misfit_cm} cm off the laser (median): eaves seen from "
                 "below read too high, and a picture's scale is good to 2 to 4 %"
+            )
+        if self.with_photo:
+            covered = sum(p.covered for p in self.placed if not p.plain)
+            out.append(
+                f"Faces, heads and number plates found by a program are covered ({covered} places); it misses some, so look before you publish"
             )
         if why := self.from_above.get("why_not"):
             out.append(f"Roofs and ground plain: {why}")

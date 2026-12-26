@@ -43,10 +43,14 @@ From facts and pictures to production-ready 3D. The agent designs, the kit makes
       of the kerb is flat. Only one drive per street, so a stretch it did not take shows the aerial picture.
     - Toulouse, none: the drive's positions are 4.2 m behind the camera (17 pairs of opposite passes, 3.3 to 4.7 m), about one
       second at riding speed. That is also why its fronts are shifted. With Street to repair.
+  - **People:** every photograph goes through `finds.blur` (careful, less certainty needed below 3 m) before it hangs; if
+    the finder cannot run, none hangs. Lille, 48 fronts looked at by eye, lowest 3 m only: every passer-by I saw has a covered
+    head, one cyclist the source had missed included; dark shop windows I could not judge. By Surface's list 9 of 12
+    people covered, 2 partly. Some 620 places covered, so most are signs and goods. 2.5 to 3 s a front. The paving is not searched.
   - **In one call:** `forge.street.photographed(survey)` takes the named street nearest to the middle and writes one GLB with
     fronts, roofs and ground; `.said()` tells how many fronts are plain and why. As much of the
-    street inside the square as the time allows (1.4 s per metre); it says how much. Lille, 300 m square, no time limit: 350 m
-    of street, 46 of 97 fronts, 201 m of paving, 34 MB, 6 minutes, 1.51 GB.
+    street inside the square as the time allows (1.6 s per metre, at least 120 m); it says how much. Lille, 300 m square, no time limit:
+    350 m of street, 47 of 97 fronts, 181 m of paving, 9 minutes, 1.63 GB.
     Rue Mercière 2 of 24: positions known to 4 m only.
     Without fronts (Saint-Étienne, a field) roofs and ground still come. Agents get it by `survey_place(photos=True)`.
   - **When a front stays plain:** 1.2 m off the laser, or 2.5 m where eaves explain it; if over a quarter of a street fail,
