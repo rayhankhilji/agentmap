@@ -164,19 +164,23 @@ class Place:
         outlines and positions are off by about that much. Trees, vehicles and terrain are not known here.
         """
         targets = np.atleast_2d(targets).astype(float)
-        if not len(self.a):
+        if not len(self.a) or not len(targets):
             return np.ones(len(targets), bool)
         d = targets[:, :2] - eye
         length = np.linalg.norm(d, axis=1)
-        s = self.b - self.a
-        q = self.a - eye
+        # A wall outside the box around the eye and the targets stands between none of them.
+        low, high = np.minimum(targets[:, :2].min(0), eye), np.maximum(targets[:, :2].max(0), eye)
+        near = ((np.maximum(self.a, self.b) >= low) & (np.minimum(self.a, self.b) <= high)).all(1)
+        a, top = self.a[near], self.top[near]
+        s = self.b[near] - a
+        q = a - eye
         cross = d[:, :1] * s[:, 1] - d[:, 1:] * s[:, 0]
         with np.errstate(divide="ignore", invalid="ignore"):
             t = (q[:, 0] * s[:, 1] - q[:, 1] * s[:, 0]) / cross
             u = (q[:, 0] * d[:, 1:] - q[:, 1] * d[:, :1]) / cross
             height = eye_height + t * (targets[:, 2:] - eye_height)
             hit = (t > 0) & (t * length[:, None] < length[:, None] - slack) & (u >= 0) & (u <= 1)
-        return ~(hit & (height < self.top)).any(axis=1)
+        return ~(hit & (height < top)).any(axis=1)
 
     def crosses(self, p: np.ndarray, q: np.ndarray) -> np.ndarray:
         """For pairs of ground points, whether the straight line between them runs through a wall."""

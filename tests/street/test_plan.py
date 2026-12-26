@@ -52,6 +52,7 @@ def test_walls_block_and_the_target_wall_does_not():
     assert place.clear(eye, np.array([[5, 10, 3]]))[0]
     assert not place.clear(eye, np.array([[30, 10, 3]]))[0]
     assert place.clear(eye, np.array([[30, 10, 100]]))[0]  # over the roof
+    assert place.clear(eye, np.zeros((0, 3))).shape == (0,)
     assert place.inside(np.array([[10, 10], [0, 10]])).tolist() == [True, False]
     assert place.wall_ahead(eye, 90)[0] == pytest.approx(5)
     assert place.wall_ahead(eye, 270) is None
