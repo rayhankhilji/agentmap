@@ -1,0 +1,154 @@
+[
+ {
+  "id": "br-sao-paulo-2020",
+  "name": "Ortofoto 2020 do Município de São Paulo",
+  "publisher": "Prefeitura do Município de São Paulo, SMUL/GEOINFO",
+  "area": {
+   "type": "Polygon",
+   "coordinates": [
+    [
+     [
+      -46.827,
+      -24.0085
+     ],
+     [
+      -46.3626,
+      -24.0085
+     ],
+     [
+      -46.3626,
+      -23.3565
+     ],
+     [
+      -46.827,
+      -23.3565
+     ],
+     [
+      -46.827,
+      -24.0085
+     ]
+    ]
+   ]
+  },
+  "gsd_m": 0.1,
+  "captured": "2020",
+  "license": {
+   "id": "CC-BY-SA-4.0",
+   "url": "https://creativecommons.org/licenses/by-sa/4.0/",
+   "attribution": "Prefeitura do Município de São Paulo, GeoSampa",
+   "share_alike": true,
+   "commercial": true,
+   "derivatives": true
+  },
+  "terms": {
+   "url": "https://prefeitura.sp.gov.br/web/licenciamento/w/licen%C3%A7a-para-uso-de-dados-do-geosampa",
+   "quote": "semRestricoes; intellectualPropertyRights (metadata record of Ortofoto 2020 - RGB)",
+   "read": "2026-12-26",
+   "store": true
+  },
+  "access": {
+   "kind": "wms",
+   "url": "https://raster.geosampa.prefeitura.sp.gov.br/geoserver/geoportal/wms",
+   "layer": "ORTO_RGB_2020",
+   "epsg": 31983
+  },
+  "tests": [
+   [
+    -23.5505,
+    -46.6333
+   ],
+   [
+    -23.5614,
+    -46.6559
+   ]
+  ],
+  "waits_for": "A person has to read the licence page, which refuses programs: whether CC BY-SA 4.0 holds, and for this layer. No picture was fetched. The area is the box of the city's record, not its border."
+ },
+ {
+  "id": "de-nw-dop10",
+  "name": "Digitale Orthophotos Nordrhein-Westfalen, 10 cm",
+  "publisher": "Geobasis NRW",
+  "area": [
+   "DE-NW"
+  ],
+  "gsd_m": 0.1,
+  "true_ortho": true,
+  "license": {
+   "id": "DL-DE-ZERO-2.0",
+   "url": "https://www.govdata.de/dl-de/zero-2-0",
+   "attribution": "Geobasis NRW",
+   "share_alike": false,
+   "commercial": true,
+   "derivatives": true
+  },
+  "terms": {
+   "url": "https://ckan.open.nrw.de/dataset/digitale-orthophotos-nw-geo-nrw",
+   "quote": "Datenlizenz Deutschland – Zero – Version 2.0 (as a search engine shows the page)",
+   "read": "2026-12-26",
+   "store": true
+  },
+  "access": {
+   "kind": "wms",
+   "url": "https://www.wms.nrw.de/geobasis/wms_nw_dop",
+   "layer": "nw_dop_rgb"
+  },
+  "tests": [
+   [
+    50.9413,
+    6.9583
+   ],
+   [
+    51.2277,
+    6.7735
+   ],
+   [
+    51.9607,
+    7.6261
+   ]
+  ],
+  "waits_for": "The state's servers accept no connection from the project's machines. The licence was seen only through a search engine and the layer's name is from memory: read both and run `check` from elsewhere."
+ },
+ {
+  "id": "pl-gugik-orto",
+  "name": "Ortofotomapa",
+  "publisher": "Główny Urząd Geodezji i Kartografii",
+  "area": [
+   "PL"
+  ],
+  "gsd_m": 0.25,
+  "license": {
+   "id": "LicenseRef-GUGiK-free",
+   "url": "https://www.geoportal.gov.pl/pl/dane/ortofotomapa-orto/",
+   "attribution": "Główny Urząd Geodezji i Kartografii",
+   "share_alike": false,
+   "commercial": true,
+   "derivatives": true
+  },
+  "terms": {
+   "url": "https://www.geoportal.gov.pl/pl/dane/ortofotomapa-orto/",
+   "quote": "Ortofotomapa jest dostępna bezpłatnie do pobrania i możliwa do dowolnego wykorzystania. (as a search engine shows the page)",
+   "read": "2026-12-26",
+   "store": true
+  },
+  "access": {
+   "kind": "wms",
+   "url": "https://mapy.geoportal.gov.pl/wss/service/PZGIK/ORTO/WMS/HighResolution",
+   "layer": "Raster"
+  },
+  "tests": [
+   [
+    52.2297,
+    21.0122
+   ],
+   [
+    50.0614,
+    19.9366
+   ],
+   [
+    51.1079,
+    17.0385
+   ]
+  ],
+  "waits_for": "The owner's site refuses programs (403) and its map server accepts no connection from the project's machines. A person has to read the terms, also for automatic use. The service is the one of 10 cm and finer; the layer's name and the pixel size of the whole country are from memory."
+ }
+]

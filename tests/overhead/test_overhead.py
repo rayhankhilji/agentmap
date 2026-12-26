@@ -533,3 +533,34 @@ def test_a_glaring_roof_is_not_a_gap_where_gaps_are_not_painted(monkeypatch):
     assert readers.read(toronto, window)[1].all()
     paints = toronto.model_copy(update={"access": toronto.access.model_copy(update={"paints_gaps": True})})
     assert readers.read(paints, window)[1].mean() < 0.6
+
+
+def test_a_map_drawn_around_a_picture_is_no_picture(monkeypatch):
+    from agentmap.overhead import readers, sources
+
+    city = next(s for s in sources.catalog() if s.id == "ar-buenos-aires-2017")
+    rgb = np.random.default_rng(0).integers(0, 200, (512, 512, 3), np.uint8)
+    lat, lon = -34.6165, -58.5307  # General Paz avenue, the city's western edge
+    x, y = (float(v) for v in proj.project(3857, np.array(lat), np.array(lon)))
+    raster = readers.Raster(rgb, np.ones((512, 512), bool), 3857, x - 1024, y + 1024, 4, 4)
+    monkeypatch.setitem(readers.READERS, "tiles", lambda a, w: raster)
+    seen = readers.read(city, readers.Window(LatLon(lat=lat, lon=lon), 1000, 1000, 4))[1]
+    assert not seen[:, :60].any() and seen[125, 200:].all()
+
+
+def test_sources_that_wait_are_not_offered():
+    import json
+    from importlib.resources import files
+
+    waiting = json.loads((files("agentmap.overhead") / "catalog" / "waiting.json").read_text("utf-8"))
+    assert waiting and all(s["waits_for"] for s in waiting)
+    assert not {s["id"] for s in waiting} & {s.id for s in sources.catalog()}
+
+
+def test_outlines_of_single_pictures_name_nobody():
+    from agentmap.overhead import dynamic
+
+    found = dynamic.outlines()
+    assert len(found) > 10_000
+    assert all(set(f) == {"geometry", "gsd_m", "year", "kind", "commercial"} for f in found[:100])
+    assert all(len(f["geometry"]["coordinates"][0]) >= 4 for f in found)

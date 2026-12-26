@@ -516,11 +516,12 @@ class _Search(Errands):
     def fetch(self, until: float) -> None:
         folder = cache_dir() / "pictures"
         while self.left() > until or (self.left() > -120 and len(self.taken) < self.ahead):
+            over = not self.pending  # looked up first: what arrives in between is then still seen
             v = self.candidate() if len(self.taken) < self.most else None
             if v is None and len(self.taken) >= self.most:
                 return
             if v is None:
-                if not self.pending:
+                if over:
                     return
                 time.sleep(0.05)
                 continue

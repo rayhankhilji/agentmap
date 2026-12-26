@@ -189,22 +189,31 @@ def search(tmp_path, monkeypatch, glance, **kw):
 
 
 def test_a_refusal_is_told_in_time_and_the_same_call_goes_on(tmp_path, monkeypatch):
-    refused = threading.Event()
+    allowed, looked = threading.Event(), threading.Event()
+    page_ = globals()["page"]
+    really = pictures._Search.all_paused
+
+    def all_paused(self):
+        answer = really(self)
+        if allowed.is_set():
+            looked.set()
+        return answer
 
     def glance(http, lat, lon, radius_m, words=None, page=0):
-        if not refused.is_set():
+        if not allowed.is_set():
             raise AgentMapError("no request sent: commons.wikimedia.org asked for a pause, 300 s left")
+        # The second call has looked whether everything is still paused before this answer is there.
+        assert looked.wait(60)
         return [commons.to_view(page_(1, "Sharjah Fort gate"), "near")] if not (words or page) else []
 
-    page_ = globals()["page"]
+    monkeypatch.setattr(pictures._Search, "all_paused", all_paused)
     ask = search(tmp_path, monkeypatch, glance)
-    first = ask(2)
-    assert (
-        first.pictures == [] and "300 s left" in first.gaps[1].why and "more may exist" in first.gaps[1].why
-    )
-    refused.set()
-    assert first.again_in_s == pytest.approx(305, abs=5) and "asking again before" in first.gaps[0].why
-    assert [v.id for v in ask(2).pictures] == ["commons:1"]
+    first = ask(60)  # neither call uses up its time: they end when there is nothing left to wait for
+    assert first.pictures == []
+    assert "300 s left" in first.gaps[1].why and "more may exist" in first.gaps[1].why
+    assert 0 < first.again_in_s <= 306 and "asking again before" in first.gaps[0].why
+    allowed.set()
+    assert [v.id for v in ask(60).pictures] == ["commons:1"]
 
 
 def test_a_slow_source_does_not_hold_back_the_others(tmp_path, monkeypatch):

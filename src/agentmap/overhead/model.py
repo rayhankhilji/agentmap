@@ -71,6 +71,9 @@ class Access(BaseModel):
     collection: str | None = None
     asset: str | None = None
     reader: str | None = None
+    clip: bool = Field(
+        default=False, description="a drawn map surrounds the picture: nothing outside `area` counts"
+    )
     paints_gaps: bool = Field(default=True, description="flat white or black can mean 'nothing here'")
     params: dict[str, str] = Field(default_factory=dict, description="further parameters of every request")
     headers: dict[str, str] = Field(default_factory=dict)
@@ -132,6 +135,7 @@ class Source(BaseModel):
         min_length=1, description="lat, lon of places where a real picture came back; make them built-up"
     )
     notes: str | None = Field(default=None, description="what someone relying on it must know")
+    waits_for: str | None = Field(default=None, description="why it is not in use yet; None: it is")
     shift_m: tuple[float, float] | None = Field(
         default=None,
         description="measured: metres east and north by which its pictures lie off; taken out on reading",
