@@ -42,7 +42,6 @@ standing water is hardly visible, single kerb stones stay dry, walls and awnings
 
 ## The night tool: failed its test twice, so there is none (26 December)
 `prep.py`, `look.py`, `dark.py` in `tests/atmosphere/lab` make a night view of a panorama view, nothing outlined by hand.
-
 **Second test, six drawn views: not passed** (`six_random.jpg`, `.json`; rules, seed, pass mark and method pushed before the
 draw, 77eb6bf). Asked for: four of six convincing or rightly refused, at least three pictures. Got: **no picture at all**,
 three rightly refused, three wrongly. So it says nothing about how good the pictures are. Judged by eye, by the author.
@@ -92,7 +91,6 @@ light it was taken in, traced through that shape; multiplied by the new light wi
 - Sun against JPL Horizons, 200 moments, five cities, 1950 to 2100: at most 0.003 degrees off; moon 0.006.
 - Rise and set against the US Naval Observatory: within 40 s (its values are whole minutes).
 - Paris lamp register against a Panoramax picture: the same lantern at azimuth 34.3 and 34.2 degrees.
-
 - Sky, spot checks only: end of civil twilight 3.2 lux (published about 3.4), sun and clear sky at 60 degrees 104,000 lux.
 
 ## Known limits
