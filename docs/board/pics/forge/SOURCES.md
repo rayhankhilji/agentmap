@@ -6,3 +6,11 @@
 - Photos: Panoramax street panoramas `19a5`, `eeae` (views), and those listed in `PANORAMAS` in the example
   (textures). Credit: Ville de Paris / Immergis; IGN. Licence: Etalab Open Licence 2.0 (not share-alike).
 - Changed: cut out of the panorama, scaled, placed beside the model.
+
+`street_eye.jpg`, `street_close.jpg`, `street_40m.jpg`: Rue Esquermoise, Lille, drawn from the file that
+`agentmap.forge.street` makes.
+
+- Photographs on the fronts: Panoramax, September 2026. Credit: métropole européenne de Lille. Licence: etalab-2.0.
+  Changed: straightened, cut along the roof line, placed on the walls.
+- Blocks, streets, terrain, trees: IGN (LiDAR HD, BD TOPO), etalab-2.0; © OpenStreetMap contributors, ODbL-1.0;
+  Microsoft Building Density & Height (TEMPO) and WSF3D (DLR), CC-BY-4.0 and CDLA-Permissive-2.0.

@@ -23,6 +23,15 @@ From facts and pictures to production-ready 3D. The agent designs, the kit makes
   5 s per view, up to 20 where the camera is hard to find. The answer lists what the model's file calls assumed.
 - How it decides: each separate piece is tried up to 1.6 m aside; a right one fits best where it stands. The median
   miss of matched lines is blind to wrong models and is no part of the verdict.
+- **A street as one 3D file with its real fronts:** `forge.street.street(survey, fronts)`, no tool yet. Pictures:
+  `pics/forge/street_eye.jpg`, `street_close.jpg`, `street_40m.jpg`. Photographs are never stretched; pavement line, roof
+  edge against the laser, and seams between neighbours are measured, and the misfit is written on each front in cm.
+  - Rue Esquermoise, Lille, 120 m: 25 of 37 fronts, 9.8 MB. Roof edge against laser: median 56 cm, 19 within 1 m, worst
+    1.7 m. Seams that could be measured: 0 to 40 cm still doubled or missing.
+  - Rue Mercière, Lyon, unused before: 12 of 24, median 2 m: no scale measured there, and deep eaves seen from 4 m away
+    look higher than they are; the file says so. Six pictures left out as contradicted by the laser.
+  - Rue Saint-Dizier, Nancy, unused before: 2 of 30; almost no photographs exist.
+  - Weak: fronts are flat, balconies too; cars and people are in the picture; roofs plain; light of the day is fixed.
 - **Tested on proof's two houses, 26 December.** 18 wrong models: 3 "agrees", 6 "contradicts", 9 "cannot tell". Photo by
   photo 9 of 63 speak for a wrong model (15 before), 10 against, 32 refused, 12 open. The three that pass: windows one
   bay aside (9 of 10 columns still match), a nearly symmetric front mirrored, the whole model 8 % larger. The first two
