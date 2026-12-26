@@ -7,7 +7,7 @@ import numpy as np
 from test_drift import seen
 from test_plan import place_with
 
-from agentmap.core import Camera, LatLon, Provenance, View
+from agentmap.core import Camera, LatLon, License, Provenance, View
 from agentmap.street import api, facades, skyline
 from agentmap.street.shots import Shot
 
@@ -123,7 +123,7 @@ def test_a_picture_states_where_it_really_stood():
     source = View(
         id="panoramax:a",
         camera=Camera(**where),
-        provenance=Provenance(source="panoramax", license="CC-BY-SA-4.0"),
+        provenance=Provenance(source="panoramax", license=License(id="CC-BY-SA-4.0")),
     )
     vp = SimpleNamespace(moved={"panoramax:a": (LatLon(lat=50.0001, lon=4.0), 1.5)})
     shot = Shot(source, "front", heading=90.0)
