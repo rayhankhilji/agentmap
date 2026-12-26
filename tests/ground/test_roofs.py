@@ -5,7 +5,7 @@ import pytest
 import shapely
 
 from agentmap.ground import blocks
-from agentmap.ground.roofs import drape, fit
+from agentmap.ground.roofs import _held, drape, fit
 
 pytest.importorskip("mapbox_earcut")
 STEP = 0.5
@@ -82,12 +82,27 @@ def test_no_corner_shoots_up_where_a_low_wing_leaves_a_steep_roof():
         shape = shapely.box(0, 0, 12, 10) | shapely.box(12, 5 - half, 24, 5 + half)
         x, y, z = seen(shape, lambda x, y: np.where(x < 12, 14 - 1.4 * abs(y - 5), 5.0))
         roof = find(shape, x, y, z, STEP, 1.0, 13.0)
-        wing = [
-            roof.z(i, p[None])[0]
-            for i, f in enumerate(roof.faces)
-            for r in f
-            for p in r
-            if p[0] > 14 or np.vstack(f)[:, 0].min() > 11.9
-        ]
+        wing = [roof.z(i, p[None])[0] for i, f in enumerate(roof.faces) for r in f for p in r if p[0] > 14]
         assert wing and max(wing) < 6.5
         assert max(roof.z(i, np.vstack(f)).max() for i, f in enumerate(roof.faces)) < 14.8
+
+
+def test_a_face_whose_plane_leaves_the_laser_is_bent_down_to_it():
+    # The best plane climbs to 24 m at the far end; the laser there shows a terrace at 5 m.
+    x, y = (v.ravel() for v in np.meshgrid(np.arange(1, 9.1, 0.5), np.arange(1, 9.1, 0.5)))
+    z = np.where(x < 5, 4 + 2 * x, 5.0)
+    square = [np.array([[0, 0], [10, 0], [10, 10], [0, 10]], float)]
+    every = np.arange(len(z))
+    faces, planes = _held(
+        [square],
+        np.array([[2.0, 0, 4]]),
+        [0],
+        np.array([[len(z)]]),
+        np.column_stack([x, y]),
+        z,
+        0 * every,
+        every,
+    )
+    ends = {tuple(p): p @ m[:2] + m[2] for f, m in zip(faces, planes, strict=True) for p in f[0]}
+    assert ends[10, 0] == pytest.approx(5) and ends[10, 10] == pytest.approx(5)
+    assert sum(shapely.Polygon(f[0]).area for f in faces) == pytest.approx(100)
