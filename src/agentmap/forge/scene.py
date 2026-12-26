@@ -69,6 +69,7 @@ class Material:
     two_sided: bool = False
     fact: Fact | None = None
     reflect: float = 0.04  # share of light mirrored head-on: 0.04 one pane or varnish, 0.15 double glazing
+    unlit: bool = False  # shown as it is, for photographs that carry their own light
     pictures: tuple[str, ...] = ()  # keys of `Model.sources` whose pixels were copied into the textures
 
 

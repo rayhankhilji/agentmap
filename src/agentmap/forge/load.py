@@ -209,6 +209,7 @@ def _model(r: _Reader, d: dict, name: str, turn: float) -> Model:
             label, _srgb(base), rough, metal,
             base[3] if m.get("alphaMode") == "BLEND" else 1.0, _srgb(m.get("emissiveFactor", (0, 0, 0))),
             texture, orm=orm, fact=about, reflect=((ior - 1) / (ior + 1)) ** 2, pictures=_keys(m), cutout=m.get("alphaMode") == "MASK", two_sided=bool(m.get("doubleSided")),
+            unlit="KHR_materials_unlit" in (m.get("extensions") or {}),
         )  # fmt: skip
         return label
 
@@ -236,6 +237,9 @@ def _model(r: _Reader, d: dict, name: str, turn: float) -> Model:
             kind=str(info.get("kind", "")),
             up="y",
             fact=_fact(info),
+            extra={
+                k: v for k, v in info.items() if k not in ("kind", "evidence", "sources", "note", "error_m")
+            },
         )
         if "mesh" in n:
             g = mesh(n["mesh"])
