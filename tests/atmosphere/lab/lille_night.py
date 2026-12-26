@@ -28,6 +28,7 @@ DEPTH_OF=dict(DEPTH_OF);DEPTH_OF[Kind.THIN]=.3
 pl.thick=np.array([DEPTH_OF[Kind(i)] for i in range(len(Kind))],'f4')[pl.kind]
 hh,ww=pl.dist.shape;a0=VIEW[130,962];row=int((.5-np.arcsin(a0[2])/np.pi)*hh);col=int((np.arctan2(a0[0],a0[1])/2/np.pi+.5)*ww)
 lantern=np.zeros((hh,ww),bool);lantern[row-70:row+70,col-90:col+90]=pl.dist[row-70:row+70,col-90:col+90]<100
+ltex=cv2.GaussianBlur(pic.own@LUMA,(0,0),1.)
 MB=lambda n:print(n,'peak MB',resource.getrusage(resource.RUSAGE_SELF).ru_maxrss//1024)
 MB('loaded')
 pl.thick[lantern]=0;pl.blocks=np.where(np.isin(pl.kind,GROUND),0,pl.thick).astype('f4')
@@ -93,7 +94,16 @@ dry=rad.copy()
 view=VIEW
 def quad(q):
   b=np.zeros((H*4//4,W),'u1');cv2.fillPoly(b,[np.array(q,'i4')*16],255,cv2.LINE_AA,4);return b.astype('f4')[...,None]/255
-rad+=(1-pic.sky[...,None])*(quad([(927,96),(1003,117),(992,157),(918,137)])*warm*7*(1-quad([(941,114),(990,127),(985,148),(935,136)]))+cv2.GaussianBlur(quad([(941,114),(990,127),(985,148),(935,136)]),(0,0),1)[...,None]*warm*(LUMENS/np.pi/.04))
+# The nearest lantern: a small bright source in the reflector, whose inside darkens towards its corners and keeps the
+# photo's own texture, a dark roof, and clear panes that scatter a little light.
+yy,xx=np.mgrid[0:H,0:W].astype('f4');ca,sa=np.cos(np.radians(14)),np.sin(np.radians(14));dx,dy=xx-962,yy-129
+aa,bb=(dx*ca+dy*sa),(-dx*sa+dy*ca);solid=1-pic.sky[...,None]
+inner=quad([(927,96),(1003,117),(992,157),(918,137)]);tex=np.clip(ltex/max(float(np.median(ltex[110:145,930:985])),1e-4),.4,2.)[...,None]
+gl=8*np.exp(-((aa/27)**2+(bb/15)**2))+.7
+source=np.exp(-np.maximum(0,(aa/15)**2+(bb/7.5)**2)**3)
+rad+=solid*inner*(gl[...,None]*tex+source[...,None]*(LUMENS/np.pi/.04))*warm
+roof=quad([(938,58),(980,58),(1012,110),(1000,120),(908,95),(915,84)])*(1-inner);rad=np.where(roof>.5,rad*pic.sky[...,None]+solid*.22*tex*warm,rad)
+pane=quad([(918,137),(992,157),(980,180),(966,200),(932,194)]);rad+=pane*(1.5*np.exp(-np.maximum(yy-140,0)/28))[...,None]*warm
 for i,p in enumerate(spots[:3]):
   if i==0:continue
   q=p+np.array([0,0,.06],'f4');d=np.linalg.norm(q);u=q/d;side=np.cross(u,[0,0,1.]);side/=np.linalg.norm(side);up=np.cross(side,u)
@@ -106,7 +116,7 @@ for i,p in enumerate(spots[:3]):
 # The iron cage hangs in the lamp's full light; its shape is the clean outline against the morning sky.
 box=np.zeros((H,W),bool);box[138:216,905:1010]=1;box&=quad([(927,96),(1003,117),(992,157),(918,137)])[...,0]<.5
 fall=np.clip(1-(np.arange(H)-150)/110,.35,1)[:,None,None]
-rad=np.where(box[...,None],lay['sky']*pic.sky[...,None]+(1-pic.sky[...,None])*warm*1.3*fall,rad).astype('f4')
+rad=np.where(box[...,None],lay['sky']*pic.sky[...,None]+(1-pic.sky[...,None])*warm*.9*fall,rad).astype('f4')
 MB('mirror');print('radiance',time.time()-t0)
 np.save(S+f'w/{out}.npy',rad.astype('f2') if rad.max()<6e4 else np.minimum(rad,6e4).astype('f2'))
 pickle.dump({'glow':lay['glow'],'light':e.astype('f2'),'albedo':body.astype('f2'),'env':env,'emit':emit,'glass':glass.astype('f2'),'short':(own_emit*SHORT).astype('f2'),'lights':(rad-dry).astype('f4')},open(S+f'w/{out}.lay','wb'),protocol=4)

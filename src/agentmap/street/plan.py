@@ -157,6 +157,17 @@ class Framing:
     visible: float  # share of its walls on this side with a clear line, by the width they take up
 
 
+def rises(place: Place, building: int, eye: np.ndarray) -> float | None:
+    """How high the building is if its top shows above what stands before it; inf if its height is not mapped, else None."""
+    mine = place.owner == building
+    middle, top = (place.a[mine] + place.b[mine]) / 2, place.top[mine]
+    known = np.isfinite(top)
+    if not known.any():
+        return math.inf
+    seen = place.clear(eye, np.column_stack([middle[known], top[known] - 0.5]), EYE, 2.0)
+    return float(top[known][seen].max()) if seen.any() else None
+
+
 def framing(place: Place, building: int, eye: np.ndarray) -> Framing | None:
     """The direction, tilt and width of a 4:3 view that holds a whole building, seen from a point outside it."""
     mine = place.owner == building
@@ -541,9 +552,16 @@ def facade_shot(vp: Viewpoints, facade: Facade, s: Sight, name: str) -> Shot:
     return _framed(view, name, aim, middle - vfov / 2, middle + vfov / 2, _facts(s))
 
 
+def beside(width: float) -> float:
+    """Metres of the neighbours on each side of a straightened wall: enough to see how two pictures join."""
+    return max(0.04 * width, 0.6)
+
+
 def survey_scale(facade: Facade) -> float:
     """Metres per pixel at which a facade has about 27,000 pixels: enough to tell it from a hedge."""
-    return math.sqrt(facade.width * 1.08 * ((facade.height or 18.0) * 1.12 + 1.0) / 27_000)
+    return math.sqrt(
+        (facade.width + 2 * beside(facade.width)) * ((facade.height or 18.0) * 1.12 + 1.0) / 27_000
+    )
 
 
 def square_on(
@@ -567,8 +585,8 @@ def square_on(
     if stand:
         source, eye, above = stand[0], stand[1][:2], float(stand[1][2])
     height = (facade.height or 18.0) * 1.12 + 1.0
-    corner = facade.left - facade.along * facade.width * 0.04 - eye
-    width = facade.width * 1.08
+    corner = facade.left - facade.along * beside(facade.width) - eye
+    width = facade.width + 2 * beside(facade.width)
     front = (eye - facade.middle) @ facade.outward
     native = front * math.radians(1) / vp.density[s.index]
     px = scale or max(native, width / 4096, height / 4096, 0.004)

@@ -70,6 +70,7 @@ class _Films(Errands):
         self.names, self.cities = names, cities
         self.places = [_called(names, here)] if names else []
         self.offered: dict[str, View] = {}
+        self.told: set[str] | None = None  # what the last answer knew
 
     def start(self) -> None:
         if not self.names:
@@ -181,7 +182,10 @@ def find_videos(
             progress(len(search.offered), None, f"waiting for {', '.join(sorted(search.pending))}"[:200])
     with search.lock:
         found = [v.model_copy(deep=True) for v in search.offered.values()]
-        failed, pending, again_in_s = dict(search.failed), sorted(search.pending), search.next_in()
+        failed, pending = dict(search.failed), sorted(search.pending)
+        # Who came back in vain is not sent round again.
+        again_in_s = None if search.told == search.offered.keys() else search.next_in()
+        search.told = set(search.offered)
         asked, cities = list(search.places), list(search.cities)
     around, videos = {fold(c) for c in cities}, []
     for v in found:
@@ -204,11 +208,12 @@ def find_videos(
             -min(v.extra.get("duration_s") or 0, 1200),
         )
     )
+    again = "; the same call again goes on from here" if again_in_s else ""
     for what, why in failed.items():
-        why = f"not searched yet, so more may exist: {why}; the same call again goes on from here"
+        why = f"not searched yet, so more may exist: {why}{again}"
         gaps.append(Gap(what=what, why=why, where=here, tried=[what]))
     if late := [p for p in pending if p not in failed]:
-        why = f"no answer within {seconds:.0f} s, so more may exist; the same call again goes on from here"
+        why = f"no answer within {seconds:.0f} s, so more may exist{again}"
         gaps.append(Gap(what=", ".join(late), why=why, where=here))
     if not videos and not failed and not pending:
         why = "no openly licensed video names a landmark here or was filmed here"

@@ -36,7 +36,7 @@ from agentmap.core import (
     time_left,
 )
 
-from . import agreement, align, car, district, facades, level, motion, optics, plan, scale, seen
+from . import agreement, align, car, district, facades, level, motion, optics, pavement, plan, scale, seen
 from .models import (
     Angles,
     Coverage,
@@ -92,7 +92,7 @@ def index(
     """Every picture each source lists around a point, unfetched. A source that fails says so in `problem`.
 
     KartaView is asked only if the others have next to nothing. `quick` asks every source that needs many requests
-    only if the others have little, or with `near_m`, only if they have nothing that close.
+    only if the others have little, or with `near_m`, if they have nothing that close, however much they have further off.
     """
     client = client or net()
     if not sources:
@@ -104,7 +104,7 @@ def index(
 
         def enough(few: int) -> bool:
             views = [v for f in found for v in f.views]
-            return len(views) >= few or bool(near_m and _by_distance(views, center, near_m))
+            return bool(_by_distance(views, center, near_m)) if near_m else len(views) >= few
 
         names = [s.name for s in all_sources(client)]
         more([n for n in names if n not in SLOW])
@@ -849,7 +849,7 @@ def fronts(
                 for k, s in enumerate(f.seams)
                 if not s.joined and all_parts[k] is not None and all_parts[k + 1] is not None
             ]
-            f.preview, f.roof_in_picture = facades.join(
+            f.preview, f.roof_in_picture, f.wide, f.wide_adds_m = facades.join(
                 ws, all_parts, widths[n], f"{name}/{n:03d}_{w.side}", apart
             )
             f.metres_per_pixel = parts[0].extra["metres_per_pixel"]
@@ -870,6 +870,17 @@ def fronts(
             f.captured = ", ".join(dict.fromkeys(_month(v) for v in parts))
             f.license = ", ".join(dict.fromkeys(v.provenance.license.id for v in parts))
         out.append(f)
+    photos = {}
+    for f in out:
+        if f.preview:
+            with Image.open(ws.path(f.preview)) as im:
+                low = im.convert("RGB").crop(
+                    (0, max(0, im.height - round(3.2 / f.metres_per_pixel)), *im.size)
+                )
+            photos[f.number] = np.asarray(low), f.metres_per_pixel
+    for n, (up, clear) in pavement.feet(photos).items():
+        front = next(f for f in out if f.number == n)
+        front.pavement_m, front.pavement_seen = round(up, 2), clear
     gaps += facades.missing(notes)
     try:
         ground, _, buildings = mapped.result(timeout=30)
@@ -1856,6 +1867,11 @@ def look(
             why = (
                 f"a mapped building {wall[0]:.0f} m ahead stands between" if wall else "a building is between"
             )
+            above = plan.rises(ground, building, vp.xy[i]) if building is not None else None
+            if above is not None:  # a tower behind houses is hidden at its foot only
+                visible = None
+                high = "its height is not mapped" if math.isinf(above) else f"mapped {above:.0f} m high"
+                why += f"; {high}, so its upper part {'may' if math.isinf(above) else 'should'} show above"
             gaps.append(Gap(what="a clear view of the place to face", why=why, where=aim, tried=tried))
     heading %= 360
 
@@ -1864,6 +1880,7 @@ def look(
     if vp.pano[i]:
         shot = replace(shot, heading=round(heading, 2), pitch=pitch or 0, hfov=hfov or 90)
     elif plan.turn(vp.heading[i], heading) > 35:
+        visible = None if target is None else False
         side = f"heading {vp.heading[i]:.0f}, not {heading:.0f}"
         gaps.append(
             Gap(what="the direction asked for", why=f"the only picture here looks at {side}", where=where)

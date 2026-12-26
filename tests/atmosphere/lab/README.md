@@ -13,4 +13,6 @@ materials per view), `win.py` (windows, replaced by `panes.py`), `build.py`, `go
 at night. `lille_night.json` says what was calculated, what was assumed and what was done by hand. Source: Panoramax
 picture `c0dffa85-8d8b-4928-80ff-38c24a5a059d`, métropole européenne de Lille, etalab-2.0; faces blurred by the source.
 In order: `pano.py`, `tri.py` (lanterns from neighbouring panoramas), `panes.py`, `lille_build.py`, `lille_night.py`,
-`lille_final.py` (`devn.py` holds the development). Shop panes and the lamp compartment were outlined by hand.
+`lille_final.py` (`devn.py` holds the development). Shop panes and the nearest lantern were outlined by hand.
+`lille_wet_night.jpg` is **altered by algorithm** too: the same night on wet ground (`lille_wet.py` after `lille_night.py`),
+with its record in `lille_wet_night.json`. Same source and licence.
