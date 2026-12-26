@@ -181,7 +181,7 @@ def test_a_long_street_fits_into_the_memory_of_a_call(tmp_path):
 import io, resource, sys
 sys.path.insert(0, {str(__file__.rsplit("/", 1)[0])!r})
 import numpy as np
-from test_walk import *
+from test_walk_page import *
 noise = np.random.default_rng(1).integers(0, 255, (4096, 4096, 3), np.uint8)
 model = Model(name="Rue", root=Node(name="place"))
 model.paint(Material("ground_from_above", (1, 1, 1), 1.0, texture=noise, size=(260, 260), unlit=True))

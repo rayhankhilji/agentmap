@@ -42,7 +42,8 @@ GLB of a surveyed place in, one HTML file out, beside it. Surface calls it from 
 - Opens offline with a double click. It fetches nothing, not even `data:` addresses, so a sandboxed frame shows it too.
 - What nobody photographed is black in the street and grey from above. Where no front at all is photographed it is grey
   at eye height as well: black would be everything.
-- `call` is shown as given. It is for the person who made the call: an address in it goes wherever the file goes.
+- `call` is shown as given, and whoever passes the file on passes it on too. So give it the street's name or the
+  coordinates from the reply as `place`, not what the person typed: that can be a home address.
 - `title`, `call` and `scene` may be missing. Without `scene` the line of the street is unknown: the map then does not
   mark fronts without a photograph.
 
@@ -61,6 +62,9 @@ GLB of a surveyed place in, one HTML file out, beside it. Surface calls it from 
   all five places, on Lille also keys, walls stop you, touch, all 78 fronts.
 - Not tested: a real phone, frame rate, Safari, Firefox, a screen reader. The longer Lille street takes 170 to 220 MB of
   texture memory on a desktop.
+- **A face is not covered:** the cyclist on front 26 in Lille (Nespresso), in profile, about 20 pixels. It comes with the
+  photograph in the .glb. Do not show that street to others before it is covered. The lower 35 % of all 35 photographs
+  was looked at: no other uncovered face or plate seen. Upper parts and the other places were not looked at.
 - Seen in the file, for forge: jagged white rims of sky on top of some fronts; cars flat on the ground and on fronts;
   black slits between neighbouring fronts.
 
