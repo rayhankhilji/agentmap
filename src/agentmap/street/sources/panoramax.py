@@ -7,6 +7,7 @@ service asks for: no crawling of the search endpoint.
 
 from __future__ import annotations
 
+import math
 import threading
 from datetime import datetime
 from fractions import Fraction
@@ -28,6 +29,21 @@ def _number(value: Any) -> float | None:
         return float(Fraction(str(value)))
     except (ValueError, ZeroDivisionError):
         return None
+
+
+WRAPPED = 2**32 / 100  # a negative angle in hundredths, stored in EXIF without its sign
+
+
+def direction(value: float | None) -> tuple[float | None, str | None]:
+    """A recorded heading as 0 to 360, and a doubt if it was no such angle. Wrapped negative ones are put right."""
+    if value is None or not math.isfinite(value):
+        return None, None
+    if abs(value - WRAPPED) <= 361:
+        return (value - WRAPPED) % 360, None
+    doubt = (
+        None if -360 <= value <= 360 else f"its source states the heading {value:g}, which is no direction"
+    )
+    return value % 360, doubt
 
 
 class Panoramax:
@@ -89,7 +105,7 @@ class Panoramax:
             camera=Camera(
                 position=position,
                 position_error_m=p.get("gps_accuracy"),
-                heading=p.get("heading"),
+                heading=direction(p.get("heading"))[0],
                 projection=Projection.EQUIRECTANGULAR if pano else Projection.PERSPECTIVE,
                 hfov=360 if pano else None,
             ),
@@ -128,8 +144,8 @@ class Panoramax:
 
         # The catalogue rounds the heading to whole degrees, which is half a metre at 30 m. EXIF often has
         # the exact value; it is used when it agrees, because owners can correct the catalogue afterwards.
-        heading = p.get("view:azimuth")
-        exact = _number(exif.get("Exif.GPSInfo.GPSImgDirection"))
+        heading, doubt = direction(p.get("view:azimuth"))
+        exact, _ = direction(_number(exif.get("Exif.GPSInfo.GPSImgDirection")))
         if heading is not None and exact is not None and abs((exact - heading + 180) % 360 - 180) <= 1:
             heading = exact
 
@@ -170,5 +186,6 @@ class Panoramax:
                 "camera_model": optics.get("camera_model"),
                 "producer": producer,
                 "renditions": renditions,
-            },
+            }
+            | ({"heading_doubt": doubt} if doubt else {}),
         )
