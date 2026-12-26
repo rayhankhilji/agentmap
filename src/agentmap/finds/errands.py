@@ -71,8 +71,7 @@ class Errands:
         def over(why: str, wait: float | None = None) -> None:
             with self.lock:  # at once, or `resume` in between takes it for still running and never asks again
                 self.failed[name] = why
-                if wait:
-                    self.paused[name] = time.monotonic() + wait + 1
+                self.paused[name] = time.monotonic() + wait + 1 if wait else 0
                 self.pending.discard(name)
 
         self.jobs[name] = (job, done)
@@ -91,7 +90,8 @@ class Errands:
         """Seconds after which nothing waits for a pause any more; None if nothing more is to be expected."""
         now = time.monotonic()
         waits = [max(self.paused.get(name, 0) - now + 5, 15) for name in list(self.pending)]
-        waits += [end - now + 5 for name in list(self.failed) if (end := self.paused.get(name, 0)) > now]
+        # Who refused may be asked again once the pause is over; who failed for good is not worth a wait.
+        waits += [max(end - now + 5, 15) for name in list(self.failed) if (end := self.paused.get(name, 0))]
         return round(max(waits)) if waits else None
 
     def all_paused(self) -> bool:

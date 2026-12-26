@@ -259,9 +259,9 @@ def served(monkeypatch, tmp_path):
 
     monkeypatch.setattr(b, "download", download)
     monkeypatch.setattr("onnxruntime.InferenceSession", lambda path, *a, **k: path)
-    b._session.cache_clear()
+    b._load.cache_clear()
     yield answers
-    b._session.cache_clear()
+    b._load.cache_clear()
 
 
 def test_a_wrong_model_file_is_refused(served, tmp_path):
@@ -286,7 +286,7 @@ def test_no_model_comes_without_its_licence_but_one_already_here_works_offline(s
     b._session("faces")
     next(tmp_path.rglob("*.LICENSE.txt")).unlink()
     served.clear()
-    b._session.cache_clear()
+    b._load.cache_clear()
     assert b._session("faces").endswith(".onnx")
 
 
@@ -306,7 +306,7 @@ def test_the_graph_of_the_plate_model_reads_the_weights_of_the_entry(served, tmp
 def test_without_the_extra_it_says_so_and_preparing_is_quiet(monkeypatch, missing, capfd):
     monkeypatch.setitem(sys.modules, missing, None)
     monkeypatch.setattr(b, "download", lambda *a, **k: pytest.fail("fetched for nothing"))
-    b._session.cache_clear()
+    b._load.cache_clear()
     thread = threading.Thread(target=b.prepare)
     thread.start()
     thread.join()
