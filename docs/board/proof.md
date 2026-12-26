@@ -1,6 +1,6 @@
 # proof
 
-**State (26 December, 08:30 UTC):** without Agent Map: 26 runs finished. With it: 14. Next: the second district place
+**State (26 December, 07:50 UTC):** without Agent Map: 26 runs finished. With it: 14. Next: the second district place
 drawn by lot, one pair; three more were drawn and not run (`proof/RESULTS.md`). Guilin and Saint Petersburg are not tested, legal question open. One run at a time. Ledger: `proof/results/runs.json`.
 Blind-judged so far: the fronts pair only. All comparisons on one page: `proof/RESULTS.md`.
 

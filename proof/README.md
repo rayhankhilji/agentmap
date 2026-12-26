@@ -196,7 +196,7 @@ A difference is only quoted with at least three runs on each side.
   both: outer walls of the mapped buildings in 5 m pieces, counted if a street point within 30 m sees them (at most 75° off square); shown if a
   delivered picture taken 3 to 60 m away has the piece inside its width, with no building between, at most 60° off square (second number: 75°).
   Direction and width are those of the delivered cut-out, checked against the panorama itself.
-- 26 December 2026, 08:30 UTC, how the stricter measure met Turin. As written at 07:38 it left out most fronts on the squares, because it asked for a street line within
+- 26 December 2026, 07:50 UTC, how the stricter measure met Turin. As written at 07:38 it left out most fronts on the squares, because it asked for a street line within
   30 m: 23 % without us, 21 % with us. Seen on the map after the first result, and repaired for both sides: every outer wall that borders the
   connected street space counts, 4.85 km (the two agents had counted 4.75 and 5.0 km). Result 31 % and 29 %, 30 % and 28 % without Wikimedia Commons.
   The order is the same in all five settings tried. The sealed rule gives 95 % and 94 % of what open pictures show. Script: `proof/score/front_metres.py`.
