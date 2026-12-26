@@ -192,6 +192,14 @@ def framing(place: Place, building: int, eye: np.ndarray) -> Framing | None:
 
 def vantage(vp: Viewpoints, place: Place, building: int, reach: float = 90.0) -> tuple[int, Framing] | None:
     """Where to stand to see a building as a whole: far enough back, with little in between, rather squarely."""
+    best = vantages(vp, place, building, reach, 1)
+    return best[0] if best else None
+
+
+def vantages(
+    vp: Viewpoints, place: Place, building: int, reach: float = 90.0, most: int = 6
+) -> list[tuple[int, Framing]]:
+    """The best places to see a building as a whole, best first, at least ten metres or a day apart."""
     mine = place.owner == building
     walls = np.vstack([place.a[mine], (place.a[mine] + place.b[mine]) / 2])
     away = np.full(len(vp), np.inf)
@@ -199,18 +207,24 @@ def vantage(vp: Viewpoints, place: Place, building: int, reach: float = 90.0) ->
         away = np.minimum(away, np.linalg.norm(vp.xy - p, axis=1))
     use = np.flatnonzero((away < reach) & (away > 4) & vp.outside & vp.pano)
     if not len(use):
-        return None
-    use = use[varied(vp.xy[use], [vp.views[i] for i in use], 40)]
-    best, cost = None, vp.cost()
+        return []
+    use = use[varied(vp.xy[use], [vp.views[i] for i in use], 40 if most == 1 else 80)]
+    found, cost = [], vp.cost()
     for i in use:
         f = framing(place, building, vp.xy[i])
         if f is None or f.visible < 0.35 or vp.below[i]:
             continue
         # Best is a building that fills the picture and fits into it.
         value = f.visible * min(1.0, 85 / f.needed) * min(1.0, f.hfov / 55) - cost[i] / 60
-        if best is None or value > best[0]:
-            best = value, int(i), f
-    return best and best[1:]
+        found.append((value, int(i), f))
+    found.sort(key=lambda x: -x[0])
+    out: list[tuple[int, Framing]] = []
+    for _, i, f in found:
+        if len(out) < most and all(
+            np.linalg.norm(vp.xy[i] - vp.xy[k]) >= 10 or vp.day[i] != vp.day[k] for k, _ in out
+        ):
+            out.append((i, f))
+    return out
 
 
 def varied(xy: np.ndarray, views: Sequence[View], limit: int) -> list[int]:

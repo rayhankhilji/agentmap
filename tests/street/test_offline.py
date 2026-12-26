@@ -188,7 +188,9 @@ def test_all_angles_on_a_facade(ws):
 def test_every_side_of_a_building_is_shown_or_named_as_missing(ws):
     r = street.around(LatLon(lat=HERE.lat, lon=HERE.lon + 14 / 73_250), limit=8, ws=ws)
     sides = [v for v in r.views if v.extra.get("side") != "whole"]
-    assert len(r.views) - len(sides) == (0 if any("as a whole" in g.what for g in r.gaps) else 1)
+    assert len(r.views) - len(sides) == (
+        0 if any(g.what.startswith("a view of the building") for g in r.gaps) else 1
+    )
     facing = {round(v.extra["side_facing"] / 90) % 4 for v in sides}
     missing = [g.what for g in r.gaps if g.what.startswith("the side")]
     # The wall is 8 m from the cameras, whichever point of the house was named.
@@ -242,7 +244,7 @@ def test_look_goes_on_from_a_view_until_pictures_end(ws):
 
 
 def test_look_faces_a_place(ws, monkeypatch):
-    monkeypatch.setattr(api, "_hidden", lambda *_: (True, None))
+    monkeypatch.setattr(api, "_hidden", lambda *_: (True, None, 0.0))
     house = LatLon(lat=HERE.lat, lon=HERE.lon + 14 / 73_250)
     r = street.look(house, ws=ws)  # from where all of it fits, so not from the nearest spot
     toward = np.degrees(np.arctan2((house.lon - r.lon) * 73_250, (house.lat - r.lat) * 111_320))
@@ -259,7 +261,7 @@ def test_a_picture_faces_the_way_that_was_asked_even_after_a_move(ws):
 
 
 def test_look_says_when_the_place_to_face_is_behind_a_building(ws, monkeypatch):
-    monkeypatch.setattr(api, "_hidden", lambda *_: (True, None))
+    monkeypatch.setattr(api, "_hidden", lambda *_: (True, None, 0.0))
     front = LatLon(lat=HERE.lat, lon=HERE.lon + 8 / 73_250)
     behind = LatLon(lat=HERE.lat, lon=HERE.lon + 40 / 73_250)
     assert street.look("48.86,2.341", toward=front, ws=ws).target_visible
@@ -355,7 +357,7 @@ def test_every_front_of_a_street_in_one_call(ws, monkeypatch):
 def test_a_coach_in_front_makes_it_stand_elsewhere_or_say_so(ws, monkeypatch):
     place = "48.86,2.3412"
     assert api._around(Net(), HERE, 340, None, None)[1].building_at(np.array([14.6, 0.0])) is not None
-    monkeypatch.setattr(api, "_hidden", lambda *_: (True, None))
+    monkeypatch.setattr(api, "_hidden", lambda *_: (True, None, 0.0))
     free = street.look(place, ws=ws)
     assert free.target_visible and not any("clear view" in g.what for g in free.gaps)
     monkeypatch.setattr(api, "_vehicles", lambda *_: 0.7)
@@ -544,7 +546,7 @@ def test_trees_before_a_building_are_not_called_a_clear_view(ws):
     view = next(v for v in ws.all("views", View) if v.id == view.id)
     for colour, expected in (((60, 110, 40), False), ((150, 140, 130), True)):
         Image.new("RGB", (1400, 1050), colour).save(ws.path(view.path))
-        visible, why = api._hidden(ws, view, place, np.zeros(2), None, np.array([20.0, 0.0]))
+        visible, why, _ = api._hidden(ws, view, place, np.zeros(2), None, np.array([20.0, 0.0]))
         if expected:  # without the model nobody can tell a lorry from a wall
             assert visible is not False and (visible or "not" in why)
         else:

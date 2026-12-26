@@ -224,3 +224,20 @@ def test_fronts_get_their_building_and_the_others_are_named():
     assert fronts[0].height_m == 12.3 and fronts[0].height_from == "derived: 4 floors, ± 2.0 m"
     assert fronts[1].height_from is None
     assert len(gaps) == 1 and "house 2" in gaps[0].what
+
+
+def test_a_side_broken_up_by_buttresses_is_still_a_side():
+    teeth = [(x + dx, y) for x in range(0, 40, 4) for dx, y in ((0, 0), (1, 0), (1, -2), (3, -2), (3, 0))]
+    place = place_with([*teeth, (40, 0), (40, 20), (0, 20)], tops=[15])
+    sides = place.sides(np.array([20.0, 10.0]))
+    assert sorted(s.facing % 360 for s in sides) == pytest.approx([0, 90, 180, 270], abs=4)
+    south = next(s for s in sides if s.outward[1] < -0.9)
+    assert not south.flat and south.width == pytest.approx(40, abs=0.5) and south.outward[1] < -0.99
+
+
+def test_nearly_white_walls_are_drawn_apart_but_white_stays_white():
+    tones = np.repeat(np.array([[120, 200, 225, 240, 255]], np.uint8), 200, 0).repeat(40, 1)
+    image = Image.fromarray(np.stack([tones] * 3, 2))
+    before, after = (np.asarray(i, int)[-1, ::40, 0] for i in (image, facades._evened(image, 20)))
+    assert after[-1] == 255 and after[0] >= 115
+    assert after[3] - after[1] > before[3] - before[1] and (np.diff(after) > 0).all()

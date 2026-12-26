@@ -1048,7 +1048,7 @@ def angles(
     no_share_alike: bool = False,
     ws: Workspace | None = None,
     progress: Progress = lambda *_: None,
-    _side: tuple[LatLon, LatLon, float | None] | None = None,  # left end, right end, height
+    _side: tuple[LatLon, LatLon, float | None, bool] | None = None,  # left end, right end, height, flat
     _known: tuple[list[Found], Place, plan.Viewpoints] | None = None,
 ) -> Angles:
     """Every useful view of the facade nearest to a point: all directions, distances and dates.
@@ -1087,7 +1087,8 @@ def angles(
     sights = plan.sights(vp, place, facade, reach_m)
     pool = plan.spread(vp, sights, min(round(limit * 2.2), 130))
     progress(0, limit, "checking which pictures are blocked")
-    clear, lost = _clear(client, vp, facade, pool)
+    # Where the outline is no flat wall, the pictures cannot be laid over each other to tell.
+    clear, lost = ({}, []) if _side and not _side[3] else _clear(client, vp, facade, pool)
     # Pictures that turned out to be blocked only fill up what is left, at most a quarter.
     good = [s for s in pool if clear.get(s.index) is not False]
     blocked = [s for s in pool if clear.get(s.index) is False]
@@ -1176,7 +1177,7 @@ def around(
 ) -> Views:
     """Every side of the building at a point, one after the other, and a gap for each side without a picture.
 
-    Without a `limit` each side gets its best eight views.
+    Without a `limit` each side gets its best eight views, or five where more than two sides can be seen.
     """
     ws, client = ws or Workspace(), net()
     client.no_share_alike = no_share_alike
@@ -1205,30 +1206,19 @@ def around(
     views, sheets, flats = [], [], []
     building = place.building_near(place.xy(target), 15)
     large = max(side.width for side in sides) > 10  # a kiosk or a mapped part of a building is no whole
-    best = plan.vantage(vp, place, building) if len(vp) and large and building is not None else None
-    if best and best[1]:
-        i, framed = best
-        whole = Shot(vp.views[i], "whole", facts={"side": "whole"})
-        if vp.pano[i]:
-            whole = replace(whole, heading=framed.heading, pitch=framed.pitch, hfov=framed.hfov)
-        views, lost = take(client, ws, _detailed(client, [whole])[0], f"building_{_at(target)}")
-        views = [
-            v
-            for v in _with_kinds(ws, views)
-            if "shows" not in v.extra or v.extra["shows"].get("wall", 0) >= 0.5
-        ]
+    if large and building is not None and len(vp):
+        views, why = _whole(client, ws, vp, place, building, f"building_{_at(target)}")
         sheets = [v.path for v in views]
-        gaps += _failed(lost, target)
-    if not views:
-        why = "no panorama near shows it from far enough back without something in between"
-        gaps.append(Gap(what="a view of the building as a whole", why=why, where=target, tried=tried))
-    each = max(4, limit // max(len(visible), 1)) if limit else 8
+        if why:
+            what = f"{'a clear' if views else 'a'} view of the building as a whole"
+            gaps.append(Gap(what=what, why=why, where=target, tried=tried))
+    each = max(4, limit // max(len(visible), 1)) if limit else 8 if len(visible) < 3 else 5
     for n, side in enumerate(visible):
         r = angles(
             place.world(side.middle),
             reach_m=reach_m,
             limit=each,
-            rectified=rectified,
+            rectified=rectified if side.flat else 0,
             since=since,
             until=until,
             no_share_alike=no_share_alike,
@@ -1236,7 +1226,7 @@ def around(
             progress=lambda done, all, what, n=n: progress(
                 n * 100 + min(done * 100 // max(all, 1), 100), len(visible) * 100, what
             ),
-            _side=(place.world(side.left), place.world(side.right), side.height),
+            _side=(place.world(side.left), place.world(side.right), side.height, side.flat),
             _known=(found, place, vp),
         )
         facts = {"side_facing": round(side.facing)}
@@ -1252,6 +1242,41 @@ def around(
         gaps=gaps,
         views=views + flats,
     )
+
+
+def _whole(
+    client: Net, ws: Workspace, vp: plan.Viewpoints, place: Place, building: int, name: str
+) -> tuple[list[View], str | None]:
+    """One picture of all of a building with nothing in front, else the best there is and what is wrong with it."""
+    corners = place.a[place.owner == building]
+    size = float(np.linalg.norm(np.ptp(corners, axis=0)))
+    best = plan.vantages(vp, place, building, min(max(90.0, 2.5 * size), 160.0))
+    if not best:
+        return [], "no panorama near shows it from far enough back without something in between"
+    shots = [
+        Shot(vp.views[i], f"whole-{n}", f.heading, f.pitch, f.hfov, facts={"side": "whole"})
+        for n, (i, f) in enumerate(best)
+    ]
+    spots = {vp.views[i].id: (vp.xy[i], f) for i, f in best}
+    views, _ = take(client, ws, _detailed(client, shots)[0], name)
+    if not views:
+        return [], "the pictures that would show it could not be fetched"
+    judged = []
+    for n, v in enumerate(_with_kinds(ws, views)):
+        source = next(s.source.id for s in shots if s.id == v.id)
+        eye, framed = spots[source]
+        clear, why, hidden = _hidden(ws, v, place, eye, building, None)
+        wall = v.extra.get("shows", {}).get("wall", 0.5)
+        if framed.needed > 100:
+            why = "it is too large for one picture from any place with a clear line; this shows most of it"
+        # What stands in front counts most, then whether there is wall at all, then light and the order by geometry.
+        dark = abs(v.extra.get("quality", {}).get("brightness", 0.48) - 0.48)
+        hidden = hidden if hidden >= 0.3 else 0.0  # less than that is noise
+        judged.append((min(wall, 0.4) - hidden - dark / 2 - 0.05 * n, clear, wall, why, v))
+    _, clear, wall, why, v = max(judged, key=lambda j: j[0])
+    if clear is False or wall < 0.25:
+        return [], f"in all {len(judged)} pictures tried, " + (why or "hardly any wall is to be seen")
+    return [v], why
 
 
 def _clear(
@@ -1639,7 +1664,7 @@ def look(
     at = vp.xy[i]
     if visible:
         shown = target if building is None else None
-        visible, hides = _hidden(ws, v, ground, at, building, shown)
+        visible, hides, _ = _hidden(ws, v, ground, at, building, shown)
         if hides:
             gaps.append(Gap(what="a clear view of the place to face", why=hides, where=aim, tried=tried))
     if framed and visible and asked_pitch is None and asked_hfov is None:
@@ -1721,15 +1746,14 @@ def look(
 
 def _hidden(
     ws: Workspace, view: View, place: Place, eye: np.ndarray, building: int | None, target: np.ndarray | None
-) -> tuple[bool | None, str | None]:
-    """Whether trees or vehicles hide what a view faces: True for clearly visible, and what stands in the way.
+) -> tuple[bool | None, str | None, float]:
+    """Whether trees or vehicles hide what a view faces: True for clearly visible, what stands in the way, and the share of it.
 
     Looked at is the part of the picture where the lowest eight metres of the building have to be.
     """
     c = view.camera
-    unchecked = None, "whether vehicles hide it was not checked, as the picture model is not installed"
     if c.heading is None or not c.hfov or c.hfov > 170:
-        return None, "whether trees or vehicles hide it was not checked"
+        return None, "whether trees or vehicles hide it was not checked", 0.5
     points = target[None] if target is not None else np.vstack([place.a[place.owner == building]])
     away = np.linalg.norm(points - eye, axis=1)
     off = (plan.heading_of(points - eye) - c.heading + 180) % 360 - 180
@@ -1752,7 +1776,11 @@ def _hidden(
             min(im.height, round(y[1])),
         )
         if box[2] - box[0] < 24 or box[3] - box[1] < 12:
-            return None, "it is too small in the picture, or outside it, to tell whether something hides it"
+            return (
+                None,
+                "it is too small in the picture, or outside it, to tell whether something hides it",
+                0.5,
+            )
         part = im.crop(box)
     r, g, b = np.moveaxis(np.asarray(part, np.float32), -1, 0)
     green = float(((2 * g - r - b) > 0.06 * (r + g + b)).mean())
@@ -1765,9 +1793,12 @@ def _hidden(
     trees = max(green, (kinds or []).count("tree") / n)
     cars = (kinds or []).count("vehicle") / n
     share, what = max((trees, "trees or hedges"), (cars, "vehicles"))
+    if share < 0.3 and kinds:
+        return True, None, share
     if share < 0.3:
-        return (True, None) if kinds else unchecked
-    return (False if share > 0.8 else None), f"{what} hide about {share:.0%} of its lowest eight metres"
+        return None, "whether vehicles hide it was not checked, as the picture model is not installed", share
+    why = f"{what} hide about {share:.0%} of its lowest eight metres"
+    return (False if share > 0.8 else None), why, share
 
 
 def _vehicles(client: Net, ws: Workspace, shot: Shot, view: View) -> float:
