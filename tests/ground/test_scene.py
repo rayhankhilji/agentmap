@@ -312,13 +312,26 @@ def test_photographs_are_refused_on_a_wide_square_before_any_work():
 def test_photographs_replace_the_plain_model_and_their_failure_keeps_it(town, monkeypatch):
     from types import SimpleNamespace
 
+    from agentmap import walk
     from agentmap.forge import street
     from agentmap.ground.tools import survey_place
 
     done = SimpleNamespace(model_glb="files/forge/x.glb", share_alike=True, said=lambda: "3 of 4 fronts.")
     monkeypatch.setattr(street, "photographed", lambda s, ws: done)
+    made = []
+    monkeypatch.setattr(walk, "save", lambda *a, call: made.append(call) or "files/forge/x.html")
     found = survey_place("52.0, 5.0", 200, photos=True)
+    assert found.walk_html == "files/forge/x.html"
+    assert made[0]["arguments"] == {"place": "52.00000,5.00000", "size_m": 200, "photos": True}
     assert found.model_glb == done.model_glb and found.model_placed.endswith("ground. 3 of 4 fronts.")
+
+    def torn(*a, call):
+        raise AgentMapError("the file is torn")
+
+    monkeypatch.setattr(walk, "save", torn)
+    found = survey_place("52.0, 5.0", 200, photos=True)
+    assert found.model_glb == done.model_glb and found.walk_html is None
+    assert found.model_placed.endswith("No page to walk through: the file is torn")
 
     def none(s, ws):
         raise AgentMapError("no pictures here")
