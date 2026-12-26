@@ -36,7 +36,7 @@ from agentmap.core import (
     time_left,
 )
 
-from . import agreement, align, car, district, facades, level, motion, optics, plan, scale, seen
+from . import agreement, align, car, district, facades, level, motion, optics, pavement, plan, scale, seen
 from .models import (
     Angles,
     Coverage,
@@ -849,7 +849,7 @@ def fronts(
                 for k, s in enumerate(f.seams)
                 if not s.joined and all_parts[k] is not None and all_parts[k + 1] is not None
             ]
-            f.preview, f.roof_in_picture = facades.join(
+            f.preview, f.roof_in_picture, f.wide, f.wide_adds_m = facades.join(
                 ws, all_parts, widths[n], f"{name}/{n:03d}_{w.side}", apart
             )
             f.metres_per_pixel = parts[0].extra["metres_per_pixel"]
@@ -870,6 +870,17 @@ def fronts(
             f.captured = ", ".join(dict.fromkeys(_month(v) for v in parts))
             f.license = ", ".join(dict.fromkeys(v.provenance.license.id for v in parts))
         out.append(f)
+    photos = {}
+    for f in out:
+        if f.preview:
+            with Image.open(ws.path(f.preview)) as im:
+                low = im.convert("RGB").crop(
+                    (0, max(0, im.height - round(3.2 / f.metres_per_pixel)), *im.size)
+                )
+            photos[f.number] = np.asarray(low), f.metres_per_pixel
+    for n, (up, clear) in pavement.feet(photos).items():
+        front = next(f for f in out if f.number == n)
+        front.pavement_m, front.pavement_seen = round(up, 2), clear
     gaps += facades.missing(notes)
     try:
         ground, _, buildings = mapped.result(timeout=30)
