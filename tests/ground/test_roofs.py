@@ -5,7 +5,7 @@ import pytest
 import shapely
 
 from agentmap.ground import blocks
-from agentmap.ground.roofs import _held, drape, fit
+from agentmap.ground.roofs import _held, drape, fit, split
 
 pytest.importorskip("mapbox_earcut")
 STEP = 0.5
@@ -106,3 +106,34 @@ def test_a_face_whose_plane_leaves_the_laser_is_bent_down_to_it():
     ends = {tuple(p): p @ m[:2] + m[2] for f, m in zip(faces, planes, strict=True) for p in f[0]}
     assert ends[10, 0] == pytest.approx(5) and ends[10, 10] == pytest.approx(5)
     assert sum(shapely.Polygon(f[0]).area for f in faces) == pytest.approx(100)
+
+
+def test_a_house_of_many_parts_is_cut_into_planes_with_straight_eaves():
+    def parts(x, y):
+        main = 15 - 0.9 * abs(y - 6)
+        return np.where(x < 14, main, np.where(y < 6, 8.0, 11 - 0.5 * abs(x - 19)))
+
+    shape = shapely.box(0, 0, 24, 12)
+    x, y, z = seen(shape, parts)
+    z[(abs(x - 6) < 0.4) & (abs(y - 3) < 0.4)] = 17  # a chimney
+    roof = split(shape, x, y, z, STEP, 2.0, 14.0)
+    assert not roof.draped and roof.error < 0.2 and roof.top < 15.6
+    for i, f in enumerate(roof.faces):
+        for p in f[0]:
+            if (
+                p[1] < 0.01 and p[0] < 13
+            ):  # the eaves of the main house, half a metre of noise allowed nowhere
+                assert roof.z(i, p[None])[0] == pytest.approx(15 - 0.9 * 6, abs=0.4)
+
+
+def test_a_sliver_goes_on_with_its_neighbour():
+    wide, thin = shapely.box(0, 0, 10, 10), shapely.box(10, 0, 10.8, 10)
+    x, y = (v.ravel() for v in np.meshgrid(np.arange(0.5, 9.6, 0.5), np.arange(0.5, 9.6, 0.5)))
+    every = np.arange(len(x))
+    corners = [[shapely.get_coordinates(s.exterior)[:-1]] for s in (wide, thin)]
+    votes = np.array([[len(x), 0], [0, 1]])
+    planes = np.array([[0.2, 0, 5], [0, 0, 30.0]])
+    faces, drawn = _held(
+        corners, planes, [0, 1], votes, np.column_stack([x, y]), 5 + 0.2 * x, 0 * every, every
+    )
+    assert len(faces) == 2 and np.allclose(drawn, planes[0])

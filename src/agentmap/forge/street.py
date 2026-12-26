@@ -572,7 +572,12 @@ class Photographed:
             f"{self.with_photo} of {self.fronts} fronts along {self.length_m:.0f} m of {self.street or 'the street'} have their photograph"
         ]
         if self.plain:
-            out[0] += "; plain: " + ", ".join(f"{n} ({why})" for why, n in self.plain.items())
+            why, most = next(iter(self.plain.items()))
+            others = sum(self.plain.values()) - most
+            out[0] += f"; {most} are plain because {why}" + (
+                f", {others} for other reasons" if others else ""
+            )
+            out[0] += f" (all in {self.credits})"
         if self.median_misfit_cm is not None:
             out.append(f"Roof edges in the photographs are {self.median_misfit_cm} cm off the laser (median)")
         if why := self.from_above.get("why_not"):
@@ -590,7 +595,7 @@ def photographed(
     scene, ws: Workspace | None = None, *, length_m: float = 120, name: str | None = None
 ) -> Photographed:
     """One GLB of a surveyed place: the street nearest to its centre with its real fronts, roofs and ground from above."""
-    from agentmap.core import Gap
+    from agentmap.core import Gap, picture
     from agentmap.street import api
 
     from . import above
@@ -601,7 +606,9 @@ def photographed(
         fronts = api.fronts(ends[0], to=ends[1], street=street_name, length_m=length_m, ws=ws)
     except AgentMapError as e:  # roofs and ground are worth having without
         fronts = api.Fronts(count=0, gaps=[Gap(what="photographs of fronts", why=str(e))])
+    picture.forget()  # the panoramas, before more pictures come
     model, placed = street(scene, fronts, ws)
+    picture.forget()
     laid = above.lay(model, scene, ws)
     model.root.extra["from_above"] = above.facts(laid)
     glb, text = save(model, placed, ws, name or scene.id)
