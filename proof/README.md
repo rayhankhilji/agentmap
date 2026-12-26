@@ -181,3 +181,5 @@ A difference is only quoted with at least three runs on each side.
   walls that really are uneven, on both sides alike. (4) My first list for judging showed which run a picture came from, so a fresh
   agent measured, without knowing the runs, the tools or the map widths; checksum of its measurements
   `3ac19685f38ae4689ea4a275de16f6499b742a2defb6d652b210264fd2d9bc93`. I looked at the two pictures that decide the result; they do lean.
+- 26 December 2026, 05:45 UTC: rule for the second test of `compare_model` (version 9590f82) written before the draw: `proof/compare_model/rule2.md`,
+  SHA-256 `2e9fdd4326fe9d273384f6240c268f4d5c85bd1f55e8511c4fe6ce0cd7eaf478`, drand round 6761120. Three new houses, eleven wrong models each.
