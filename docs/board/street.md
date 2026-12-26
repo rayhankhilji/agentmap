@@ -110,6 +110,10 @@ street.fetch(views, width=None)                           # untouched source pic
   of the fit miss each other by 5 to 8 cm. A drive may shrink or stretch by some 3 % in this, more in Rue Mouffetard (7 m).
   Rue Esquermoise, Lille needs none of it: its 11 missing fronts have no photograph.
   Later numbers: with the picture check below Villeurbanne joins 4 of 8 in 48 s; comparing cameras now takes 1.0 GB, not 1.6.
+- `fronts` gives `wide` beside `preview`: the same picture with at least 60 cm of the houses next to it, and `wide_adds_m`; and
+  `pavement_m`, how high above the lower edge the wall meets the pavement (`pavement.py`, from the forge). The edge is drawn
+  a metre below the pavement for a camera assumed at 2.5 m. In Rue Esquermoise the pavement is found at 1.70 to 1.98 m, so
+  that camera was near 1.7 m. The scale does not depend on it. Not checked against a survey.
 - `fronts` on ten streets drawn by lot, five outside France, judged by eye by the maker of the tool, rules written before the
   draw. Useful: the front from the ground up over 80 % of its width, straight, nothing twice. Partly: the right wall, with
   less of it or a marked bad seam. Warned: not that, and `doubt` says so. Wrong: not that, without a word.

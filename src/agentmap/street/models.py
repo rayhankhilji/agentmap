@@ -170,7 +170,21 @@ class Front(BaseModel):
     height_m: float | None = Field(default=None, description="as mapped, often to the eaves")
     height_from: str | None = Field(default=None, description="how that height is known, and its error")
     preview: str | None = Field(default=None, description="straightened: every metre has the same size")
+    wide: str | None = Field(
+        default=None,
+        description="the same with at least 60 cm of the neighbours on each side; `preview` has 4 %",
+    )
+    wide_adds_m: tuple[float, float] | None = Field(
+        default=None, description="how much wider that is than `preview`, on the left and on the right"
+    )
     metres_per_pixel: float | None = None
+    pavement_m: float | None = Field(
+        default=None,
+        description="height of the pavement above the lower edge of the picture, found in the pictures",
+    )
+    pavement_seen: bool | None = Field(
+        default=None, description="False: not clear in this one, taken from the others of the street"
+    )
     pieces: int = Field(default=1, description="cameras side by side that a long front was made from")
     seams: list[Seam] = Field(default_factory=list)
     aligned: bool = Field(default=False, description="its cameras were put right together")
