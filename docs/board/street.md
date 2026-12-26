@@ -100,6 +100,12 @@ street.fetch(views, width=None)                           # untouched source pic
   the seams. Its one drive has positions good to 4 m and a picture every 10 to 14 m, too sparse for `scale.py`; `doubt` now
   says so. It would take aligning all cameras of the drive to each other and to the outlines. Also open: front 4 there is
   half empty although another drive shows that half.
+- Experiment, not in the product: all 15 panoramas of that drive solved together against the outlines (tilt held, walls free
+  by 25 cm, wall patches of 3 by 2 m that must agree on one shift, seams put where neighbours agree). Aim set before: median
+  10 cm or less at a seam, never above 15. Result: 13 seams, 10 measurable, median 6 cm, 9 within 15, one 22; 3 had too few
+  patches to measure. So the aim was missed at one seam. 35 s, 0.7 GB. On a dense drive (Rue Esquermoise, Lille) it did not
+  finish in 280 s. What misled it before: matches of single points also fit when they take one window for the next, and with
+  walls free by a metre the whole drive shrank by a fifth while every residual looked better.
 - Recorded directions of panoramas: a heading stored without its minus sign is put right from its value. Any other is checked
   against the track of its drive and only doubted (in `gaps`), never turned. Turning by the track was tried and dropped: where
   the pictures could be compared, the recorded headings were right and the car was backing up or standing. The doubt is for
