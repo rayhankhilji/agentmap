@@ -2,9 +2,15 @@
 
 Rough scripts, kept so the result can be repeated; they become `agentmap.atmosphere` functions next. They need a
 folder in `LAB` with `hd/<id>.jpg` (the panorama), `hf/` (model weights) and `w/`. In order: `pano.py` (depth and
-materials per view), `win.py` (windows, not finished once yet), `build.py`, `golden.py`, `dev.py`.
+materials per view), `win.py` (windows, replaced by `panes.py`), `build.py`, `golden.py`, `dev.py`.
 `nets.py`, `pano.py` and `win.py` need torch, transformers and depth-anything-3 (installed without its dependencies).
 
 `paris_golden_hour.jpg`: above, the photo as taken; below, **altered by algorithm**: the same view with the light of
 8 May 2025, 20:20 local time, under a clear sky. Source: Panoramax picture `ee0f0c46-7667-4b01-a95c-897a62a4b6c0`,
 "Immergis pour la Ville de Paris", Licence Ouverte / Open Licence 2.0 (etalab-2.0).
+
+`lille_photo.jpg` is a view cut from the panorama, as taken; `lille_night.jpg` is **altered by algorithm**: the same view
+at night. `lille_night.json` says what was calculated, what was assumed and what was done by hand. Source: Panoramax
+picture `c0dffa85-8d8b-4928-80ff-38c24a5a059d`, métropole européenne de Lille, etalab-2.0; faces blurred by the source.
+In order: `pano.py`, `tri.py` (lanterns from neighbouring panoramas), `panes.py`, `lille_build.py`, `lille_night.py`,
+`lille_final.py` (`devn.py` holds the development). Shop panes and the lamp compartment were outlined by hand.
