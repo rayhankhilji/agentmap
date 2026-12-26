@@ -300,3 +300,29 @@ def test_a_slab_under_a_tower_is_not_measured_as_high_as_the_tower():
     seen = _Builder._uncovered(SimpleNamespace(outline_tree=shapely.STRtree(shapes)), parts, shapes)
     assert "spire" not in seen and seen["shaft"] is None  # the spire hides all but a rim of the shaft
     assert seen["platform"].area == pytest.approx(400 - 81, abs=1)
+
+
+def test_photographs_are_refused_on_a_wide_square_before_any_work():
+    from agentmap.ground.tools import survey_place
+
+    with pytest.raises(AgentMapError, match="500"):
+        survey_place("52.0, 5.0", 800, photos=True)
+
+
+def test_photographs_replace_the_plain_model_and_their_failure_keeps_it(town, monkeypatch):
+    from types import SimpleNamespace
+
+    from agentmap.forge import street
+    from agentmap.ground.tools import survey_place
+
+    done = SimpleNamespace(model_glb="files/forge/x.glb", share_alike=True, said=lambda: "3 of 4 fronts.")
+    monkeypatch.setattr(street, "photographed", lambda s, ws: done)
+    found = survey_place("52.0, 5.0", 200, photos=True)
+    assert found.model_glb == done.model_glb and found.model_placed.endswith("ground. 3 of 4 fronts.")
+
+    def none(s, ws):
+        raise AgentMapError("no pictures here")
+
+    monkeypatch.setattr(street, "photographed", none)
+    found = survey_place("52.0, 5.0", 200, photos=True)
+    assert found.model_glb.endswith("blocks.glb") and "no pictures here" in found.model_placed

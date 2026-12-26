@@ -75,3 +75,19 @@ def test_a_roof_no_plane_describes_follows_the_laser_and_its_walls_end_at_the_ea
         if np.hypot(*(p - (10, 10))) > 9.5
     ]
     assert np.median(rim) == pytest.approx(dome(10, 0.5), abs=0.7)
+
+
+def test_no_corner_shoots_up_where_a_low_wing_leaves_a_steep_roof():
+    for find, half in ((fit, 2), (drape, 1.25)):  # half the width of a low wing beside a gable
+        shape = shapely.box(0, 0, 12, 10) | shapely.box(12, 5 - half, 24, 5 + half)
+        x, y, z = seen(shape, lambda x, y: np.where(x < 12, 14 - 1.4 * abs(y - 5), 5.0))
+        roof = find(shape, x, y, z, STEP, 1.0, 13.0)
+        wing = [
+            roof.z(i, p[None])[0]
+            for i, f in enumerate(roof.faces)
+            for r in f
+            for p in r
+            if p[0] > 14 or np.vstack(f)[:, 0].min() > 11.9
+        ]
+        assert wing and max(wing) < 6.5
+        assert max(roof.z(i, np.vstack(f)).max() for i, f in enumerate(roof.faces)) < 14.8
