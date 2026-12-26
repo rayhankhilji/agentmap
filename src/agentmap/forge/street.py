@@ -23,12 +23,15 @@ MARGIN = 0.04  # of a front's width, that its picture shows on either side
 BELOW = 1.0  # metres of pavement in the picture, if the camera stood as high as assumed
 OFF = 0.6  # metres a wall may lie off the plane of its photograph
 AHEAD = 0.02  # metres that the photograph hangs before the wall
-APART = 2.5  # metres between the roof edges of photograph and laser: more, and it shows something else
+APART = 1.2  # metres between the roof edge in the photograph and in the laser before it is another house
+FAR = 2.5  # the same where eaves seen from below explain it
 DEEP = 4.0  # metres under the roof edge in which sky is looked for, beside a gable or over a lower part
 COVERED = (
     0.2  # share of the ground floor behind hedges, trees or lorries: more, and it is no picture of the front
 )
 EAVES = 1.2  # metres that eaves may stand out from a wall; from a near camera they then seem much higher
+SUSPECT = 0.25  # share of a street's photographs that may fail before none of them is trusted
+PER_METRE, AFTERWARDS = 0.9, 80  # seconds that fronts take per metre of street, and what comes after them
 STEEPEST = 2.0  # metres that a roof may rise in half a metre, a mansard included
 BEHIND = (0.5, 1.0, 1.5, 2.5, 4.0)  # metres behind the wall where the laser surface is read
 LIGHT = "The photographs carry the light of their day and are marked unlit. What stood before a house is in its picture."
@@ -119,7 +122,7 @@ def street(scene, fronts, ws: Workspace | None = None) -> tuple[Model, list[Plac
         if behind is not None:
             p.misfit_cm = round(100 * (p.edge_photo_m - p.edge_laser_m))
             p.eaves_m = _eaves(views.get(f.number, []), edge, p.edge_laser_m, foot)
-            if abs(p.misfit_cm) > 100 * APART and p.eaves_m is None:
+            if abs(p.misfit_cm) > 100 * (FAR if p.eaves_m else APART):
                 p.plain = (
                     f"the roof edge is at {edge:.1f} m in the photograph and at {behind[0]:.1f} m in the laser "
                     "survey, so it shows something else as well, or at a wrong size"
@@ -127,6 +130,17 @@ def street(scene, fronts, ws: Workspace | None = None) -> tuple[Model, list[Plac
                 house.extra["front"] = f"photograph left out: {p.plain}"
                 continue
         ready[f.number] = f, p, house, wall, behind, edge, line, foot
+    checked = [p for p in out if p.misfit_cm is not None]
+    wrong = sum(abs(p.misfit_cm) > 100 * FAR for p in checked)
+    if len(checked) >= 8 and wrong > SUSPECT * len(checked):
+        # Heights can agree by chance: a picture that lies some metres along the street shows half of the next house.
+        for _, p, house, *_ in ready.values():
+            p.plain = (
+                f"{wrong} of the {len(checked)} photographs in this street show other heights than the laser survey, so "
+                "all of them may lie some metres aside"
+            )
+            house.extra["front"] = f"photograph left out: {p.plain}"
+        ready = {}
     moved = _aside({n: (x[3], photos[n], x[0].metres_per_pixel, x[7]) for n, x in ready.items()})
     for n, (f, p, house, wall, behind, edge, line, foot) in ready.items():
         photo = photos[n]
@@ -557,6 +571,7 @@ class Photographed:
     credits: str  # text file: whose photograph is on which wall
     street: str | None
     length_m: float
+    whole_m: float  # of that street inside the surveyed square
     fronts: int
     with_photo: int
     plain: dict[str, int]  # why the others are plain, and how many
@@ -568,13 +583,27 @@ class Photographed:
 
     def said(self) -> str:
         """What is on the model and what is not, in a few lines for an agent."""
+        part = (
+            f" (of {self.whole_m:.0f} m in this square: no time for more)"
+            if self.length_m < 0.95 * self.whole_m
+            else ""
+        )
         out = [
-            f"{self.with_photo} of {self.fronts} fronts along {self.length_m:.0f} m of {self.street or 'the street'} have their photograph"
+            f"{self.with_photo} of {self.fronts} fronts along {self.length_m:.0f} m{part} of {self.street or 'the street'} "
+            "have their photograph"
         ]
         if self.plain:
-            out[0] += "; plain: " + ", ".join(f"{n} ({why})" for why, n in self.plain.items())
+            why, most = next(iter(self.plain.items()))
+            others = sum(self.plain.values()) - most
+            out[0] += f"; {most} are plain because {why}" + (
+                f", {others} for other reasons" if others else ""
+            )
+            out[0] += f" (all in {self.credits})"
         if self.median_misfit_cm is not None:
-            out.append(f"Roof edges in the photographs are {self.median_misfit_cm} cm off the laser (median)")
+            out.append(
+                f"Roof edges in the photographs are {self.median_misfit_cm} cm off the laser (median): eaves seen from "
+                "below read too high, and a picture's scale is good to 2 to 4 %"
+            )
         if why := self.from_above.get("why_not"):
             out.append(f"Roofs and ground plain: {why}")
         else:
@@ -587,21 +616,29 @@ class Photographed:
 
 
 def photographed(
-    scene, ws: Workspace | None = None, *, length_m: float = 120, name: str | None = None
+    scene, ws: Workspace | None = None, *, length_m: float | None = None, name: str | None = None
 ) -> Photographed:
-    """One GLB of a surveyed place: the street nearest to its centre with its real fronts, roofs and ground from above."""
-    from agentmap.core import Gap
+    """One GLB of a surveyed place: the street nearest to its centre with its real fronts, roofs and ground from above.
+
+    Without `length_m` it takes as much of that street inside the square as the time of a tool call allows."""
+    from agentmap.core import Gap, picture, time_left
     from agentmap.street import api
 
     from . import above
 
-    ws = ws or Workspace()
+    ws, whole = ws or Workspace(), 0.0
     try:
-        ends, street_name = _stretch(scene, min(length_m, 0.8 * scene.size_m[0]))
+        whole = _stretch(scene, math.inf)[2]
+        if length_m is None:  # a call that is cut off gives nothing at all
+            length_m = max(120.0, (time_left() - AFTERWARDS) / PER_METRE)
+        length_m = min(length_m, whole)
+        ends, street_name, _ = _stretch(scene, length_m)
         fronts = api.fronts(ends[0], to=ends[1], street=street_name, length_m=length_m, ws=ws)
     except AgentMapError as e:  # roofs and ground are worth having without
         fronts = api.Fronts(count=0, gaps=[Gap(what="photographs of fronts", why=str(e))])
+    picture.forget()  # the panoramas, before more pictures come
     model, placed = street(scene, fronts, ws)
+    picture.forget()
     laid = above.lay(model, scene, ws)
     model.root.extra["from_above"] = above.facts(laid)
     glb, text = save(model, placed, ws, name or scene.id)
@@ -619,7 +656,8 @@ def photographed(
         model_glb=glb,
         credits=text,
         street=fronts.street,
-        length_m=fronts.length_m,
+        length_m=min(fronts.length_m, whole),
+        whole_m=whole,
         fronts=len(placed),
         with_photo=sum(not p.plain for p in placed),
         plain=dict(sorted(why.items(), key=lambda x: -x[1])),
@@ -632,7 +670,8 @@ def photographed(
 
 
 def _stretch(scene, length_m: float):
-    """Both ends, as places, of the stretch of named street nearest to the centre of the scene."""
+    """Both ends, as places, of the stretch of named street nearest to the centre of the scene, its name, and how long
+    that street is inside the scene."""
     import shapely
     from shapely.ops import linemerge
 
@@ -652,4 +691,4 @@ def _stretch(scene, length_m: float):
     middle = line.project(here)
     first = max(0.0, min(middle - length_m / 2, line.length - length_m))
     ends = (line.interpolate(d) for d in (first, min(line.length, first + length_m)))
-    return [scene.frame.to_world((p.x, p.y, 0.0)) for p in ends], name
+    return [scene.frame.to_world((p.x, p.y, 0.0)) for p in ends], name, line.length

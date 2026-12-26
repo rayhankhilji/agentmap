@@ -39,7 +39,7 @@ GROUND = (Kind.ROAD, Kind.PAVING, Kind.SOIL)
 # How far a thing reaches behind what is seen of it, metres.
 DEPTH_OF = {
     Kind.OTHER: 0.6, Kind.SKY: 0.0, Kind.ROAD: 50, Kind.PAVING: 50, Kind.SOIL: 50, Kind.BUILDING: 14,
-    Kind.GLASS: 14, Kind.PLANT: 1.2, Kind.VEHICLE: 1.8, Kind.PERSON: 0.35, Kind.CLOTH: 0.15, Kind.LAMP: 0.2,
+    Kind.GLASS: 14, Kind.PLANT: 2.5, Kind.VEHICLE: 1.8, Kind.PERSON: 0.35, Kind.CLOTH: 0.15, Kind.LAMP: 0.2,
     Kind.WATER: 50, Kind.THIN: 0.12,
 }  # fmt: skip
 # Mean reflectance of the materials a street is mostly made of, to find the photo's unknown exposure:
@@ -76,6 +76,7 @@ class Place:
     dist: np.ndarray
     thick: np.ndarray
     far: tuple[np.ndarray, np.ndarray]  # both again, coarser: enough for soft light, and many times faster
+    blocks: np.ndarray  # thickness for shadows: the ground is left out, it cannot shade itself from above
     kind: np.ndarray
     photo: np.ndarray  # linear, exposure as taken
     exposure: float  # photo value per unit of radiance under a sky that lights open ground with 1
@@ -145,4 +146,5 @@ def understand(
             n, r = np.array(ratios).T
             exposure = float(np.exp((n * np.log(r)).sum() / n.sum()))
     albedo = np.clip(np.pi * flat / exposure / np.maximum(light, 0.02), 0.01, 0.9)
-    return Place(d, thick, far, k, flat, exposure, points, normal, light, albedo.astype(np.float32))
+    blocks = np.where(np.isin(k, GROUND), 0, thick).astype(np.float32)
+    return Place(d, thick, far, blocks, k, flat, exposure, points, normal, light, albedo.astype(np.float32))

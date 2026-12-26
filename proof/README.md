@@ -188,3 +188,33 @@ A difference is only quoted with at least three runs on each side.
   aren't replaced by easier places. Any overall figure must say: 2 of 5 drawn were run because the others had no pictures.
 - 26 December 2026, 06:50 UTC, second test of `compare_model`: the houses, models and pictures were committed at 06:12 UTC (7b45341), before the first
   question. When the push arrived at 06:21 UTC (ead6bba), three answers were in, all about right models. Results in `proof/compare_model/README.md`.
+- 26 December 2026, 07:25 UTC, written after the run without us in Turin and before the run with us: that run asked Wikimedia again too early after
+  "too many requests". As in Soacha, where both sides did so, such a district run counts and the fault is named; the rule that voids a pair
+  for it was made for the walks. For both sides a second score is given without the pictures of any service that was asked again too early.
+- 26 December 2026, 07:38 UTC, written after both Turin runs and their own reports, before any score: the sealed district rule credits a cited 360° photo with
+  everything around the camera, though both answers deliver flat cut-outs of it. It is reported as it is, and beside it a stricter measure for
+  both: outer walls of the mapped buildings in 5 m pieces, counted if a street point within 30 m sees them (at most 75° off square); shown if a
+  delivered picture taken 3 to 60 m away has the piece inside its width, with no building between, at most 60° off square (second number: 75°).
+  Direction and width are those of the delivered cut-out, checked against the panorama itself.
+- 26 December 2026, 07:50 UTC, how the stricter measure met Turin. As written at 07:38 it left out most fronts on the squares, because it asked for a street line within
+  30 m: 23 % without us, 21 % with us. Seen on the map after the first result, and repaired for both sides: every outer wall that borders the
+  connected street space counts, 4.85 km (the two agents had counted 4.75 and 5.0 km). Result 31 % and 29 %, 30 % and 28 % without Wikimedia Commons.
+  The order is the same in all five settings tried. The sealed rule gives 95 % and 94 % of what open pictures show. Script: `proof/score/front_metres.py`.
+  Directions were checked without the agents' own values: each cut-out was found again in its panorama, north came from the skyline against the
+  map, and every panorama where these disagreed was looked at; in one of them the skyline was wrong and the agent right. The four KartaView photos
+  there are left out, because their picture server answers with an error.
+- 26 December 2026, 08:14 UTC: Wikimedia throttles by address, and the two runs of a pair share one. In Turin the run with us started less than three minutes after
+  the last refusal of the run without us, and Wikimedia asked it to wait nearly ten minutes. That may have cost it pictures from Commons; the score without
+  Commons (30 % and 28 %) is not touched by it. From Medellín on, at least ten minutes lie between the last request of one run and the start of the next.
+- 26 December 2026, 08:14 UTC, before the run with us: Medellín runs on 55abbbb, the version with the repaired call, tried once on another place. The
+  stricter measure written for Turin counts there too, for both sides, with pictures from every source.
+- 26 December 2026, 08:49 UTC, Medellín scored. Of 3.48 km of front 29 % are shown without us and 25 % with us, in that order in all nine settings tried
+  (21 to 37 % and 19 to 30 %). All but six pictures on each side are cut from one 360-degree ride of 2023 on Wikimedia Commons. Each cut-out was found
+  again in its panorama, and both sides got the same camera places: 13 m ahead of the recorded ones, since there the map's corners meet the
+  buildings and at the recorded ones they don't (looked at in 15 panoramas, plain in 4, in the others too few corners are free to tell; with the
+  recorded places it is 29 % and 23 %). The sealed rule gives 100 % and 85 % of what the ride shows. The second
+  score without a service asked too early says nothing here: nearly everything came from Wikimedia, on both sides. The time with us ends with the
+  answer, not with our two commands that were still hanging.
+- 26 December 2026, 08:49 UTC, a fault in our count: "no open pictures" for the places drawn on 25 December rests on Panoramax and KartaView. Wikimedia Commons was not
+  counted, and in Medellín the whole ride was there. The three places not run are to be counted again with Commons; if one has pictures, that is said here
+  and in the results, whatever is then done about running it.

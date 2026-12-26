@@ -16,10 +16,10 @@ light=R.Light(env,direction(c.sun_azimuth,c.sun_apparent_elevation),E)
 t=time.time();emit=np.zeros_like(pic.place.albedo);L=R.relight(pic,light,emit);print('relight',time.time()-t)
 pickle.dump(L,open(S+f'w/{out}.pkl','wb'),protocol=4)
 rad=R.compose(pic,L)
-def show(rad,ev=0,wb=.5,name=out):
-  y=rad@LUMA;body=pic.sky<.5
-  key=np.exp(np.log(np.maximum(y[body],1e-6)).mean());print('key cd/m2',key)
-  white=E+sky.irradiance(np.array([0,0,1.]));M=D.balance(white,wb)
-  a=np.maximum((rad@M.T.astype('f4')),0)*(.13*2**ev/key)
-  a=D.tone(D.glow(a,.05));Image.fromarray(D.finish(a)).save(S+f'w/{name}.png');Image.fromarray(D.finish(a)).resize((1920,1080),3).save(S+f'w/{name}_s.jpg',quality=93)
-show(rad)
+y=rad@LUMA;key=np.exp(np.log(np.maximum(y[pic.sky<.5],1e-6)).mean())
+a=np.maximum(rad@D.balance(np.array([1,.63,.35]),.15).T.astype('f4'),0)*(.125/key)
+Image.fromarray(D.finish(D.tone(D.glow(a,.05),1.45))).save(S+f'w/{out}.png')
+P=pic.place;w=np.zeros(pic.kind.shape,bool);w[500:640,1260:1400]=1  # shaded front on the left
+only=R.soft_light(pic.points,pic.normals,light.sky,np.zeros_like(L['glow']),P)
+f=lambda a:np.round(np.median(a[w],0));print('left front: sky alone',f(only),'with what the street throws back',f(L['soft']),'sun',f(L['hard']))
+import resource;print('peak MB',resource.getrusage(resource.RUSAGE_SELF).ru_maxrss//1024)

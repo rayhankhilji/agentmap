@@ -180,7 +180,7 @@ def test_one_call_takes_the_street_nearest_to_the_middle(place, monkeypatch):
             ]
         }
     )
-    asked = {}
+    fronts, asked = fronts.model_copy(update={"length_m": 30.0}), {}
     monkeypatch.setattr(
         "agentmap.street.api.fronts", lambda start, **k: asked.update(k, start=start) or fronts
     )
@@ -195,10 +195,15 @@ def test_one_call_takes_the_street_nearest_to_the_middle(place, monkeypatch):
     ) and made_of.share_alike
     assert (
         "2 of 4 fronts along" in made_of.said()
-        and "m of Rue have" in made_of.said()
+        and "of Rue have" in made_of.said()
         and "Roofs and ground plain: no open picture" in made_of.said()
     )
+    assert "1 are plain because" in made_of.said() and "1 for other reasons" in made_of.said()
     assert load_glb(ws.path(made_of.model_glb)).root.find("front_000 [h0]")
+    assert "30 m (of 49 m in this square" in made_of.said()
+    photographed(survey, ws)  # outside a tool call there is time for all of the street
+    a, b = (survey.frame.to_local(asked[k])[:2] for k in ("start", "to"))
+    assert abs(b[0] - a[0]) == pytest.approx(49, abs=0.1)
 
 
 def test_a_place_without_streets_still_gives_its_blocks(place, monkeypatch):
@@ -219,3 +224,13 @@ def test_half_a_metre_behind_the_wall_may_still_be_street(place):
     np.save(ws.path("ground/surface.npy"), z)
     _, placed = street(survey, fronts, ws)
     assert not placed[0].plain and placed[0].edge_laser_m == pytest.approx(EAVES + 0.8, abs=0.3)
+
+
+def test_where_many_photographs_fail_none_is_trusted(place):
+    ws, survey, fronts = place
+    good, bad = fronts.fronts[1], fronts.fronts[2]
+    many = [f.model_copy(update={"number": 10 + k}) for k, f in enumerate([good] * 6 + [bad] * 3)]
+    _, placed = street(survey, fronts.model_copy(update={"fronts": many}), ws)
+    assert all(p.plain for p in placed) and "3 of the 9 photographs" in placed[0].plain
+    _, placed = street(survey, fronts.model_copy(update={"fronts": many[:7]}), ws)
+    assert not any(p.plain for p in placed[:6]) and placed[6].plain

@@ -583,3 +583,22 @@ def test_a_tower_is_not_cut_off():
     church, house = (box(-50, -20, 50, 20) - box(-25, -10, 25, 10), 125.0), (box(60, 0, 70, 10), 9.0)
     raised = forecast.Raised(300, [], 2, 0, 1, 50, [], [church, house])
     assert raised.top(0, 0, 5) == 125 and raised.top(66, 5) == 9 and raised.top(200, 200) == 0
+
+
+def test_no_credit_is_a_placeholder(monkeypatch):
+    import re
+
+    from agentmap.overhead import api
+
+    asked = LatLon(lat=48.86, lon=2.341)
+    monkeypatch.setattr(api.dates, "lookup", lambda s, at: ("2024-08-27", 0.2) if s.dates else (None, None))
+    every = [e for s in sources.catalog() for e in api.editions(s)] + list(cities.catalog())
+    said = {s.id: (api.credited(s, asked) if hasattr(s, "dates") else s).license.attribution for s in every}
+    # What terms write where a value belongs, in the languages of the catalogue.
+    blank = (
+        r"[{}<>]|\.\.\.|…|\b(date|datum|data de|fecha|année|jahr|jaar|year|yyyy|jjjj|aaaa|xxxx|nom d|name of"
+        r"|insert|last update|mise à jour|demanded|required|todo|tbd)\b|\[(?!Daten bearbeitet\])"
+    )
+    assert not {k: v for k, v in said.items() if re.search(blank, v or "", re.I) or v != (v or "").strip()}
+    assert said["fr-ign-bdortho"] == "IGN - BD ORTHO, 2024"
+    assert said["fr-ign-bdortho@2016/2020"] == "IGN - BD ORTHO, 2016-2020"

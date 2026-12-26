@@ -643,6 +643,100 @@
       "run": "district-cancun",
       "status": "not run",
       "note": "Drawn, no open pictures by our count, not run. Decided after seeing the counts, 26 December 2026, by proof and the lead: an empty place only tests whether an agent says so, and the pair costs about 250,000 tokens. May run after 29 December 2026."
+    },
+    {
+      "run": "district-turin-1",
+      "arm": "without",
+      "rules": 3,
+      "status": "done",
+      "tokens": 254727,
+      "tool_calls": 61,
+      "minutes": 20.4,
+      "district": {
+        "pictures": 131,
+        "front_metres_shown": 0.31,
+        "range_over_settings": [
+          0.22,
+          0.46
+        ],
+        "without_wikimedia_commons": 0.3,
+        "open_360_photos_could_show": 0.34,
+        "sealed_rule": 0.95,
+        "directions_wrong_by_over_25_degrees": "3 of 110",
+        "sha256_of_answer": "2e10cba71620a80e05d6a218ac798846d18eff79f20285204a514cd75e91ff49"
+      },
+      "note": "Asked Wikimedia again 8 to 30 s after it had answered 'too many requests', once although told to wait 52 s, against rules 3. Seven of its pictures state no position or no direction and count for nothing in the measure."
+    },
+    {
+      "run": "district-turin-with-1",
+      "arm": "with",
+      "rules": 3,
+      "status": "done",
+      "tool": "0336aab",
+      "tokens": 296986,
+      "tool_calls": 66,
+      "minutes": 17.1,
+      "district": {
+        "pictures": 123,
+        "front_metres_shown": 0.29,
+        "range_over_settings": [
+          0.21,
+          0.44
+        ],
+        "without_wikimedia_commons": 0.28,
+        "open_360_photos_could_show": 0.34,
+        "sealed_rule": 0.94,
+        "directions_wrong_by_over_25_degrees": "16 of 119",
+        "sha256_of_answer": "5cf7fed19ebb53909d544ee8f62f5e9bb4359803ac1a3ae6224b4a19f760deac"
+      },
+      "note": "Our collect crashed (streets, a function defined twice). The agent repaired our code in its own process, then built its own list of fronts and its own cut-outs with our inner functions, because our result skips the squares. 9 of the 16 wrong directions are called 'measured' and come from our levelling. Asked Wikimedia again too early, against rules 3; one loop sent nine searches in a row into its refusal."
+    },
+    {
+      "run": "district-medellin-1",
+      "arm": "without",
+      "rules": 3,
+      "status": "done",
+      "tokens": 253136,
+      "tool_calls": 60,
+      "minutes": 16.2,
+      "district": {
+        "pictures": 139,
+        "front_metres_shown": 0.29,
+        "range_over_settings": [
+          0.21,
+          0.37
+        ],
+        "open_360_ride_could_show": 0.31,
+        "sealed_rule": 1.0,
+        "directions_wrong_by_over_25_degrees": "0 of 133",
+        "camera_positions_off_by_metres_median": 13,
+        "sha256_of_answer": "65720f4f41488a968219f5ef95e5254c851e061778be572dd433828677a760f5"
+      },
+      "note": "All but 6 pictures come from one 360-degree ride republished on Wikimedia Commons. Took over its recorded positions, which lag by about 13 m. Asked Wikimedia again too early after 'too many requests', against rules 3."
+    },
+    {
+      "run": "district-medellin-with-1",
+      "arm": "with",
+      "rules": 3,
+      "status": "done",
+      "tool": "55abbbb",
+      "tokens": 275368,
+      "tool_calls": 59,
+      "minutes": 19.6,
+      "district": {
+        "pictures": 98,
+        "front_metres_shown": 0.25,
+        "range_over_settings": [
+          0.19,
+          0.3
+        ],
+        "open_360_ride_could_show": 0.31,
+        "sealed_rule": 0.85,
+        "directions_wrong_by_over_25_degrees": "0 of 92",
+        "camera_positions_off_by_metres_median": "a few; the agent moved them itself",
+        "sha256_of_answer": "24f709fa897de862425ec68796f16ab2a4afe52ae1213cf40482d6b79ee09f39"
+      },
+      "note": "street_coverage and collect had their answers after 3 s and 1 s but the command never ended; about 4.5 of the 19.6 minutes went by waiting for them. Our street tools found no picture. The same 360-degree ride was found on Wikimedia Commons after place_pictures had listed three of its files as not fetched. Its own code: finding and fetching the ride, moving the cameras, choosing and cutting the views, map and list of gaps. Asked Wikimedia again too early, against rules 3."
     }
   ]
 }

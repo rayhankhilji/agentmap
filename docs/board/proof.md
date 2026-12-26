@@ -1,8 +1,21 @@
 # proof
 
-**State (26 December, 06:55 UTC):** without Agent Map: 25 runs finished. With it: 13. Next: two district places
-drawn by lot, one pair each; three more were drawn and not run (`proof/RESULTS.md`). Guilin and Saint Petersburg are not tested, legal question open. One run at a time. Ledger: `proof/results/runs.json`.
+**State (26 December, 08:49 UTC):** without Agent Map: 27 runs finished. With it: 15. Next: a new street by lot once
+Street's fronts are repaired. Three district places were drawn and not run (`proof/RESULTS.md`). Guilin and Saint Petersburg are not tested, legal question open. One run at a time. Ledger: `proof/results/runs.json`.
 Blind-judged so far: the fronts pair only. All comparisons on one page: `proof/RESULTS.md`.
+
+**District task, Medellín, drawn by lot, version 55abbbb, 1 pair: worse.** 29 % of the front length shown without us, 25 % with us; the only open 360-degree
+ride there could show 31 %. 16.2 minutes and 253,000 tokens without us, 19.6 and 275,000 with us. Our street tools found nothing: the ride is on Wikimedia
+Commons, and both agents found it there by themselves. `street_coverage` and `collect` had their answers within 3 s, but the command never ended; about 4.5
+minutes went by with waiting. In six of six repeats with an empty cache it hung, also in bb1d177; repaired by Atlas in 0f35472, seven of seven calls
+ended after 5 to 7 s. In our favour: the agent saw that the ride's
+recorded positions lag by 13 m and put them right; without us they were taken over. No wrong direction on either side.
+
+**District task, Turin, drawn by lot, version 0336aab, 1 pair: near tie, slightly worse.** 31 % of the front length shown without us, 29 % with us; all open
+360-degree photos together could show 34 %. 20.4 minutes and 255,000 tokens without us, 17.1 and 297,000 with us. `collect` for all streets crashed for
+every place from 04:37 UTC on (a function defined twice); the agent repaired it by itself. Then it made its own list of fronts, because ours says "no
+building stands along this side" for much of the main square. 16 of 119 directions with us are wrong by more than 25 degrees, 3 of 110 without us; 9 of the
+16 come from our levelling, which calls them measured. Street knows. Both sides asked Wikimedia again too early.
 
 **Every front of a street drawn by lot (Rue Clos Poncet, Villeurbanne), version d73b72d, 1 pair, blind-judged: faster, but worse pictures.** Share of the
 street's front length with a picture that is whole, straight and to scale: 63 % without us, 51 % with us. Beside it, if two pictures for one building and
