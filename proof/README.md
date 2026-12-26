@@ -191,3 +191,15 @@ A difference is only quoted with at least three runs on each side.
 - 26 December 2026, 07:25 UTC, written after the run without us in Turin and before the run with us: that run asked Wikimedia again too early after
   "too many requests". As in Soacha, where both sides did so, such a district run counts and the fault is named; the rule that voids a pair
   for it was made for the walks. For both sides a second score is given without the pictures of any service that was asked again too early.
+- 26 December 2026, 07:38 UTC, written after both Turin runs and their own reports, before any score: the sealed district rule credits a cited 360° photo with
+  everything around the camera, though both answers deliver flat cut-outs of it. It is reported as it is, and beside it a stricter measure for
+  both: outer walls of the mapped buildings in 5 m pieces, counted if a street point within 30 m sees them (at most 75° off square); shown if a
+  delivered picture taken 3 to 60 m away has the piece inside its width, with no building between, at most 60° off square (second number: 75°).
+  Direction and width are those of the delivered cut-out, checked against the panorama itself.
+- 26 December 2026, 08:30 UTC, how the stricter measure met Turin. As written at 07:38 it left out most fronts on the squares, because it asked for a street line within
+  30 m: 23 % without us, 21 % with us. Seen on the map after the first result, and repaired for both sides: every outer wall that borders the
+  connected street space counts, 4.85 km (the two agents had counted 4.75 and 5.0 km). Result 31 % and 29 %, 30 % and 28 % without Wikimedia Commons.
+  The order is the same in all five settings tried. The sealed rule gives 95 % and 94 % of what open pictures show. Script: `proof/score/front_metres.py`.
+  Directions were checked without the agents' own values: each cut-out was found again in its panorama, north came from the skyline against the
+  map, and every panorama where these disagreed was looked at; in one of them the skyline was wrong and the agent right. The four KartaView photos
+  there are left out, because their picture server answers with an error.
