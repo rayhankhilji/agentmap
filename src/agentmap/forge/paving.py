@@ -15,7 +15,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-from agentmap.core import Camera, Evidence, Projection
+from agentmap.core import Camera, Evidence, Projection, time_left
 
 from .geo import Geo, Part
 from .scene import Fact, Material, Model, Node
@@ -36,6 +36,7 @@ MOST = 10  # panoramas for one texture; more only take memory
 UNLIKE = 3.4  # grey levels between two pictures, over 1 m: more than that, and something stands there
 TRACK = 1.3  # metres beside the way of the camera that are free, since it went there
 LIFT = 0.14  # metres above the terrain at least: just above the plain street
+LAST = 25  # seconds that have to be left for the file when the next stretch is drawn
 
 
 @dataclass
@@ -188,7 +189,7 @@ def _fit(xy, headings, features):
         return _same(features[i], features[j], xy[j] - xy[i], turned, height)
 
     with ThreadPoolExecutor(2) as pool:
-        closest = sorted(pairs, key=lambda k: apart[k])[:n][:: max(1, n // 12)]
+        closest = sorted(pairs, key=lambda k: apart[k])[:n][:: max(1, n // 6)]
         heights = [f[2] for f in pool.map(same, closest) if f]
         if not heights:
             return None
@@ -499,6 +500,8 @@ def pave(model: Model, panos: list[Pano], line: np.ndarray, ground, outlines) ->
 
     tiles = []
     for k, (columns, wider, _) in enumerate(parts):
+        if time_left() < LAST:  # what there is so far is worth more than a call that is cut off
+            break
         inner = slice(columns[0] - wider[0], columns[0] - wider[0] + len(columns))
         picture, count, differ = (a[:, inner] for a in _joined(views(k)))
         free = shapely.dwithin(track, shapely.points(strip.ground(columns)[::cell, ::cell]), TRACK)
