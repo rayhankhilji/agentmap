@@ -174,3 +174,10 @@ A difference is only quoted with at least three runs on each side.
 - 26 December 2026, 04:50 UTC: the fronts street by the same lot is Rue Clos Poncet in Villeurbanne (126 m, from Avenue Marc Sangnier to Rue
   Pascal; 45.762727, 4.874738), the 117th city. Its 15 fronts are listed in `proof/truth/fronts-villeurbanne.json`, made before the first run.
   Version d73b72d, one pair, the run with us first.
+- 26 December 2026: how the fronts rule met its first street. (1) Eight of the 15 listed fronts are taken out for both sides: five stand behind other
+  buildings, which my script had missed, two are hidden by plants, one is part of a wall already counted. (2) OpenStreetMap has one building
+  where the national map has two; the run without us followed the national map and gave two pictures. By the letter neither shows the whole
+  front. Seen before the measuring, so a second number stands beside the first. (3) "As wide at the top as at the bottom" fails two
+  walls that really are uneven, on both sides alike. (4) My first list for judging showed which run a picture came from, so a fresh
+  agent measured, without knowing the runs, the tools or the map widths; checksum of its measurements
+  `3ac19685f38ae4689ea4a275de16f6499b742a2defb6d652b210264fd2d9bc93`. I looked at the two pictures that decide the result; they do lean.

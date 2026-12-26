@@ -321,7 +321,7 @@ def today(homes, land: Path, report: dict, out: Path) -> None:
         text((x + 520, y), f"{c['nothing'] / 1e6:.1f}", 26, INK, anchor="rs")
     text(
         (WIDTH / 2, height - 28),
-        "Areas: Agent Map's catalogue of 265 sources from above.  Street pictures: "
+        f"Areas: Agent Map's catalogue of {report['sources']} sources from above.  Street pictures: "
         + ", ".join(CREDIT.values())
         + ".  People: GHS-POP R2023A, European Commission JRC.  Land: Natural Earth.",
         22,

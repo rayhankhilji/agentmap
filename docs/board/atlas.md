@@ -123,17 +123,24 @@ claims (a bounding box, or its own note says there are holes) and is never count
 | | World | Africa | Asia | Europe | Latin America | US, Canada | Oceania |
 |---|---|---|---|---|---|---|---|
 | people, million | 8,192 | 1,530 | 4,816 | 741 | 675 | 383 | 47 |
-| (a) from above, 30 cm or better | 7.1 +0.3 | 0.5 +0.3 | 1.0 | 37.0 +0.1 | 0.7 | 63.2 +0.3 | 12.4 +30.0 |
-| (a) from above, 1 m or better | 13.2 +0.1 | 3.9 +0.3 | 5.4 | 44.5 +0.1 | 9.4 | 90.1 | 46.9 +0.6 |
-| (a) only 10 m from above | 86.8 | 95.8 | 94.6 | 55.5 | 90.6 | 9.9 | 52.5 |
+| (a) from above, 30 cm or better | 7.2 +0.3 | 0.5 +0.3 | 1.0 | 37.0 +0.1 | 0.7 | 64.0 +0.3 | 12.4 +30.0 |
+| (a) from above, 1 m or better | 13.2 +0.1 | 3.9 +0.3 | 5.4 | 44.5 +0.1 | 9.4 | 90.9 | 46.9 +0.6 |
+| (a) only 10 m from above | 86.7 | 95.8 | 94.6 | 55.5 | 90.6 | 9.1 | 52.5 |
 | (b) building outlines | +100 | +100 | +100 | +100 | +100 | +100 | +100 |
 | (b) measured heights | 1.3 +7.0 | 0 | 0 +2.5 | 14.2 +8.9 | 0 +0.1 | 0 +99.8 | 0 +11.0 |
 | (c) a city's own textured 3D model | 0.04 +1.6 | 0 | 0 +2.6 | 0.5 +0.7 | 0 | 0 | 0 +1.5 |
 | (d) a street picture within 100 m | 3.9 | 2.2 | 1.6 | 15.4 | 8.0 | 9.0 | 9.0 |
 | (d) of them 360 degrees | 0.6 | 0.1 | 0.2 | 4.6 | 0.4 | 0.7 | 0.5 |
-| **(e) nothing but 10 m** | **83.5 +1.2** | 94.0 +0.3 | 93.4 | 42.3 +8.1 | 84.1 | 0.1 +8.9 | 48.2 +1.1 |
+| **(e) nothing but 10 m** | **83.5 +1.2** | 94.0 +0.3 | 93.4 | 42.3 +8.1 | 84.1 | 0.1 +8.4 | 48.2 +1.1 |
 
 In row (e) the "+" are people who have something only if a claim holds; the 85 % counts them as having nothing.
+
+What each number rests on:
+- *Counted picture by picture:* street pictures (3.9 %), and the 3.1 of the 13.2 % at 1 m that only Satellogic's tiles reach.
+- *Measured on areas:* the other 10.1 of the 13.2 %, the 7.2 % at 30 cm, heights 1.3 %, textured models 0.04 %. The home lies in a country,
+  a state or a drawn outline that the publisher says it covers. Whether a picture comes back there was not asked.
+- *Only claimed* (every "+"): a bounding box, a source whose own note speaks of holes, or a survey whose places we have no list of. Nearly
+  all textured models (1.6 %) and most heights (7.0 %) are of this kind, and all building outlines.
 
 What it does not mean:
 - *Covered* is what the catalogue says of an area. Nothing was asked for at any place; `overhead/reach.py` is the test of that.
@@ -151,6 +158,8 @@ London has a claim on measured heights. Buenos Aires, Luanda, Bangkok and Mexico
 tiles of Satellogic, which reach 319 million people worldwide. In Europe the most people in (e)
 live in Britain (61 M), Poland (34 M), Romania (17 M) and Germany (14 M: the catalogue has no entry for Schleswig-Holstein, Hamburg,
 Bremen, Saxony-Anhalt, and North Rhine-Westphalia outside the Ruhr and Cologne).
+
+Catalogue as of 26 December 2026, 05:15 UTC: 266 sources, with Toronto at 8 cm.
 
 Checks: for 4,000 random people Overhead's own code names the same sources; (d) computed a second time by another way for 40 squares, 33.8 km
 both times.

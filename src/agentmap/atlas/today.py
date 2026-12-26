@@ -249,6 +249,7 @@ def report(h: Homes, people: Path) -> dict:
         c["nothing"] = c["people"] * (c["only_10m.covered"] + c["only_10m.claimed"])
         c["shown"] = c["country"] not in LEFT_OUT
     return {
+        "sources": len(sources.catalog()),
         "world": rows(h.average(zero, 1), lambda i: {"name": "World"})[0],
         "shown": rows(h.average(zero, 1, h.shown), lambda i: {"name": "Countries shown"})[0],
         "regions": rows(h.average(region, len(names)), lambda i: {"name": names[i]}),
