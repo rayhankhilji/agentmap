@@ -21,3 +21,9 @@ with its record in `lille_wet_night.json`. Same source and licence.
 `depth`, `kinds`, `find`, `outline`, each in its own process (1.4 to 1.65 GB), then `dark.py`. Networks (depth, materials,
 panes and lamps, outlines) judge what is there; none of them makes a pixel. Developed on views in Lille and Paris only.
 `draw.py` holds the rules and the seed of the test on three random views, written before the first draw.
+
+`three_random.jpg`: the test on three random views, photograph left, result right, **altered by algorithm**; none passed.
+Record in `three_random.json`. Photographs: Panoramax, CC BY-SA 4.0 (Hamburg by mbuege, Zurich by OneOSMUser) and
+etalab-2.0 (Marseille, ville de marseille); this sheet is CC BY-SA 4.0. `automatic.jpg` shows two development views, Paris
+and Lille, made the same way (Panoramax, etalab-2.0; pictures ee0f0c46-7667-4b01-a95c-897a62a4b6c0 and
+c0dffa85-8d8b-4928-80ff-38c24a5a059d).
