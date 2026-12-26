@@ -160,7 +160,8 @@ def page() -> str:
         "was rejected. It can object, it can't confirm yet. The cause of that rejection is repaired (7a3845e), checked on the same house; a third test on new houses is still to come. `proof/compare_model/README.md`.",
         "- `survey_place`, building heights, version ff32b21, against a laser flight of 2018 that we don't use ourselves: 1,854 buildings in two squares of one French city. "
         "Middle error 0.26 m, 86 % within 1.5 m. 28 low buildings of 3 to 9 m stand over 5 m too high, and 26 of these are labelled \"measured\". One city, chosen by us and "
-        "well surveyed. Buildings changed between the flights are not taken out.",
+        "well surveyed. Buildings changed between the flights are not taken out. A first repair of low courtyard buildings had already used four of these "
+        "heights. The next repair, d556e9d, used more of them, so it isn't scored here but on new squares.",
         "",
     ]
     return "\n".join(out)
