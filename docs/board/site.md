@@ -43,10 +43,10 @@ file, its credits and the recorded call.
 - It fetches nothing, not even `data:` addresses, so it also runs in a sandboxed frame with a strict policy.
 - `web/demo/lille` is **not in the repository** (lead, 26 December); `bake/street.py` makes it. The file of 20.1 MB
   becomes 2.4 MB up to the first picture, code and fonts included; sharp pictures follow for what is near.
-- What nobody photographed is black in the street and fades to a shaded light grey as one rises. A small map, and
+- What nobody photographed is black in the street and fades to a shaded light grey as one rises. The visitor starts where both sides are photographed. A small map, and
   "What is real here" with the numbers of the call.
-- Load, for judging a phone: 44 000 triangles, 36 draw calls, textures 162 MB in the street and 184 MB at 40 m on a phone
-  (205 and 228 MB on a desktop), computed from picture sizes with mipmaps. Draws only when something moves.
+- Load, for judging a phone: 44 000 triangles, 36 draw calls, textures 94 MB in the street and 82 MB at 40 m on a phone
+  (169 and 180 MB on a desktop), computed from picture sizes with mipmaps. Draws only when something moves.
 - Faces and plates: the lower 40 % of the 22 photographs was looked at; three people and one plate, all blurred.
 - Seen in the file, for forge: jagged white rims of sky on top of some fronts; cars flat on the ground and on fronts;
   black slits between neighbouring fronts.
