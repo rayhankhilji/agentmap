@@ -855,8 +855,10 @@ def fronts(
             f.metres_per_pixel = parts[0].extra["metres_per_pixel"]
             f.scale_measured = all(v.extra.get("scale_from") == "measured" for v in parts)
             if any(facades._astray(v.extra) > 0.3 for v in parts):
+                rough = max(1, *(v.extra.get("position_error_m") or 0 for v in parts))
                 f.doubt = (
-                    "the camera's position is only known to about 4 m, so this may be the house next door"
+                    f"the camera's position is only known to about {rough:.0f} m, "
+                    "so this may be the house next door"
                 )
             if apart or (len(parts) > 1 and not f.seams):
                 where = f"at {', '.join(f'{f.seams[k].at_m:.0f} m' for k in apart)} " if apart else ""
