@@ -187,6 +187,7 @@ class _Search(Errands):
         self.ahead = 2 * wanted["limit"]  # how many to have fetched, if need be after the answer
         self.silent: list[str] = []
         self.map_known = threading.Event()
+        self.files_from = 0.0  # when a server of files that asked for a pause may be asked again
         self.wide = False
         self.large_one = (
             threading.Lock()
@@ -249,11 +250,19 @@ class _Search(Errands):
                 # Not all 40 names an encyclopaedia has, only those people there or the asker use.
                 called = self.about.model_copy(update={"names": {"": self.about.names[""]}})
                 words = _phrases([called])[0]
-            return commons.glance(self.http, self.here.lat, self.here.lon, self.radius_m, words)
+            try:
+                return commons.glance(self.http, self.here.lat, self.here.lon, self.radius_m, words)
+            except AgentMapError as e:
+                if "too-busy" in str(e):  # their search is, for these words: meanwhile what lies around
+                    with self.lock:
+                        if not self.pages:
+                            self.next_page()
+                raise
 
         def done(views: object) -> None:
             self.take(views)
-            self.next_page()
+            if not self.pages:
+                self.next_page()
 
         self.begin(f"commons: pictures named {self.about.name!r}", ask, done)
 
@@ -484,6 +493,8 @@ class _Search(Errands):
     def next_in(self) -> int | None:
         """Seconds after which the same call will probably have more; None if nothing more is on its way."""
         pause = super().next_in()
+        if self.lost and (rest := self.files_from - time.time()) > 0:
+            return max(pause or 0, round(rest) + 5)
         unseen = len(self.taken) < self.most and any(v.id not in self.taken for v in self.sort_out()[0])
         if pause is None and (unseen or len(self.taken) > len(self.files) + len(self.lost)):
             return 5
@@ -571,6 +582,7 @@ class _Search(Errands):
                     turned = im.getexif().get(274, 1) >= 5
                     v.width, v.height = im.size[::-1] if turned else im.size
             except (AgentMapError, OSError) as e:
+                self.files_from = max(self.files_from, getattr(e, "again_at", None) or 0)
                 self.lost[v.id] = str(e) if isinstance(e, AgentMapError) else "not a readable picture"
                 continue
             with self.lock:
