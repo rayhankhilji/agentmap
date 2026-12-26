@@ -67,6 +67,14 @@ PAIRS = [
         "more than 25 degrees: 3 of 110 without us, 16 of 119 with us. Our call for this task crashed; the agent repaired it and then made its own cut-outs.",
         "One pair. The measure was written after the runs and repaired once, for both sides alike. Whether a front is hidden by trees or cars is not measured.",
     ),
+    (
+        "Every front of a district, Medellín",
+        ["district-medellin-1"],
+        ["district-medellin-with-1"],
+        "Worse: 29 % of the front length shown without us, 25 % with us; the one open 360-degree ride there could show 31 %. Our street tools found no picture, and two "
+        "of our calls never ended. Better with us: the agent noticed that the ride's recorded positions lag by 13 m and moved them; without us they were taken over.",
+        "One pair. Both agents found the same ride on Wikimedia Commons, which our count of open pictures had missed. Both asked Wikimedia again too early.",
+    ),
 ]
 
 
@@ -104,7 +112,7 @@ def page() -> str:
         "## What the table does not show",
         *weak,
         "- Fewer than three pairs settle nothing. Until 25 December the two runs of a pair ran side by side on one machine; since then they follow each other.",
-        "- Of the district places of the second draw, 2 of 5 are run because the others had no open pictures by our count. No figure here is an average over the world.",
+        "- Of the district places of the second draw, 2 of 5 are run because the others had no open pictures by our count, which did not look at Wikimedia Commons and is to be repeated. No figure here is an average over the world.",
         "- The agents with us are told that the tools exist. Whether an agent would pick them by itself is tested apart.",
         "",
         "## Runs outside the table",
