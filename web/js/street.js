@@ -4,15 +4,17 @@ import * as T from '../vendor/three.module.min.js'
 
 T.ColorManagement.enabled = false
 // In the one-file page every picture and number is inside the page; otherwise they lie beside it.
+// There nothing may be fetched, not even a data: address, because some hosts forbid it.
 const INSIDE = globalThis.STREET_FILES, file = (name) => INSIDE ? INSIDE[name] : `../demo/lille/${name}`
+const inside = (name) => new Response(Uint8Array.from(atob(INSIDE[name].split(',')[1]), (c) => c.charCodeAt(0)))
+const get = async (name) => INSIDE ? inside(name) : need(await fetch(file(name)))
 const EYE = 1.65, HIGH = 40
 const $ = (id) => document.getElementById(id)
 const canvas = $('view'), stage = $('stage'), small = matchMedia('(max-width: 820px)'), still = matchMedia('(prefers-reduced-motion: reduce)')
-const query = new URLSearchParams(location.search)
 
 const unpack = async (r) => new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
 const need = (r) => { if (!r.ok) throw new Error(`${r.url}: ${r.status}`); return r }
-const [D, BIN] = await Promise.all([fetch(file('street.json')).then(need).then((r) => r.json()), fetch(file('street.bin.gz')).then(need).then(unpack)])
+const [D, BIN, CREDITS] = await Promise.all([get('street.json').then((r) => r.json()), get('street.bin.gz').then(unpack), get('CREDITS.txt').then((r) => r.text())])
   .catch((e) => { $('wait').textContent = 'The street could not be loaded'; throw e })
 
 // ---- numbers were stored column by column as differences
@@ -70,13 +72,13 @@ const shared = { black: { value: 1 } }
 const vert = `varying vec2 vUv; varying vec3 vW; varying vec3 vV;
 void main(){ vUv=uv; vW=position; vec4 v=modelViewMatrix*vec4(position,1.); vV=v.xyz; gl_Position=projectionMatrix*v; }`
 const frag = `varying vec2 vUv; varying vec3 vW; varying vec3 vV;
-uniform sampler2D far, near, hidden; uniform float sharp, black; uniform vec4 rect; uniform vec3 plain;
-const vec3 INK=vec3(.063,.071,.078);
+uniform sampler2D far, near, hidden; uniform float sharp, black; uniform vec4 rect;
+const vec3 INK=vec3(.063,.071,.078), GREY=vec3(.80,.82,.83);
 void main(){
 #ifdef SOLID
   vec3 n=normalize(cross(dFdx(vW),dFdy(vW)));
   float up=max(n.y,0.), side=.5+.5*dot(normalize(vec3(n.x,0.,n.z)+1e-5),normalize(vec3(.45,0.,.9)));
-  vec3 c=mix(plain*(.62+.26*side+.14*up), INK*(.72+.62*side+.5*up), black);
+  vec3 c=mix(GREY*(.70+.22*side+.10*up), INK*(.72+.62*side+.5*up), black);
 #else
   #ifdef GROUND
     vec2 u=(vW.xz+vec2(HALF))/(2.*HALF);
@@ -86,7 +88,7 @@ void main(){
   vec3 c=mix(texture2D(far,u).rgb, texture2D(near,(u-rect.xy)/(rect.zw-rect.xy)).rgb, sharp);
   #ifdef GROUND
     float h=smoothstep(.4,.6,texture2D(hidden,u).r);
-    c=mix(c, mix(vec3(.439,.431,.416),INK,black), h);
+    c=mix(c, mix(GREY*.86,INK,black), h);
   #endif
 #endif
   gl_FragColor=vec4(c,1.);
@@ -94,16 +96,14 @@ void main(){
 function material(defines, extra = {}) {
   return new T.ShaderMaterial({
     vertexShader: vert, fragmentShader: frag, defines, side: T.DoubleSide,
-    uniforms: { far: { value: none }, near: { value: none }, hidden: { value: none }, sharp: { value: 0 }, rect: { value: new T.Vector4(0, 0, 1, 1) }, plain: { value: new T.Color() }, black: shared.black, ...extra },
+    uniforms: { far: { value: none }, near: { value: none }, hidden: { value: none }, sharp: { value: 0 }, rect: { value: new T.Vector4(0, 0, 1, 1) }, black: shared.black, ...extra },
   })
 }
-// The plain colours of the file, as sRGB.
-const PLAIN = { height_measured: [.8, .74, .62], height_recorded: [.62, .7, .8], height_guessed: [.86, .48, .36], tree: [.33, .46, .24], trunk: [.36, .29, .22] }
 const meshes = {}
 for (const [name, l] of Object.entries(D.layout)) {
   const kind = name.startsWith('ground') ? 'ground' : name === 'roofs' ? 'roofs' : name.startsWith('front_') ? 'front' : 'solid'
   const m = material(kind === 'solid' ? { SOLID: 1 } : kind === 'ground' ? { GROUND: 1, HALF: (F.half + 10).toFixed(1) } : {})
-  if (kind === 'solid') { m.uniforms.plain.value.setRGB(...PLAIN[name]); m.polygonOffset = true; m.polygonOffsetFactor = 1; m.polygonOffsetUnits = 2 }
+  if (kind === 'solid') { m.polygonOffset = true; m.polygonOffsetFactor = 1; m.polygonOffsetUnits = 2 }
   if (kind === 'ground') m.uniforms.rect.value.fromArray(D.tiles[name])
   const mesh = meshes[name] = new T.Mesh(geometry(l), m)
   mesh.name = name
@@ -157,6 +157,8 @@ let trip = null, wantUp = 0
 function look(v) {
   camera.position.set(v.x, ground(v.x, v.z) + EYE + v.up, v.z)
   camera.rotation.set(v.pitch, v.yaw, 0)
+  // Black in the street, where it reads as a gap; light grey from above, where black would cut the roofs to pieces.
+  shared.black.value = 1 - T.MathUtils.smoothstep(v.up, 5, 26)
   dirty = true
 }
 const turn = (a) => Math.atan2(Math.sin(a), Math.cos(a))
@@ -207,6 +209,7 @@ function frame(now) {
   dirty = false
   renderer.render(scene, camera)
   place()
+  here()
 }
 function size() {
   const w = stage.clientWidth, h = stage.clientHeight
@@ -396,18 +399,66 @@ w.addEventListener('keyup', () => held.delete('walk'))
 $('rise').addEventListener('click', rise)
 $('next').addEventListener('click', () => visit(1))
 $('prev').addEventListener('click', () => visit(-1))
-for (const r of document.querySelectorAll('[name=walls]')) {
-  r.checked = r.value === (query.get('walls') || 'black')
-  r.addEventListener('change', () => { shared.black.value = r.value === 'black' ? 1 : 0; dirty = true })
+
+// ---- the map: houses grey, fronts with a photograph white, fronts without one black
+const map = $('map'), PLAN = 380, plan = document.createElement('canvas')
+const px = (v) => (v + F.half) / (2 * F.half) * PLAN
+plan.width = plan.height = map.width = map.height = PLAN
+{
+  const g = plan.getContext('2d'), im = g.createImageData(F.cells, F.cells), t = document.createElement('canvas')
+  for (let i = 0; i < F.cells * F.cells; i++) im.data.set((solid[i >> 3] >> (7 - (i & 7))) & 1 ? [154, 165, 170, 255] : [220, 226, 228, 255], i * 4)
+  t.width = t.height = F.cells
+  t.getContext('2d').putImageData(im, 0, 0)
+  g.drawImage(t, 0, 0, PLAN, PLAN)
+  g.lineWidth = 7
+  const bar = (a, b, c) => { g.strokeStyle = c; g.beginPath(); g.moveTo(px(a[0]), px(a[1])); g.lineTo(px(b[0]), px(b[1])); g.stroke() }
+  for (const f of D.fronts) { const s = span(f.name); bar(s.a, s.b, '#ffffff') }
+  for (const p of D.plain) {
+    const w = wallOf.get(p.building)
+    if (!w) continue
+    const q = w.pts.filter((q) => q[2] < w.near + 1.5), s = onStreet(q[0][0], q[0][1]), along = (q) => q[0] * s.dx + q[1] * s.dz
+    q.sort((a, b) => along(a) - along(b))
+    bar(q[0], q[q.length - 1], '#101214')
+  }
 }
-shared.black.value = query.get('walls') === 'beige' ? 0 : 1
+function here() {
+  const g = map.getContext('2d')
+  g.drawImage(plan, 0, 0)
+  g.save()
+  g.translate(px(view.x), px(view.z))
+  g.rotate(-view.yaw)
+  g.fillStyle = '#d8330a'
+  g.strokeStyle = '#f7f9f9'
+  g.lineWidth = 4
+  g.beginPath()
+  g.moveTo(0, -20); g.lineTo(13, 14); g.lineTo(0, 7); g.lineTo(-13, 14); g.closePath()
+  g.stroke()
+  g.fill()
+  g.restore()
+}
+map.addEventListener('click', (e) => {
+  const r = map.getBoundingClientRect(), x = ((e.clientX - r.left) / r.width * 2 - 1) * F.half, z = ((e.clientY - r.top) / r.height * 2 - 1) * F.half
+  const s = view.up > 5 ? { x: T.MathUtils.clamp(x, 2 - F.half, F.half - 2), z: T.MathUtils.clamp(z, 2 - F.half, F.half - 2) } : onStreet(x, z)
+  if (view.up > 5 || !blocked(s.x, s.z)) go({ x: s.x, z: s.z, up: view.up }, 1.8)
+})
 
 // ---- what the page says, from the files
 const all = D.fronts.length + D.plain.length
-$('sum').textContent = `${D.fronts.length} of ${all} fronts along the street carry their photograph. The other ${D.plain.length} are plain, and each says why. Roofs and ground are photographed from above.`
-$('credits').href = file('CREDITS.txt')
-$('credits').download = INSIDE ? 'CREDITS.txt' : ''
-if (!INSIDE) $('credits').removeAttribute('download')
+$('sum').textContent = `${D.fronts.length} of ${all} fronts along the street carry their photograph. Click any of the other ${D.plain.length} to read why it has none. Roofs and ground are photographed from above.`
+$('credits').textContent = CREDITS
+{
+  const h = D.reply.building_heights, c = D.reply.counts, off = D.fronts.map((f) => Math.abs(f.misfit_cm)).filter((v) => v >= 0).sort((a, b) => a - b)
+  const said = [
+    ['Fronts', `${D.fronts.length} of ${all} are photographs, hung flat at their own scale. Balconies and door niches are only in the picture. At the roof edge they are ${Math.round((off[(off.length - 1) >> 1] + off[off.length >> 1]) / 2)} cm off the laser survey (median).`],
+    ['Heights of buildings', `Of ${c.buildings} buildings: ${Object.entries(h).map(([k, n]) => `${n} ${k}`).join(', ')}.`],
+    ['Roofs and ground', `Shape from the laser survey. The picture on them was taken from the air in ${above.captured}, ${(above.metres_per_pixel * 100).toFixed(1)} cm per pixel, so paving is blurred when you stand on it. Cars in it lie flat.`],
+    ['Trees', 'Place from the map or the laser survey, height from the laser survey. The shape is a stand-in.'],
+    ['People and cars on the walls', 'They stood in front when the photograph was taken.'],
+    ['Black, and grey from above', 'Nobody photographed it, or its photograph did not fit and was left out.'],
+    ['Not in it', 'Lamps, wires, bollards, benches and the sky. Nothing was put in to fill the gaps.'],
+  ]
+  for (const [a, b] of said) document.querySelector('#real dl').append(el('dt', a), el('dd', b))
+}
 $('typed').textContent = D.typed
 $('took').textContent = `Run on ${day(D.recorded.at)}, ${D.recorded.seconds} seconds. It wrote one 3D file of ${(D.file_bytes / 1e6).toFixed(1)} MB, made smaller for this page.`
 $('recorded').textContent = D.recorded_line
@@ -425,4 +476,4 @@ await Promise.all(first)
 $('wait').remove()
 canvas.dataset.ready = 1
 requestAnimationFrame(frame)
-window.street = { view, go, look, visit, ask, state: () => ({ trip: !!trip, loading, sharp: sharp.filter((s) => s.state === 'on').length, calls: renderer.info.render.calls, triangles: renderer.info.render.triangles }) }
+window.street = { view, go, look, visit, ask, state: () => ({ trip: !!trip, loading, sharp: sharp.filter((s) => s.state === 'on').length, calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, texture_MB: +(sharp.flatMap((s) => [s.mesh.material.uniforms.far.value, s.mesh.material.uniforms.near.value, s.mesh.material.uniforms.hidden.value]).filter((t, i, a) => t.image && a.indexOf(t) === i).reduce((a, t) => a + t.image.width * t.image.height * 4 * 4 / 3, 0) / 1e6).toFixed(0) }) }
