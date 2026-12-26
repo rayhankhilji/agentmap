@@ -243,6 +243,8 @@ def _parse(tool, rest: list[str]) -> tuple[dict[str, Any], bool]:
 
 
 def _call(name: str, rest: list[str]) -> int:
+    from agentmap.core import picture
+
     from . import catalog, jobs, journal
     from .present import LIMIT, show
 
@@ -259,6 +261,7 @@ def _call(name: str, rest: list[str]) -> int:
     given, full = _parse(tool, rest)
     args = catalog.validate(tool, given)
 
+    picture.keep_no_spare_memory()
     # Libraries print to stdout as they please; an agent parses it. Keep the real one for the result.
     real = os.fdopen(os.dup(1), "w", encoding="utf-8")
     sys.stdout.flush()
@@ -272,7 +275,7 @@ def _call(name: str, rest: list[str]) -> int:
         try:
             shown = show(tool.name, catalog.run(tool, args), limit=None if full else LIMIT)
         finally:
-            journal.record(tool, {k: args[k] for k in given}, started, shown, Workspace())
+            journal.record(tool, catalog.chosen(tool, given, args), started, shown, Workspace())
         real.write(
             (shown.data if isinstance(shown.data, str) else json.dumps(shown.data, ensure_ascii=False)) + "\n"
         )

@@ -340,6 +340,14 @@ class Place:
         away = _apart(others, fine)
         return fine[int(np.argmin(away))] if len(away) and away.min() < 40 else None
 
+    def nearest_on(self, name: str, p: np.ndarray) -> np.ndarray | None:
+        """The point of a named street nearest to a point."""
+        ends = [(a, b) for n, line in self.streets if n == name for a, b in zip(line, line[1:], strict=False)]
+        spots = [
+            a + np.clip((p - a) @ (b - a) / max((b - a) @ (b - a), 1e-9), 0, 1) * (b - a) for a, b in ends
+        ]
+        return min(spots, key=lambda q: float(np.linalg.norm(q - p)), default=None)
+
     def leaving(self, line: np.ndarray, side: str, own: str | None) -> list[tuple[float, str]]:
         """The named streets that leave a way to its left or right, by metres along the way."""
         seg = np.diff(line, axis=0)
@@ -476,8 +484,15 @@ def load(net: Net, area: Area) -> Place:
     for f in features:
         if f.layer == "transportation":
             if f.properties.get("class") not in ("path", "rail", "transit", "ferry", "pier"):
-                into = place.tunnels if f.properties.get("brunnel") == "tunnel" else place.roads
-                into += [local(line) for line in f.lines if len(line) > 1]
+                lines = [local(line) for line in f.lines if len(line) > 1]
+                if f.properties.get("brunnel") != "tunnel":
+                    place.roads += lines
+                elif f.properties.get("class") == "service":  # the short ones are entrances of car parks
+                    place.tunnels += [
+                        line for line in lines if np.linalg.norm(np.diff(line, axis=0), axis=1).sum() > 80
+                    ]
+                else:
+                    place.tunnels += lines
         elif f.layer == "transportation_name" and f.properties.get("name"):
             for line in f.lines:
                 if len(line) > 1:

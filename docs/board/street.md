@@ -46,6 +46,12 @@ street.fetch(views, width=None)                           # untouched source pic
   Names may differ in case, accents, hyphens, apostrophes, short forms or one letter; the answer has `street` as mapped
   and `route`. 12 views took 16 s from an empty cache, 44 views 34 s; the camera car is in none of them.
 
+- `collect(what="ahead")`: only the views along the way, pitch 0. Where the camera car reaches into a level view, the view is
+  narrowed to 75 degrees at most and `extra["camera_car"]` says how much of the picture it still fills. A camera that leaned
+  without recording it still gives a leaning picture. A walk now ends in the middle of the street named in `to`, and every
+  walk writes `index.md` (`index` in the answer): file, metres, side, position, heading, pitch, date, credit, original.
+  Tried on Rue de l'Arbre Sec, Rue Mouffetard, Rue de la Bourse (Lyon) and Rue Nationale (Lille): all reach the end street,
+  15 to 24 s. 350 m from an empty cache take about 20 s (Toulouse 20 s, Bordeaux 22 s).
 - `collect(what="fronts")` / `street.fronts(...)`: every front on both sides of a street, straightened, with side, metres
   along the way, width, height, what hides it (`hidden`), lean and roof line, plus one drawing per side at one scale.
   Fronts over 16 m are joined from several cameras; missing parts stay grey. The drawing has a ruler in metres and
@@ -54,9 +60,19 @@ street.fetch(views, width=None)                           # untouched source pic
   mapped walls the heading; `extra["levelled"]`, `extra["recorded_heading"]`). Panoramas tilted on purpose by up to
   9 degrees were solved to about 1 degree. A front whose ledges or uprights still lean, or whose pose nothing confirms,
   is left out with the reason, and shown "from the side" if any picture has it (`oblique`, `oblique_part`).
+  Scale: `scale.py` measures how far the camera really stood from the wall by drawing two pictures of the same drive onto it.
+  Recorded positions were 0.3 to 1 m off to the side in Rue de l'Arbre Sec (Paris) and 0.5 m in Lyon, 5 to 20 % of the size;
+  measured, the houses fill their outline to within 1 to 3 % where checked by eye (six fronts). `scale_measured` is False
+  where no second picture matched or the source gives rough positions (4 m); then 20 % is possible.
+  Each front has `building` (Ground's id), `height_m` and `height_from` (the basis and its error; mostly floors, not laser).
+  Buildings at the street without a front are named in `gaps`.
+  A rough position counts against a picture the more, the narrower the house; if it is used all the same, `doubt` says so.
   Ten streets drawn at random where 360 pictures exist, judged by eye: 4 fit to show someone, 1 half, 2 not (garden walls,
   hedges), 3 have no building mapped along the road.
   The thresholds were set on those ten. Ten others drawn afterwards: 3 fit to show, 4 half, 2 not, 1 without buildings.
+  A third ten with the same thresholds, five in France and five elsewhere (Norway, Belgium, Italy, two in the USA): 1 fit to
+  show, 4 half, 3 not, 2 without a front; none of the five outside France fit. So over the 20 streets the thresholds were not
+  set on, 4 fit: about 1 in 5. Most that fail are roads with hedges, gardens and houses set back. Rows of houses in towns do well.
   Dark overcast sky and a black zenith that ends in a slant are still taken for part of the house, so too much sky stays.
 - `collect(what="streets")` / `street.streets(center, radius_m=250, limit=200)`: every 10 m of both sides of every street in a circle,
   pictures chosen before downloading, and `index.csv` with street, side, building, picture, and a label
@@ -68,6 +84,9 @@ street.fetch(views, width=None)                           # untouched source pic
   times, or say so. Of six looked at, five were as a person would choose; Strasbourg cathedral, mapped in parts, was not.
 - Where nearly every picture looks along the street, `sides` gives the views ahead and back and says so
   (Rue Sainte-Catherine, Bordeaux: 49 views in 21 s instead of 1).
+- `building`: the best eight views of each side, plus one of the whole if a picture shows it (Saint-Germain l'Auxerrois 34 s from
+  an empty cache). Open: where a church is mapped in parts and the point lies in an inner one, it finds no side (Saint-Sernin,
+  Toulouse: 0 pictures).
 - `nearby` takes the pictures that differ most in place, direction and date.
 
 - KartaView: at most 100 requests an hour for all processes of a user, pictures included (`budget.py`), and only where

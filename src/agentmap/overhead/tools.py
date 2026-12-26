@@ -20,8 +20,8 @@ def look_from_above(
     height_m: Annotated[float, Field(ge=20, le=20000)] = 150,
     heading: float = 0,
     pitch: Annotated[float, Field(ge=-90, le=-8, description="-90: straight down; a flight: -35")] = -90,
-    hfov: Annotated[float, Field(ge=10, le=100)] = 60,
-    views: Annotated[int, Field(ge=1, le=72, description="over 1: a circle, or a line `to`")] = 1,
+    size_m: Annotated[float | None, Field(description="square to fit; sets height_m")] = None,
+    views: Annotated[int, Field(ge=1, le=72, description="over 1: circle, or line `to`")] = 1,
     to: Annotated[str | None, Field(description="up to 3 km away")] = None,
     source: Annotated[str | None, Field(description="from `others`")] = None,
     since: date | None = None,
@@ -33,7 +33,9 @@ def look_from_above(
     where a city published them."""
     from . import api
 
-    asked = dict(height_m=height_m, heading=heading, hfov=hfov, source=source, since=since, until=until)
+    if size_m:  # the picture is 4 by 3 and 60 degrees wide
+        height_m = min(max(size_m / 0.75 / 1.1547, 20), 20000)
+    asked = dict(height_m=height_m, heading=heading, source=source, since=since, until=until)
     if views == 1 and to is None:
         return api.look(place, pitch=pitch, **asked)
     from agentmap.surface.jobs import progress

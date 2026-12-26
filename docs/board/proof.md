@@ -1,10 +1,14 @@
 # proof
 
-**State (25 December, 22:58 UTC):** without Agent Map: 21 runs finished. With it: 9. Two of three done: the walk with Street's one call in Paris,
-then in a street drawn by lot (Rue Bonbonnière, Mulhouse), three runs a side, rules 3. Runs cut off by the usage limit are void. Guilin and
-Saint Petersburg are not tested, legal question open. Paused until about 23:55, because KartaView allows 100 requests an hour. Then: district with `streets`, and every front of a street, both on
-places drawn shortly after midnight UTC; the rule is already in `proof/score/fronts.md`.
-Two runs at a time at most. Ledger: `proof/results/runs.json`. Nothing is blind-judged yet.
+**State (26 December, 04:35 UTC):** without Agent Map: 24 runs finished. With it: 12. Next: every front of a street, then the district places,
+both drawn by lot, one pair each; the rule is in `proof/score/fronts.md`. Guilin and Saint Petersburg are not tested, legal question open.
+One run at a time. Ledger: `proof/results/runs.json`. Nothing is blind-judged yet.
+
+**Walk on a street drawn by lot (Rue Émile Renouf, Le Havre), version 7c32cfc, 3 pairs: slightly ahead.** All six runs gave 15 pictures of the whole street
+in order. Without us 2.4, 2.6 and 2.6 minutes, 102,000 to 112,000 tokens; with us 1.6, 2.6 and 1.4 minutes, 94,000 to 103,000. The call takes
+16 to 30 s. In all three runs our first picture faced the wrong way, because the source stores that photo's direction wrongly and we
+passed it on without a warning; the agents noticed and repaired it. About half of the 1,000 photos we asked for around that street carry such a
+direction. Street knows. One street where open pictures are complete; it says nothing about harder ones.
 
 **Does `compare_model` say a wrong model is right? Yes, sometimes.** Two houses by lot, nine wrong models each: 15 of 63 answers passed,
 9 named an error, 39 refused. A house with one floor too many passed in two of four pictures. `proof/compare_model/README.md`.
@@ -13,9 +17,9 @@ Two runs at a time at most. Ledger: `proof/results/runs.json`. Nothing is blind-
 Without us 2.3 to 2.4 minutes and 92,000 to 106,000 tokens; with us 2.5 to 3.3 minutes and 87,000 to 105,000. Lost time:
 `collect` and place names refuse "Arbre-Sec" for "Arbre Sec", and a 90 s survey only to learn where the street runs.
 
-**The same walk with Street's one call (9c03e01), 2 of 3 pairs: still not faster.** Without us 2.0 and 2.0 minutes, 89,000 and 100,000 tokens;
+**The Paris walk with Street's first one-call version (9c03e01), 2 pairs: not faster.** Without us 2.0 and 2.0 minutes, 89,000 and 100,000 tokens;
 with us 2.6 and 2.5 minutes, 102,000 and 104,000. The call takes 28 s, but its views ahead look 19 degrees up and stop 15 m early, so both
-agents made them again. Street knows.
+agents made them again. Repaired since; the third pair was dropped for that reason.
 
 **District task, first of three cities (Abidjan, 1 run each): we are worse.** Without us 7.8 minutes and 94 % of the street
 sides that open pictures show; with us 11.6 minutes and at most 80 %. The order is the same in 18 settings of the scorer.

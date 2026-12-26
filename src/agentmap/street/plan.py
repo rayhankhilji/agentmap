@@ -258,13 +258,18 @@ class Step:
 
 
 def steps(line: np.ndarray, every: float) -> list[Step]:
-    points = resample(line, every)
+    points = list(resample(line, every))
+    at = [i * every for i in range(len(points))]
+    whole = float(np.linalg.norm(np.diff(line, axis=0), axis=1).sum())
+    if whole - at[-1] > max(0.3 * every, 1.5):  # the end counts, even if it is no full step away
+        points.append(line[-1])
+        at.append(whole)
     fine = smooth(line)
     out = []
-    for i, p in enumerate(points):
+    for m, p in zip(at, points, strict=True):
         near = int(np.argmin(np.linalg.norm(fine - p, axis=1)))
         d = fine[min(near + 4, len(fine) - 1)] - fine[max(near - 4, 0)]
-        out.append(Step(i * every, p, float(heading_of(d))))
+        out.append(Step(m, p, float(heading_of(d))))
     return out
 
 
@@ -322,7 +327,7 @@ def _street_shot(vp: Viewpoints, place: Place, i: int, aim: float, side: str, na
     if not vp.pano[i]:
         return Shot(view, name, facts=facts)
     if side in ("ahead", "back"):
-        return Shot(view, name, heading=aim, pitch=8, hfov=90, facts=facts)
+        return Shot(view, name, heading=aim, pitch=0, hfov=90, facts=facts)
     hit = place.wall_ahead(vp.xy[i], aim)
     if hit:
         facts |= {"wall_m": round(hit[0], 1)}
@@ -518,13 +523,21 @@ def survey_scale(facade: Facade) -> float:
     return math.sqrt(facade.width * 1.08 * ((facade.height or 18.0) * 1.12 + 1.0) / 27_000)
 
 
-def square_on(vp: Viewpoints, facade: Facade, s: Sight, name: str, scale: float | None = None) -> Shot:
+def square_on(
+    vp: Viewpoints,
+    facade: Facade,
+    s: Sight,
+    name: str,
+    scale: float | None = None,
+    further: float | None = None,
+) -> Shot:
     """The facade as an elevation drawing: every metre on the wall has the same size in the picture.
 
     The scale follows from the mapped wall and the recorded camera position, so it is as good as those are.
-    `scale` in metres per pixel overrides the finest useful one.
+    `scale` in metres per pixel overrides the finest useful one. `further` is how much further from the wall the camera
+    was measured to stand than recorded.
     """
-    eye = vp.xy[s.index]
+    eye = vp.xy[s.index] + facade.outward * (further or 0.0)
     height = (facade.height or 18.0) * 1.12 + 1.0
     corner = facade.left - facade.along * facade.width * 0.04 - eye
     width = facade.width * 1.08
@@ -542,5 +555,8 @@ def square_on(vp: Viewpoints, facade: Facade, s: Sight, name: str, scale: float 
     facts = _facts(s) | {
         "facade_width_m": round(facade.width, 1),
         "assumed": f"camera {EYE} m above the pavement",
+        "scale_from": "recorded position" if further is None else "measured",
+        "camera_moved_m": further,
+        "position_error_m": float(vp.error[s.index]),
     }
     return Shot(vp.views[s.index], name, wall=wall, facts=facts)

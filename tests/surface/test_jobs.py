@@ -64,3 +64,24 @@ def test_cancelling_reaches_a_tool_that_reports_nothing(add):
     time.sleep(0.1)
     for job in (second, first):  # one waits for its turn, the other works
         assert jobs.cancel(job.id, Workspace()) == {"job": job.id, "state": "cancelled"}
+
+
+def test_a_call_waits_while_the_process_is_full(monkeypatch, tmp_path):
+    turns, ws = jobs._Turns(), Workspace(tmp_path)
+    first, second = jobs.Job("a", {}, ws), jobs.Job("b", {}, ws)
+    monkeypatch.setattr(jobs, "_in_use", lambda: 2**40)
+    turns.take(first, False)  # alone, it runs whatever the process holds
+    waiting = threading.Thread(target=turns.take, args=(second, False), daemon=True)
+    waiting.start()
+    waiting.join(0.3)
+    assert waiting.is_alive() and second.state["state"] == "waiting"
+    turns.give(first)
+    waiting.join(5)
+    assert not waiting.is_alive() and second.state["state"] == "running"
+
+
+def test_the_memory_in_use_is_known_on_every_system():
+    before = jobs._in_use()
+    block = b"x" * (200 * 2**20)
+    assert before > 10 * 2**20 and jobs._in_use() - before > 150 * 2**20
+    del block

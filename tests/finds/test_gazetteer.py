@@ -1,4 +1,5 @@
 import zipfile
+from types import SimpleNamespace
 
 import pytest
 
@@ -93,3 +94,11 @@ def test_the_best_known_landmarks_come_with_the_package(monkeypatch):
     for name, lat in (("Brandenburg Gate", 52.516), ("Taj Mahal", 27.175), ("エッフェル塔", 48.858)):
         (score, entry), *_ = gazetteer.search(name)
         assert score > 0.95 and entry.at.lat == pytest.approx(lat, abs=0.01)
+
+
+def test_with_a_city_after_the_comma_no_other_word_is_taken_for_one(monkeypatch):
+    paris, of = SimpleNamespace(name="Paris", people=2_000_000), SimpleNamespace(name="Of", people=20_000)
+    with monkeypatch.context() as patch:
+        patch.setattr(gazetteer, "_cities", lambda: {"paris": [paris], "of": [of]})
+        assert gazetteer._split("church of X, Paris") == [("church of X", paris)]
+        assert {c.name for _, c in gazetteer._split("church of X Paris")} == {"Paris", "Of"}

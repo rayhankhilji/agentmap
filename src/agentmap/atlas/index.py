@@ -13,6 +13,7 @@ Nothing here knows about walls: a picture "seeing" a point means direction and d
 
 from __future__ import annotations
 
+import contextlib
 import json
 import math
 import os
@@ -314,6 +315,14 @@ class Atlas:
         copies: bool = False,
     ) -> Pictures:
         """Every picture in a box; west > east crosses the date line. `until` is exclusive."""
+        try:
+            return self._box(west, south, east, north, since, until, pano, copies)
+        except MemoryError as e:  # pyarrow's own is one too
+            raise AgentMapError(
+                f"not enough memory for the pictures of this area; ask for a smaller one ({e})"
+            ) from e
+
+    def _box(self, west, south, east, north, since, until, pano, copies) -> Pictures:
         boxes = [(west, east)] if west <= east else [(west, 180.0), (-180.0, east)]
         parts, layers = [], []
         for w, e in boxes:
@@ -415,6 +424,11 @@ def _ms(when: date | datetime | str) -> int:
     return int((when - EPOCH).total_seconds() * 1000)
 
 
+# In one process at most two pieces are read at the same time, as each takes some 250 MB, and no piece twice at once.
+_READING = threading.Semaphore(2)
+_TURNS: dict[tuple[str, int], threading.Lock] = {}
+
+
 class OnDemand(Atlas):
     """Panoramax by the piece: what a question needs is read from the public export once and kept as small layers."""
 
@@ -453,30 +467,36 @@ class OnDemand(Atlas):
         return json.loads((self.root / "version.json").read_text())
 
     def _fetch(self, group: int) -> Layer:
+        final = self.root / f"{group:06d}"
+        with _TURNS.setdefault((str(self.root), group), threading.Lock()):
+            if not (final / "manifest.json").exists():
+                with _READING:
+                    self._read(group, final)
+        return Layer(final)
+
+    def _read(self, group: int, final: Path) -> None:
         from .build import join, spool
         from .sources.panoramax import Export
 
-        final = self.root / f"{group:06d}"
-        if not (final / "manifest.json").exists():
-            export = getattr(self._local, "export", None)
-            if export is None:
-                export = Export(footer=pq.read_metadata(self.root / "footer.parquet"))
-                if export.version["etag"] != self.version["etag"]:
-                    raise AgentMapError(
-                        "Panoramax has published a newer export than the one this index began with; "
-                        "refresh() takes it and forgets the older pieces"
-                    )
-                self._local.export = export
-            work = self.root / f".{group}-{os.getpid()}-{threading.get_ident()}"
+        export = getattr(self._local, "export", None)
+        if export is None:
+            export = Export(footer=pq.read_metadata(self.root / "footer.parquet"))
+            if export.version["etag"] != self.version["etag"]:
+                raise AgentMapError(
+                    "Panoramax has published a newer export than the one this index began with; "
+                    "refresh() takes it and forgets the older pieces"
+                )
+            self._local.export = export
+        work = self.root / f".{group}-{os.getpid()}-{threading.get_ident()}"
+        try:
             (work / "pieces").mkdir(parents=True, exist_ok=True)
             spool(*export.read(group), work / "pieces", "0")
             join(work / "pieces", work, {"source": "panoramax", "upstream": self.version, "part": True}, 0)
             shutil.rmtree(work / "pieces")
-            try:
+            with contextlib.suppress(OSError):  # another process was faster
                 work.rename(final)
-            except OSError:  # another process was faster
-                shutil.rmtree(work)
-        return Layer(final)
+        finally:
+            shutil.rmtree(work, ignore_errors=True)
 
     def _for(self, west: float, south: float, east: float, north: float) -> list[Layer]:
         b = self.bounds
