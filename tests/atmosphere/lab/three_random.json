@@ -1,0 +1,278 @@
+{
+ "altered": true,
+ "seed": 20261226,
+ "looked": [
+  "Zurich: found",
+  "Berlin: nothing in 12 points",
+  "Cologne: nothing in 12 points",
+  "Hamburg: found",
+  "Marseille: found"
+ ],
+ "method": "look.py and dark.py as committed before the draw, unchanged",
+ "passed": 0,
+ "views": [
+  {
+   "city": "Hamburg",
+   "verdict": "refused, for the wrong reason: the photo already shows night, and the method does not notice",
+   "refused_by_the_method": "6% of the surfaces are burnt out white: nothing is left of them to light",
+   "panoramax_id": "f9ab6367-ecc3-4fda-88f9-88ad34dae7ce",
+   "page": "https://api.panoramax.xyz/#focus=pic&pic=f9ab6367-ecc3-4fda-88f9-88ad34dae7ce",
+   "licence": "CC-BY-SA-4.0",
+   "attribution": [
+    "mbuege"
+   ],
+   "taken": "2023-11-25T15:53:51+00:00",
+   "shown_as": "2023-11-25T16:50:07.637400+00:00",
+   "heading": 214.1,
+   "lamps_found": [
+    {
+     "p": [
+      6.710000038146973,
+      -0.8600000143051147,
+      3.2899999618530273
+     ],
+     "how": "between its size and the depth network",
+     "size": 0.9727883338928223,
+     "score": 0.32164715230464935,
+     "cam": "r6",
+     "lm": 3500.0
+    },
+    {
+     "p": [
+      2.5899999141693115,
+      14.239999771118164,
+      2.109999895095825
+     ],
+     "how": "between its size and the depth network",
+     "size": 1.0200556516647339,
+     "score": 0.2818184673786163,
+     "cam": "r4",
+     "lm": 3500.0
+    },
+    {
+     "p": [
+      -6.809999942779541,
+      -22.239999771118164,
+      2.2200000286102295
+     ],
+     "how": "between its size and the depth network",
+     "size": 0.6978918470531327,
+     "score": 0.4035871922969818,
+     "cam": "view",
+     "lm": 3500.0
+    },
+    {
+     "p": [
+      -10.100000381469727,
+      -25.59000015258789,
+      2.369999885559082
+     ],
+     "how": "between its size and the depth network",
+     "size": 0.9464977090539846,
+     "score": 0.44742729530334474,
+     "cam": "view",
+     "lm": 3500.0
+    },
+    {
+     "p": [
+      -17.149999618530273,
+      -23.479999542236328,
+      2.359999895095825
+     ],
+     "how": "between its size and the depth network",
+     "size": 0.795783140522698,
+     "score": 0.3242138922214508,
+     "cam": "view",
+     "lm": 3500.0
+    }
+   ],
+   "seconds_after_networks": 99,
+   "peak_mb": 1508,
+   "assumed": [
+    "camera 2.2 m above the ground",
+    "every lamp 0.8 m in size where nothing better is known, burning, 2700 K, 3500 or 8000 lumens",
+    "half of clear-sky daylight when the photo was taken, nine tenths under hard sun",
+    "clear night sky"
+   ]
+  },
+  {
+   "city": "Marseille",
+   "verdict": "refused, rightly: hard sun. Also wrong: a wooden power pole is taken for a street lamp, a whole wall for a window",
+   "refused_by_the_method": "hard sun: its shadows stay in the picture",
+   "panoramax_id": "6ed0f797-33ab-452d-966b-f5d97b00f0d1",
+   "page": "https://api.panoramax.xyz/#focus=pic&pic=6ed0f797-33ab-452d-966b-f5d97b00f0d1",
+   "licence": "etalab-2.0",
+   "attribution": [
+    "ville de marseille"
+   ],
+   "taken": "2025-06-18T12:11:37.022000+00:00",
+   "shown_as": "2025-06-18T21:03:29.883407+00:00",
+   "heading": 291.0,
+   "lamps_found": [
+    {
+     "p": [
+      -4.110000133514404,
+      6.699999809265137,
+      2.299999952316284
+     ],
+     "how": "between its size and the depth network",
+     "size": 0.9319487828561892,
+     "score": 0.35002803802490234,
+     "cam": "view",
+     "lm": 3500.0
+    },
+    {
+     "p": [
+      18.479999542236328,
+      8.890000343322754,
+      4.550000190734863
+     ],
+     "how": "between its size and the depth network",
+     "size": 0.8013741374015808,
+     "score": 0.3161782890558243,
+     "cam": "r0",
+     "lm": 3500.0
+    },
+    {
+     "p": [
+      -22.829999923706055,
+      -1.090000033378601,
+      3.1700000762939453
+     ],
+     "how": "between its size and the depth network",
+     "size": 1.0580618222256588,
+     "score": 0.3671344816684723,
+     "cam": "view",
+     "lm": 3500.0
+    }
+   ],
+   "seconds_after_networks": 89,
+   "peak_mb": 1494,
+   "assumed": [
+    "camera 2.2 m above the ground",
+    "every lamp 0.8 m in size where nothing better is known, burning, 2700 K, 3500 or 8000 lumens",
+    "half of clear-sky daylight when the photo was taken, nine tenths under hard sun",
+    "clear night sky"
+   ]
+  },
+  {
+   "city": "Zurich",
+   "verdict": "NOT refused, wrongly: hard sun was not noticed, its shadows stay on the walls. A clock on a house and poles are taken for lamps",
+   "refused_by_the_method": null,
+   "panoramax_id": "3f1cc629-c1ba-4212-8e75-8ad34044531a",
+   "page": "https://api.panoramax.xyz/#focus=pic&pic=3f1cc629-c1ba-4212-8e75-8ad34044531a",
+   "licence": "CC-BY-SA-4.0",
+   "attribution": [
+    "OneOSMUser"
+   ],
+   "taken": "2026-08-30T15:24:17+00:00",
+   "shown_as": "2026-08-30T19:35:53.404560+00:00",
+   "heading": 85.6,
+   "lamps_found": [
+    {
+     "p": [
+      1.1200000047683716,
+      3.619999885559082,
+      1.409999966621399
+     ],
+     "how": "its usual size",
+     "size": 0.800000011920929,
+     "score": 0.2922805845737457,
+     "cam": "r2",
+     "lm": 3500.0
+    },
+    {
+     "p": [
+      9.15999984741211,
+      1.9800000190734863,
+      1.5499999523162842
+     ],
+     "how": "its usual size",
+     "size": 0.8,
+     "score": 0.31392183899879456,
+     "cam": "view",
+     "lm": 3500.0
+    },
+    {
+     "p": [
+      6.809999942779541,
+      -0.38999998569488525,
+      7.329999923706055
+     ],
+     "how": "between its size and the depth network",
+     "size": 0.6441606283187866,
+     "score": 0.3117057323455811,
+     "cam": "r4",
+     "lm": 3500.0
+    },
+    {
+     "p": [
+      10.90999984741211,
+      -0.4000000059604645,
+      2.7899999618530273
+     ],
+     "how": "its usual size",
+     "size": 0.8,
+     "score": 0.6026687026023865,
+     "cam": "view",
+     "lm": 3500.0
+    },
+    {
+     "p": [
+      8.119999885559082,
+      14.6899995803833,
+      4.349999904632568
+     ],
+     "how": "between its size and the depth network",
+     "size": 1.12399160861969,
+     "score": 0.2886234730482102,
+     "cam": "r2",
+     "lm": 3500.0
+    },
+    {
+     "p": [
+      31.950000762939453,
+      -11.300000190734863,
+      2.0999999046325684
+     ],
+     "how": "foot of its post on the ground",
+     "size": 1.275144908092908,
+     "score": 0.3085605204105377,
+     "cam": "view",
+     "lm": 3500.0
+    }
+   ],
+   "seconds_after_networks": 138,
+   "peak_mb": 1586,
+   "assumed": [
+    "camera 2.2 m above the ground",
+    "every lamp 0.8 m in size where nothing better is known, burning, 2700 K, 3500 or 8000 lumens",
+    "half of clear-sky daylight when the photo was taken, nine tenths under hard sun",
+    "clear night sky"
+   ]
+  }
+ ],
+ "networks": [
+  {
+   "network": "Depth Anything 3 Mono Large",
+   "licence": "Apache-2.0",
+   "decided": "how far each pixel is, and where the sky is"
+  },
+  {
+   "network": "EoMT Large, trained on ADE20K",
+   "licence": "MIT",
+   "decided": "which material each area is"
+  },
+  {
+   "network": "Grounding DINO tiny",
+   "licence": "Apache-2.0",
+   "decided": "where window panes and street lamps are"
+  },
+  {
+   "network": "SAM 2.1 Hiera Base Plus",
+   "licence": "Apache-2.0",
+   "decided": "their outlines"
+  }
+ ],
+ "networks_note": "They judge what is there. None of them makes a pixel."
+}

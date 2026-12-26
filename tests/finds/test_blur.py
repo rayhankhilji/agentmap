@@ -32,7 +32,7 @@ def found(monkeypatch):
         faces: list = []
         plates: list = []
 
-    monkeypatch.setattr(b, "_faces", lambda image: Found.faces)
+    monkeypatch.setattr(b, "_faces", lambda image, below=None: Found.faces)
     monkeypatch.setattr(b, "_plates", lambda image: Found.plates)
     return Found
 
@@ -114,7 +114,7 @@ def test_a_file_can_be_replaced_and_a_failure_writes_nothing(found, tmp_path, mo
     b.blur_file(path, path)
     assert [p.name for p in tmp_path.iterdir()] == ["a.png"]
 
-    def broken(image):
+    def broken(image, below=None):
         raise AgentMapError("no detector")
 
     monkeypatch.setattr(b, "_faces", broken)
@@ -147,7 +147,7 @@ def test_views_leave_no_gap():
     assert inside[latitude < math.radians(75)].all()
 
 
-def bright(image: np.ndarray) -> list:
+def bright(image: np.ndarray, below=None) -> list:
     """Stands in for a detector: the box around everything pure red."""
     y, x = np.nonzero((image[..., 0] > 200) & (image[..., 1] < 60) & (image[..., 2] < 60))
     return [box(x.min(), y.min(), x.max() + 1, y.max() + 1)] if len(x) > 20 else []
@@ -228,6 +228,22 @@ def test_large_boxes_need_a_higher_score_and_come_from_a_smaller_scale(monkeypat
     assert sorted(k.left for k in kept) == [0, 600, 700]
 
 
+def test_from_a_row_down_less_certainty_is_enough(monkeypatch):
+    answer = [
+        box(10, 100, 20, 112, 0.15),
+        box(40, 600, 50, 612, 0.15),
+        box(70, 495, 80, 507, 0.15),
+        box(300, 600, 370, 680, 0.15),
+    ]
+    monkeypatch.setattr(b, "_yunet", lambda image, scale: answer)
+    picture = np.zeros((960, 1280, 3), np.uint8)
+    assert b._faces(picture) == []
+    kept = b._faces(picture, b.Below(500, 0.1))
+    assert sorted(k.left for k in kept) == [40, 70]
+    with pytest.raises(AgentMapError, match="flat"):
+        b.blur(Image.new("RGB", (200, 100)), panorama=True, below=b.Below(50))
+
+
 def test_tiles_reach_every_pixel_and_overlap():
     for length in (1, 640, 641, 1216, 1217, 3000):
         starts = b._starts(length)
@@ -262,6 +278,16 @@ def served(monkeypatch, tmp_path):
     b._load.cache_clear()
     yield answers
     b._load.cache_clear()
+
+
+def test_a_weak_face_let_in_from_below_does_not_uncover_a_head(monkeypatch):
+    weak, sure = box(110, 510, 120, 522, 0.15), box(410, 510, 420, 522, 0.6)
+    monkeypatch.setattr(b, "_yunet", lambda image, scale: [weak, sure])
+    monkeypatch.setattr(b, "_people", lambda image: [box(100, 500, 150, 700), box(400, 500, 450, 700)])
+    monkeypatch.setattr(b, "_plates", lambda image: [])
+    faces, _ = b._detect(np.zeros((960, 1280, 3), np.uint8), True, b.Below(400, 0.1))
+    assert len(faces) == 3 and sorted(f.left for f in faces)[1] == 107  # two faces and one whole head
+    assert [f.left for f in faces][-1] == 100
 
 
 def test_a_wrong_model_file_is_refused(served, tmp_path):

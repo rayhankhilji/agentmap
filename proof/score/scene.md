@@ -9,7 +9,7 @@ task where shape, scale and position are needed together. A win here is a win in
 **Where.** Two streets, one in France and one outside, 100 to 250 m long, at least five buildings on each side, open street pictures along the whole
 length, and two laser flights independent of each other, both open. By Atlas's shares of walkable streets, our list of places covers roughly
 0.01 to 0.02 % of all people; other places with two open flights exist that we didn't look for. For everyone else this test says nothing.
-The list of places and the way the street is drawn are sealed: SHA-256 `aef108f225e4c2ffbb74c5173bda584f6936edc1b7c009393d0a762669570754`, opened with the result. The lot is drawn only once
+The list of places and the way the street is drawn are sealed: SHA-256 `c387f43df7da422247ac2dfbe39db6d7a638874b921e85c27415034726435691`, opened with the result. The lot is drawn only once
 our version is fixed: its commit is pushed first, and the first drand round at least ten minutes after that push counts. So nobody can
 tune to the street, and nobody can pick one. If the lot gives a street that one of us has used before, the next one counts.
 
@@ -59,3 +59,6 @@ Nothing here is changed after the first run starts; a mistake in the rule is rep
 
 **Tried before the draw** (26 December, 09:22 UTC) on one finished scene of a street that is now excluded, to see whether the scripts work: they do. The scene
 came from `survey_place(photos=True)` on 0382f59, so we know roughly how our own side does here. The margins above were written before that trial.
+
+**Sealed again before the draw** (26 December, 10:29 UTC; first seal `aef108f225e4c2ffbb74c5173bda584f6936edc1b7c009393d0a762669570754`). One owner was told height errors against a second flight in two
+squares of 700 m and repaired with them. Streets in or within 100 m of those squares are now left out. Nothing else in the script was changed, nothing had been drawn.

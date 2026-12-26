@@ -196,6 +196,20 @@ def weigh(id: str, claims: list[Quantity], what: str = "height") -> tuple[Quanti
     )
 
 
+# Against another flight (2023) on six places in Lyon, 1,740 houses that did not change since 2018: the stated error
+# holds for all but one kind, small houses with several levels or a taller neighbour along the edge (14 % of all). Of
+# those 1 in 5 is over 1.5 m off, of the others 1 in 250. No bell curve fits such misses: 68 % lie within 0.4 m, 90 %
+# within 3.2 m, so this number is a warning between the two.
+DOUBTED = 1.5
+DOUBT = "small, with several levels or against a taller house: 1 in 5 such heights is over 1.5 m off"
+
+
+def doubted(best: Quantity) -> Quantity:
+    """The chosen height of such a house. Only what is said is widened, not what was weighed."""
+    method = f"{best.method}; {DOUBT}" if best.method else DOUBT
+    return best.model_copy(update={"error": max(best.error, DOUBTED), "method": method})
+
+
 @dataclass
 class Patch:
     """The part of the scene rasters around one building."""
@@ -214,6 +228,7 @@ class LaserResult:
     eaves_error: float
     roof: Roof
     coverage: float
+    doubt: bool = False  # which level is the roof, or whose, is not clear
 
 
 def laser(outline, patch: Patch, survey_error: float) -> LaserResult | None:
@@ -235,6 +250,7 @@ def laser(outline, patch: Patch, survey_error: float) -> LaserResult | None:
     coverage = known.sum() / inside.sum()
     if coverage < 0.5:
         return None
+    doubt = _doubt(patch, known, depth)
     known &= ~_rim(patch, known, depth)
 
     tops = []
@@ -257,11 +273,23 @@ def laser(outline, patch: Patch, survey_error: float) -> LaserResult | None:
         edge = np.array([top])
     eaves = float(np.median(edge))
     eaves_error = math.hypot(survey_error, float(np.subtract(*np.percentile(edge, [84, 16]))) / 2)
-    return LaserResult(top, top_error, eaves, eaves_error, _roof(patch, known, depth), float(coverage))
+    return LaserResult(top, top_error, eaves, eaves_error, _roof(patch, known, depth), float(coverage), doubt)
 
 
 RIM = 2.0  # metres: a narrower high strip along an outline is the wall of a taller neighbour
 OVER = 3.0  # metres that it stands above the roof beside it
+
+
+def _doubt(patch: Patch, known: np.ndarray, depth: np.ndarray) -> bool:
+    """Whether a small outline holds more than one level, so that its height depends on which of them is the house."""
+    cell = patch.step**2
+    roof, core = patch.surface[known & (depth >= 0.5)], patch.surface[known & (depth >= 1.5)]
+    if not len(roof) or (depth > 0).sum() * cell >= 100:
+        return False
+    top = np.percentile(roof, 95)
+    if len(core) * cell >= 1.5 and top - np.percentile(core, 95) > 0.3:
+        return True  # the highest part lies along the edge only
+    return bool(2 * depth.max() < 6 and top - np.median(roof) > 2)
 
 
 def _rim(patch: Patch, known: np.ndarray, depth: np.ndarray) -> np.ndarray:

@@ -40,21 +40,28 @@ on this street), shop light in cd/m2 from the photo, light on the ground 18 lux 
 elsewhere, and setts get their relief from the photo's dark joints. No falling rain: not tried, so not shown. Faults: the
 standing water is hardly visible, single kerb stones stay dry, walls and awnings are dry. 2.5 minutes, 2.06 GB.
 
-## Plan for the tool (not built)
-`relight(view, when, wet=False)` -> altered picture, record, `preview`. One view, no panorama output at first.
-| step | now | planned | what it loses |
-|---|---|---|---|
-| depth, 9 views | 3 to 10 min, 2.4 GB | about 20 s in half precision, views around at half size (measured) | main view 0.2 %, others 4 % in the middle, up to 12 % |
-| memory of that | 2.8 GB while loading (measured) | weights read directly in half precision, about 1.3 GB (estimate) | nothing |
-| materials | 9 views, 50 to 150 s each | main view only, the rest from shape (as in the first Lille build) | trees and cars behind the camera |
-| light | 90 s, 1.58 GB at 2560 x 1440 | 1920 x 1080: about 50 s, 1.2 GB (estimate) | a quarter less width in pixels |
-- Second light on the same view: only the last step. Depth is kept on disk.
-- **No hand work.** Lit panes: the detector already outlines panes (`panes.py`); a pane counts as lit if its colour is far
-  warmer than the light outside allows. Lanterns: found by the same detector, placed by triangulation when neighbouring
-  panoramas exist, else by an assumed height, and said so. Source inside: middle of the lantern's widest dark part, one
-  general shape for all. Both must be shown to work on views that were not used to build them.
-- **Test before release:** three views drawn at random from three cities, the seed written down before looking, the worst
-  shown first. A view the method cannot do is refused with the reason, and counts as a failure in the test.
+## The tool: built in the lab, test failed (26 December)
+`look.py` and `dark.py` make a night view of any panorama view, nothing outlined by hand. Good on the three dull-sky
+views it was developed on (`automatic.jpg` shows two).
+
+**Random test, 0 of 3** (`three_random.jpg`; rules, seed and method pushed before the draw):
+- Hamburg: refused, for the wrong reason. The photo already shows night; the method does not notice.
+- Marseille: refused, rightly (hard sun). A power pole was taken for a lamp, a whole wall for a window.
+- Zurich: **not** refused, wrongly. Hard sun not noticed, shadows stay on the walls; a clock and poles taken for lamps.
+
+| measured, 4 cores | time | memory |
+|---|---|---|
+| all networks, one after another, half precision | 66 to 114 s | 1.61 GB at most |
+| light, 1920 x 1080 | 89 to 160 s | 1.60 GB at most |
+
+So 3 to 4 minutes, not 60 to 90 s, and just over the 1.5 GB allowed. Half precision breaks the detector unless its last
+part stays in full. No pane was wrongly lit in the test; the rule for cold white shops has never met a real one.
+
+**What the test says:** a dull sky in the photo is a condition, not a detail. Next, on new views only:
+1. Choose the photo: of all panoramas near a place, take one under a dull sky by day. Refuse only if there is none.
+2. Notice sun from the sky's colour and the shadows together, and night from the sky's brightness.
+3. A lamp counts only if two networks agree on it, or a register or the map knows it.
+4. New draw with a new seed. These three views are used up: tuning on them would prove nothing.
 
 **After that:** whole panoramas, recipe and "altered" mark in every file from one function.
 
@@ -88,12 +95,14 @@ light it was taken in, traced through that shape; multiplied by the new light wi
 - Sky, spot checks only: end of civil twilight 3.2 lux (published about 3.4), sun and clear sky at 60 degrees 104,000 lux.
 
 ## Known limits
-- One panorama gives shape up to scale. Scale is an assumed camera height of 2.5 m, which matches one known lamp.
 - What the camera could not see is only bounded by a guessed thickness; shadows from there are approximate.
 - Depth and materials need networks (minutes per panorama on a processor); they are not in the `atmosphere` extra yet.
 - Weather comes from the nearest airport, often more than 10 km away. Rain amounts are only known in the US.
 - Whether the ground was wet is derived from reports of the hours before; not checked against pictures.
 - Outside Paris, lamps rarely have a known brightness. It then stays `None`.
+- **Camera height sets every distance and is not settled.** 2.5 m matches one known lamp in Paris. In Rue Esquermoise street finds about 1.7 m (1.5 to 1.8, from
+  24 fronts), our lanterns seen from several panoramas gave 2.1 m, `dark.py` assumes 2.2 m everywhere. If 1.7 m is right,
+  our distances there are a fifth too long. To be measured per ride, not assumed.
 
 ## Licences
 | used | licence |
@@ -103,7 +112,7 @@ light it was taken in, traced through that shape; multiplied by the new light wi
 | Paris `eclairage-public`, OpenStreetMap | ODbL 1.0, share-alike for the data |
 | numba, OpenCV | BSD 2-Clause, Apache 2.0 |
 | Depth Anything 3 Mono Large, code and weights | Apache 2.0 |
-| EoMT Large ADE20K (weights), Grounding DINO base, SAM 2.1 base+ | MIT, Apache 2.0, Apache 2.0 |
+| EoMT Large ADE20K (weights), Grounding DINO base and tiny, SAM 2.1 base+ | MIT, Apache 2.0, Apache 2.0 |
 | MoGe 2 | not used: the weights are marked non-commercial |
 
 ## Needs

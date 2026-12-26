@@ -1,6 +1,6 @@
 # ground: the measured truth of a place
 
-**State:** `around` and `survey` work anywhere. Heights carry a tested error where a laser survey or map record exists. Checked against a separate flight in Lyon, 27 of 31 buildings by the street are within 1 m, the middle one 8 cm off; the other four, low houses in courts, had been given their neighbours' height and are now repaired, not yet checked again.
+**State:** `around` and `survey` work anywhere. Heights carry a tested error: without a laser survey on 26 sites (below), with one on six places in Lyon (IGN 2021 against the city's open flights of 2018 and 2023, LOv2; 1,740 houses that did not change). Heights run from the lowest ground at the walls to the 95th percentile of the roof. 92 % lie within one stated error, 97 % within two: careful for most, too small for one kind, small houses with several levels or against a taller one (14 %). 1 in 5 of those is over 1.5 m off, 1 in 250 of the others. They now say so and carry ±1.5 m. Set on these places, not yet judged elsewhere. For a few hours all these errors were doubled because of a mistaken test; taken back.
 Where neither does, the height is `None` plus a `Gap`, or an `assumed` value whose `range95` is what counts (below).
 
 ## Light: what is around, what am I looking at
