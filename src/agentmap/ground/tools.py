@@ -10,7 +10,9 @@ from pydantic import BaseModel, Field
 from agentmap.core import AgentMapError, LatLon, Workspace, tool
 
 READING = (
-    "± is one sigma, 'a to b' a 95 % range. Kinds of evidence: measured by a laser survey; observed, recorded in a map; "
+    "± is one sigma, 'a to b' a 95 % range. Kinds of evidence: measured by a laser survey (in "
+    "Lyon 1 height in 13 differed by over 3 m from another flight, mostly too high, among them "
+    "low houses in courts; ± does not cover that); observed, recorded in a map; "
     "derived, such as floors times storey height; assumed, nobody knows, judged from ground area and satellite maps "
     "of the surroundings. Scene metres: x east, y north, z up, from the centre."
 )
