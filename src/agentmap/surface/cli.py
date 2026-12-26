@@ -274,7 +274,9 @@ def _call(name: str, rest: list[str]) -> int:
     try:
         started, shown = time.time(), None
         try:
-            shown = show(tool.name, catalog.run(tool, args), limit=None if full else LIMIT)
+            result = catalog.run(tool, args)
+            limit = None if full else LIMIT
+            shown = show(tool.name, result, limit=limit, first=catalog.taken_for(tool, args))
         finally:
             journal.record(tool, catalog.chosen(tool, given, args), started, shown, Workspace())
         real.write(
