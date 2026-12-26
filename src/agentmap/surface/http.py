@@ -44,11 +44,13 @@ async def _tools(_: Request) -> Response:
 
 
 async def _wait(job: jobs.Job) -> Response:
-    if await to_thread.run_sync(job.finished.wait, jobs.WAIT_S, abandon_on_cancel=True):
+    ended = await to_thread.run_sync(job.finished.wait, jobs.WAIT_S, abandon_on_cancel=True)
+    told = None if ended else jobs.hand_over(job)
+    if job.finished.is_set():
         if job.error:
             return _error(str(job.error))
         return _shown(job.shown)
-    return JSONResponse(jobs.hand_over(job), 202)
+    return JSONResponse(told, 202)
 
 
 def _shown(shown: Shown | None) -> Response:
