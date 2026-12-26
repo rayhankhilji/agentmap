@@ -77,10 +77,13 @@ Known but not open: https://archive.org/details/elshandawily11020/page/n1485 (Al
   1 picture, then 26 at 21 s). `not_fetched` lists what was found but not fetched, nearest first.
 - Sights also come from the tiles of the street map (OpenFreeMap, one or a few files, any country), so landmarks and
   names such as "Louvre Pyramid" no longer hang on Wikimedia alone. A street named after a church is not taken for it.
-- `again_in_s` lasts until the longest pause a service asked for is over.
+- `again_in_s` lasts until the longest pause a service asked for is over, also when a few known pictures are left to fetch.
 - `resolve` with 20 landmark names in 18 cities that streets, stops or other buildings share: all within 80 m. What else
   has the name is told in `doubt`, with its position.
-- `place_pictures` at the Louvre peaks at 1.8 GB, above the limit of 1.5: full panoramas opened in `street.walk`.
+- `place_pictures` peaks at 1.15 to 1.34 GB (Louvre, its pyramid, Cologne cathedral, Domplein in Utrecht), limit 1.5.
+  Covering is in `tests/core/test_memory.py`; the whole call is not, as it needs the network.
+- For a named building, what neither names it nor looks towards it goes last. Street pictures of both sides then come
+  only if none looks towards it.
 - Wikimedia often refuses even our first request, as many share this address; we wait as long as it asks. Where
   only Commons has pictures (Nairobi Railway Station) the first answers are then empty and say so.
 - `resolve`: 5200 best known landmarks come with the package (`famous.xz`, GeoNames, CC BY 4.0). "Street, city" is

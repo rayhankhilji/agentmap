@@ -10,18 +10,20 @@ Cyprus, Japan, Hong Kong, east Australia, New Zealand, Africa. Missing: Americas
 
 `docs/board/pics/overhead/strasbourg_rise.jpg`: one heading from the street, from 100 m slanting and from straight above.
 
-## Times, first call with an empty cache, one run each (25 December 2026)
-| view | time | what takes it |
-|---|---|---|
-| straight down | 1 to 10 s | the picture service |
-| slanting, Midtown New York / Chicago | 13 / 13 s | outlines with recorded heights, no laser |
-| the same refused (Times Square, 220 m, -35) | 5 s | forecast from outlines, then the picture from above |
-| slanting, Sharjah / Strasbourg | 18 / 19 s | building survey / model tiles |
-| slanting, Paris / Tokyo Tower | 27 / 28 s | laser and its sums / map tiles |
-| slanting, Hong Kong Central | 47 s | 400 small reads from a slow server |
-| slanting, Miami (Brickell) | 80 s | 400 laser files; a third of the heights is on no record |
+## Times and memory, first call with an empty cache, one run each (26 December 2026)
+| view | time | peak memory | what takes it |
+|---|---|---|---|
+| straight down | 1 to 10 s | 0.4 GB | the picture service; satellite pictures are put in place |
+| slanting, Midtown New York / Chicago | 13 / 13 s | 1.4 GB | outlines with recorded heights, no laser |
+| refused (Times Square, 220 m, -35) | 5 s | 0.5 GB | forecast from outlines, then from above |
+| slanting, Miami | 72 s | 1.2 GB | 62 s of it before the first picture, waiting for Overture; then quick survey, no laser |
+| slanting, Sharjah / Strasbourg | 13 / 18 s | 1.4 / 1.3 GB | quick survey / model tiles |
+| slanting, Paris / Tokyo Tower | 24 / 26 s | 1.2 / 1.3 GB | laser and its sums / map tiles of the distance |
+| slanting, Hong Kong Central | 47 to 78 s | 1.3 GB | 400 small reads from a slow server |
 
-Target 15 s. Four requests at a time to one host is the project's rule.
+Target 15 s and 1.5 GB. Four requests at a time to one host is the project's rule. Overture's index server sometimes asks for a
+pause of 60 s (after many empty-cache runs from one address); the client obeys, and such a call takes a minute longer.
+Textures are decoded only as fine as the camera needs, and a Japanese town published at two levels is loaded once.
 
 ## Agent tools
 `look_from_above(place, height_m, heading, pitch, size_m, views, to, source, since, until)`: one picture, or with `views` or
@@ -54,7 +56,7 @@ overhead.picture(overhead.Window(LatLon(...), width=400, height=400, step=0.2)) 
 - `forecast.py` counts the walls of a slanting view from Overture's outlines before anything else is fetched (New York 68%
   forecast, 70% rendered; Sharjah 15%, 14%). Over 65% the answer is the picture from straight above, and `gaps` names an
   angle that works. A flight raises instead. Roof pictures of towers are shifted where the orthophoto leans.
-- Where buildings average over 25 m and 75% of the built ground has a recorded height, outlines replace the laser.
+- Where buildings average over 25 m and 60% of the built ground has a recorded height, outlines replace the laser.
 - `sight.Eye` says what a camera sees and how fine it needs it; model tiles, pictures and lasers are fetched by it.
 - A view whose middle is blocked by something taller says so in `gaps`.
 - `commercial` on every answer: false as soon as one source in the picture is NC. `city_block` adds `share_alike` and
