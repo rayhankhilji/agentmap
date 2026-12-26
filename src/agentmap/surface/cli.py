@@ -109,6 +109,7 @@ def _overview() -> int:
             print(" " * (wide + 2) + line)
     print(f"\nResults are JSON on stdout, long lists shortened (--full for everything), files in {_home()}")
     print(f"Python: {sys.executable} -c 'import agentmap; help(agentmap)'")
+    print("Building a 3D model from the pictures: help(agentmap.forge) there")
     _say_broken()
     return 0
 

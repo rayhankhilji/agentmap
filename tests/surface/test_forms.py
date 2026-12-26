@@ -75,6 +75,7 @@ def test_a_silent_call_shows_that_it_is_running(capfd, monkeypatch):
 def test_python(tmp_path):
     assert agentmap.slow(steps=1, step_s=0).count == 1
     assert "show" in dir(agentmap)
+    assert "agentmap.forge" in agentmap.__doc__ and "A kit for modelling" in agentmap.forge.__doc__
     with pytest.raises(AttributeError, match="its tools are"):
         agentmap.nothing  # noqa: B018
 
