@@ -657,6 +657,10 @@ def fronts(
     if line is None:
         return Fronts(count=0, gaps=gaps)
     length = _length(line)
+    pool = ThreadPoolExecutor(1)
+    middle = place.world(plan.resample(line, 1.0)[int(length / 2)])
+    mapped = pool.submit(district.surroundings, middle, length / 2 + 20)
+    pool.shutdown(wait=False)
     name = (
         f"fronts_{slug(street or '') or _at(start)}_{hashlib.sha256(line.round(1).tobytes()).hexdigest()[:4]}"
     )
@@ -781,6 +785,14 @@ def fronts(
             f.license = ", ".join(dict.fromkeys(v.provenance.license.id for v in parts))
         out.append(f)
     gaps += facades.missing(notes)
+    try:
+        ground, _, buildings = mapped.result(timeout=30)
+        here = [place.world(p) for p in line]
+        gaps += facades.name_buildings(
+            out, ground, ground.many_xy(*np.array([(p.lat, p.lon) for p in here]).T), buildings
+        )
+    except (AgentMapError, ImportError, TimeoutError) as e:
+        gaps.append(Gap(what="the ids of the buildings", why=str(e) or "the map did not answer", where=start))
     if cut := [str(f.number) for f in out if f.roof_in_picture is False]:
         gaps.append(Gap(what=f"perhaps the roof line of fronts {', '.join(cut)}", why="no sky above them"))
     sheets = []
@@ -1066,6 +1078,9 @@ def angles(
     progress(len(shots), len(shots), "looking for vehicles and trees in front")
     views = _with_kinds(ws, [v for v in views if not v.extra.get("rectified")])
     views.sort(key=usefulness, reverse=True)
+    if _known:  # a few views of each side: none that mostly shows a lorry, as long as there are others
+        free = [v for v in views if _in_the_way(v) < 0.5]
+        views = free if len(free) >= 2 else views
     if not sights:
         why = f"{len(vp)} pictures are near, none has a clear line to it"
         gaps.append(Gap(what="views of this facade", why=why, where=target, tried=tried))
@@ -1148,6 +1163,25 @@ def around(
         else:
             gaps.append(missing(side, f"no picture within {reach_m:.0f} m has a clear line to it"))
     views, sheets, flats = [], [], []
+    building = place.building_near(place.xy(target), 15)
+    large = max(side.width for side in sides) > 10  # a kiosk or a mapped part of a building is no whole
+    best = plan.vantage(vp, place, building) if len(vp) and large and building is not None else None
+    if best and best[1]:
+        i, framed = best
+        whole = Shot(vp.views[i], "whole", facts={"side": "whole"})
+        if vp.pano[i]:
+            whole = replace(whole, heading=framed.heading, pitch=framed.pitch, hfov=framed.hfov)
+        views, lost = take(client, ws, _detailed(client, [whole])[0], f"building_{_at(target)}")
+        views = [
+            v
+            for v in _with_kinds(ws, views)
+            if "shows" not in v.extra or v.extra["shows"].get("wall", 0) >= 0.5
+        ]
+        sheets = [v.path for v in views]
+        gaps += _failed(lost, target)
+    if not views:
+        why = "no panorama near shows it from far enough back without something in between"
+        gaps.append(Gap(what="a view of the building as a whole", why=why, where=target, tried=tried))
     each = max(4, limit // max(len(visible), 1)) if limit else 8
     for n, side in enumerate(visible):
         r = angles(
@@ -1227,6 +1261,11 @@ def _with_kinds(ws: Workspace, views: list[View]) -> list[View]:
     }
     ws.put(KIND, *done.values())
     return [done.get(v.id, v) for v in views]
+
+
+def _in_the_way(view: View) -> float:
+    shows = view.extra.get("shows") or {}
+    return shows.get("vehicle", 0) + shows.get("tree", 0)
 
 
 def usefulness(view: View) -> float:
