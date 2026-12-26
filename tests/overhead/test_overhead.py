@@ -546,3 +546,21 @@ def test_a_map_drawn_around_a_picture_is_no_picture(monkeypatch):
     monkeypatch.setitem(readers.READERS, "tiles", lambda a, w: raster)
     seen = readers.read(city, readers.Window(LatLon(lat=lat, lon=lon), 1000, 1000, 4))[1]
     assert not seen[:, :60].any() and seen[125, 200:].all()
+
+
+def test_sources_that_wait_are_not_offered():
+    import json
+    from importlib.resources import files
+
+    waiting = json.loads((files("agentmap.overhead") / "catalog" / "waiting.json").read_text("utf-8"))
+    assert waiting and all(s["waits_for"] for s in waiting)
+    assert not {s["id"] for s in waiting} & {s.id for s in sources.catalog()}
+
+
+def test_outlines_of_single_pictures_name_nobody():
+    from agentmap.overhead import dynamic
+
+    found = dynamic.outlines()
+    assert len(found) > 10_000
+    assert all(set(f) == {"geometry", "gsd_m", "year", "kind", "commercial"} for f in found[:100])
+    assert all(len(f["geometry"]["coordinates"][0]) >= 4 for f in found)
