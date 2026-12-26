@@ -1,8 +1,16 @@
 # proof
 
-**State (26 December, 04:35 UTC):** without Agent Map: 24 runs finished. With it: 12. Next: every front of a street, then the district places,
-both drawn by lot, one pair each; the rule is in `proof/score/fronts.md`. Guilin and Saint Petersburg are not tested, legal question open.
-One run at a time. Ledger: `proof/results/runs.json`. Nothing is blind-judged yet.
+**State (26 December, 05:45 UTC):** without Agent Map: 25 runs finished. With it: 13. Next: `compare_model` again on new houses, then the district places
+drawn by lot, one pair each. Guilin and Saint Petersburg are not tested, legal question open. One run at a time. Ledger: `proof/results/runs.json`.
+Blind-judged so far: the fronts pair only.
+
+**Every front of a street drawn by lot (Rue Clos Poncet, Villeurbanne), version d73b72d, 1 pair, blind-judged: faster, but worse pictures.** Share of the
+street's front length with a picture that is whole, straight and to scale: 63 % without us, 51 % with us. Beside it, if two pictures for one building and
+two walls that really are uneven are accepted: 100 % and 54 %. With us 11.2 minutes and 216,000 tokens, without 24.7 minutes and 255,000. Our loss is two
+long fronts whose upper floors lean by 4.5 degrees. Both pictures are the agent's own work: our one call took 28 s, and the agent
+used none of its fronts. It showed a balcony stretched over the longest front, half of another empty, seams that don't match, and a hedge and a
+bamboo as fronts. So the agent fetched the photos, levelled them, fitted the cameras, straightened and joined them itself.
+Both sides named the same two hidden houses and invented nothing. `proof/results/fronts-villeurbanne.json`.
 
 **Walk on a street drawn by lot (Rue Émile Renouf, Le Havre), version 7c32cfc, 3 pairs: slightly ahead.** All six runs gave 15 pictures of the whole street
 in order. Without us 2.4, 2.6 and 2.6 minutes, 102,000 to 112,000 tokens; with us 1.6, 2.6 and 1.4 minutes, 94,000 to 103,000. The call takes
