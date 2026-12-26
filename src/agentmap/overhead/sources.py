@@ -25,12 +25,12 @@ def areas() -> dict[str, list]:
 
 @functools.cache
 def catalog() -> tuple[Source, ...]:
-    """Every source that was read and tested, all regions."""
+    """Every source that was read and tested, all regions; those with `waits_for` are left out."""
     found: list[Source] = []
     for f in sorted((files(__package__) / "catalog").iterdir(), key=lambda f: f.name):
         if f.name.endswith(".json") and f.name != "cities3d.json":
             found += _LIST.validate_json(f.read_bytes())
-    return tuple(found)
+    return tuple(s for s in found if not s.waits_for)
 
 
 def polygons(area: list[str] | dict) -> list[list]:

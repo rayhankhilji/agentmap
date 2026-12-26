@@ -135,6 +135,7 @@ class Source(BaseModel):
         min_length=1, description="lat, lon of places where a real picture came back; make them built-up"
     )
     notes: str | None = Field(default=None, description="what someone relying on it must know")
+    waits_for: str | None = Field(default=None, description="why it is not in use yet; None: it is")
     shift_m: tuple[float, float] | None = Field(
         default=None,
         description="measured: metres east and north by which its pictures lie off; taken out on reading",

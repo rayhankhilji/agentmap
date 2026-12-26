@@ -2,7 +2,7 @@
 
 **State (26 December, 05:45 UTC):** without Agent Map: 25 runs finished. With it: 13. Next: `compare_model` again on new houses, then the district places
 drawn by lot, one pair each. Guilin and Saint Petersburg are not tested, legal question open. One run at a time. Ledger: `proof/results/runs.json`.
-Blind-judged so far: the fronts pair only.
+Blind-judged so far: the fronts pair only. All comparisons on one page: `proof/RESULTS.md`.
 
 **Every front of a street drawn by lot (Rue Clos Poncet, Villeurbanne), version d73b72d, 1 pair, blind-judged: faster, but worse pictures.** Share of the
 street's front length with a picture that is whole, straight and to scale: 63 % without us, 51 % with us. Beside it, if two pictures for one building and
