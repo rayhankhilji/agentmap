@@ -33,6 +33,7 @@ class Facade:
     left: np.ndarray
     right: np.ndarray
     height: float | None
+    flat: bool = True  # False: a line along buttresses, chapels or a curve, not one wall
 
     @property
     def width(self) -> float:
@@ -60,6 +61,19 @@ class Facade:
     @property
     def middle(self) -> np.ndarray:
         return (self.left + self.right) / 2
+
+
+def _box(corners: np.ndarray) -> list[tuple[np.ndarray, np.ndarray]]:
+    """The four sides of the smallest box around an outline, each from left to right as seen from outside."""
+    best = None
+    for angle in np.radians(np.arange(0, 90, 1.0)):
+        turn = np.array([[math.cos(angle), math.sin(angle)], [-math.sin(angle), math.cos(angle)]])
+        p = corners @ turn.T
+        (x0, y0), (x1, y1) = p.min(0), p.max(0)
+        if best is None or (x1 - x0) * (y1 - y0) < best[0]:
+            box = np.array([[x0, y0], [x1, y0], [x1, y1], [x0, y1]]) @ turn
+            best = (x1 - x0) * (y1 - y0), box
+    return [(best[1][k], best[1][(k + 1) % 4]) for k in range(4)]
 
 
 @dataclass
@@ -263,6 +277,12 @@ class Place:
         for w in walls:
             if len(chosen) < most and all(float(w.outward @ c.outward) < 0.8 for c in chosen):
                 chosen.append(w)
+        # Buttresses and chapels break a church's outline into short walls: then the box around it has the sides.
+        for left, right in _box(self.a[first : first + count]):
+            tops = [float(t) for t in self.top[first : first + count] if math.isfinite(t)]
+            side = Facade(left, right, max(tops, default=None), flat=False)
+            if side.width >= 10 and all(float(side.outward @ c.outward) < 0.7 for c in chosen):
+                chosen.append(side)
         return sorted(chosen, key=lambda w: w.facing)
 
     def building_at(self, p: np.ndarray) -> int | None:

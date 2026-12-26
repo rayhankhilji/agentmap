@@ -365,13 +365,18 @@ def join(ws: Workspace, parts: Sequence[View | None], widths: Sequence[float], n
 def _evened(image: Image.Image, scale: float) -> Image.Image:
     """The front as bright as its neighbours: a bright sky made the camera darken the house below it.
 
-    Colours keep their hue, and what is bright already stays as it is.
+    Colours keep their hue. Where much of the wall is nearly white, its bright tones are drawn apart downwards;
+    what the camera has burnt out stays white.
     """
     rgb = np.asarray(image, np.float32)
     grey = rgb.mean(2)
     wall = grey[min(skyline(image, scale)[0], len(grey) - 4) :]
     middle, light = float(np.median(wall)) / 255, float(np.percentile(wall, 90)) / 255
-    if middle >= 0.38:
+    if middle >= 0.38 or light > 0.85:
+        if light > 0.8:
+            tone = np.maximum(grey, 1) / 255
+            gain = tone ** (0.8 * np.clip((tone - 0.45) / 0.4, 0, 1))
+            return Image.fromarray(np.clip(rgb * gain[..., None], 0, 255).astype(np.uint8))
         return image
     gamma = max(math.log(0.40) / math.log(max(middle, 0.02)), 0.62)
     if light > 0.6:  # part of it is in the sun

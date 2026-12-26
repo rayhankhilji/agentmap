@@ -84,9 +84,14 @@ street.fetch(views, width=None)                           # untouched source pic
   times, or say so. Of six looked at, five were as a person would choose; Strasbourg cathedral, mapped in parts, was not.
 - Where nearly every picture looks along the street, `sides` gives the views ahead and back and says so
   (Rue Sainte-Catherine, Bordeaux: 49 views in 21 s instead of 1).
-- `building`: the best eight views of each side, plus one of the whole if a picture shows it (Saint-Germain l'Auxerrois 34 s from
-  an empty cache). Open: where a church is mapped in parts and the point lies in an inner one, it finds no side (Saint-Sernin,
-  Toulouse: 0 pictures).
+- `building`: the best eight views of each side (five if more than two sides show), plus one of the whole if a picture shows it (Saint-Germain l'Auxerrois 34 s from
+  an empty cache). Sides broken up by
+  buttresses are taken from the box around the outline (Basilique Saint-Sernin, Toulouse: all four sides). The view of the
+  whole is the best of six by what hides the lowest eight metres; seen by eye on three churches. A name that stands for a
+  quarter ("Saint-Sernin, Toulouse") gives the nearest house, and nothing warns of that yet. Where the only drive past a side
+  met a lorry, the lorry stays.
+- `look` says `target_visible` only if neither buildings nor trees nor vehicles hide the lowest eight metres; the limits for
+  that (30 and 80 %) are set by hand, not calibrated.
 - `nearby` takes the pictures that differ most in place, direction and date.
 
 - KartaView: at most 100 requests an hour for all processes of a user, pictures included (`budget.py`), and only where
