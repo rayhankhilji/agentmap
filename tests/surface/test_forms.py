@@ -234,3 +234,21 @@ def test_a_call_out_of_time_returns_what_it_has_and_says_how_to_go_on():
     with pytest.raises(AgentMapError, match="same call again continues") as e:
         catalog.run(tool, {"fail": True})
     assert len(str(e.value)) < 900 and str(e.value).endswith("in the time for one call")
+
+
+def test_all_tools_together_fit_into_the_context_an_agent_can_spare():
+    """Every conversation pays for the list, whether or not it is about a place. Who adds a tool makes room."""
+    costs = {t.name: catalog.cost(t) for t in catalog.tools().values() if t.fn.__module__ != "fake"}
+    assert sum(costs.values()) <= 3000, f"over the cap of 3,000 tokens for all tools: {costs}"
+
+
+def test_what_agents_naturally_write_is_understood():
+    def found(place: str, radius_m: float = 300, limit: int = 5) -> None:
+        """Test."""
+
+    tool = Tool("found", "Test.", found, "street", True)
+    args = catalog.validate(tool, {"lat": 48.86, "lon": 2.34, "size_m": 400})
+    assert args == {"place": "48.86,2.34", "radius_m": 200, "limit": 5}
+    assert catalog.validate(tool, {"address": "Louvre", "half_m": "50"})["radius_m"] == 50
+    with pytest.raises(AgentMapError, match="no parameter 'size_m'"):  # two that disagree are not guessed at
+        catalog.validate(tool, {"place": "Louvre", "size_m": 400, "radius_m": 100})

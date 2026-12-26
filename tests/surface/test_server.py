@@ -140,6 +140,20 @@ def test_a_job_survives_its_process(tmp_path):
     assert 0 < body(result)["count"] < 8  # only what was missing
 
 
+def test_after_a_crash_the_next_server_says_what_was_lost(tmp_path):
+    async def die(s):
+        with anyio.move_on_after(10):
+            await s.call_tool("dies", {})
+
+    with pytest.raises(BaseException):  # noqa: B017  the client sees its server vanish
+        talk(tmp_path, die)
+        raise RuntimeError
+    after = talk(tmp_path, lambda s: s.call_tool("slow", {"steps": 1}))
+    answer, notice = (c.text for c in after.content)
+    assert "ended during dies-" in notice and "1 in files/slow" in notice and json.loads(answer)["count"] == 0
+    assert len(talk(tmp_path, lambda s: s.call_tool("slow", {"steps": 1})).content) == 1  # said once
+
+
 def test_cancel(tmp_path):
     async def go(s):
         id = body(await s.call_tool("slow", {"steps": 100}))["job"]
