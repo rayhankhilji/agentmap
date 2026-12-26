@@ -20,8 +20,7 @@ It works on the ground plan: trees and vehicles are unknown, the ground is taken
 (`Quantity.vague`; `height_known_well_enough` in the GeoJSON; `heights_not_known_well_enough` counts them in the summary).
 
 **Agent tool:** `map_around(place, radius_m)`: nearest streets with centreline, nearest buildings, all as GeoJSON; 2 to 5 s.
-**Agent tool:** `height_from_view(view, top, foot)`: height of a building from two pixels in one street picture, 2 s. The foot tells
-which mapped wall it is, the map how far away, vertical edges how the camera was tilted. `survey_place` then uses the result.
+**Agent tool:** `height_from_view(view, top, foot)`: height of a building from two pixels in one street picture, 2 s; `survey_place` then uses it.
 Checked against the airborne laser roof just behind the wall, pixels chosen before looking at the laser: 37 answers in 7 cities (Ghent 10,
 Utrecht 8, Paris 6, Lyon 4, Strasbourg 4, Toulouse 3, Nice 2), median miss 2.5 m, mean 3.1, worst 12.1; 68 % within the stated error,
 97 % within the 95 % range. **It often refuses:** 55 of 97 sightings. 26 because heights over four times apart would fit (that limit was
@@ -48,12 +47,13 @@ Needs `agentmap[ground]`, for the GLB also `[forge]`. `model.py` defines the typ
   Roofs up to 1 km: planes fitted to the laser (`ground.roofs`), else triangles along its surface, else a flat lid; each building says which
   (`roof`, `roof_error_m`) and how high its free walls stand (`wall_height_m`, `wall_height_error_m`). Planes, tuned on Strasbourg only, six other
   cities: 3 of 4 measured buildings; cells kept out of the fit lie within 0.14 m (68 %, median building), 1.81 m with a lid; ridges of 60 random
-  roofs: median miss 0.06 m, 90 % within 0.3 m. Free walls in five old towns, 1692 buildings: 50 stand over 2 m above the laser behind them (219 before).
-  Wider scenes keep lids, so their walls end at ridge height.
+  roofs: median miss 0.07 m, 90 % within 0.4 m, worst 1.1 m. Free walls in five old towns, 1692 buildings: 37 stand over 2 m above the laser behind them.
+  No corner leaves the laser cells nearest to it by over 0.7 m plus its slope. Wider scenes keep lids, so their walls end at ridge height.
+  `survey_place(photos=True)`, up to 500 m: Forge's photographs on the nearest street's fronts, roofs and ground; Dijon 500 m from nothing 137 s, 1.4 GB.
   Metres, x east, y up, -z north, origin at `center`,
   also inside the file. Materials `height_measured`, `height_recorded`, `height_guessed` (see-through). 400 m: 4 to 5 MB; 1 km of Paris: 12 MB; 2 km: 33 MB, peak 1.44 GB.
-- Trees: the laser's grid spans narrow lanes from roof to roof, which looked like trees. Against IGN's near-infrared photo in three old towns not
-  tuned on: 20 of 387 false ones left, 147 of 164 green ones kept. In Toulouse (tuned on) 87 of 119: trees close to walls are the ones lost.
+- Trees: the laser's grid spans narrow lanes from roof to roof, like trees. Against IGN's near-infrared photo in three untuned old towns: 20 of
+  387 false ones left, 147 of 164 green ones kept. In Toulouse (tuned on) 87 of 119: trees close to walls are the ones lost.
 - **Agent tools:** `survey_place(place, size_m)`, `measure_place`. **Share-alike:** `scene.licenses`, `scene.share_alike`.
 
 ## Measured height error
