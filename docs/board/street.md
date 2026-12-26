@@ -148,6 +148,32 @@ street.fetch(views, width=None)                           # untouched source pic
   other sources list fewer than 20 pictures. When they are used up a gap says so with the time it goes on. Its views have
   faces and number plates covered where detected (`extra["privacy"]`), never all of them; `fetch` gives the source untouched.
 
+### Where the cameras really stood (`drift.py`), 26 December
+Receivers report late, so a whole ride can lie metres back along its way. The corners of houses are upright edges in a
+panorama, and the map says in which direction they stand from any spot; one shift that changes slowly along the ride has to
+fit them all. `fronts` moves the panoramas by it and says so in `gaps`. It counts only where odd and even pictures agree
+within 1.1 m, it fits far better than the same edges turned at random, and no other shift (one house on, in a row of equal
+houses) comes near. Otherwise nothing moves. Set on Rue Esquermoise, Lille, where 69 of 88 stretches count and none is off by more
+than 1.5 m; made-up terraces of equal houses are never moved by a whole house.
+- Rue du Taur, Toulouse, 300 m (recorded error 4 m, found 2 to 7 m): 57 of 66 fronts shown, 6 with a doubt; before 38, all with a doubt.
+  Shop signs against OpenStreetMap: 22 right, 0 wrong, 35 cannot be told. Fronts 9, 10 and 24 are still 1 to 2 m off.
+- Rue Esquermoise, 300 m: 47 of 85 shown as before; signs 26 right, 0 wrong, 21 cannot be told. 34 of the 38 others have no
+  panorama within 30 m.
+- The twenty streets, judged by eye by the one who built it: 84 fronts shown, 55 with a warning; of the 29 without, 22 useful,
+  5 partly, 2 wrong (roofs behind a hedge in Avenue Pierre Mendes France). It was tuned on these, so this is no fresh test.
+- Weak: it needs 16 pictures of one ride and houses close by; wide streets, squares and gardens stay as recorded. The first call
+  on a street loads for up to 20 s, a second gets further.
+
+A front whose ledges lean by 2.5 to 12 degrees is made again with the camera turned by that much, and kept if it is then level
+(five of six in Toulouse). Comparing neighbours no longer lowers the stated position error: it tells the distance to the wall,
+not the place along the street.
+
+### Where a direction comes from
+`extra["heading_from"]` of every view: measured by the walls on the map, by pairs of photos, `only the line of travel`, or the
+picture's own record, not checked. In Rue du Taur and in one ride in Lyon the recorded heading is only the way to the next
+picture. The walls tell a direction to the nearest quarter turn only; a record that is 90 degrees off, as one in a square in
+Turin, stays wrong and is not noticed. Walls that are not clear turn a heading by at most 20 degrees.
+
 ## Known limits
 - `hidden` finds a lorry's side, not one half in the picture or scaffolding; on 99 tiles of a street it was not tuned on it
   found one van, missed three and was wrong once. Fronts are told apart by the map: two houses mapped as one stay one,

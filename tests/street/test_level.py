@@ -50,3 +50,11 @@ def test_a_flat_picture_held_askew_is_noticed(turn):
     leaning = whole.rotate(-turn, resample=Image.Resampling.BICUBIC, fillcolor=128).crop((150, 150, 750, 750))
     assert level.lean(leaning) == pytest.approx(turn, abs=2)
     assert level.lean(Image.new("L", (600, 600), 128)) is None
+
+
+def test_walls_turn_a_heading_far_only_where_they_are_clear():
+    pose = {"heading": 344.0, "pitch": 1.0, "roll": 0.5, "agree": 0.9, "clear": 0.36}
+    # 31 degrees off the record in a square whose walls run in many directions: the record was right.
+    assert level.trusted(pose, 15.0) == pose | {"heading": 15.0, "clear": 0.0}
+    assert level.trusted(pose | {"clear": 0.8}, 15.0)["heading"] == 344
+    assert level.trusted(pose, 350.0)["heading"] == 344

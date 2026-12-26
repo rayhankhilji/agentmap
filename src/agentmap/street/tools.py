@@ -56,7 +56,9 @@ def collect(
     what: Annotated[
         Literal["sides", "ahead", "fronts", "streets", "facade", "building", "nearby"],
         Field(
-            description="sides, level views ahead or straightened fronts of one street; all streets around"
+            description="sides, level views ahead or straightened fronts of one street; all streets around. "
+            "Fronts, on ten streets drawn by lot: 90 of 126 shown, 24 wrong; since then on ten others: 27 of 80, "
+            "3 wrong without a warning"
         ),
     ] = "sides",
     start: Annotated[str | None, Field(description="a cross street")] = None,
