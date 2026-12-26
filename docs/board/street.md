@@ -138,6 +138,9 @@ street.fetch(views, width=None)                           # untouched source pic
   (79 %). A fault of 90 or 180 degrees goes unnoticed, and so does one where the camera hardly moves.
 - `look` says `target_visible` only if neither buildings nor trees nor vehicles hide the lowest eight metres; the limits for
   that (30 and 80 %) are set by hand, not calibrated.
+  Where a building hides its foot and its mapped height shows above, or no height is mapped, the answer is null and `gaps`
+  says which. Where the picture faces elsewhere it is false. `look` asks KartaView if nothing else lies within 60 m
+  (Lübeck, Marienkirche: "nearest 108 m" before, now a picture 82 m from it).
 - `nearby` takes the pictures that differ most in place, direction and date.
 
 - KartaView: at most 100 requests an hour for all processes of a user, pictures included (`budget.py`), and only where
