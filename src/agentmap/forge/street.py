@@ -25,6 +25,9 @@ OFF = 0.6  # metres a wall may lie off the plane of its photograph
 AHEAD = 0.02  # metres that the photograph hangs before the wall
 APART = 2.5  # metres between the roof edges of photograph and laser: more, and it shows something else
 DEEP = 4.0  # metres under the roof edge in which sky is looked for, beside a gable or over a lower part
+COVERED = (
+    0.2  # share of the ground floor behind hedges, trees or lorries: more, and it is no picture of the front
+)
 EAVES = 1.2  # metres that eaves may stand out from a wall; from a near camera they then seem much higher
 BEHIND = (0.5, 1.0, 1.5, 2.5, 4.0)  # metres behind the wall where the laser surface is read
 LIGHT = "The photographs carry the light of their day and are marked unlit. What stood before a house is in its picture."
@@ -89,6 +92,12 @@ def street(scene, fronts, ws: Workspace | None = None) -> tuple[Model, list[Plac
             p.plain = "its building is not in the survey"
         elif not f.preview:
             p.plain = _why(fronts.gaps, f.number)
+        elif f.empty_parts:
+            p.plain = "part of it was not photographed"
+        elif f.doubt:
+            p.plain = f.doubt
+        elif (f.hidden or 0) > COVERED:
+            p.plain = f"trees or vehicles hide {f.hidden:.0%} of its ground floor"
         if p.plain:
             if house is not None:
                 house.extra["front"] = f"no photograph: {p.plain}"
@@ -97,6 +106,10 @@ def street(scene, fronts, ws: Workspace | None = None) -> tuple[Model, list[Plac
         p.foot_cm = round(100 * (foot - BELOW))
         wall = _Wall(f, model.frame, ground)
         behind = laser.behind(wall)
+        if behind is None and not f.scale_measured:
+            p.plain = "neither a laser survey nor the pictures themselves confirm its scale"
+            house.extra["front"] = f"photograph left out: {p.plain}"
+            continue
         if behind is not None:
             p.edge_laser_m = round(float(behind[0]), 2)
         edge, line = _roofline(photo, f.metres_per_pixel, foot, p.edge_laser_m)
