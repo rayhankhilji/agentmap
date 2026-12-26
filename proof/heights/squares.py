@@ -1,4 +1,4 @@
-"""Three squares of 700 m for judging 8cb0a8c against ff32b21: `python3 squares.py 6761693`. Written before the round existed.
+"""Three squares of 700 m for judging 8cb0a8c against ff32b21: `uv run python squares.py 6761693`. Written before the round existed.
 
 Points by SHA-256(random + k), even over a disc of 5 km around 45.7578, 4.8320. Skipped: a centre within 900 m of a square an owner was told about or
 within 700 m of an earlier one, and fewer than 300 buildings.
@@ -12,12 +12,8 @@ import math
 import re
 import sys
 import urllib.parse
-import urllib.request
 
-
-def get(url) -> str:
-    ask = urllib.request.Request(url, headers={"User-Agent": "street-survey-client/1.0"})
-    return urllib.request.urlopen(ask, timeout=90).read().decode()
+from agentmap.core import http
 
 
 def metres(a, b) -> float:
@@ -28,10 +24,10 @@ def buildings(p) -> int:
     """In the square, by the French national map. (At first by OpenStreetMap in a circle of 350 m, until its server stopped answering.)"""
     box = f"{p[0] - 350 / 111200},{p[1] - 350 / 77700},{p[0] + 350 / 111200},{p[1] + 350 / 77700},urn:ogc:def:crs:EPSG::4326"
     ask = dict(SERVICE="WFS", VERSION="2.0.0", REQUEST="GetFeature", TYPENAMES="BDTOPO_V3:batiment", RESULTTYPE="hits", SRSNAME="EPSG:4326", BBOX=box)
-    return int(re.search(r'numberMatched="(\d+)"', get("https://data.geopf.fr/wfs/ows?" + urllib.parse.urlencode(ask)))[1])
+    return int(re.search(r'numberMatched="(\d+)"', http.get("https://data.geopf.fr/wfs/ows?" + urllib.parse.urlencode(ask)).decode())[1])
 
 
-drawn = re.search(r'"randomness":"(\w+)"', get(f"https://api.drand.sh/public/{int(sys.argv[1])}"))[1]
+drawn = http.get_json(f"https://api.drand.sh/public/{int(sys.argv[1])}")["randomness"]
 told, out = [(45.759516, 4.833092), (45.7745, 4.832)], []
 for k in range(60):
     h = hashlib.sha256(f"{drawn}{k}".encode()).digest()
