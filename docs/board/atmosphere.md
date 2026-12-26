@@ -20,8 +20,10 @@ night, then the same wet; no tool until the pictures have been seen.**
   just at the edge of the shade. Neither throws a readable shadow of his own.
 - Warm light on the shaded left front: right, now proved by leaving the bounce out. The sky alone gives 390, 435,
   486 lux (red, green, blue), so bluish; with what the sunlit side opposite throws back it is 3872, 2428, 1404.
-- Left as they are: windows still reflect the old sky, a smeared patch at the upper left, no clouds. Peak memory 3.9 GB
-  at 3840 x 2160, far over the 1.5 GB a tool may take.
+- Open, from the lead's second look, most visible first: the walking person glows and throws no shadow on the road; the
+  smeared patch at the upper left behind the balcony; windows reflect the old sky; blurred faces turn into orange blobs.
+  A rule for people: where a person's shape is not known well enough, the result says so. No clouds either.
+- Peak memory 3.9 GB at 3840 x 2160: fine for a lab picture, not for a tool.
 
 **Lille by night, 26 December.** Lanterns measured from neighbouring panoramas (nearest within 11 cm; OpenStreetMap has none
 on this street), shop light in cd/m2 from the photo, light on the ground 18 lux in the middle.
