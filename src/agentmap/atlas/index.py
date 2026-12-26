@@ -527,4 +527,5 @@ def open(root: str | Path | None = None) -> Atlas:  # noqa: A001 - atlas.open() 
         if not found:
             raise AgentMapError(f"no index in {root}")
         return Atlas([Layer(p) for p in found])
-    return OnDemand(cache_dir() / "atlas" / "panoramax")
+    # The 2: pieces of the first kind held wrong headings for some pictures and must not be used again.
+    return OnDemand(cache_dir() / "atlas" / "panoramax-2")

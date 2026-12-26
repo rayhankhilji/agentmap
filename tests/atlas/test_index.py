@@ -360,3 +360,11 @@ def test_a_broken_connection_is_tried_again(monkeypatch):
     client.tag = "b"
     with pytest.raises(AgentMapError, match="was replaced"):
         f.read(3)
+
+
+def test_a_negative_heading_that_lost_its_sign_is_put_right():
+    from agentmap.atlas.sources.panoramax import headings
+
+    stated = np.array([42_949_663, 42_949_672, 42_949_457, -90, 361, 450, 360, 0, 359.96, np.nan])
+    got = headings(stated)
+    assert np.allclose(got[:-1], [3500, 3590, 1440, 2700, 10, 900, 0, 0, 0], atol=0.5) and np.isnan(got[-1])

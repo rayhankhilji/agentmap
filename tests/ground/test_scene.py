@@ -1,6 +1,7 @@
 """A made-up town with known answers, through the whole pipeline, without a network."""
 
 import json
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -265,3 +266,37 @@ def test_a_quick_survey_asks_only_for_outlines_and_coarse_ground(monkeypatch, tm
     assert len(s.buildings) == 1 and s.buildings[0].height.value > 10 and not s.roads
     assert any("left out of a quick survey" in g.why for g in s.gaps)
     assert not any("no source" in g.why for g in s.gaps if g.what in ("roads", "trees", "street furniture"))
+
+
+def test_a_wide_french_survey_asks_for_metre_cells_and_is_not_refused(monkeypatch):
+    from agentmap.core import AgentMapError
+    from agentmap.ground.grid import Bounds
+    from agentmap.ground.surfaces import ign
+
+    asked = []
+
+    def fetch(url, params, **_):
+        asked.append(params)
+        raise AgentMapError("offline")
+
+    monkeypatch.setattr(ign, "fetch", fetch)
+    for half, cell in ((0.005, 0.5), (0.0095, 1.0)):  # 1.1 km and 2.1 km from south to north
+        with pytest.raises(AgentMapError, match="offline"):
+            ign.SOURCE.fetch(Bounds(48.86 - half, 2.341 - half, 48.86 + half, 2.341 + half))
+        left, _, right, _ = map(float, asked[-1]["BBOX"].split(","))
+        assert (right - left) / asked[-1]["WIDTH"] == cell
+
+
+def test_a_slab_under_a_tower_is_not_measured_as_high_as_the_tower():
+    import shapely
+
+    from agentmap.ground.build import _Builder
+
+    def part(id, height):
+        return SimpleNamespace(id=id, part_of="church", height_claims=[SimpleNamespace(value=height)])
+
+    shapes = [shapely.box(0, 0, 20, 20), shapely.box(0, 0, 8, 8), shapely.box(1, 1, 7, 7)]
+    parts = [part("platform", 66), part("shaft", 100), part("spire", 142)]
+    seen = _Builder._uncovered(SimpleNamespace(outline_tree=shapely.STRtree(shapes)), parts, shapes)
+    assert "spire" not in seen and seen["shaft"] is None  # the spire hides all but a rim of the shaft
+    assert seen["platform"].area == pytest.approx(400 - 81, abs=1)
