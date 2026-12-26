@@ -656,6 +656,13 @@
         "pictures": 131
       },
       "note": "Not scored yet. Asked Wikimedia again 8 to 30 s after it had answered 'too many requests', once although told to wait 52 s, against rules 3. Of its pictures 116 are from Panoramax and 15 from Wikimedia Commons."
+    },
+    {
+      "run": "district-turin-with-1",
+      "arm": "with",
+      "rules": 3,
+      "status": "running",
+      "tool": "0336aab"
     }
   ]
 }
