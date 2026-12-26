@@ -19,7 +19,9 @@ class PlacePictures(BaseModel):
     count: int
     found: int
     left_out: dict[str, int]
-    again_in_s: int | None = Field(default=None, description="Wait this long, then the same call has more")
+    again_in_s: int | None = Field(
+        default=None, description="Then the same call can bring something new; none: complete"
+    )
     preview: list[str] = Field(default_factory=list, description="Numbered sheets, in the order of `views`")
     gaps: list[Gap] = Field(default_factory=list)
     landmarks: list[Place] = Field(default_factory=list)
@@ -42,7 +44,7 @@ def place_pictures(
 ) -> PlacePictures:
     """Openly licensed photos or videos of a place, also historical; few of ordinary streets.
 
-    Answers in about 15 s; after `again_in_s` the same call has more. Photos vary, with detected faces and plates
+    Answers in about 15 s; the same call again gives only what is new. Photos vary, with detected faces and plates
     covered; `looking_for` ranks them by a description. Views say which landmark they show and why: `stated` by the
     archive, `named` in the text, or `nearby`. `footage_views` takes a video's id.
     """
@@ -74,6 +76,7 @@ def place_pictures(
         shots=shots,
         years=(span[0], span[-1]) if span else None,
         limit=limit,
+        only_new=True,
         seconds=max(8, 15 - (time.monotonic() - started)),
         progress=jobs.progress,
     )
@@ -81,7 +84,8 @@ def place_pictures(
     for i in range(0, min(len(got.pictures), 4 * pictures.PER_SHEET), pictures.PER_SHEET):
         page = got.pictures[i : i + pictures.PER_SHEET]
         labelled = [(ws.path(v.path), _label(v)) for v in page]
-        name = f"sheets/{at.lat:.4f}_{at.lon:.4f}_{i + 1}-{i + len(page)}"
+        first = re.sub(r"\W+", "-", page[0].id)[-24:]  # a later answer has other pictures and its own sheet
+        name = f"sheets/{at.lat:.4f}_{at.lon:.4f}_{first}_{i + 1}-{i + len(page)}"
         sheets.append(pictures.sheet(labelled, name, "finds", ws, start=i + 1))
     return PlacePictures(
         count=len(got.pictures),
