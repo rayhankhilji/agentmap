@@ -1,6 +1,6 @@
 # atmosphere
 
-**State: resting since 26 December 2026. Three lab pictures (Paris, Lille by night, Lille wet); the night method failed its
+**State: resting until after 29 December 2026. Three lab pictures (Paris, Lille by night, Lille wet); the night method failed its
 second test on random views, so there is no tool.**
 
 | part | state |
@@ -14,12 +14,9 @@ second test on random views, so there is no tool.**
 | Full panoramas, haze, dust, fog, falling rain, snow, recipes, agent tools | not started |
 
 **Paris golden hour, faults worked through on 26 December:**
-- Dotted and striped shadow edges: gone. The road shaded itself, and shadow rays stepped over thin things in step with
-  their neighbours. Now the whole stretch between two steps is tested.
 - Pedestrians: the one on the right now stands in the scene. The walking one is still a little bright: his feet are
   just at the edge of the shade. Neither throws a readable shadow of his own.
-- Warm light on the shaded left front: right, now proved by leaving the bounce out. The sky alone gives 390, 435,
-  486 lux (red, green, blue), so bluish; with what the sunlit side opposite throws back it is 3872, 2428, 1404.
+- Shadow edges are clean. The warm light on the shaded left front is right: it comes from the sunlit side opposite.
 - Open, from the lead's second look, most visible first: the walking person glows and throws no shadow on the road; the
   smeared patch at the upper left behind the balcony; windows reflect the old sky; blurred faces turn into orange blobs.
   A rule for people: where a person's shape is not known well enough, the result says so. No clouds either.
@@ -61,9 +58,13 @@ often. Of the other development views, several are refused; Vannes came out bad 
 | networks, one after another | 200 to 270 s, once 406 s beside other work | 1.61 to 1.65 GB at most |
 | light, 1920 x 1080 | 119 to 169 s | 1.37 to 1.50 GB |
 
-**Next, in this order, on new views only:** match neighbours over 15 m and more (it decides two of the three wrong
-refusals); see sun by its shadows where trees hide the sky; count sky between branches; tilted panoramas; 1.5 GB.
-The map as second source for lamps is untried: the public Overpass server resets every connection from here.
+**Next round, not before 30 December, on new views only** (order from the lead):
+1. Match neighbours 15 m apart and more. Find the dull neighbour photo reliably: most street photographs show hard sun.
+2. State doubts instead of refusing: make the picture and say "one lamp in view is not lit: its place is not confirmed" or
+   "bare branches: sky between them may be too bright". Refuse only what is false as a whole, which is hard sun.
+3. Faults the lead saw in `development.jpg`: Tarbes, shop windows and signs too readable for two lamps, pale halo round the
+   building at the top right; Laval, leaves at the upper right glow with no lamp near.
+4. Then sun seen by its shadows, tilted panoramas, 1.5 GB. Lamps from the map: Overpass resets connections from here.
 
 ## Interface (Python)
 ```python
