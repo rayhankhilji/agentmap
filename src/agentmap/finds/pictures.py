@@ -947,7 +947,7 @@ def find_pictures(
     for ride in rides[:2]:
         here_too = sum(v.extra.get("ride") == ride.id for v in pictures)
         gaps.insert(
-            0, Gap(what="a ride along the street", why=f"{ride}; {here_too} are in this answer", where=here)
+            0, Gap(what="a ride along the street", why=f"{ride}; in this answer: {here_too}", where=here)
         )
     missing = [n for n in [*failed, *pending] if n.startswith("commons")]
     if missing and seconds:
