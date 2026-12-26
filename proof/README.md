@@ -171,3 +171,6 @@ A difference is only quoted with at least three runs on each side.
   buildings on each side; there are 16 and 3. The script had passed it because it strung the pieces of the road together in the wrong order.
   The count is repaired, rule and lot are unchanged, and the draw goes on to the next street. No run had started, and nobody had tried our
   tools there. Open pictures cover the place well, so this was not a way around a hard street.
+- 26 December 2026, 04:50 UTC: the fronts street by the same lot is Rue Clos Poncet in Villeurbanne (126 m, from Avenue Marc Sangnier to Rue
+  Pascal; 45.762727, 4.874738), the 117th city. Its 15 fronts are listed in `proof/truth/fronts-villeurbanne.json`, made before the first run.
+  Version d73b72d, one pair, the run with us first.
