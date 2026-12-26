@@ -82,4 +82,6 @@ def test_the_fast_interpolation_gives_what_the_slow_one_gives(monkeypatch):
     fast = optics.sample(image, u, v, wrap=True).astype(float)
     monkeypatch.setitem(sys.modules, "cv2", None)
     slow = optics.sample(image, u, v, wrap=True).astype(float)
-    assert np.abs(fast - slow).max() <= 6 and not fast[3, 4].any()
+    # OpenCV's cubic is a little sharper; a shift of half a pixel would give 18 instead of 3.
+    off = np.abs(fast - slow)
+    assert np.percentile(off, 99) <= 3 and off.max() <= 12 and not fast[3, 4].any()
