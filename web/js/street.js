@@ -3,14 +3,16 @@
 import * as T from '../vendor/three.module.min.js'
 
 T.ColorManagement.enabled = false
-const DATA = '../demo/lille/', EYE = 1.65, HIGH = 40
+// In the one-file page every picture and number is inside the page; otherwise they lie beside it.
+const INSIDE = globalThis.STREET_FILES, file = (name) => INSIDE ? INSIDE[name] : `../demo/lille/${name}`
+const EYE = 1.65, HIGH = 40
 const $ = (id) => document.getElementById(id)
 const canvas = $('view'), stage = $('stage'), small = matchMedia('(max-width: 820px)'), still = matchMedia('(prefers-reduced-motion: reduce)')
 const query = new URLSearchParams(location.search)
 
 const unpack = async (r) => new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
 const need = (r) => { if (!r.ok) throw new Error(`${r.url}: ${r.status}`); return r }
-const [D, BIN] = await Promise.all([fetch(DATA + 'street.json').then(need).then((r) => r.json()), fetch(DATA + 'street.bin.gz').then(need).then(unpack)])
+const [D, BIN] = await Promise.all([fetch(file('street.json')).then(need).then((r) => r.json()), fetch(file('street.bin.gz')).then(need).then(unpack)])
   .catch((e) => { $('wait').textContent = 'The street could not be loaded'; throw e })
 
 // ---- numbers were stored column by column as differences
@@ -111,7 +113,7 @@ for (const [name, l] of Object.entries(D.layout)) {
   scene.add(mesh)
 }
 
-const load = (file) => new Promise((done, fail) => new T.TextureLoader().load(DATA + file, (t) => {
+const load = (name) => new Promise((done, fail) => new T.TextureLoader().load(file(name), (t) => {
   t.flipY = false
   t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy())
   t.generateMipmaps = true
@@ -269,7 +271,7 @@ function front(f) {
   clear()
   current = f.number
   const s = span(f.name), fig = el('figure'), img = el('img'), p = f.photographs
-  img.src = `${DATA}${f.name}-near.webp`
+  img.src = file(`${f.name}-near.webp`)
   img.alt = `Photograph on front ${f.number}, straightened`
   fig.append(img)
   const list = [['Taken', [...new Set(p.map((x) => day(x.taken)))].join(', ')], ['Source', p.flatMap((x, i) => [i ? ', ' : '', link(`${x.credit}${p.length > 1 ? ` (${i + 1})` : ''}`, x.url)])], ['Licence', link(p[0].license, p[0].license_url)]]
@@ -403,6 +405,9 @@ shared.black.value = query.get('walls') === 'beige' ? 0 : 1
 // ---- what the page says, from the files
 const all = D.fronts.length + D.plain.length
 $('sum').textContent = `${D.fronts.length} of ${all} fronts along the street carry their photograph. The other ${D.plain.length} are plain, and each says why. Roofs and ground are photographed from above.`
+$('credits').href = file('CREDITS.txt')
+$('credits').download = INSIDE ? 'CREDITS.txt' : ''
+if (!INSIDE) $('credits').removeAttribute('download')
 $('typed').textContent = D.typed
 $('took').textContent = `Run on ${day(D.recorded.at)}, ${D.recorded.seconds} seconds. It wrote one 3D file of ${(D.file_bytes / 1e6).toFixed(1)} MB, made smaller for this page.`
 $('recorded').textContent = D.recorded_line

@@ -37,6 +37,10 @@ file, its credits and the recorded call.
     AGENTMAP_HOME=WS agentmap survey_place --place "Rue Esquermoise, Lille" --size_m 240 --photos true --full > OUT.json
     python web/bake/street.py WS OUT.json web/demo/lille --typed "THE COMMAND"     # 4 s; then /street/ of serve.py
 
+- **One file:** `python web/bake/onefile.py web/demo/lille OUT.html` puts all of it into one page of 9.2 MB that opens
+  offline with a double click (tested from `file://` with the network off: no outside requests). This is what
+  `survey_place` can write beside the .glb. Open with surface: where the code lives in the package, and the format.
+- Next here: a small map, a button "What is real here", then polish. Nothing in it that nobody measured.
 - `web/demo/lille` (6.1 MB) is **not in the repository** until the lead decides. The file of 20.1 MB becomes 2.4 MB up to
   the first picture, code and fonts included; sharp pictures follow for what is near and are given back afterwards.
 - **Black against beige** (`?walls=beige`, or the switch): black looks meant at eye level. From 40 m the roofs, cut
