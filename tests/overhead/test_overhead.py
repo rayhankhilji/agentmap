@@ -516,3 +516,20 @@ def test_pieces_of_a_far_file_are_asked_for_once(monkeypatch):
         got = list(pool.map(lambda w: far.part(*w), wanted))
     assert got == [data[a : a + n] for a, n in wanted]
     assert sum(n for _, n in asked) <= len(data) and len(set(asked)) == len(asked)
+
+
+def test_a_glaring_roof_is_not_a_gap_where_gaps_are_not_painted(monkeypatch):
+    from agentmap.overhead import readers, sources
+
+    toronto = next(s for s in sources.catalog() if s.id == "ca-toronto-ortho")
+    rgb = np.random.default_rng(0).integers(0, 200, (256, 256, 3), np.uint8)
+    rgb[:, :128] = 255
+    window = readers.Window(LatLon(lat=43.6426, lon=-79.3871), 256, 256, 1)
+    x, y = (float(v) for v in proj.project(3857, np.array(43.6426), np.array(-79.3871)))
+    raster = readers.Raster(
+        np.repeat(np.repeat(rgb, 2, 0), 2, 1), np.ones((512, 512), bool), 3857, x - 256, y + 256, 1, 1
+    )
+    monkeypatch.setitem(readers.READERS, "tiles", lambda a, w: raster)
+    assert readers.read(toronto, window)[1].all()
+    paints = toronto.model_copy(update={"access": toronto.access.model_copy(update={"paints_gaps": True})})
+    assert readers.read(paints, window)[1].mean() < 0.6

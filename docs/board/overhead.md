@@ -21,6 +21,7 @@ Cyprus, Japan, Hong Kong, east Australia, New Zealand, Africa. Missing: Americas
 | slanting, Paris / Tokyo Tower | 24 / 26 s | 1.2 / 1.3 GB | laser and its sums / map tiles of the distance |
 | slanting, Hamburg | 16 s | 1.3 GB | model tiles out of one zip |
 | slanting, Hong Kong Central | 37 s | 1.3 GB | 8 s for the publisher's list, then some 200 reads of half a second |
+| slanting, Toronto, by laser | 78 s | 1.65 GB | over the limit; only when the forecast of heights is late, else 1.2 GB |
 
 Target 15 s and 1.5 GB. Four requests at a time to one host is the project's rule. Overture's index server sometimes asks for a
 pause of 60 s (after many empty-cache runs from one address); the client obeys, and such a call can take a minute longer; the
@@ -70,6 +71,10 @@ overhead.picture(overhead.Window(LatLon(...), width=400, height=400, step=0.2)) 
 - London is open but not readable: the Environment Agency gives 40 cm (2008) and 20 cm at night (2012) under OGL, as ECW
   files only. ECW is a closed format and we have no open decoder for it. Its picture service holds only index maps. So
   London stays at 10 m until another source is found or the agency is asked for GeoTIFF.
+- Toronto: 8 cm of 2025 and ten older years from the city's own open tile services (OGL Toronto, commercial use allowed).
+- São Paulo stays at 10 m: the city serves 10 cm of 2020 (`ORTO_RGB_2020`), but its record says both "semRestricoes" and
+  "intellectualPropertyRights". The page said to state CC BY-SA 4.0 for GeoSampa refuses programs (403): someone has to read it
+  in a browser: prefeitura.sp.gov.br, "Licença para uso de dados do GeoSampa".
 - "Best" weighs detail against age: eight years count as much as one doubling of the pixel size.
 
 ## Fifty places
