@@ -400,3 +400,40 @@ def test_whose_pictures_count():
     assert not credible("satellite", "somebody", 0.15)  # no satellite sees this
     assert not credible("aircraft", "somebody", 0.15) and not credible("uav", "somebody", 0.5)
     assert not credible("uav", "somebody", 0.05, "", "Google Satellite export")
+
+
+def test_a_square_fits_the_picture():
+    from agentmap.overhead.tools import _height
+
+    assert round(2 * _height(400, -90) * np.tan(np.radians(30)) * 0.75) == 400
+    slanting = _height(130, -35) / np.sin(np.radians(35))
+    assert 130 < 2 * slanting * np.tan(np.radians(30)) < 150
+
+
+def test_textures_shrink_while_they_are_read():
+    from PIL import Image
+
+    from agentmap.overhead import gltf
+
+    a = np.zeros((512, 1024, 3), np.uint8)
+    a[:, 512:] = 200
+    for kind in ("WEBP", "JPEG", "PNG"):
+        data = io.BytesIO()
+        Image.fromarray(a).save(data, kind)
+        packed = gltf.Packed(data.getvalue())
+        assert packed.size == (1024, 512) and packed.pixels().shape == a.shape
+        for k in (4, 5, 60):
+            small = packed.pixels(k)
+            assert abs(small.shape[1] - 1024 / k) < 0.5 * 1024 / k
+            assert small[0, 0].max() < 10 and small[-1, -1].min() > 190
+
+
+def test_strips_do_not_show():
+    from agentmap.overhead import readers
+
+    at = LatLon(lat=48.0, lon=7.0)
+    x, y = (float(v) for v in proj.project(3857, np.array(48.0), np.array(7.0)))
+    ramp = np.tile(np.linspace(0, 250, 900)[:, None, None], (1, 900, 3)).astype(np.uint8)
+    raster = readers.Raster(ramp, np.ones((900, 900), bool), 3857, x - 900, y + 900, 2, 2)
+    rgb, ok = readers.warp(raster, readers.Window(at, 600, 600, 1))
+    assert ok.all() and np.abs(np.diff(rgb[:, 300, 0].astype(int))).max() <= 1

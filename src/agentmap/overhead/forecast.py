@@ -14,7 +14,7 @@ from . import proj
 
 STEP = 2.0
 TALL = 25.0  # metres, the mean over built ground: from here on walls and flat roofs are what there is to see
-KNOWN = 0.75
+KNOWN, HALF_KNOWN = 0.75, 0.6
 
 
 @dataclass
@@ -31,7 +31,12 @@ class Raised:
 
     @property
     def towers(self) -> bool:
-        return self.mean >= TALL and self.known >= KNOWN
+        return self.mean >= TALL and self.known >= HALF_KNOWN
+
+    @property
+    def enough(self) -> bool:
+        """Whether these heights will do as they are; otherwise ground's survey estimates the missing ones."""
+        return self.known >= KNOWN
 
     def map(self) -> np.ndarray:
         """Heights on a grid, row 0 in the south."""

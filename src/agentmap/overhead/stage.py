@@ -83,8 +83,13 @@ def build(
     """`detail_m`: metres per pixel wanted at the subject. `near_m`: how far from the subject buildings stand up.
     `model`: gives the published 3D city `covers_m` around the subject, fetched beside the rest. If it brings its own
     ground, the picture under it only has to fill what is left."""
+    # Threads that import the same modules at the same time can lock each other out.
+    import agentmap.ground.build
+    import agentmap.ground.sources.overture  # noqa: F401
+
     from . import march
 
+    _tidy()
     reach = max(math.hypot(e.x, e.y) + e.far for e in eyes)
     far_half = max(2 * near_m, min(reach, sight.FAR))
 
@@ -141,7 +146,25 @@ def build(
         if city.city.kind == "mesh":
             k = np.abs(solids.axis(s.half, s.step)) < city.half_m
             s.side[np.ix_(k, k)] = 1e3
+    _tidy()
     return Stage(at, s, found, problems, march.blocks(s.side, s.roof, s.ground), city)
+
+
+def _tidy() -> None:
+    """Give memory that decoding left behind back to the system, now and from here on, where the C library can.
+
+    Left alone, glibc raises the size from which it returns a block at once up to 32 MB, one heap per thread."""
+    import ctypes
+    import gc
+
+    gc.collect()
+    try:
+        libc = ctypes.CDLL(None)
+        libc.mallopt(-3, 1 << 20)  # M_MMAP_THRESHOLD
+        libc.mallopt(-8, 4)  # M_ARENA_MAX
+        libc.malloc_trim(0)
+    except (AttributeError, OSError, TypeError):
+        pass
 
 
 def stand(city: Block, s: solids.Solids) -> None:
@@ -263,22 +286,11 @@ def camera_rays(heading: float, pitch: float, hfov: float, width: int, height: i
     return (d / np.linalg.norm(d, axis=-1, keepdims=True)).astype(np.float32)
 
 
-def render(
-    stage: Stage,
-    position,
-    heading: float,
-    pitch: float,
-    hfov: float,
-    width: int = 1400,
-    height: int = 1050,
-    smooth: int = 2,
-) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """(rgb, evidence, distance) from a camera in the stage's metres. Evidence: 0 sky, 1 seen from above, 2 wall."""
+def _land(stage: Stage, origin: tuple, rays: np.ndarray) -> tuple[np.ndarray, ...]:
+    """(distance, colour, hit, wall, not painted yet) of the ground and of laser roofs, for some rays."""
     from . import march
 
-    s, w, h = stage.solids, width * smooth, height * smooth
-    rays = camera_rays(heading, pitch, hfov, w, h).reshape(-1, 3)
-    origin = tuple(float(v) for v in position)
+    s = stage.solids
     t = march.hit(
         origin, rays, s.side, s.roof, s.ground, stage.top, s.half, s.step, s.far, s.far_half, s.far_step,
         float(s.far.max()), 1.4 * s.far_half,
@@ -310,6 +322,26 @@ def render(
         plate[ok] = s.plates[i[ok].astype(np.int32), j[ok].astype(np.int32)] > 0
         rgb[plate] = 0.45 * rgb[plate] + 0.55 * WALL_RGB
         wall = wall | plate
+    return t.astype(np.float32), rgb, land, wall, todo
+
+
+def render(
+    stage: Stage,
+    position,
+    heading: float,
+    pitch: float,
+    hfov: float,
+    width: int = 1400,
+    height: int = 1050,
+    smooth: int = 2,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """(rgb, evidence, distance) from a camera in the stage's metres. Evidence: 0 sky, 1 seen from above, 2 wall."""
+    s, w, h = stage.solids, width * smooth, height * smooth
+    rays = camera_rays(heading, pitch, hfov, w, h).reshape(-1, 3)
+    origin = tuple(float(v) for v in position)
+    bands = [_land(stage, origin, part) for part in np.array_split(rays, 6)]  # whole, it takes a gigabyte
+    t, rgb, land, wall, todo = (np.concatenate(v) for v in zip(*bands, strict=True))
+    del bands
     along = rays @ _axes(heading, pitch)[0]
     if s.prisms:
         found, colour, plain = _towers(stage, position, heading, pitch, hfov, w, h)
@@ -320,7 +352,8 @@ def render(
     if stage.city:
         found, colour, plain = _model(stage.city, position, heading, pitch, hfov, w, h)
         found = found / along
-        own = land & (np.maximum(np.abs(x), np.abs(y)) < stage.city.half_m - 1)
+        flat = np.abs(np.where(land, t, 0)[:, None] * rays[:, :2] + np.asarray(origin[:2]))
+        own = land & (flat.max(1) < stage.city.half_m - 1)
         # Inside its square the model is the better witness, unless something stands well in front of it.
         ahead = np.isfinite(found) & (
             (found < t) | (own & (stage.city.city.kind == "mesh")) | (found < t + 3)
