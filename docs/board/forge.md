@@ -41,9 +41,10 @@ From facts and pictures to production-ready 3D. The agent designs, the kit makes
       160 m, 26 % of the ground left out for tables. Tested on a made-up street climbing 3 %, where the truth is known.
     - Weak: rails, bollards and people leave flat traces. A plain white van that looks alike from all sides can pass. The step
       of the kerb is flat. Only one drive per street, so a stretch it did not take shows the aerial picture.
-    - Toulouse, none: the drive's positions are 4.2 m behind the camera (17 pairs of opposite passes, 3.3 to 4.7 m), about one
-      second at riding speed. That is also why its fronts are shifted. Street moves the ride now;
-      27 of 36 fronts hang, but the paving still finds too few common stones.
+    - Leuven, none: the panoramas stand 11 to 16 m apart, and two of them are only sharp enough to match up to 8.5 m.
+    - Toulouse, none. Tried on Street's corrected positions, not in the code: when 14 or more common stones may outrank the
+      record by up to 3 m, 106 m are laid (3.3 cm). Missing before it can ship: dark wedges and blue stains on the road, from
+      the shoulders of whoever carries the camera; they show as the area that looks the same in every picture.
   - **People:** every photograph goes through `finds.blur` (careful, less certainty needed below 3 m) before it hangs; if
     the finder cannot run, none hangs. Lille, 48 fronts looked at by eye, lowest 3 m only: every passer-by I saw has a covered
     head, one cyclist the source had missed included; dark shop windows I could not judge. By Surface's list 9 of 12
@@ -55,7 +56,12 @@ From facts and pictures to production-ready 3D. The agent designs, the kit makes
       where no front got a photograph). Lille, 300 m square: 116 m in 253 s, 225 m after the second call (273 s), all 350 m
       after four; 48 of 97 fronts, 200 m of paving, 40 MB, 1.49 GB at most. 39 fronts stay plain: from 186 m on there are only
       flat pictures that look along the street.
-    - Of 253 s: fronts 78, covering 35 to 50, paving 89, roofs 11. The lead's aim of 120 s is not reached.
+    - Bondgenotenlaan, Leuven, positions corrected by Street: 113 m, 209 m, 304 m (all) in three calls of 203, 202 and 154 s;
+      37 of 62 fronts, 22 MB, 1.45 GB at most. 18 are plain because roof edge and laser differ by more than this file allows.
+      All 37 looked at by eye, lowest third: one uncovered head, a black outline inside a bus. A bus and a van hide two shops.
+    - 120 s is not reached. Lille, 253 s: fronts 78, covering 35 to 50, paving 89, roofs 11. Where to get it: leave the
+      paving to the second call (about 90 s, only a choice); then the fronts, which are Street's code and the largest part
+      left. By these numbers the first alone gives about 165 s.
     Rue Mercière 2 of 24: positions known to 4 m only.
     Without fronts (Saint-Étienne, a field) roofs and ground still come. Agents get it by `survey_place(photos=True)`.
   - **When a front stays plain:** 1.2 m off the laser, or 2.5 m where eaves explain it; if over a quarter of a street fail,
@@ -84,7 +90,6 @@ From facts and pictures to production-ready 3D. The agent designs, the kit makes
   richly carved front is often only "cannot tell".
 - New, tested by file checks but not yet used on a real building: roofs, materials, exports. Exports have not been
   opened by this area in Unreal, Unity or Godot as part of the tests. USD needs `usd-core`, which the extra leaves out.
-- The comparison's light is an assumed overcast sky with a part-blue one mirrored in glass, not that day's weather.
 - `hidden` is judged by colour: a wide area of the photo unlike the model's own material. A model whose surface is
   wrong over a wide area is therefore also called hidden. Exposure follows the main material, so the comparison does
   not test how bright or warm that one is.
@@ -114,10 +119,8 @@ Local frame everywhere: `core.Frame`, metres, x east, y north, z up. On a wall: 
 | `render` | `Scene(model).render(pose, light)` -> colour, depth, normal, part and material per pixel |
 
 ## Needs
-- **recon:** refined camera poses as `View.camera` with `position_error_m`; best as a joint solution per street.
-  Metadata poses of the survey panoramas in Paris are already good to a few decimetres.
-- **ground:** footprint polygon, ground height, eaves and ridge height, each a `Measurement`, in one `Frame`.
-- **street:** a `View` with a local `path` at full resolution; `camera.height_above_ground_m` where known.
+- **street:** positions of rides to 1 m; a front hidden by a bus or van said as such (`hidden`).
+- **ground:** ground height, eaves and ridge height, each a `Measurement`, in one `Frame`.
 
 ## Licences used
 embree through embreex (Apache-2.0, BSD-2), mapbox-earcut (ISC), OpenCV (Apache-2.0), SciPy and Shapely (BSD-3),

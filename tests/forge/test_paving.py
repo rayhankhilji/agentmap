@@ -138,6 +138,15 @@ def test_too_few_pictures_are_said(stones):
     assert "5 or more" in paved.why_not
 
 
+def test_pictures_too_far_apart_are_said(stones):
+    few = drive(stones, count=5)
+    for k, one in enumerate(few):
+        one.xy = np.array([12.0 * k - 24, 0.0])
+    way = np.array([[-30.0, 0.0], [30.0, 0.0]])
+    paved = paving.pave(Model("street", Node("street")), few, way, Hill(), houses())
+    assert "12 m apart" in paved.why_not
+
+
 def test_out_of_time_it_lays_what_it_has(stones, monkeypatch):
     left = iter([100, 10])
     monkeypatch.setattr(paving, "time_left", lambda: next(left))

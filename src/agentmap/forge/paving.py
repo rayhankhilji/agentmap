@@ -478,6 +478,18 @@ def pave(model: Model, panos: list[Pano], line: np.ndarray, ground, outlines, on
     if not drives:
         return Paved(why_not=f"no drive with {FEWEST} or more panoramas along this street")
 
+    def spacing(d):
+        at = np.array([p.xy for p in d])
+        apart = np.linalg.norm(at[:, None] - at[None], axis=2)
+        return float(np.median(np.where(apart < 0.5, np.inf, apart).min(1)))
+
+    nearest = min(map(spacing, drives))
+    drives = [d for d in drives if spacing(d) < NEAR]
+    if not drives:
+        return Paved(
+            why_not=f"its panoramas stand {nearest:.0f} m apart, too far to join; it takes {NEAR:.0f} m"
+        )
+
     def covered(d):
         return shapely.union_all([way.intersection(shapely.Point(p.xy).buffer(6)) for p in d]).length
 
