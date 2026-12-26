@@ -63,10 +63,12 @@ with the real call on Lille and Ghent, 26 December):
   all five places, on Lille also keys, walls stop you, touch, all 78 fronts.
 - Not tested: a real phone, frame rate, Safari, Firefox, a screen reader. The longer Lille street takes 170 to 220 MB of
   texture memory on a desktop.
-- **Faces in Lille:** made anew after da2089b (forge) the cyclist and all passers-by are covered. In the file of 22
-  fronts and 12 paving pictures the lower 45 % of every front and all paving was looked at: no uncovered face or plate
-  seen. Upper parts and other places were not looked at. Every new run chooses other photographs: look again before
-  showing one. Files made before da2089b are shown to nobody. The two board pictures show this file.
+- **Faces in Lille:** made anew after da2089b (forge) the cyclist and the passers-by in the street are covered. One head
+  of about 8 pixels is not: a person behind the glass of the open door of the coffee shop (Bonvalot). The finder misses
+  it; site's look at contact sheets missed it too, lead found it at five-fold size and covered it by hand in lead's file.
+  **That file is the only one to show.** Every new run chooses other photographs: look at each shop window at five-fold
+  size before showing one. Files made before da2089b are shown to nobody. The two board pictures are of site's file, where
+  that shop is too small to make anybody out.
 - The street's ground from panoramas (`paving`) is drawn, sharp when near, and credited. The first page kept the coarse copies until one
   walked: a check for sharp pictures was dropped when a frame was drawn first. Fixed. Its road was also packed too hard, and
   the first view stood on the softest piece; it now prefers the sharper ones. Near the crossing the panoramas are soft. One call takes about 130 m of
