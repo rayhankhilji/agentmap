@@ -233,7 +233,7 @@ def test_from_a_row_down_less_certainty_is_enough(monkeypatch):
     monkeypatch.setattr(b, "_yunet", lambda image, scale: answer)
     picture = np.zeros((960, 1280, 3), np.uint8)
     assert b._faces(picture) == []
-    kept = b._faces(picture, b.Below(500))
+    kept = b._faces(picture, b.Below(500, 0.1))
     assert sorted(k.left for k in kept) == [40, 70]
     with pytest.raises(AgentMapError, match="flat"):
         b.blur(Image.new("RGB", (200, 100)), panorama=True, below=b.Below(50))
