@@ -6,7 +6,7 @@ import sys,os,json,time,types,glob,struct,resource
 os.environ.setdefault('HF_HUB_OFFLINE','1')
 import numpy as np,cv2
 import os; S = os.environ['LAB'] + '/'
-sys.path.insert(0,'src')
+pass
 from agentmap.core import Camera
 from agentmap.atmosphere.rays import reproject
 peak=lambda:resource.getrusage(resource.RUSAGE_SELF).ru_maxrss//1024
@@ -18,6 +18,10 @@ def cut(d,pano,head,h,p,f):
   for i in range(8):T[f'r{i}']=(Camera(heading=(float(head)-5+45*i)%360,pitch=15,hfov=90),504,616)
   for n,(c,W,H) in T.items():
     cv2.imwrite(f'{d}/{n}.png',reproject(cv2.GaussianBlur(im,(0,0),.8 if n=='hero' else 2.),src,c,W,H)[...,::-1])
+  del im
+  for k,v in enumerate(json.load(open(d+'/view.json')).get('neighbours',[]) if os.path.exists(d+'/view.json') else []):
+    im=cv2.imread(d+f'/near{k}.jpg')[...,::-1];im=cv2.GaussianBlur(cv2.resize(im,(6144,3072),interpolation=cv2.INTER_AREA),(0,0),.8);src=Camera(heading=v['heading'],projection='equirectangular')
+    for i in range(10):cv2.imwrite(f'{d}/n{10*k+i}.png',reproject(im,src,Camera(heading=(v['heading']+36*i)%360,pitch=20,hfov=50),560,700)[...,::-1])
   json.dump({n:[c.heading,c.pitch,c.hfov] for n,(c,_,_) in T.items()}|{'pano':[float(head)]},open(d+'/tiles.json','w'))
 def fill(m,path,rename=lambda k:k,dtype=None):
   """Weights from the file straight into the model, one at a time: never two copies in memory."""
@@ -109,7 +113,7 @@ ASK={'window':'a window. a glass door. a shop window. a window pane.','lamp':'a 
 def find(d):
   """Boxes round panes and street lamps: whole view, then parts of it at twice the size."""
   torch=half();torch.set_default_dtype(torch.float32);from PIL import Image;from torchvision.ops import nms;from transformers import AutoConfig,AutoProcessor,AutoModelForZeroShotObjectDetection as A
-  p=snap('IDEA-Research--grounding-dino-'+os.environ.get('DINO','tiny'));pr=AutoProcessor.from_pretrained(p);DT=torch.bfloat16 if HALF else torch.float32;m=A.from_pretrained(p,dtype=DT).eval();
+  p=snap('IDEA-Research--grounding-dino-'+os.environ.get('DINO','tiny'));pr=AutoProcessor.from_pretrained(p);DT=torch.bfloat16 if HALF else torch.float32;m=A.from_pretrained(p,dtype=DT).eval()
   if HALF:   # placing the boxes needs full precision; reading picture and words does not
     big=(m.model.backbone,m.model.text_backbone)
     for n,q in m.named_children():
@@ -140,26 +144,59 @@ def find(d):
     B=np.array(B).reshape(-1,4);Q=np.array(Q);i=nms(torch.tensor(B).float(),torch.tensor(Q).float(),.6).numpy() if len(B) else [];found[k]=[[*map(float,B[j]),float(Q[j])] for j in i];print(k,len(i),peak(),[round(float(Q[j]),2) for j in i][:8],flush=True)
   # Lamps behind the camera light the scene too.
   found['round']=[]
-  for i in range(8):
-    a=Image.open(f'{d}/r{i}.png').convert('RGB');x=pr(images=a,text=ASK['lamp'],return_tensors='pt',size={'shortest_edge':504,'longest_edge':832});x['pixel_values']=x['pixel_values'].to(DT)
-    with torch.inference_mode():o=m(**x)
-    o['logits']=o['logits'].float();o['pred_boxes']=o['pred_boxes'].float()
-    r=pr.post_process_grounded_object_detection(o,x.input_ids,threshold=.3,text_threshold=.2,target_sizes=[a.size[::-1]])[0]
-    found['round']+=[[i,*map(float,b),s] for b,s in zip(r['boxes'].numpy(),r['scores'].tolist())]
-  print('round',len(found['round']),peak())
+  found['near']=[]
+  for kind,n in (('round',8),('near',20)):
+    for i in range(n):
+      q=f'{d}/{kind[0]}{i}.png'
+      if not os.path.exists(q):continue
+      a=Image.open(q).convert('RGB');x=pr(images=a,text=ASK['lamp'],return_tensors='pt',size={'shortest_edge':a.size[0],'longest_edge':832});x['pixel_values']=x['pixel_values'].to(DT)
+      with torch.inference_mode():o=m(**x)
+      o['logits']=o['logits'].float();o['pred_boxes']=o['pred_boxes'].float()
+      r=pr.post_process_grounded_object_detection(o,x.input_ids,threshold=.28 if kind=='round' else .16,text_threshold=.16,target_sizes=[a.size[::-1]])[0]
+      # In the second panorama even faint finds count: direction and size must fit there anyway.
+      ar=lambda b:(b[2]-b[0])*(b[3]-b[1])/(a.size[0]*a.size[1]);k=nms(r['boxes'],r['scores'],.6).tolist() if len(r['boxes']) else []
+      found[kind]+=[[i,*map(float,r['boxes'][j]),float(r['scores'][j])] for j in k if ar(r['boxes'][j])<.15][:14]
+  print('round',len(found['round']),'near',len(found['near']),peak())
   json.dump(found,open(d+'/found.json','w'));print('find %.1f s'%(time.time()-t))
+def inbox(q,sc,b,size):
+  """Of three outlines the likeliest that stays inside the box: a lamp on a wall must not become the wall."""
+  W,H=size;h,w=q.shape[1:];x0,y0,x1,y1=(int(b[0]*w/W),int(b[1]*h/H),int(np.ceil(b[2]*w/W)),int(np.ceil(b[3]*h/H)));ok=[]
+  for i in range(len(q)):
+    m=q[i]>0;n=m.sum();a=m[max(y0-1,0):y1+1,max(x0-1,0):x1+1].sum()
+    if n>0 and a>.8*n and a>.05*(x1-x0)*(y1-y0):ok.append((float(sc[i]),i))
+  return q[max(ok)[1]] if ok else q[int(np.argmax(sc))]
 def outline(d):
   """The outline inside each box."""
   torch=half();torch.set_default_dtype(torch.float32);from PIL import Image;from transformers import Sam2Config,Sam2Processor,Sam2Model
-  p=snap('facebook--sam2.1-hiera-base-plus');pr=Sam2Processor.from_pretrained(p);m=Sam2Model.from_pretrained(p).eval();t=time.time()
+  p=snap('facebook--sam2.1-hiera-base-plus');pr=Sam2Processor.from_pretrained(p);m=Sam2Model(Sam2Config.from_pretrained(p)).eval();fill(m,p+'/model.safetensors');t=t0=time.time()
   im=Image.open(d+'/view.png').convert('RGB');f=json.load(open(d+'/found.json'));B=[b[:4] for k in ASK for b in f[k]];w=[k for k in ASK for b in f[k]];M=[]
   x=pr(images=im,input_boxes=[B],return_tensors='pt')
   with torch.inference_mode():
     e=m.get_image_embeddings(x['pixel_values'])
     for a in range(0,len(B),6):
       o=m(image_embeddings=e,input_boxes=x['input_boxes'][:,a:a+6],multimask_output=False)
-      for q in o.pred_masks[0,:,0].numpy():M.append(np.packbits(cv2.resize(q,im.size,interpolation=cv2.INTER_LINEAR)>0,axis=-1))
+      three=m(image_embeddings=e,input_boxes=x['input_boxes'][:,a:a+6],multimask_output=True) if 'lamp' in w[a:a+6] else None
+      for k,q in enumerate(o.pred_masks[0,:,0].numpy()):
+        if w[a+k]=='lamp':q=inbox(np.concatenate([q[None],three.pred_masks[0,k].numpy()]),np.r_[float(o.iou_scores[0,k,0])+.02,three.iou_scores[0,k].numpy()],B[a+k],im.size)
+        M.append(np.packbits(cv2.resize(q,im.size,interpolation=cv2.INTER_LINEAR)>0,axis=-1))
   np.savez_compressed(d+'/outlines.npz',masks=np.array(M),kind=np.array(w),box=np.array(B));print(len(M),'outline %.1f s'%(time.time()-t))
+  del e
+  # Lamps in the views behind the camera and in the second panorama.
+  extra={}
+  for kind in ('round','near'):
+    R=f.get(kind,[]);out=[None]*len(R)
+    for t in sorted({q[0] for q in R}):
+      J=[i for i,q in enumerate(R) if q[0]==t];a=Image.open(f'{d}/{kind[0]}{t}.png').convert('RGB');x=pr(images=a,input_boxes=[[R[i][1:5] for i in J]],return_tensors='pt')
+      with torch.inference_mode():
+        e=m.get_image_embeddings(x['pixel_values'])
+        for c in range(0,len(J),4):
+          B4=x['input_boxes'][:,c:c+4];o=m(image_embeddings=e,input_boxes=B4,multimask_output=False);three=m(image_embeddings=e,input_boxes=B4,multimask_output=True)
+          for k,i in enumerate(J[c:c+4]):
+            q=inbox(np.concatenate([o.pred_masks[0,k].numpy(),three.pred_masks[0,k].numpy()]),np.r_[float(o.iou_scores[0,k,0])+.02,three.iou_scores[0,k].numpy()],R[i][1:5],a.size);out[i]=np.packbits(cv2.resize(q,a.size,interpolation=cv2.INTER_LINEAR)>0,axis=-1)
+          del o,three
+        del e
+    extra[kind]=np.array(out)
+  np.savez_compressed(d+'/outlines2.npz',**extra);print('others outlined %.1f s'%(time.time()-t0),{k:len(v) for k,v in extra.items()})
   im=np.array(im);c=im.copy();rng=np.random.default_rng(1)
   for q,k,b in zip(M,w,B):
     q=np.unpackbits(q,axis=-1)[:,:im.shape[1]]>0;c[q]=c[q]*.5+(rng.integers(60,255,3) if k=='window' else np.array([255,0,0]))*.5;cv2.rectangle(c,(int(b[0]),int(b[1])),(int(b[2]),int(b[3])),(255,0,0) if k=='lamp' else (0,160,255),3)
