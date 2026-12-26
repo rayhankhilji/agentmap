@@ -197,6 +197,7 @@ def test_one_call_takes_the_street_nearest_to_the_middle(place, monkeypatch):
         "2 of 4 fronts along" in made_of.said()
         and "m of Rue have" in made_of.said()
         and "Roofs and ground plain: no open picture" in made_of.said()
+    assert "1 are plain because" in made_of.said() and "1 for other reasons" in made_of.said()
     )
     assert load_glb(ws.path(made_of.model_glb)).root.find("front_000 [h0]")
 
