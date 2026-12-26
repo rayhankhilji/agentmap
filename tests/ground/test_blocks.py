@@ -8,7 +8,7 @@ import pytest
 
 from agentmap.core import Evidence, Frame, LatLon, License, Provenance, Workspace
 from agentmap.ground import blocks
-from agentmap.ground.model import Building, Polygon, Quantity, Raster, Road, Scene
+from agentmap.ground.model import Building, Polygon, Quantity, Raster, Road, Scene, Tree
 
 pytest.importorskip("mapbox_earcut")
 CENTER = LatLon(lat=52, lon=5, alt=40)
@@ -108,3 +108,18 @@ def test_a_place_without_terrain_is_drawn_level(scene):
     m = blocks.model(s.model_copy(update={"terrain": None}), ws)
     assert np.ptp(m.root.find("terrain").geo.parts["terrain"].v[:, 2]) == 0
     assert "drawn level" in m.root.find("terrain").fact.note
+
+
+def test_a_tree_is_drawn_at_its_height_and_all_share_one_mesh(scene):
+    s, ws = scene
+    crown = height(6, Evidence.MEASURED)
+    kinds = [(20, crown), (9, None), (None, None)]
+    trees = [
+        Tree(id=f"t{i}", position=[5.0 * i, -30, 1], height=h and height(h, Evidence.MEASURED), crown_diameter=c, provenance=made("map"))
+        for i, (h, c) in enumerate(kinds)
+    ]  # fmt: skip
+    found = blocks.model(s.model_copy(update={"trees": trees}), ws).root.find("trees").children
+    assert len(found) == 2 and found[0].geo is found[1].geo
+    low, high = found[0].geo.transform(found[0].matrix).bounds
+    assert high[2] == pytest.approx(21) and high[0] - low[0] == pytest.approx(6, abs=0.4)
+    assert "not known" in found[1].fact.note

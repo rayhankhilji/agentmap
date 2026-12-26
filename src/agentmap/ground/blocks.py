@@ -2,8 +2,8 @@
 
 Written with forge's `Model`, so names, evidence and sources read like every other model here. Each building is an
 object of its own that stands on its own origin. The colour says how its height is known, and so does the name of the
-material: `height_measured`, `height_recorded` or `height_guessed`, which is see-through. Roofs are flat: the scene
-knows the top of a building, seldom the shape of its roof.
+material: `height_measured`, `height_recorded` or `height_guessed`, which is see-through. Roofs are planes fitted to the
+laser surface where there is one and a few planes hold; elsewhere a flat lid. Each building says which, and its error.
 """
 
 from __future__ import annotations
@@ -15,9 +15,11 @@ import numpy as np
 from agentmap.core import AgentMapError, Evidence, Workspace
 
 from .model import Building, Road, Scene
+from .roofs import Roof
 
 SINK = 0.5  # metres that blocks reach into the ground, which is never quite level along a wall
 LIFT = 0.12  # metres of a street above the terrain, so that neither hides the other
+DETAILED = 1000.0  # metres; a wider scene has too many buildings to fit a roof to each
 CELLS = 200  # of the terrain, along one side
 PLACED = "metres; x east, y up, -z north; the origin is `center` on the ground"
 
@@ -35,12 +37,14 @@ def model(scene: Scene, workspace: Workspace | None = None):
         import mapbox_earcut  # noqa: F401, needed by forge to fill a polygon
     except ImportError as e:
         raise AgentMapError("the 3D file needs the forge extra: pip install 'agentmap[forge]'") from e
-    from agentmap.forge.scene import Fact, Material, Model, Node
+    from agentmap.forge.scene import Fact, Material, Model, Node, at
 
     ground = _Ground(scene, workspace or Workspace())
     out = Model(name=scene.id, root=Node(name="place"), frame=scene.frame)
     out.paint(
         Material("terrain", (0.62, 0.62, 0.57), 0.95),
+        Material("tree", (0.33, 0.46, 0.24), 0.95),
+        Material("trunk", (0.36, 0.29, 0.22), 0.95),
         Material("street", (0.30, 0.30, 0.31), 0.9),
         Material("street_width_guessed", (0.45, 0.44, 0.42), 0.9),
         Material("height_measured", (0.80, 0.74, 0.62), 0.85),
@@ -67,11 +71,13 @@ def model(scene: Scene, workspace: Workspace | None = None):
         about = Fact(Evidence.ASSUMED, note="no elevation known here: drawn level")
     out.root.add(Node(name="terrain", kind="terrain", geo=ground.mesh(), fact=about))
 
+    roofs = _roofs(scene, workspace or Workspace())
     blocks = Node(name="buildings")
     for b in scene.buildings:
         if b.has_parts or b.height is None:
             continue
-        geo, origin = _block(b)
+        roof = roofs.get(b.id)
+        geo, origin = _block(b, roof)
         if geo is None:
             continue
         low, high = b.height.range95 or (None, None)
@@ -81,6 +87,10 @@ def model(scene: Scene, workspace: Workspace | None = None):
             "height_range95_m": [low, high] if low is not None else None,
         }
         extra["height_known_well_enough"] = not b.height.vague
+        extra["roof"] = (
+            f"{len(roof.faces)} faces fitted to the laser surface" if roof else "flat lid at the height"
+        )
+        extra["roof_error_m"] = round(roof.error, 2) if roof else None
         node = Node(
             name=f"{b.name or b.use or 'building'} [{b.id}]",
             kind="building",
@@ -107,7 +117,30 @@ def model(scene: Scene, workspace: Workspace | None = None):
                 fact=fact(r.width, r.provenance, note),
             )
         )
-    out.root.add(*(n for n in (blocks, streets) if n.children))
+    trees = Node(name="trees")
+    crown, stem = _tree()
+    for t in scene.trees:
+        if t.height is None or t.height.value < 1:
+            continue
+        tall = t.height.value
+        broad = t.crown_diameter.value if t.crown_diameter else 0.5 * tall
+        place = at(*t.position)
+        place[:3, :3] = np.diag([broad, broad, tall])
+        trees.add(
+            Node(
+                name=f"tree [{t.id}]",
+                kind="tree",
+                geo=crown + stem,
+                matrix=place,
+                extra={"height_m": tall, "crown_m": round(broad, 1)}
+                | ({"species": t.species} if t.species else {}),
+                fact=fact(t.height, t.provenance, "" if t.crown_diameter else "crown width not known"),
+            )
+        )
+    whole = trees.children[0].geo if trees.children else None
+    for n in trees.children:
+        n.geo = whole  # the same object, so the file holds one mesh
+    out.root.add(*(n for n in (blocks, streets, trees) if n.children))
     return out
 
 
@@ -123,14 +156,58 @@ def width(r: Road) -> float:
     return 1.5 if r.kind in ("footway", "path", "steps", "cycleway", "pedestrian") else 4.0
 
 
-def _block(b: Building):
-    """The outline raised to the height, around a corner of its own, and where that corner stands."""
+def _roofs(scene: Scene, ws: Workspace) -> dict[str, Roof]:
+    """Planes for every building that the laser measured, by id. A part that is mostly under taller parts keeps its lid."""
+    import shapely
+
+    from .local import shape_of
+    from .roofs import fit
+
+    s = scene.surface
+    if s is None or s.native_step > 2 or scene.size_m[0] > DETAILED:
+        return {}
+    grid = np.load(ws.path(s.path))
+    drawn = [b for b in scene.buildings if b.height and not b.has_parts]
+    shapes = [shape_of(b.polygons) for b in drawn]
+    tree, out = shapely.STRtree(shapes), {}
+    for b, shape in zip(drawn, shapes, strict=True):
+        if b.height.evidence != Evidence.MEASURED or b.height.vague or shape.geom_type != "Polygon":
+            continue
+        covered = None
+        if b.part_of:
+            above = [shapes[j] for j in tree.query(shape) if drawn[j].height.value > b.height.value + 1]
+            covered = shapely.union_all(above).buffer(1.0) if above else None
+            if covered is not None and shape.intersection(covered).area > 0.5 * shape.area:
+                continue
+        x1, y1, x2, y2 = shape.bounds
+        c1, r1 = (max(0, int((v - o) / s.step)) for v, o in ((x1, s.x0), (y1, s.y0)))
+        c2, r2 = (int((v - o) / s.step) + 2 for v, o in ((x2, s.x0), (y2, s.y0)))
+        z = grid[r1:r2, c1:c2]
+        if min(z.shape, default=0) < 5:
+            continue
+        x, y = np.meshgrid(
+            s.x0 + s.step * (c1 + np.arange(z.shape[1])), s.y0 + s.step * (r1 + np.arange(z.shape[0]))
+        )
+        ground = b.ground_z or 0.0
+        roof = fit(
+            shape, x, y, z.astype(float), s.step, ground + max(b.base, 1.8), ground + b.height.value, covered
+        )
+        if roof:
+            out[b.id] = roof
+    return out
+
+
+def _block(b: Building, roof: Roof | None = None):
+    """The outline raised to its roof, around a corner of its own, and where that corner stands."""
     from agentmap.forge.geo import Geo
     from agentmap.forge.ops import extrude
     from agentmap.forge.scene import at
 
     corner = np.min([np.min(np.asarray(p.outer, float)[:, :2], axis=0) for p in b.polygons], axis=0)
+    ground = b.ground_z or 0.0
     low, solids = b.base if b.base >= 1 else -SINK, []
+    if roof:
+        return _under(roof, corner, ground, low), at(*corner, ground)
     for p in b.polygons:
         rings = [_open(np.asarray(r, float)[:, :2] - corner) for r in (p.outer, *p.holes)]
         if len(rings[0]) < 3 or b.height.value <= low:
@@ -138,7 +215,54 @@ def _block(b: Building):
         solids.append(
             extrude(rings[0], low, b.height.value, "block", holes=[r for r in rings[1:] if len(r) > 2])
         )
-    return (Geo.join(solids) if solids else None), at(*corner, b.ground_z or 0.0)
+    return (Geo.join(solids) if solids else None), at(*corner, ground)
+
+
+def _under(roof: Roof, corner, ground: float, low: float):
+    """The faces of a roof, the walls below its edge, and the walls where one face stands above the next."""
+    import mapbox_earcut
+
+    from agentmap.forge.geo import Geo
+
+    def key(p) -> tuple[int, int]:
+        return round(p[0] * 1000), round(p[1] * 1000)
+
+    v, f, edges, count = [], [], {}, 0
+    for i, rings in enumerate(roof.faces):
+        xy = np.vstack(rings)
+        t = mapbox_earcut.triangulate_float64(
+            xy - corner, np.cumsum([len(r) for r in rings]).astype(np.uint32)
+        )
+        t = t.reshape(-1, 3).astype(np.int64)
+        a, b, c = (xy[t[:, k]] for k in range(3))
+        turned = (b[:, 0] - a[:, 0]) * (c[:, 1] - a[:, 1]) < (b[:, 1] - a[:, 1]) * (c[:, 0] - a[:, 0])
+        t[turned] = t[turned][:, ::-1]
+        v.append(np.column_stack([xy - corner, roof.z(i, xy) - ground]))
+        f.append(t + count)
+        count += len(xy)
+        for r in rings:
+            for p, q in zip(r, np.roll(r, -1, axis=0), strict=True):
+                edges[key(p), key(q)] = i, np.array([p, q])
+    for (p, q), (i, ends) in edges.items():
+        top = roof.z(i, ends) - ground
+        other = edges.get((q, p))
+        foot = np.minimum(top, roof.z(other[0], ends) - ground) if other else np.full(2, low)
+        if (top - foot).max() < 0.02:
+            continue
+        (a, b), (e, g) = ends - corner, foot
+        v.append(np.array([[*a, e], [*b, g], [*b, top[1]], [*a, top[0]]]))
+        f.append(np.array([[0, 1, 2], [0, 2, 3]]) + count)
+        count += 4
+    v = np.vstack(v)
+    return Geo.of("block", v, np.vstack(f), v[:, :2])
+
+
+def _tree():
+    """A crown and a stem for a tree one metre tall and one metre wide."""
+    from agentmap.forge.ops import lathe
+
+    crown = [(0.0, 0.22), (0.36, 0.34), (0.5, 0.56), (0.36, 0.82), (0.0, 1.0)]
+    return lathe(crown, "tree", sides=7), lathe([(0.04, -0.03), (0.03, 0.4)], "trunk", sides=4)
 
 
 def _open(ring: np.ndarray) -> np.ndarray:
