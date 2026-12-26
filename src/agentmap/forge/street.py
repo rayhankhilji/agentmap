@@ -31,6 +31,7 @@ COVERED = (
 )
 EAVES = 1.2  # metres that eaves may stand out from a wall; from a near camera they then seem much higher
 SUSPECT = 0.25  # share of a street's photographs that may fail before none of them is trusted
+PAVING = 0.5  # seconds per metre of street that its ground takes
 PER_METRE, AFTERWARDS = 0.9, 80  # seconds that fronts take per metre of street, and what comes after them
 STEEPEST = 2.0  # metres that a roof may rise in half a metre, a mansard included
 BEHIND = (0.5, 1.0, 1.5, 2.5, 4.0)  # metres behind the wall where the laser surface is read
@@ -214,11 +215,22 @@ def credits(model: Model, placed: list[Placed]) -> str:
             lines.append(
                 f"    {s.license.attribution or s.source}, {s.license.id}, {day}, {s.url or s.source_id}"
             )
+    used = {k for p in placed for k in p.pictures}
+    if ground := sorted(
+        {k for m in model.materials.values() if m.name.startswith("paving") for k in m.pictures}
+    ):
+        lines += ["", "On the ground of the street:"]
+        for s in (model.sources[k] for k in ground):
+            shared |= s.license.share_alike
+            day = f"{s.captured_at:%Y-%m-%d}" if s.captured_at else "date unknown"
+            lines.append(
+                f"    {s.license.attribution or s.source}, {s.license.id}, {day}, {s.url or s.source_id}"
+            )
+        used |= set(ground)
     if shared:
         lines.insert(
             2, "SHARE-ALIKE: some photographs ask that work made from them carries the same licence."
         )
-    used = {k for p in placed for k in p.pictures}
     lines += ["", "Blocks, streets, terrain and trees:"]
     rest = (s for k, s in model.sources.items() if k not in used)
     lines += sorted({f"    {s.license.attribution or s.source}, {s.license.id}" for s in rest})
@@ -577,6 +589,7 @@ class Photographed:
     plain: dict[str, int]  # why the others are plain, and how many
     median_misfit_cm: int | None  # between roof edges in the photographs and the laser
     from_above: dict
+    paving: dict  # the ground of the street from its panoramas
     share_alike: bool
     gaps: list
     placed: list[Placed]
@@ -611,6 +624,15 @@ class Photographed:
             out.append(
                 f"Roofs and ground: {a['picture']}, {a.get('captured', 'date unknown')}, {a['metres_per_pixel']:g} m per pixel"
             )
+        if why := self.paving.get("why_not"):
+            if self.fronts:
+                out.append(f"No close paving: {why}")
+        else:
+            p = self.paving
+            out.append(
+                f"{p['length_m']:.0f} m of the street's ground are {p['pictures']} panoramas laid flat, {p['off_cm']:g} cm off "
+                "each other (median); left out where cars or tables stand, but rails and people leave flat traces"
+            )
         out += [f"{g.what}: {g.why}" for g in self.gaps if not self.fronts]
         return ". ".join(out) + "."
 
@@ -624,13 +646,13 @@ def photographed(
     from agentmap.core import Gap, picture, time_left
     from agentmap.street import api
 
-    from . import above
+    from . import above, paving
 
-    ws, whole = ws or Workspace(), 0.0
+    ws, whole, ends = ws or Workspace(), 0.0, None
     try:
         whole = _stretch(scene, math.inf)[2]
         if length_m is None:  # a call that is cut off gives nothing at all
-            length_m = max(120.0, (time_left() - AFTERWARDS) / PER_METRE)
+            length_m = max(120.0, (time_left() - AFTERWARDS) / (PER_METRE + PAVING))
         length_m = min(length_m, whole)
         ends, street_name, _ = _stretch(scene, length_m)
         fronts = api.fronts(ends[0], to=ends[1], street=street_name, length_m=length_m, ws=ws)
@@ -641,6 +663,17 @@ def photographed(
     picture.forget()
     laid = above.lay(model, scene, ws)
     model.root.extra["from_above"] = above.facts(laid)
+    picture.forget()
+    paved = paving.Paved(why_not="no panoramas along this street")
+    if fronts.fronts:
+        if time_left() < PAVING * length_m:
+            paved.why_not = "no time was left to lay the panoramas flat"
+        else:
+            try:
+                paved = paving.along(model, scene, ws, ends, street_name, length_m)
+            except AgentMapError as e:
+                paved.why_not = str(e)
+    model.root.extra["paving"] = {k: v for k, v in vars(paved).items() if k != "keys"}
     glb, text = save(model, placed, ws, name or scene.id)
     why: dict[str, int] = {}
     for p in placed:
@@ -663,6 +696,7 @@ def photographed(
         plain=dict(sorted(why.items(), key=lambda x: -x[1])),
         median_misfit_cm=round(float(np.median(off))) if off else None,
         from_above=above.facts(laid),
+        paving=model.root.extra["paving"],
         share_alike=any(s.license.share_alike for s in model.sources.values()),
         gaps=list(fronts.gaps),
         placed=placed,

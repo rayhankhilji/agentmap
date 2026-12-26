@@ -16,8 +16,9 @@ from agentmap.core import (
     View,
     Workspace,
 )
-from agentmap.forge.above import Laid
+from agentmap.forge.above import Laid  # noqa: E402
 from agentmap.forge.load import load_glb
+from agentmap.forge.paving import Paved
 from agentmap.forge.street import credits, photographed, save, street
 from agentmap.ground.model import Building, Polygon, Quantity, Raster, Road
 from agentmap.ground.model import Scene as Survey
@@ -185,7 +186,10 @@ def test_one_call_takes_the_street_nearest_to_the_middle(place, monkeypatch):
         "agentmap.street.api.fronts", lambda start, **k: asked.update(k, start=start) or fronts
     )
     monkeypatch.setattr("agentmap.forge.above.lay", lambda *_: Laid(why_not="no open picture"))
+    laid = Paved(length_m=28.0, pictures=7, off_cm=3.0)
+    monkeypatch.setattr("agentmap.forge.paving.along", lambda *a: asked.update(paved=a[-2:]) or laid)
     made_of = photographed(survey, ws, length_m=30)
+    assert asked["paved"] == ("Near", 30) and "28 m of the street's ground are 7 panoramas" in made_of.said()
     a, b = (survey.frame.to_local(asked[k])[:2] for k in ("start", "to"))
     assert asked["street"] == "Near" and abs(b[0] - a[0]) == pytest.approx(30, abs=0.1)
     assert (made_of.fronts, made_of.with_photo, sum(made_of.plain.values())) == (
