@@ -562,5 +562,6 @@ def test_outlines_of_single_pictures_name_nobody():
 
     found = dynamic.outlines()
     assert len(found) > 10_000
-    assert all(set(f) == {"geometry", "gsd_m", "year", "kind", "commercial"} for f in found[:100])
+    told = {"geometry", "gsd_m", "captured", "kind", "license", "commercial", "programme", "box"}
+    assert all(set(f) == told for f in found)
     assert all(len(f["geometry"]["coordinates"][0]) >= 4 for f in found)
