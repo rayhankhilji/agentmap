@@ -139,8 +139,18 @@ def _cut(data: Any, limit: int) -> dict[str, str]:
     return cuts
 
 
-def show(name: str, result: Any, ws: Workspace | None = None, limit: int | None = LIMIT) -> Shown:
-    """`limit=None` leaves everything in."""
+def _said(why: Any, first: dict[str, str]) -> bool:
+    return isinstance(why, str) and bool(why) and any(said.endswith(why) for said in first.values())
+
+
+def show(
+    name: str,
+    result: Any,
+    ws: Workspace | None = None,
+    limit: int | None = LIMIT,
+    first: dict[str, str] | None = None,
+) -> Shown:
+    """`limit=None` leaves everything in. `first` comes before the result, and is not repeated in its gaps."""
     ws = ws or Workspace()
     data = TypeAdapter(Any).dump_python(result, mode="json", exclude_none=True, fallback=_fallback)
     data = _plain(data, ws.root)
@@ -148,6 +158,10 @@ def show(name: str, result: Any, ws: Workspace | None = None, limit: int | None 
         data = {"items": data}
     if not isinstance(data, dict):
         return Shown(data if isinstance(data, str) else {"result": data})
+    if first:
+        if isinstance(gaps := data.get("gaps"), list):
+            data["gaps"] = [g for g in gaps if not (isinstance(g, dict) and _said(g.get("why"), first))]
+        data = {**first, **data}
     whole, cuts = dumps(data), {}
     if limit:
         shortened: list[str] = []

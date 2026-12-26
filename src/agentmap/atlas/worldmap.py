@@ -273,7 +273,7 @@ def today(homes, land: Path, report: dict, out: Path) -> None:
         pixels = pixels * (1 - part) + np.array(colour) * part
     image = Image.fromarray(np.clip(pixels, 0, 255).astype(np.uint8))
     pen, text = writer(image)
-    w = report["world"]
+    w, n = report["world"], report["shown"]
     end = 110 + text(
         (80, 200), f"{100 * (w['only_10m.covered'] + w['only_10m.claimed']):.0f} %", 150, INK, 700
     )
@@ -286,7 +286,8 @@ def today(homes, land: Path, report: dict, out: Path) -> None:
     )
     text(
         (end, 200),
-        f"{100 * w['aerial_1m.covered']:.0f} % have a picture from above at 1 m or better, "
+        f"{100 * (n['only_10m.covered'] + n['only_10m.claimed']):.0f} % if only the countries shown are counted. "
+        f"Of all people {100 * w['aerial_1m.covered']:.0f} % have a picture from above at 1 m or better, "
         f"{100 * w['aerial_30cm.covered']:.0f} % at 30 cm; {100 * w['street_100m.covered']:.0f} % a street picture within 100 m.",
         38,
         QUIET,

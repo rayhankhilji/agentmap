@@ -17,7 +17,7 @@ import numpy as np
 from PIL import Image
 
 from agentmap.core import AgentMapError, Camera, Projection, View, Workspace
-from agentmap.core.picture import picture
+from agentmap.core.picture import forget, picture
 
 from . import optics, quality
 from .net import Net
@@ -142,6 +142,7 @@ def take(
             done |= {v.id: v for v in views}
             count += len(views)
             progress(count, len(shots), "rendering views")
+    forget()  # a gigabyte of decoded panoramas is no use to what comes next
     # The facts of this request (step, side) win over those of the request that first made the picture.
     out = []
     for s in shots:
