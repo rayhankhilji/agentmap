@@ -277,7 +277,7 @@ def read(source: Source, w: Window) -> tuple[np.ndarray, np.ndarray]:
         rgb, valid = raster.rgb, raster.valid
     else:
         rgb, valid = warp(raster, w)
-    if source.access.kind != "custom":  # these know themselves where they hold nothing
+    if a.paints_gaps and a.kind != "custom":  # the others say themselves where they hold nothing
         valid = valid & ~blank(rgb)
     rgb = np.where(valid[..., None], rgb, 0).astype(np.uint8)
     large = w.width > 5 * source.gsd_m
