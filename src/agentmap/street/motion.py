@@ -7,6 +7,7 @@ camera's heading. The mounting does not change within a drive, so one angle from
 
 from __future__ import annotations
 
+import itertools
 import json
 import math
 from collections.abc import Callable, Sequence
@@ -21,6 +22,7 @@ from agentmap.core import AgentMapError, Projection, View
 from . import budget
 from .net import Net
 
+BY_TRAVEL = "only the line of travel: the record gives the way to the next picture, not what a compass said"
 USUAL_HFOV = 65  # of a phone, where the source does not say; the angle found depends on it only weakly
 PAIRS = 10
 WIDTH = 1280
@@ -298,8 +300,24 @@ def astray(drive: Sequence[View]) -> set[str]:
     return out
 
 
+def by_travel(drive: Sequence[View]) -> bool:
+    """Whether the recorded headings of a drive are only the way to the next picture, not what a compass said."""
+    run = sorted((v for v in drive if v.provenance.captured_at), key=lambda v: v.provenance.captured_at)
+    off = []
+    for v, after in itertools.pairwise(run):
+        way, metres = _bearing(v, after)
+        if v.camera.heading is not None and 0.8 < metres < 40:
+            off.append((v.camera.heading - way + 180) % 360 - 180)
+    if len(off) < 8:
+        return False
+    # Of the drives looked at it is 99 % within 1.5 degrees where this is so, else at most 29 %.
+    return float(np.mean([min(abs(o), 180 - abs(o)) < 1.5 for o in off])) > 0.9
+
+
 def doubted(views: Sequence[View], listed: Sequence[View]) -> list[View]:
     """The same views, with a doubt noted on panoramas whose heading does not fit the track of their drive.
+
+    Where the heading is nothing but the line of travel, `extra["heading_from"]` says so.
 
     `listed` are all pictures known near, for the track. A single one can be a jump of the position, so a doubt
     needs three in the drive.
@@ -314,6 +332,13 @@ def doubted(views: Sequence[View], listed: Sequence[View]) -> list[View]:
         if (key := v.extra.get("sequence")) in drives:
             drives[key].append(full.get(v.id, v))  # the full record is newer than the list
     bad = {id for run in drives.values() if len(found := astray(run)) >= 3 for id in found}
+    along = {key for key, run in drives.items() if by_travel(run)}
+    views = [
+        v.model_copy(update={"extra": {"heading_from": BY_TRAVEL} | v.extra})
+        if v.extra.get("sequence") in along and v.id in full
+        else v
+        for v in views
+    ]
     why = (
         "the recorded heading does not fit the track of its drive, so the view may look elsewhere than stated"
     )

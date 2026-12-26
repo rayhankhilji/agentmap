@@ -25,6 +25,10 @@ from .place import Place
 VERSION = 1
 WIDTH = 2048  # of the panorama it is read from
 MOST_TILT = 25.0
+# A large correction has to be clear: in a square in Turin the walls turned a right heading by 31 degrees at 0.36. Up to
+# SMALL they are trusted, as a record that is only the line of travel is often 10 to 20 degrees off.
+CLEAR, SMALL = 0.6, 20.0
+BY_WALLS = "measured: the walls on the map; the record says which of the four ways along them"
 MOST_TURN = 40.0  # beyond that, walls at right angles to each other could be mistaken for one another
 
 
@@ -140,6 +144,12 @@ def _smooth(votes: np.ndarray, sigma: float) -> np.ndarray:
     return np.fft.irfft(np.fft.rfft(votes) * np.fft.rfft(kernel), 360)
 
 
+def _smooth_round(votes: np.ndarray, sigma: float) -> np.ndarray:
+    """The same for half degrees over the full circle."""
+    d = np.minimum(np.arange(720), 720 - np.arange(720)) / 2
+    return np.fft.irfft(np.fft.rfft(votes) * np.fft.rfft(np.exp(-(d**2) / (2 * sigma**2))), 720)
+
+
 def turn(edges: np.ndarray, mapped: np.ndarray, heading: float) -> tuple[float, float] | None:
     """The heading at which the edges in the picture run along the walls of the map, and how clear that is, 0 to 1."""
     if edges.sum() < 60 or mapped.sum() <= 0:
@@ -206,8 +216,19 @@ def solve(pano: np.ndarray, heading: float, mapped: np.ndarray) -> dict | None:
     }
 
 
-def apply(net: Net, views: Sequence[View], place: Place) -> dict[str, View]:
-    """The panoramas among these with solved poses, by id. Those that cannot be solved are absent."""
+def trusted(found: dict, recorded: float, small: float = SMALL) -> dict:
+    """The same pose, with the recorded heading where the walls turn it far without telling clearly."""
+    turned = abs((found["heading"] - recorded + 180) % 360 - 180)
+    if found["clear"] >= CLEAR or turned <= small:
+        return found
+    return found | {"heading": round(recorded % 360, 2), "clear": 0.0}
+
+
+def apply(net: Net, views: Sequence[View], place: Place, small: float = SMALL) -> dict[str, View]:
+    """The panoramas among these with solved poses, by id. Those that cannot be solved are absent.
+
+    Walls that are not clear turn the recorded heading by at most `small` degrees.
+    """
     try:
         import cv2  # noqa: F401
     except ImportError:
@@ -234,8 +255,11 @@ def apply(net: Net, views: Sequence[View], place: Place) -> dict[str, View]:
             kept.write_text(json.dumps(found))
         if not found:
             return view.id, None
+        found = trusted(found, view.camera.heading or 0.0, small)
         camera = view.camera.model_copy(update={k: found[k] for k in ("heading", "pitch", "roll")})
         extra = view.extra | {"levelled": found, "recorded_heading": view.camera.heading}
+        if found["clear"]:
+            extra["heading_from"] = BY_WALLS
         return view.id, view.model_copy(update={"camera": camera, "extra": extra})
 
     panos = {v.id: v for v in views if v.camera.projection == Projection.EQUIRECTANGULAR}
