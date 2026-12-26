@@ -220,3 +220,13 @@ def test_half_a_metre_behind_the_wall_may_still_be_street(place):
     np.save(ws.path("ground/surface.npy"), z)
     _, placed = street(survey, fronts, ws)
     assert not placed[0].plain and placed[0].edge_laser_m == pytest.approx(EAVES + 0.8, abs=0.3)
+
+
+def test_where_many_photographs_fail_none_is_trusted(place):
+    ws, survey, fronts = place
+    good, bad = fronts.fronts[1], fronts.fronts[2]
+    many = [f.model_copy(update={"number": 10 + k}) for k, f in enumerate([good] * 6 + [bad] * 3)]
+    _, placed = street(survey, fronts.model_copy(update={"fronts": many}), ws)
+    assert all(p.plain for p in placed) and "3 of the 9 photographs" in placed[0].plain
+    _, placed = street(survey, fronts.model_copy(update={"fronts": many[:7]}), ws)
+    assert not any(p.plain for p in placed[:6]) and placed[6].plain

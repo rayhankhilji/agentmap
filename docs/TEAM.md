@@ -54,6 +54,8 @@ Tests live in `tests/<area>/`. In `pyproject.toml` you may edit only the extra n
 - Others pushed while your check ran? If it was green, and what came in touches neither your area, an area you import
   from, `src/agentmap/core/`, `pyproject.toml`, `uv.lock`, `check` nor `.github/`: merge, run ruff and your area's
   tests, push, then run the full `./check` on what you pushed. If that is red, repairing it is your next action.
+- After a change to a tool, also run `uv run python live.py`: nearly every tool and mode once, on real places, in five
+  minutes. A whole mode once crashed for hours with all tests green. It asks public servers: not in a loop, not in CI.
 - Tests run offline. Tests against real services are marked `live`.
 - The repository is public. Nothing private, no keys, no names of people, no model names. Third-party pictures only
   as small fixtures with source and licence noted beside them.
