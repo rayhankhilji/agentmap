@@ -62,3 +62,7 @@ came from `survey_place(photos=True)` on 0382f59, so we know roughly how our own
 
 **Sealed again before the draw** (26 December, 10:29 UTC; first seal `aef108f225e4c2ffbb74c5173bda584f6936edc1b7c009393d0a762669570754`). One owner was told height errors against a second flight in two
 squares of 700 m and repaired with them. Streets in or within 100 m of those squares are now left out. Nothing else in the script was changed, nothing had been drawn.
+
+**Drawn** (26 December, 15:49 UTC). Version f994209, its check started on GitHub at 15:31:51 UTC, so drand round 6762290 (15:42:00) decides. The streets are named with the result. Fixed
+before the first run: the list of fronts (19 and 8; on the second street open pictures show the houses on one side only), the reference photos and the six standpoints on each street, SHA-256 of
+all of it `a87b56066f9905d8aa37058a653ff8d4c9c58257360f9e9cfe62353d9c730034`. The second flight is older than the one our tool takes on both streets.
