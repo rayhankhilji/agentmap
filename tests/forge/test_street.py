@@ -1,6 +1,7 @@
 """A made-up street of three houses, photographed by a camera that stood lower, and further aside, than recorded."""
 
 import math
+import shutil
 from types import SimpleNamespace
 
 import numpy as np
@@ -19,9 +20,11 @@ from agentmap.core import (
     View,
     Workspace,
 )
-from agentmap.forge.above import Laid  # noqa: E402
+from agentmap.forge.above import Laid
+from agentmap.forge.geo import Geo, Part
 from agentmap.forge.load import load_glb
 from agentmap.forge.paving import Paved
+from agentmap.forge.scene import Fact, Material, Node
 from agentmap.forge.street import _stretch, _whole_way, credits, photographed, save, street
 from agentmap.ground.model import Building, Polygon, Quantity, Raster, Road
 from agentmap.ground.model import Scene as Survey
@@ -204,10 +207,13 @@ def test_one_call_takes_the_street_nearest_to_the_middle(place, monkeypatch):
         "agentmap.street.api.fronts", lambda start, **k: asked.update(k, start=start) or fronts
     )
     monkeypatch.setattr("agentmap.forge.above.lay", lambda *_: Laid(why_not="no open picture"))
-    laid = Paved(length_m=28.0, pictures=7, off_cm=3.0)
-    monkeypatch.setattr("agentmap.forge.paving.along", lambda *a: asked.update(paved=a[-2:]) or laid)
+    laid = Paved(length_m=28.0, pictures=7, off_cm=3.0, camera_m=2.0)
+    monkeypatch.setattr("agentmap.forge.paving.along", lambda *a: asked.update(paved=a[4:6]) or laid)
     made_of = photographed(survey, ws, length_m=30)
-    assert asked["paved"] == ("Near", 30) and "28 m of the street's ground are 7 panoramas" in made_of.said()
+    assert (
+        asked["paved"] == ("Near", pytest.approx(30 + 2 * 8))
+        and "28 m of the street's ground are" in made_of.said()
+    )
     a, b = (survey.frame.to_local(asked[k])[:2] for k in ("start", "to"))
     assert asked["street"] == "Near" and abs(b[0] - a[0]) == pytest.approx(30, abs=0.1)
     assert (made_of.fronts, made_of.with_photo, sum(made_of.plain.values())) == (
@@ -223,9 +229,62 @@ def test_one_call_takes_the_street_nearest_to_the_middle(place, monkeypatch):
     assert "1 are plain because" in made_of.said() and "1 for other reasons" in made_of.said()
     assert load_glb(ws.path(made_of.model_glb)).root.find("front_000 [h0]")
     assert "30 m (of 49 m in this square" in made_of.said()
-    photographed(survey, ws)  # outside a tool call there is time for all of the street
-    a, b = (survey.frame.to_local(asked[k])[:2] for k in ("start", "to"))
-    assert abs(b[0] - a[0]) == pytest.approx(49, abs=0.1)
+
+
+def test_the_next_call_goes_on_where_the_last_one_stopped(place, monkeypatch):
+    ws, survey, fronts = place
+    survey = survey.model_copy(update={"roads": [road("Rue", (-25, -4), (25, -4))]})
+    asked, laid = [], []
+
+    def fetch(start, *, to, **_):
+        asked.append([round(survey.frame.to_local(p)[0], 1) for p in (start, to)])
+        return fronts
+
+    def pave(model, scene, ws, ends, *_):
+        key = f"pano {len(laid)}"
+        laid.append(ends)
+        fact = Fact(Evidence.OBSERVED, (key,))
+        tile = Geo({"paving_0": Part(np.eye(3) + len(laid), np.array([[0, 1, 2]]), np.eye(3)[:, :2])})
+        look = np.full((4, 4, 3), 10 * len(laid), np.uint8)
+        model.paint(Material("paving_0", texture=look, size=(0.08, 0.08), pictures=(key,), fact=fact))
+        model.root.add(Node("paving", kind="paving").add(Node("paving_0", tile, kind="street", fact=fact)))
+        model.sources[key] = made(key)
+        return Paved(length_m=9.0, pictures=1, off_cm=3.0, camera_m=2.0, keys=[key])
+
+    monkeypatch.setattr("agentmap.street.api.fronts", fetch)
+    monkeypatch.setattr("agentmap.forge.above.lay", lambda *_: Laid(why_not="no open picture"))
+    monkeypatch.setattr("agentmap.forge.paving.along", pave)
+    first = photographed(survey, ws, length_m=20)
+    assert asked == [[-10, 10]] and first.length_m == pytest.approx(20)
+    assert "20 m (of 49 m in this square; the same call again adds more)" in first.said()
+    whole = photographed(survey, ws)
+    assert sorted(asked[1:]) == [[-24.5, -10], [10, 24.5]] and len(laid) == 3
+    assert "along 49 m of" in whole.said() and whole.paving["length_m"] == 27
+    assert (whole.fronts, whole.with_photo) == (4, 2)  # each piece showed the same houses
+    text = ws.path(whole.credits).read_text()
+    assert all(f"pano {k}" in text for k in range(3)) and "nearest panorama is more than 30 m" in text
+    # Now everything is known, and nothing is fetched or laid again.
+    again = photographed(survey, ws)
+    assert len(asked) == len(laid) == 3 and again.said() == whole.said()
+    tiles = {k: m for k, m in load_glb(ws.path(again.model_glb)).materials.items() if "paving" in k}
+    assert sorted(int(np.median(m.texture)) for m in tiles.values()) == pytest.approx([10, 20, 30], abs=2)
+
+
+def test_a_piece_whose_ground_was_not_finished_is_laid_by_the_next_call(place, monkeypatch):
+    ws, survey, fronts = place
+    survey = survey.model_copy(update={"roads": [road("Rue", (-25, -4), (25, -4))]})
+    tried = []
+
+    def silent(*_):
+        tried.append(1)
+        raise AgentMapError("the service is silent")
+
+    monkeypatch.setattr("agentmap.street.api.fronts", lambda *a, **k: fronts)
+    monkeypatch.setattr("agentmap.forge.above.lay", lambda *_: Laid(why_not="no open picture"))
+    monkeypatch.setattr("agentmap.forge.paving.along", silent)
+    assert "No close paving: the service is silent" in photographed(survey, ws).said()
+    photographed(survey, ws)
+    assert len(tried) == 2
 
 
 def test_a_square_in_pieces_is_taken_whole_and_not_its_tram_or_nearest_stub(place):
@@ -295,6 +354,14 @@ def test_no_photograph_hangs_that_was_not_looked_through_for_people(place, finde
     def fails(*_, **__):
         raise AgentMapError("no network")
 
+    again, placed = street(survey, fronts, ws)  # known from the first time
+    assert len(finder) == 2 and [p.covered for p in placed] == [1, 1, 0, 0]
+    assert (again.materials["front_000"].texture == model.materials["front_000"].texture).all()
+
+    def forget():
+        shutil.rmtree(ws.path("files/forge/covers"))
+
+    forget()
     monkeypatch.setattr("agentmap.finds.blur.blur", fails)
     model, placed = street(survey, fronts, ws)
     assert "front_000" not in model.materials and "could not be looked for: no network" in placed[0].plain

@@ -8,8 +8,11 @@ the wall stays plain. So does every wall that nobody photographed: nothing is in
 
 from __future__ import annotations
 
+import hashlib
+import io
 import math
 import re
+import time
 from dataclasses import asdict, dataclass
 
 import numpy as np
@@ -17,6 +20,7 @@ import numpy as np
 from agentmap.core import AgentMapError, Evidence, Workspace, time_left
 
 from .geo import Geo
+from .pieces import why_plain
 from .scene import Fact, Material, Model, Node
 
 MARGIN = 0.04  # of a front's width, that its picture shows on either side
@@ -31,11 +35,15 @@ COVERED = (
 )
 EAVES = 1.2  # metres that eaves may stand out from a wall; from a near camera they then seem much higher
 SUSPECT = 0.25  # share of a street's photographs that may fail before none of them is trusted
-PAVING = 0.65  # seconds per metre of street that its ground takes
-PER_METRE, AFTERWARDS = 1.35, 50  # seconds that fronts take per metre of street, and what comes after them
+SHORTEST = 40.0  # metres of street worth fetching more fronts for
+COVERING = 0.35  # seconds per metre of street that looking for passers-by takes
+FITTING = 0.35  # the part of it that comes before the first stretch of ground is drawn
+PAVING = 0.8  # seconds per metre of street that its ground takes
+PER_METRE, AFTERWARDS = 0.75, 65  # seconds that fronts take per metre of street, and what comes after them
 PASSING = 3.0  # metres above the pavement in which passers-by are looked for with less certainty
 STANDING = 5.0  # and up to which whole people and number plates are; faces are looked for everywhere
 SPOILT = 0.3  # share of a photograph that may be covered before it is no picture of the front
+BEYOND = 8.0  # metres of street past a piece whose panoramas help to lay it
 STEEPEST = 2.0  # metres that a roof may rise in half a metre, a mansard included
 BEHIND = (0.5, 1.0, 1.5, 2.5, 4.0)  # metres behind the wall where the laser surface is read
 LAST = 50  # seconds that have to be left for roofs and the file when passers-by are looked for
@@ -105,7 +113,7 @@ def street(scene, fronts, ws: Workspace | None = None) -> tuple[Model, list[Plac
         if house is None:
             p.plain = "its building is not in the survey"
         elif not f.preview:
-            p.plain = _why(fronts.gaps, f.number)
+            p.plain = why_plain(fronts.gaps, f.number)
         elif f.empty_parts:
             p.plain = "part of it was not photographed"
         elif f.doubt:
@@ -152,15 +160,17 @@ def street(scene, fronts, ws: Workspace | None = None) -> tuple[Model, list[Plac
         ready = {}
     try:
         for n, (f, p, *_, foot) in ready.items():
-            if time_left() < LAST:
+            done = _known(ws, photos[n])
+            if done is None and time_left() < LAST:
                 p.plain = "no time was left to look for passers-by in its photograph"
+            else:
+                done = done or _cover(ws, photos[n], f.metres_per_pixel, foot)
+                p.covered = done[1]
+                if (done[0] != photos[n]).any(2).mean() > SPOILT:
+                    p.plain = "most of it had to be covered, because something stands close before the camera"
+                photos[n] = done[0]
+            if p.plain:
                 ready[n][2].extra["front"] = f"photograph left out: {p.plain}"
-                continue
-            done, p.covered = _cover(photos[n], f.metres_per_pixel, foot)
-            if (done != photos[n]).any(2).mean() > SPOILT:
-                p.plain = "most of it had to be covered, because something stands close before the camera"
-                ready[n][2].extra["front"] = f"photograph left out: {p.plain}"
-            photos[n] = done
         ready = {n: x for n, x in ready.items() if not x[1].plain}
     except AgentMapError as e:  # a file made to be passed on carries no picture that was not looked through
         for _, p, house, *_ in ready.values():
@@ -219,7 +229,7 @@ def street(scene, fronts, ws: Workspace | None = None) -> tuple[Model, list[Plac
     return model, out
 
 
-def _cover(photo: np.ndarray, per_pixel: float, foot: float) -> tuple[np.ndarray, int]:
+def _cover(ws: Workspace, photo: np.ndarray, per_pixel: float, foot: float) -> tuple[np.ndarray, int]:
     """The photograph without the faces and number plates that a program finds, and how many places it covered."""
     from PIL import Image
 
@@ -229,7 +239,30 @@ def _cover(photo: np.ndarray, per_pixel: float, foot: float) -> tuple[np.ndarray
     done = blur(
         Image.fromarray(photo), panorama=False, careful=True, below=Below(row=row, people_from=people)
     )
-    return np.asarray(done.picture), done.faces + done.plates
+    out, count = np.asarray(done.picture), done.faces + done.plates
+    where, packed = (out != photo).any(2), io.BytesIO()
+    np.savez_compressed(packed, where=np.packbits(where), colours=out[where], count=count)
+    ws.write("forge", _covers(photo), packed.getvalue())
+    return out, count
+
+
+def _known(ws: Workspace, photo: np.ndarray) -> tuple[np.ndarray, int] | None:
+    """What `_cover` gave for this photograph in an earlier call."""
+    try:
+        with np.load(ws.path(f"files/forge/{_covers(photo)}")) as z:
+            where = np.unpackbits(z["where"], count=photo.shape[0] * photo.shape[1]).astype(bool)
+            out = photo.copy()
+            out[where.reshape(photo.shape[:2])] = z["colours"]
+            return out, int(z["count"])
+    except (OSError, ValueError, KeyError):
+        return None
+
+
+def _covers(photo: np.ndarray) -> str:
+    from agentmap.finds.blur import VERSION_CAREFUL
+
+    seal = hashlib.sha256(f"{VERSION_CAREFUL} {PASSING} {STANDING} {photo.shape}".encode() + photo.tobytes())
+    return f"covers/{seal.hexdigest()[:20]}.npz"
 
 
 def credits(model: Model, placed: list[Placed]) -> str:
@@ -337,14 +370,6 @@ def _eaves(views, seen: float, true: float, foot: float) -> float | None:
         return None
     out = max(away) * (1 - (true - eye) / (seen - eye))
     return round(out, 2) if out <= EAVES else None
-
-
-def _why(gaps, number: int) -> str:
-    for g in gaps:
-        if g.what.startswith("front ") or " fronts: " in g.what:
-            if str(number) in re.findall(r"\b\d+\b(?! fronts| of)", g.what):
-                return g.why.removesuffix("; seen from the side instead")
-    return "no photograph sees it squarely"
 
 
 def _feet(photos: dict[int, tuple[np.ndarray, float]]) -> dict[int, tuple[float, bool]]:
@@ -637,7 +662,7 @@ class Photographed:
     def said(self) -> str:
         """What is on the model and what is not, in a few lines for an agent."""
         part = (
-            f" (of {self.whole_m:.0f} m in this square: no time for more)"
+            f" (of {self.whole_m:.0f} m in this square; the same call again adds more)"
             if self.length_m < 0.95 * self.whole_m
             else ""
         )
@@ -694,37 +719,53 @@ def photographed(
 ) -> Photographed:
     """One GLB of a surveyed place: the street nearest to its centre with its real fronts, roofs and ground from above.
 
-    Without `length_m` it takes as much of that street inside the square as the time of a tool call allows."""
+    Without `length_m` it takes as much of that street inside the square as the time of a tool call allows. What is
+    done stays in the workspace, and the next call for the same place goes on from there."""
     from agentmap.core import Gap, picture
     from agentmap.street import api
 
     from . import above, paving
+    from .pieces import Piece, Pieces
 
-    ws, whole, ends = ws or Workspace(), 0.0, None
+    ws, whole, done, wrong = ws or Workspace(), 0.0, None, ""
     try:
-        whole = _stretch(scene, math.inf)[2]
-        if length_m is None:  # a call that is cut off gives nothing at all
-            length_m = max(80.0, (time_left() - AFTERWARDS) / (PER_METRE + PAVING))
-        length_m = min(length_m, whole)
-        ends, street_name, _ = _stretch(scene, length_m)
-        fronts = api.fronts(ends[0], to=ends[1], street=street_name, length_m=length_m, ws=ws)
+        way, street_name = _whole_way(scene)
+        whole, done = way.length, Pieces(scene, ws, way, street_name)
+        rate = PER_METRE
+        while True:
+            to_lay = sum(p.metres for p in done.all if p.paved is None)
+            metres = (time_left() - AFTERWARDS - (COVERING + PAVING) * to_lay) / (rate + COVERING + PAVING)
+            if not done.all:
+                metres = max(80.0, metres)
+            metres = min(metres, (length_m or math.inf) - done.metres)
+            worth = 1.0 if length_m or not done.all else SHORTEST
+            stretch = done.next(metres) if metres >= worth else None
+            if stretch is None:
+                break
+            began, ends = time.monotonic(), done.ends(*stretch)
+            size = stretch[1] - stretch[0]
+            got = api.fronts(ends[0], to=ends[1], street=street_name, length_m=size, ws=ws)
+            done.add(Piece(*stretch, got))
+            rate = max(PER_METRE / 2, (time.monotonic() - began) / size)
+            picture.forget()  # the panoramas, before more pictures come
     except AgentMapError as e:  # roofs and ground are worth having without
-        fronts = api.Fronts(count=0, gaps=[Gap(what="photographs of fronts", why=str(e))])
-    picture.forget()  # the panoramas, before more pictures come
+        wrong = str(e)
+    if done and done.all:
+        fronts = done.fronts()
+    else:
+        fronts = api.Fronts(count=0, gaps=[Gap(what="photographs of fronts", why=wrong)])
+    picture.forget()
     model, placed = street(scene, fronts, ws)
     picture.forget()
     laid = above.lay(model, scene, ws)
     model.root.extra["from_above"] = above.facts(laid)
     picture.forget()
     paved = paving.Paved(why_not="no panoramas along this street")
-    if fronts.fronts:
-        if time_left() < PAVING * length_m + 10:
-            paved.why_not = "no time was left to lay the panoramas flat"
-        else:
-            try:
-                paved = paving.along(model, scene, ws, ends, street_name, length_m)
-            except AgentMapError as e:
-                paved.why_not = str(e)
+    if done and done.all:
+        for piece in done.all:
+            if piece.paved is None and piece.fronts.fronts and time_left() > FITTING * piece.metres + 50:
+                _pave(model, scene, ws, done, piece, street_name)
+        paved = done.lay(model)
     model.root.extra["paving"] = {k: v for k, v in vars(paved).items() if k != "keys"}
     glb, text = save(model, placed, ws, name or scene.id)
     why: dict[str, int] = {}
@@ -741,7 +782,7 @@ def photographed(
         model_glb=glb,
         credits=text,
         street=fronts.street,
-        length_m=min(fronts.length_m, whole),
+        length_m=min(done.metres, whole) if done else 0.0,
         whole_m=whole,
         fronts=len(placed),
         with_photo=sum(not p.plain for p in placed),
@@ -753,6 +794,30 @@ def photographed(
         gaps=list(fronts.gaps),
         placed=placed,
     )
+
+
+def _pave(model: Model, scene, ws, done, piece, street_name: str) -> None:
+    """Lays the ground of one piece flat and keeps it with the piece, unless time or a service ran out."""
+    from . import paving
+
+    had = set(model.sources)
+    wider = max(piece.first - BEYOND, 0), min(piece.last + BEYOND, done.line.length)
+    only = [done.line.interpolate(d).coords[0] for d in (piece.first, piece.last)]
+    try:
+        piece.paved = paving.along(
+            model, scene, ws, done.ends(*wider), street_name, wider[1] - wider[0], only
+        )
+    except AgentMapError as e:
+        piece.paved = paving.Paved(why_not=str(e))
+        return  # not kept: the next call tries again
+    piece.sources = {k: model.sources[k] for k in piece.paved.keys}
+    for k in set(model.sources) - had:
+        del model.sources[k]
+    for group in [n for n in model.root.children if n.name == "paving"]:
+        model.root.children.remove(group)
+        piece.tiles = [(model.materials.pop(n.name), n) for n in group.children]
+    if not piece.paved.cut:
+        done.keep(piece)
 
 
 def _whole_way(scene):
