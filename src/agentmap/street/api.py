@@ -1115,7 +1115,7 @@ def streets(
     made, problems = take(client, ws, full, name, progress)
     of = {s.id: members[s.name + s.source.id] for s in full}
     progress(len(full), len(full), "looking for vehicles and trees in front")
-    hidden = _hidden(ws, made)
+    hidden = _middle_hidden(ws, made)
 
     asked = ", ".join(tried) or "nobody answered"
     rows: list[dict] = []
@@ -1224,7 +1224,7 @@ def streets(
     )
 
 
-def _hidden(ws: Workspace, views: list[View]) -> list[bool]:
+def _middle_hidden(ws: Workspace, views: list[View]) -> list[bool]:
     """Whether something parked or growing in front fills the middle of a picture."""
     if not views or not seen.available():
         return [False] * len(views)
