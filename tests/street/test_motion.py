@@ -1,6 +1,7 @@
 """Headings measured from how consecutive pictures of a drive differ."""
 
 import math
+from datetime import UTC, datetime
 
 import numpy as np
 import pytest
@@ -101,3 +102,53 @@ def test_recorded_headings_stay(tmp_path, monkeypatch):
     monkeypatch.setattr(motion, "sideways", lambda *_: pytest.fail("not needed"))
     views = drive(8, heading=5)
     assert motion.aim(Files(tmp_path), views, lambda key: None) == views
+
+
+def panoramas(headings, bend=False):
+    """Eastwards, 6 m from one to the next; with `bend`, northwards from the middle on."""
+    out, x, y = [], 0.0, 0.0
+    for i, h in enumerate(headings):
+        out.append(
+            View(
+                id=f"panoramax:{i}",
+                camera=Camera(
+                    position=LatLon(lat=y / 111_320, lon=x / 111_320), heading=h, projection="equirectangular"
+                ),
+                provenance=Provenance(
+                    source="panoramax",
+                    source_id=str(i),
+                    license=License(id="CC-BY-SA-4.0"),
+                    captured_at=datetime(2025, 5, 1, 12, 0, i, tzinfo=UTC),
+                ),
+                extra={"sequence": "d"},
+            )
+        )
+        north = bend and i >= len(headings) // 2
+        x, y = x + 6 * (not north), y + 6 * north
+    return out
+
+
+def test_headings_askew_to_the_track_are_doubted_not_turned():
+    drive = panoramas([90] * 6 + [217.0] * 6)
+    found = motion.doubted(drive, drive)
+    assert [v.camera.heading for v in found] == [v.camera.heading for v in drive]
+    assert [bool(v.extra.get("heading_doubt")) for v in found] == [False] * 6 + [True] * 5 + [False]
+    # The list may hold the fault while the full record is right by now.
+    right = panoramas([90] * 12)
+    assert motion.doubted(right, drive) == right
+
+
+@pytest.mark.parametrize("mounted", [0, 90, 180, 270, 12])
+def test_right_headings_are_not_doubted(mounted):
+    straight = panoramas([(90 + mounted) % 360] * 12)
+    assert motion.doubted(straight, straight) == straight
+    corner = panoramas([(90 + mounted) % 360] * 10 + [mounted] * 10, bend=True)
+    assert motion.doubted(corner, corner) == corner
+    # The car backs up in the middle: its track turns round, its heading does not.
+    spots = [*range(10), *range(8, 3, -1), *range(5, 14)]
+    row = panoramas([(90 + mounted) % 360] * 24)
+    backing = [
+        v.model_copy(update={"camera": v.camera.model_copy(update={"position": row[k].camera.position})})
+        for v, k in zip(row, spots, strict=True)
+    ]
+    assert motion.doubted(backing, backing) == backing

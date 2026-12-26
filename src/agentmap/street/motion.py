@@ -265,3 +265,61 @@ def check(net: Net, views: Sequence[View], most: int = 12) -> list[View]:
             v = run[i]
             better[v.id] = _turned(v, way + right, None, how.format(round(v.camera.heading)), error)
     return [better.get(v.id, v) for v in views]
+
+
+def astray(drive: Sequence[View]) -> set[str]:
+    """The panoramas of one drive whose recorded heading is askew to the track, by id.
+
+    Told only where the camera moves straight on. Nothing is turned by this: cars back up, stand and are carried,
+    and in six city centres a correction by the track turned more right headings than wrong ones.
+    """
+    run = sorted(
+        (v for v in drive if v.provenance.captured_at and v.camera.heading is not None),
+        key=lambda v: v.provenance.captured_at,
+    )
+    out = set()
+    for i, v in enumerate(run):
+        # The nearest pictures before and after that are far enough away to give a direction.
+        ways = []
+        for others, sign in ((run[max(0, i - 8) : i][::-1], 0), (run[i + 1 : i + 9], 180)):
+            for o in others:
+                way, metres = _bearing(o, v)
+                if metres > 4:
+                    ways.append((way + sign) % 360 if metres < 40 else None)
+                    break
+        if len(ways) < 2 or None in ways:
+            continue
+        before, after = ways
+        if abs((after - before + 180) % 360 - 180) > 15:
+            continue
+        off = (v.camera.heading - before) % 90  # cameras are mounted forwards, backwards or to a side
+        if 27 < off < 63:
+            out.add(v.id)
+    return out
+
+
+def doubted(views: Sequence[View], listed: Sequence[View]) -> list[View]:
+    """The same views, with a doubt noted on panoramas whose heading does not fit the track of their drive.
+
+    `listed` are all pictures known near, for the track. A single one can be a jump of the position, so a doubt
+    needs three in the drive.
+    """
+    full = {v.id: v for v in views}
+    drives: dict[str, list[View]] = {
+        v.extra["sequence"]: []
+        for v in views
+        if v.camera.projection == Projection.EQUIRECTANGULAR and v.extra.get("sequence")
+    }
+    for v in listed:
+        if (key := v.extra.get("sequence")) in drives:
+            drives[key].append(full.get(v.id, v))  # the full record is newer than the list
+    bad = {id for run in drives.values() if len(found := astray(run)) >= 3 for id in found}
+    why = (
+        "the recorded heading does not fit the track of its drive, so the view may look elsewhere than stated"
+    )
+    return [
+        v.model_copy(update={"extra": v.extra | {"heading_doubt": v.extra.get("heading_doubt") or why}})
+        if v.id in bad
+        else v
+        for v in views
+    ]
