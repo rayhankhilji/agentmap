@@ -27,6 +27,7 @@ from . import licenses, look, match, quality
 from .errands import Errands
 from .http import Http
 from .places import ALL, FEW_REQUESTS, Place, Unfetched, fold, from_street_map, landmarks, merge, same
+from .rides import among
 from .sources import Query, commons, internet_archive, ksamsok, loc, openverse
 
 # How much a kind of shot helps someone who wants to rebuild a place.
@@ -54,7 +55,8 @@ class PictureSearch(BaseModel):
     kept: int = Field(description="Of those, how many passed licence, date and content")
     left_out: dict[str, int] = Field(default_factory=dict, description="Why the others were not kept")
     again_in_s: int | None = Field(
-        default=None, description="Seconds after which the same call will probably have more"
+        default=None,
+        description="Seconds after which the same call can bring something new; None: nothing to wait for",
     )
     places: list[Place] = Field(default_factory=list)
     pictures: list[View] = Field(default_factory=list)
@@ -221,8 +223,13 @@ class _Search(Errands):
         self.years: tuple[int, int] | None = wanted["years"]
         self.most: float = float("inf") if seconds else max(200, 4 * wanted["limit"])
         self.ahead = 2 * wanted["limit"]  # how many to have fetched, if need be after the answer
+        self.wanted: set[str] = set()  # the words of the description asked for now
         self.silent: list[str] = []
         self.map_known = threading.Event()
+        self.given: dict[tuple, set[str]] = {}  # what earlier answers held, by how they were asked
+        self.known: set[str] | None = None  # all that could be shown at the last answer
+        self.heard: set[str] = set()  # what Commons had offered by then
+        self.refusals = 0  # answers in a row for which it gave nothing new
         self.files_from = 0.0  # when a server of files that asked for a pause may be asked again
         self.wide = False
         self.large_one = (
@@ -526,15 +533,43 @@ class _Search(Errands):
             for v in views:
                 self.offered.setdefault(v.id, v)
 
-    def next_in(self) -> int | None:
-        """Seconds after which the same call will probably have more; None if nothing more is on its way."""
-        pause = super().next_in()
-        if self.lost and (rest := self.files_from - time.time()) > 0:
-            return max(pause or 0, round(rest) + 5)
-        unseen = len(self.taken) < self.most and any(v.id not in self.taken for v in self.sort_out()[0])
-        if pause is None and (unseen or len(self.taken) > len(self.files) + len(self.lost)):
-            return 5
-        return pause  # a few more of what is known already are not worth asking twice
+    def worth_waiting(
+        self, good: list[View], shown: set[str], missing: bool, plenty: bool
+    ) -> tuple[int | None, str]:
+        """Seconds until the same call can bring something new, and what; None if that is not to be expected.
+
+        Told once is enough: whoever comes back in vain is not sent round again, unless pictures already found wait
+        for a pause that ends at a known time.
+        """
+        with self.lock:
+            good = [v for v in good if not self.of_another(v)]  # nobody has to wait for the neighbours
+            known = {v.id for v in good if v.id in shown}
+            heard = {id for id in self.offered if id.startswith("commons:")}
+            vain = self.known is not None and known <= self.known
+            self.refusals = 0 if not missing else 1 if heard - self.heard else self.refusals + 1
+            self.known, self.heard = known, heard
+            late = {
+                n for n in self.pending | self.failed.keys() if self.paused.get(n, 0) or n in self.pending
+            }
+        if plenty:
+            return None, ""
+        waits, expected = [], []
+        rest = self.files_from - time.time() if self.lost else 0
+        waiting = sum(v.id not in shown and (rest > 0 or v.id not in self.lost) for v in good)
+        if waiting and (rest > 0 or not vain):
+            waits.append(max(rest + 5, 15))
+            expected.append(f"{waiting} pictures already found but not looked at")
+        if (theirs := {n for n in late if n.startswith("commons")}) and self.refusals < 2:
+            waits.append(self.rest(theirs))
+            expected.append("what Wikimedia Commons still has")
+        if (others := {n for n in late if not n.startswith("commons")}) and not vain:
+            waits.append(self.rest(others))
+            expected.append(f"answers of {', '.join(sorted(others))}")
+        return (round(max(waits)), "; ".join(expected)) if waits else (None, "")
+
+    def rest(self, names: set[str]) -> float:
+        """Seconds until none of these wants a pause any more."""
+        return max([15, *(self.paused.get(n, 0) - time.monotonic() + 5 for n in names)])
 
     # candidates
 
@@ -555,7 +590,12 @@ class _Search(Errands):
                 out[why] += 1
             else:
                 good.append(v)
-        return _in_turn(sorted(good, key=lambda v: -_promise(v, self.about))), out
+        good = _in_turn(sorted(good, key=lambda v: -_promise(v, self.about, self.wanted)))
+        # What was asked for before its neighbours; those are only good when there is time for them.
+        return sorted(good, key=self.of_another), out
+
+    def of_another(self, v: View) -> bool:
+        return bool(self.about) and not self.along and _beside(v, self.about)
 
     def candidate(self) -> View | None:
         with self.lock:
@@ -673,12 +713,17 @@ def _beside(v: View, about: Place) -> bool:
     )
 
 
-def _promise(view: View, about: Place | None) -> float:
+def _promise(view: View, about: Place | None, wanted: Iterable[str] = ()) -> float:
     """How much a picture nobody has looked at yet is likely to help, from its words and size."""
     text = fold(" ".join([view.extra.get("title", ""), *view.extra.get("categories", [])]))
     side = max(view.extra.get("original_size") or [view.width or 0, view.height or 0])
     asked = about is not None and any(s["place"] == about.id for s in view.extra["shows"])
     words = 0.3 * bool(_LIKELY.search(text)) - 0.6 * bool(_UNLIKELY.search(text))
+    if wanted:  # asked for in words: a text that has them comes first, whatever kind of picture it is
+        said = f"{text} {fold(str(view.extra.get('description') or ''))}"
+        words = max(words, 0) + 0.6 * sum(w in said for w in wanted) / len(list(wanted))
+    if asked and re.search(_SEEN_FROM, text):  # from a tower or across the water: likely the whole of it
+        words += 0.3
     return words + 0.3 * min(1, side / 2000) + 0.5 * asked * (role(view, about, [])[1] if asked else 1)
 
 
@@ -753,6 +798,7 @@ def _look(search: _Search, looking_for: str | None, until: float, progress) -> t
 
 
 MORE_IF_EMPTY_S = 7
+PLENTY = 30  # pictures that show the place: with these nobody has to wait for more
 WIDE_ENOUGH = 4096  # pixels; scans of 20,000 are opened at a quarter
 CLEAR_M = 8  # a street picture with a wall closer than this in front of it shows stones, not a building
 NOBODY_ALIVE = 1920  # nobody recognisable in a picture from before this year needs hiding
@@ -777,6 +823,7 @@ def find_pictures(
     limit: int = 48,
     seconds: float | None = 15,
     cover: bool = True,
+    only_new: bool = False,
     http: Http | None = None,
     progress: Callable[[float, float | None, str], None] = lambda *a: None,
 ) -> PictureSearch:
@@ -789,7 +836,7 @@ def find_pictures(
     what neither names it nor looks towards it goes last; `along` says that it is a street, `names` how else it is called. `context` adds city or
     region names that tell this place from its namesakes. `looking_for` ranks by a description in words.
     `cover` hides the faces and number plates that small detectors find; some are missed, and `extra.privacy` says
-    what was done. Pictures from before 1920 stay as they are. `shots` keeps only these kinds of `look.SHOTS`.
+    what was done. With `only_new` the same call again leaves out what earlier answers held. Pictures from before 1920 stay as they are. `shots` keeps only these kinds of `look.SHOTS`.
     """
     here, gaps = LatLon(lat=lat, lon=lon), []
     about = name and Place(
@@ -824,6 +871,7 @@ def find_pictures(
             search.start()
             if seconds:
                 _going[key] = search
+    search.wanted = {w for w in fold(looking_for or "").split() if len(w) > 3}
     vectors, notes, blind = _look(search, looking_for, 0.17 * seconds if seconds else 0, progress)
     commons_done = not any(n.startswith("commons") for n in [*search.pending, *search.failed])
     if commons_done and "landmarks" not in search.pending and len(search.sort_out()[0]) < limit:
@@ -923,7 +971,14 @@ def find_pictures(
     if about and not along and not outward:
         best.sort(key=lambda v: _beside(v, about))
 
-    pictures = best[:limit]
+    before: set[str] = set()
+    if only_new and seconds:
+        with search.lock:
+            before = set(search.given.get(asked := (looking_for, tuple(shots or ()), limit), ()))
+            pictures = [v for v in best if v.id not in before][:limit]
+            search.given[asked] = before | {v.id for v in pictures}
+    else:
+        pictures = best[:limit]
     own = [v for v in pictures if v.extra.get("matched") != "street"]
     for v in own:
         v.path = f"files/finds/pictures/{_name(v)}{_suffix(files[v.id])}"
@@ -939,22 +994,38 @@ def find_pictures(
         )
     ws.put("views", *own)  # those of the street services are stored by them
 
-    again = "" if not seconds else "; the same call again goes on from here"
-    wait = search.next_in() if seconds and len(pictures) < limit else None
     missing = [n for n in [*failed, *pending] if n.startswith("commons")]
+    plenty = sum(not about or along or not _beside(v, about) for v in best) >= min(PLENTY, limit)
+    wait, expected = (
+        search.worth_waiting(good, {v.id for v in views}, bool(missing), plenty) if seconds else (None, "")
+    )
+    again = "; the same call again goes on from here" if wait else ""
+    with search.lock:
+        rides = among(search.offered.values(), here)
+    for ride in rides[:2]:
+        here_too = sum(v.extra.get("ride") == ride.id for v in pictures)
+        gaps.insert(
+            0, Gap(what="a ride along the street", why=f"{ride}; in this answer: {here_too}", where=here)
+        )
     if missing and seconds:
-        # Most pictures come from there, so this stands first and once, not beside the small archives.
-        wait = search.next_in() or 15
-        when = f"worth asking again at {time.strftime('%H:%M:%S', time.gmtime(time.time() + wait))} UTC"
         said = next((failed[n] for n in missing if n in failed), f"no answer within {seconds:.0f} s")
         paused = re.search(r"429|pause|waiting for", said)
-        done = (
-            "only part of it" if any(v.id.startswith("commons:") for v in views) else "nothing from there yet"
-        )
-        why = f"the best source for most places: {done}; {'it asks us to wait' if paused else said}; {when}"
-        gaps.insert(0, Gap(what="Wikimedia Commons is still missing", why=why, where=here, tried=missing))
+        some = any(v.id.startswith("commons:") for v in views)
+        if search.refusals < 2:
+            done = "only part of it so far" if some else "nothing from there yet"
+            why = f"{done}: {'it asks us to wait' if paused else said}"
+        else:
+            why = f"it gives nothing {'more ' if some else ''}for now; this answer is complete without it"
+        # Most pictures come from there, so this stands first and once; with plenty at hand it is a side note.
+        gap = Gap(what="Wikimedia Commons is still missing", why=why, where=here, tried=missing)
+        gaps.insert(len(gaps) if plenty else 0, gap)
         failed = {n: why for n, why in failed.items() if n not in missing}
         pending = [n for n in pending if n not in missing]
+    if wait:
+        gaps.insert(0, Gap(what="more with the same call", why=f"in {wait} s: {expected}", where=here))
+    if before:
+        why = f"{len(before)} pictures were in earlier answers and are not repeated"
+        gaps.insert(0, Gap(what="only what is new" if pictures else "nothing new", why=why, where=here))
     for what, why in failed.items():
         gaps.append(
             Gap(what=what, why=f"not searched yet, so more may exist: {why}{again}", where=here, tried=[what])

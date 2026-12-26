@@ -20,7 +20,6 @@ import os
 import shutil
 import threading
 from collections import OrderedDict
-from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
@@ -32,6 +31,7 @@ from agentmap.core import AgentMapError, Camera, LatLon, License, Projection, Pr
 from agentmap.core.http import cache_dir
 
 from .layout import NO_ACCURACY, NO_HEADING, NO_TIME, SCALE, bytes_of, layers_in, unpack
+from .remote import RemoteFile, at_work, each
 from .sources.panoramax import LOOK_UP
 
 METRE = 1 / 111_320  # degrees of latitude
@@ -224,8 +224,6 @@ class Layer:
             if i not in self._files:
                 where = f"{self.root}/data/{self.manifest['files'][i]['name']}"
                 if self.remote:
-                    from .remote import RemoteFile
-
                     where = RemoteFile(where)
                 self._files[i] = pq.ParquetFile(where, pre_buffer=self.remote), threading.Lock()
             return self._files[i]
@@ -255,8 +253,7 @@ class Layer:
                 at += n
 
         if len(missing) > 1:
-            with ThreadPoolExecutor(4) as pool:
-                list(pool.map(read, missing.items()))
+            each(read, missing.items(), 4)
         else:
             for job in missing.items():
                 read(job)
@@ -316,7 +313,8 @@ class Atlas:
     ) -> Pictures:
         """Every picture in a box; west > east crosses the date line. `until` is exclusive."""
         try:
-            return self._box(west, south, east, north, since, until, pano, copies)
+            with at_work():
+                return self._box(west, south, east, north, since, until, pano, copies)
         except MemoryError as e:  # pyarrow's own is one too
             raise AgentMapError(
                 f"not enough memory for the pictures of this area; ask for a smaller one ({e})"
@@ -439,7 +437,8 @@ class OnDemand(Atlas):
         self._open: dict[int, Layer] = {}
         root.mkdir(parents=True, exist_ok=True)
         if not (root / "bounds.npy").exists():
-            self.refresh()
+            with at_work():
+                self.refresh()
         self.bounds = np.load(root / "bounds.npy")
 
     def refresh(self) -> None:
@@ -454,7 +453,10 @@ class OnDemand(Atlas):
             shutil.rmtree(old)
         export.footer.write_metadata_file(str(self.root / "footer.parquet"))
         stamp.write_text(json.dumps(export.version))
-        np.save(self.root / "bounds.npy", export.bounds())
+        # Last and in one step: it says that the other two are there.
+        new = self.root / f".bounds-{os.getpid()}.npy"
+        np.save(new, export.bounds())
+        new.replace(self.root / "bounds.npy")
         self._open.clear()
         self._local = threading.local()
 
@@ -504,8 +506,7 @@ class OnDemand(Atlas):
         with self._lock:
             missing = [g for g in hit.tolist() if g not in self._open]
             if len(missing) > 1:
-                with ThreadPoolExecutor(self.workers) as pool:
-                    self._open |= zip(missing, pool.map(self._fetch, missing), strict=True)
+                self._open |= zip(missing, each(self._fetch, missing, self.workers), strict=True)
             elif missing:
                 self._open[missing[0]] = self._fetch(missing[0])
             return [self._open[g] for g in hit.tolist()]

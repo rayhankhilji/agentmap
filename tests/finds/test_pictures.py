@@ -172,6 +172,10 @@ def untouched(self, view, sink):
     return self.files_http.download(view.remote_url, sink) or sink
 
 
+def why(got, what):
+    return next((g.why for g in got.gaps if g.what == what), "")
+
+
 def search(tmp_path, monkeypatch, glance, **kw):
     monkeypatch.setenv("AGENTMAP_CACHE", str(tmp_path / "cache"))
     monkeypatch.setattr(commons, "glance", glance)
@@ -214,8 +218,8 @@ def test_a_refusal_is_told_in_time_and_the_same_call_goes_on(tmp_path, monkeypat
     ask = search(tmp_path, monkeypatch, glance)
     first = ask(60)  # neither call uses up its time: they end when there is nothing left to wait for
     assert first.pictures == []
-    assert first.gaps[0].what == "Wikimedia Commons is still missing"
-    assert "it asks us to wait" in first.gaps[0].why and "worth asking again at" in first.gaps[0].why
+    assert first.gaps[0].what == "more with the same call" and "Wikimedia Commons" in first.gaps[0].why
+    assert "it asks us to wait" in why(first, "Wikimedia Commons is still missing")
     assert 0 < first.again_in_s <= 306
     allowed.set()
     assert [v.id for v in ask(60).pictures] == ["commons:1"]
@@ -232,7 +236,7 @@ def test_a_slow_source_does_not_hold_back_the_others(tmp_path, monkeypatch):
     ask, started = search(tmp_path, monkeypatch, glance), time.monotonic()
     got = ask(2)
     assert time.monotonic() - started < 3.5 and [v.id for v in got.pictures] == ["commons:1"]
-    assert "no answer within 2 s" in got.gaps[0].why and any("Sharjah Fort" in t for t in got.gaps[0].tried)
+    assert "no answer within 2 s" in why(got, "Wikimedia Commons is still missing")
 
 
 def test_an_unexpected_error_in_a_source_is_told(tmp_path, monkeypatch):
@@ -240,7 +244,8 @@ def test_an_unexpected_error_in_a_source_is_told(tmp_path, monkeypatch):
         raise KeyError("pages")
 
     got = search(tmp_path, monkeypatch, glance)(2)
-    assert "KeyError" in got.gaps[0].why
+    assert "KeyError" in why(got, "Wikimedia Commons is still missing")
+    assert "Commons" not in why(got, "more with the same call")  # our error is no reason to come back
 
 
 def test_what_was_asked_by_name_is_searched_first(tmp_path, monkeypatch):
@@ -525,3 +530,77 @@ def test_a_description_moves_pictures_down_but_drops_none(tmp_path, monkeypatch)
     got = ask(6, looking_for="the gate")
     assert len(got.pictures) == 3 and got.pictures[0].extra["fits_description"] == 1.0
     assert all(v.extra["role"] == "subject" for v in got.pictures)
+
+
+def refusing(tmp_path, monkeypatch, until, first=()):
+    """A search whose Commons refuses `until` times, and an agent that comes back whenever a time is named."""
+    make, asked = globals()["page"], []
+
+    def glance(http, lat, lon, radius_m, words=None, page=0):
+        asked.append(words)
+        if len(asked) == 1 and first:
+            return [commons.to_view(make(n, f"Sharjah Fort {n}"), "near") for n in first]
+        if len(asked) <= until + bool(first):
+            raise HttpError("commons asks to wait 40 s", 429, time.time() + 40)
+        return [commons.to_view(make(9, "Sharjah Fort gate"), "near")]
+
+    ask = search(tmp_path, monkeypatch, glance)
+    monkeypatch.setattr(pictures, "landmarks", lambda *a, **k: ([], []))
+    answers = [ask(6, only_new=True)]
+    while answers[-1].again_in_s and len(answers) < 12:
+        answers.append(ask(6, only_new=True))
+    return answers
+
+
+def test_who_comes_back_in_vain_is_not_sent_round_again(tmp_path, monkeypatch):
+    answers = refusing(tmp_path, monkeypatch, until=99)
+    assert len(answers) == 2 and answers[0].again_in_s >= 40
+    last = why(answers[-1], "Wikimedia Commons is still missing")
+    assert "gives nothing for now" in last and "complete without it" in last
+    assert "the same call again" not in " ".join(g.why for g in answers[-1].gaps)
+
+
+def test_a_repeated_call_has_only_what_is_new(tmp_path, monkeypatch):
+    ask = search(tmp_path, monkeypatch, lambda *a, page=0, **k: [] if page else [gate])
+    gate = commons.to_view(globals()["page"](1, "Sharjah Fort gate"), "near")
+    assert [v.id for v in ask(6, only_new=True).pictures] == ["commons:1"]
+    then = ask(6, only_new=True)
+    assert then.pictures == [] and "1 pictures were in earlier answers" in why(then, "nothing new")
+    assert [v.id for v in ask(6, only_new=True, looking_for="the gate").pictures] == ["commons:1"]
+    assert [v.id for v in ask(6).pictures] == ["commons:1"]
+
+
+def test_with_plenty_at_hand_nobody_waits_for_the_rest(tmp_path, monkeypatch):
+    monkeypatch.setattr(pictures, "PLENTY", 2)
+    make = globals()["page"]
+
+    def glance(http, lat, lon, radius_m, words=None, page=0):
+        if words:
+            raise HttpError("commons asks to wait 40 s", 429, time.time() + 40)
+        return [] if page else [commons.to_view(make(n, f"Sharjah Fort {n}"), "near") for n in (1, 3, 4)]
+
+    ask = search(tmp_path, monkeypatch, glance)
+    got = ask(6)
+    assert len(got.pictures) >= 2 and got.again_in_s is None
+    assert got.gaps[0].what != "Wikimedia Commons is still missing"
+
+
+def test_the_place_asked_for_comes_before_its_neighbours_and_nobody_waits_for_those(tmp_path, monkeypatch):
+    make = globals()["page"]
+    beside = Place(id="b", name="Old Souk", names={"": ["Old Souk"]}, position=HERE, distance_m=50)
+    titles = [*(f"Old Souk {n}" for n in range(6)), "Sharjah Fort door", "Sharjah Fort from the south"]
+
+    def glance(http, lat, lon, radius_m, words=None, page=0):
+        return [] if page else [commons.to_view(make(n + 1, t), "near") for n, t in enumerate(titles)]
+
+    ask = search(tmp_path, monkeypatch, glance)
+    monkeypatch.setattr(pictures, "landmarks", lambda *a, **k: ([beside], []))
+    ask(6, name="Sharjah Fort", looking_for="seen from the south")
+    going = next(iter(pictures._going.values()))
+    order = [v.extra["title"] for v in going.sort_out()[0]]
+    assert "from the south" in order[0] and "door" in order[1] and "Souk" in order[2]
+    good = going.sort_out()[0]
+    going.pending.clear(), going.failed.clear(), going.lost.clear()
+    assert going.worth_waiting(good, {v.id for v in good[:2]}, False, False)[0] is None
+    going.known = None  # as at a first answer
+    assert "1 pictures" in going.worth_waiting(good, {good[0].id}, False, False)[1]

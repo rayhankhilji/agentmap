@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import atexit
+import contextlib
 import json
 import os
 import shutil
@@ -9,6 +11,7 @@ import sys
 import textwrap
 import threading
 import time
+import traceback
 from typing import Any
 
 from agentmap.core import AgentMapError, Workspace
@@ -23,25 +26,68 @@ COMMANDS = {
 }
 
 QUIET_S = 20
+END_S = 20
 
 
 def main(argv: list[str] | None = None) -> None:
-    argv = list(sys.argv[1:] if argv is None else argv)
-    for stream in (sys.stdout, sys.stderr):  # Windows would take an encoding that lacks most of the world's names
+    """The command. Given `argv` it is only a function in somebody's program and leaves that program running."""
+    code = _outcome(list(sys.argv[1:] if argv is None else argv))
+    if argv is None:
+        _end(code)
+    sys.exit(code)
+
+
+def _outcome(argv: list[str]) -> int:
+    """Run a command and return its exit code, whatever goes wrong."""
+    for stream in (
+        sys.stdout,
+        sys.stderr,
+    ):  # Windows would take an encoding that lacks most of the world's names
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(encoding="utf-8", errors="backslashreplace")
     try:
-        sys.exit(_main(argv))
+        return _main(argv) or 0
     except AgentMapError as e:
         print(f"error: {e}", file=sys.stderr)
-        sys.exit(1)
+        return 1
     except BrokenPipeError:
         os._exit(0)
     except KeyboardInterrupt:
         print(
             "stopped; what was finished is in the workspace, and the same command continues", file=sys.stderr
         )
-        sys.exit(130)
+        return 130
+    except SystemExit as e:
+        if e.code is None or isinstance(e.code, int):
+            return e.code or 0
+        print(e.code, file=sys.stderr)
+        return 1
+    except Exception:
+        traceback.print_exc()
+        return 1
+
+
+def _end(code: int) -> None:
+    """End the process, whatever threads still do. The answer is out, so nobody waits for them.
+
+    What asked to be called at the end is called, as it may have something to save: the picture index finishes a piece
+    it is reading. All of it together gets END_S."""
+
+    def at_last() -> None:
+        time.sleep(END_S)
+        os._exit(code)
+
+    threading.Thread(target=at_last, daemon=True).start()
+    try:
+        for stream in (sys.stdout, sys.stderr):
+            with contextlib.suppress(OSError, ValueError):  # nobody reads it any more
+                stream.flush()
+        atexit._run_exitfuncs()
+        for stream in (sys.stdout, sys.stderr):
+            with contextlib.suppress(OSError, ValueError):
+                stream.flush()
+    finally:  # also after Ctrl-C
+        os._exit(code)
 
 
 def _main(argv: list[str]) -> int:
@@ -284,7 +330,10 @@ def _call(name: str, rest: list[str]) -> int:
         )
         real.flush()
         if sys.stderr.isatty() and not isinstance(shown.data, str) and shown.previews:
-            print(f"\nPicture: {shown.previews[0]}\n`agentmap explore` shows it in the browser.", file=sys.stderr)
+            print(
+                f"\nPicture: {shown.previews[0]}\n`agentmap explore` shows it in the browser.",
+                file=sys.stderr,
+            )
     finally:
         over.set()
         sys.stderr.flush()

@@ -36,7 +36,7 @@ from agentmap.core import (
     time_left,
 )
 
-from . import agreement, align, car, district, facades, level, motion, optics, plan, scale, seen
+from . import agreement, align, car, district, facades, level, motion, optics, pavement, plan, scale, seen
 from .models import (
     Angles,
     Coverage,
@@ -92,7 +92,7 @@ def index(
     """Every picture each source lists around a point, unfetched. A source that fails says so in `problem`.
 
     KartaView is asked only if the others have next to nothing. `quick` asks every source that needs many requests
-    only if the others have little, or with `near_m`, only if they have nothing that close.
+    only if the others have little, or with `near_m`, if they have nothing that close, however much they have further off.
     """
     client = client or net()
     if not sources:
@@ -104,7 +104,7 @@ def index(
 
         def enough(few: int) -> bool:
             views = [v for f in found for v in f.views]
-            return len(views) >= few or bool(near_m and _by_distance(views, center, near_m))
+            return bool(_by_distance(views, center, near_m)) if near_m else len(views) >= few
 
         names = [s.name for s in all_sources(client)]
         more([n for n in names if n not in SLOW])
@@ -709,6 +709,7 @@ def fronts(
     The way is given as for `walk`. Fronts wider than one camera shows well are joined from several.
     """
     ws, client = ws or Workspace(), net()
+    began = time.monotonic()
     client.no_share_alike = no_share_alike
     vp, place, line, street, start, _, _, tried, gaps = _way(
         client, start, begin, to, street, length_m, since, until
@@ -784,6 +785,8 @@ def fronts(
             if key not in best or facades.fault(v)[0] < facades.fault(best[key])[0]:
                 best[key] = v
                 stood[key] = standing[key[0]][key[1]][attempt].index
+    for n, w in enumerate(stretches):
+        facades.vouch([best[n, k] for k in range(len(w.pieces)) if (n, k) in best])
     for key, v in list(best.items()):
         grade, why = facades.fault(v)
         if grade >= facades.WORST:
@@ -792,12 +795,15 @@ def fronts(
 
     progress(0, 1, "comparing where the pieces of long fronts meet")
     widths = {n: [p.width for p in w.pieces] for n, w in enumerate(stretches)}
-    seams = _joined(client, ws, vp, place, line, stretches, standing, stood, best, verdicts, widths, name)
+    stop = max(time.monotonic() + ALIGN_SECONDS / 2, min(time.monotonic() + ALIGN_SECONDS, began + 55))
+    seams = _joined(
+        stop, client, ws, vp, place, line, stretches, standing, stood, best, verdicts, widths, name
+    )
 
     # Where nothing stands squarely before a front, or nothing good, a view from the side is better than none.
     bare = [n for n, w in enumerate(stretches) if not any((n, k) in best for k in range(len(w.pieces)))]
     # A hedge that hides a front hides it from the side too.
-    green = {n for (n, _), why in verdicts.items() if why == facades.GREEN}
+    green = {n for (n, _), why in verdicts.items() if why in facades.UNSEEN}
     bare = [n for n in bare if n not in green]
     # What the camera saw is not turned into a picture of the front if it shows only a corner of it.
     asides = {n: s for n in bare if (s := facades.aside(vp, place, stretches[n].facade, f"{n:03d}-aside"))}
@@ -843,14 +849,16 @@ def fronts(
                 for k, s in enumerate(f.seams)
                 if not s.joined and all_parts[k] is not None and all_parts[k + 1] is not None
             ]
-            f.preview, f.roof_in_picture = facades.join(
+            f.preview, f.roof_in_picture, f.wide, f.wide_adds_m = facades.join(
                 ws, all_parts, widths[n], f"{name}/{n:03d}_{w.side}", apart
             )
             f.metres_per_pixel = parts[0].extra["metres_per_pixel"]
             f.scale_measured = all(v.extra.get("scale_from") == "measured" for v in parts)
             if any(facades._astray(v.extra) > 0.3 for v in parts):
+                rough = max(1, *(v.extra.get("position_error_m") or 0 for v in parts))
                 f.doubt = (
-                    "the camera's position is only known to about 4 m, so this may be the house next door"
+                    f"the camera's position is only known to about {rough:.0f} m, "
+                    "so this may be the house next door"
                 )
             if apart or (len(parts) > 1 and not f.seams):
                 where = f"at {', '.join(f'{f.seams[k].at_m:.0f} m' for k in apart)} " if apart else ""
@@ -862,6 +870,17 @@ def fronts(
             f.captured = ", ".join(dict.fromkeys(_month(v) for v in parts))
             f.license = ", ".join(dict.fromkeys(v.provenance.license.id for v in parts))
         out.append(f)
+    photos = {}
+    for f in out:
+        if f.preview:
+            with Image.open(ws.path(f.preview)) as im:
+                low = im.convert("RGB").crop(
+                    (0, max(0, im.height - round(3.2 / f.metres_per_pixel)), *im.size)
+                )
+            photos[f.number] = np.asarray(low), f.metres_per_pixel
+    for n, (up, clear) in pavement.feet(photos).items():
+        front = next(f for f in out if f.number == n)
+        front.pavement_m, front.pavement_seen = round(up, 2), clear
     gaps += facades.missing(notes)
     try:
         ground, _, buildings = mapped.result(timeout=30)
@@ -895,6 +914,7 @@ def fronts(
 
 
 def _joined(
+    until: float,
     client: Net,
     ws: Workspace,
     vp: plan.Viewpoints,
@@ -917,7 +937,7 @@ def _joined(
         import cv2  # noqa: F401
     except ImportError:
         return {}
-    until = time.monotonic() + min(ALIGN_SECONDS, time_left() / 2)
+    until = min(until, time.monotonic() + time_left() / 2)
     poses: dict[int, align.Pose | None] = {}
 
     def recorded(wanted: list[int]) -> None:
@@ -964,7 +984,12 @@ def _joined(
     ]
     # Short fronts that were refused may only have had a wrong camera; plants stay where they are.
     for n in range(len(stretches)):
-        if n not in out and (n, 0) not in best and any(standing[n]) and verdicts.get((n, 0)) != facades.GREEN:
+        if (
+            n not in out
+            and (n, 0) not in best
+            and any(standing[n])
+            and verdicts.get((n, 0)) not in facades.UNSEEN
+        ):
             poor.append(n)
             out[n] = []
     if not poor:
@@ -1034,6 +1059,7 @@ def _joined(
         made = {key_of[v.id]: v for v in views}
         for n, (met, wide) in plans.items():
             keys = [(n, k) for k in range(len(wide))]
+            facades.vouch([made[key] for key in keys if key in made])
             good = {key for key in keys if key in made and facades.fault(made[key])[0] < facades.WORST}
             seams = [_seam(s.at, s.cm) for s in met]
             before = sum(key in best for key in keys), sum(s.joined for s in out[n])
@@ -1841,6 +1867,11 @@ def look(
             why = (
                 f"a mapped building {wall[0]:.0f} m ahead stands between" if wall else "a building is between"
             )
+            above = plan.rises(ground, building, vp.xy[i]) if building is not None else None
+            if above is not None:  # a tower behind houses is hidden at its foot only
+                visible = None
+                high = "its height is not mapped" if math.isinf(above) else f"mapped {above:.0f} m high"
+                why += f"; {high}, so its upper part {'may' if math.isinf(above) else 'should'} show above"
             gaps.append(Gap(what="a clear view of the place to face", why=why, where=aim, tried=tried))
     heading %= 360
 
@@ -1849,6 +1880,7 @@ def look(
     if vp.pano[i]:
         shot = replace(shot, heading=round(heading, 2), pitch=pitch or 0, hfov=hfov or 90)
     elif plan.turn(vp.heading[i], heading) > 35:
+        visible = None if target is None else False
         side = f"heading {vp.heading[i]:.0f}, not {heading:.0f}"
         gaps.append(
             Gap(what="the direction asked for", why=f"the only picture here looks at {side}", where=where)

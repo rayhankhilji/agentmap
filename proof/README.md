@@ -203,8 +203,21 @@ A difference is only quoted with at least three runs on each side.
   Directions were checked without the agents' own values: each cut-out was found again in its panorama, north came from the skyline against the
   map, and every panorama where these disagreed was looked at; in one of them the skyline was wrong and the agent right. The four KartaView photos
   there are left out, because their picture server answers with an error.
-- 26 December 2026, 08:16 UTC: Wikimedia throttles by address, and the two runs of a pair share one. In Turin the run with us started less than three minutes after
+- 26 December 2026, 08:14 UTC: Wikimedia throttles by address, and the two runs of a pair share one. In Turin the run with us started less than three minutes after
   the last refusal of the run without us, and Wikimedia asked it to wait nearly ten minutes. That may have cost it pictures from Commons; the score without
   Commons (30 % and 28 %) is not touched by it. From Medellín on, at least ten minutes lie between the last request of one run and the start of the next.
-- 26 December 2026, 08:16 UTC, before the run with us: Medellín runs on 55abbbb, the version with the repaired call, tried once on another place. The
+- 26 December 2026, 08:14 UTC, before the run with us: Medellín runs on 55abbbb, the version with the repaired call, tried once on another place. The
   stricter measure written for Turin counts there too, for both sides, with pictures from every source.
+- 26 December 2026, 08:49 UTC, Medellín scored. Of 3.48 km of front 29 % are shown without us and 25 % with us, in that order in all nine settings tried
+  (21 to 37 % and 19 to 30 %). All but six pictures on each side are cut from one 360-degree ride of 2023 on Wikimedia Commons. Each cut-out was found
+  again in its panorama, and both sides got the same camera places: 13 m ahead of the recorded ones, since there the map's corners meet the
+  buildings and at the recorded ones they don't (looked at in 15 panoramas, plain in 4, in the others too few corners are free to tell; with the
+  recorded places it is 29 % and 23 %). The sealed rule gives 100 % and 85 % of what the ride shows. The second
+  score without a service asked too early says nothing here: nearly everything came from Wikimedia, on both sides. The time with us ends with the
+  answer, not with our two commands that were still hanging.
+- 26 December 2026, 08:49 UTC, a fault in our count: "no open pictures" for the places drawn on 25 December rests on Panoramax and KartaView. Wikimedia Commons was not
+  counted, and in Medellín the whole ride was there. The three places not run are to be counted again with Commons; if one has pictures, that is said here
+  and in the results, whatever is then done about running it.
+- 26 December 2026, 09:22 UTC: task and rule for "a street to walk through" written before the draw, the runs and our own page for it: `proof/tasks/scene.md`,
+  `proof/score/scene.md`, scripts `scene.py` and `scene_view.js`. The draw is sealed there; its drand round is the first one at least ten minutes after
+  our version for the test is pushed. It was chosen because we expect to do well at it, and says so.

@@ -274,3 +274,51 @@ def test_a_side_view_of_pavement_is_not_a_front(tmp_path, monkeypatch):
             lambda cells, u=upper: [u] * (len(cells) * 2 // 3) + ["other"] * (len(cells) // 3),
         )
         assert facades.mostly_wall(ws, view) is good
+
+
+def test_a_picture_without_a_wall_is_no_front(tmp_path, monkeypatch):
+    ws = Workspace(tmp_path)
+    path = ws.write("street", "x.jpg", b"")
+    Image.new("RGB", (400, 400), (150, 140, 130)).save(ws.path(path))
+    monkeypatch.setattr(facades.seen, "available", lambda: True)
+    monkeypatch.setattr(facades, "slant", lambda im: 0)
+
+    def judged(*rows, high=10):
+        """`rows`: the share of wall in each row of pieces, from the pavement up."""
+        left = list(rows)
+        monkeypatch.setattr(facades, "skyline", lambda im, metre: (400 - round((high + 1) * metre), True))
+
+        def kinds(cells, sure=0.0):
+            if sure:
+                return ["other"] * len(cells)
+            half, out = len(cells) // 2, []
+            for _ in range(2):
+                walls = round(left.pop(0) * half)
+                out += ["wall"] * walls + ["vehicle"] * (half - walls)
+            return out
+
+        monkeypatch.setattr(facades.seen, "kinds", kinds)
+        x = {"metres_per_pixel": 0.025, "levelled": {"clear": 0.2, "agree": 0.9}}
+        view = SimpleNamespace(id="a", path=path, extra=x)
+        facades.judge(ws, [view])
+        grade, why = facades.fault(view)
+        return why if grade >= facades.WORST else None, left
+
+    assert judged(1, 1, 9, 9) == (None, [9, 9])  # the upper rows are not looked at in vain
+    assert judged(0, 0.2, 1, 1)[0] is None  # a shop front below a wall
+    assert judged(0, 0.2, 0, 0)[0] == facades.BARE
+    assert judged(0.2, 0.2, 0, 0, high=22)[0] is None
+
+
+def test_a_front_is_kept_with_more_of_its_neighbours_than_the_preview_shows(tmp_path):
+    ws, px = Workspace(tmp_path), 0.02
+    shown = plan.beside(4.0)
+    assert shown == 0.6 and plan.beside(20.0) == pytest.approx(0.8)
+    view = pano(place_with([]), 0, 0)
+    view.path = ws.write("street", "p.jpg", b"")
+    view.width, view.height = 260, 300
+    view.extra["metres_per_pixel"] = px
+    Image.new("RGB", (260, 300), (120, 110, 100)).save(ws.path(view.path))  # 4 m of wall, 60 cm on each side
+    path, _, wide, more = facades.join(ws, [view], [4.0], "f")
+    assert Image.open(ws.path(wide)).width == 260 and more == pytest.approx((0.44, 0.44), abs=0.02)
+    assert Image.open(ws.path(path)).width == pytest.approx(4.0 * 1.08 / px, abs=2)

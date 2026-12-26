@@ -196,6 +196,22 @@ def weigh(id: str, claims: list[Quantity], what: str = "height") -> tuple[Quanti
     )
 
 
+# Two flights over Lyon, 2018 and 2021, differ twice as much as the survey and the choice of percentile explain: for
+# 0.15 m, 68 % of the differences lie within 0.31 m. A tail beyond 3 m remains, which no one sigma can tell.
+SEEN = 2.0
+
+
+def as_seen(best: Quantity | None, claims: list[Quantity], survey: str) -> Quantity | None:
+    """The chosen height with the error that a second flight showed, where a laser survey stands behind it.
+
+    Only what is said is widened, not what was weighed: how much maps should count against a laser was not tested.
+    """
+    laser = [c.error for c in claims if c.id.endswith(f"/{survey}") and c.error]
+    if best is None or not laser or best.evidence != Evidence.MEASURED:
+        return best
+    return best.model_copy(update={"error": round(max(best.error, SEEN * laser[0]), 2)})
+
+
 @dataclass
 class Patch:
     """The part of the scene rasters around one building."""
@@ -235,6 +251,7 @@ def laser(outline, patch: Patch, survey_error: float) -> LaserResult | None:
     coverage = known.sum() / inside.sum()
     if coverage < 0.5:
         return None
+    known &= ~_rim(patch, known, depth)
 
     tops = []
     for shrink in (0.5, 1.0, 1.5):
@@ -257,6 +274,34 @@ def laser(outline, patch: Patch, survey_error: float) -> LaserResult | None:
     eaves = float(np.median(edge))
     eaves_error = math.hypot(survey_error, float(np.subtract(*np.percentile(edge, [84, 16]))) / 2)
     return LaserResult(top, top_error, eaves, eaves_error, _roof(patch, known, depth), float(coverage))
+
+
+RIM = 2.0  # metres: a narrower high strip along an outline is the wall of a taller neighbour
+OVER = 3.0  # metres that it stands above the roof beside it
+
+
+def _rim(patch: Patch, known: np.ndarray, depth: np.ndarray) -> np.ndarray:
+    """Cells where a taller neighbour reaches over the outline: a low house in a court is not as high as its walls.
+
+    Such a strip is narrow, stands well above the roof beside it, and goes on outside the outline as high.
+    """
+    from scipy.ndimage import binary_propagation, grey_opening
+
+    none = np.zeros(known.shape, bool)
+    n, core, deep = round(RIM / patch.step), known & (depth >= 0.5), known & (depth >= 1.0)
+    if n < 2 or deep.sum() * patch.step**2 < 3:
+        return none
+    # What a square of that width can stand on inside the outline; where none fits, the roof further in.
+    wide = grey_opening(np.where(core, patch.surface, -1e6), (n, n))
+    wide = np.where(wide > -1e5, wide, np.median(patch.surface[deep]))
+    high = known & (depth < RIM + 0.5) & (patch.surface > wide + OVER)
+    if not high.any():
+        return none
+    outside = (
+        np.isfinite(patch.surface) & (depth == 0) & (patch.surface > np.median(patch.surface[deep]) + OVER)
+    )
+    rim = binary_propagation(outside, structure=np.ones((3, 3)), mask=outside | high) & high
+    return rim if (deep & ~rim).sum() * patch.step**2 >= 3 else none
 
 
 def _floor(patch: Patch, inside: np.ndarray) -> float:

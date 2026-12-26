@@ -109,6 +109,28 @@ street.fetch(views, width=None)                           # untouched source pic
   draws 7 or 8 of 9 (Villeurbanne, bench). Tuned on these two streets, so they prove nothing about others. Patches kept out
   of the fit miss each other by 5 to 8 cm. A drive may shrink or stretch by some 3 % in this, more in Rue Mouffetard (7 m).
   Rue Esquermoise, Lille needs none of it: its 11 missing fronts have no photograph.
+  Later numbers: with the picture check below Villeurbanne joins 4 of 8 in 48 s; comparing cameras now takes 1.0 GB, not 1.6.
+- `fronts` gives `wide` beside `preview`: the same picture with at least 60 cm of the houses next to it, and `wide_adds_m`; and
+  `pavement_m`, how high above the lower edge the wall meets the pavement (`pavement.py`, from the forge). The edge is drawn
+  a metre below the pavement for a camera assumed at 2.5 m. In Rue Esquermoise the pavement is found at 1.70 to 1.98 m, so
+  that camera was near 1.7 m. The scale does not depend on it. Not checked against a survey.
+- `fronts` on ten streets drawn by lot, five outside France, judged by eye by the maker of the tool, rules written before the
+  draw. Useful: the front from the ground up over 80 % of its width, straight, nothing twice. Partly: the right wall, with
+  less of it or a marked bad seam. Warned: not that, and `doubt` says so. Wrong: not that, without a word.
+
+  | | fronts | shown | useful | partly | warned | wrong |
+  |---|---|---|---|---|---|---|
+  | first ten | 126 | 90 | 38 | 16 | 12 | **24** |
+  | ten others, after the check | 80 | 27 | 12 | 5 | 7 | **3** |
+
+  Wrong were hedges, sky, car roofs, walls of tiles and gaps between houses. A straightened picture now needs wall in the
+  lowest rows (`facades.bare`, picture model), set on the first ten and on Lille, Lyon and Villeurbanne; the second ten were
+  drawn after that. The three left: a hedge at a corner, a pole before the sky (fronts 4 m wide) and half a gable. One street
+  of each ten has no building in the map. Looked at afterwards: the best refused picture of 45 fronts of
+  the second ten. About 8 show a usable house, two of them refused for leaning ledges that look level; the others are hedges,
+  sky, poles, or the gap between houses. Of the 38 useful fronts of the first ten about 5 are refused now. Two streets gave 29 of those 38, one gave 8 of
+  the 12. Fifteen useful fronts of a hundred is little; the rest is honest silence, not coverage.
+  Tried and dropped: the share of sky at wall height, as white walls look the same.
 - Recorded directions of panoramas: a heading stored without its minus sign is put right from its value. Any other is checked
   against the track of its drive and only doubted (in `gaps`), never turned. Turning by the track was tried and dropped: where
   the pictures could be compared, the recorded headings were right and the car was backing up or standing. The doubt is for
@@ -117,6 +139,9 @@ street.fetch(views, width=None)                           # untouched source pic
   (79 %). A fault of 90 or 180 degrees goes unnoticed, and so does one where the camera hardly moves.
 - `look` says `target_visible` only if neither buildings nor trees nor vehicles hide the lowest eight metres; the limits for
   that (30 and 80 %) are set by hand, not calibrated.
+  Where a building hides its foot and its mapped height shows above, or no height is mapped, the answer is null and `gaps`
+  says which. Where the picture faces elsewhere it is false. `look` asks KartaView if nothing else lies within 60 m
+  (Lübeck, Marienkirche: "nearest 108 m" before, now a picture 82 m from it).
 - `nearby` takes the pictures that differ most in place, direction and date.
 
 - KartaView: at most 100 requests an hour for all processes of a user, pictures included (`budget.py`), and only where

@@ -99,6 +99,10 @@ _FILES = {
 # boxes pass at a low score and large ones need a higher one. A box over _LARGEST at one scale is left to the
 # smaller scale, where the same thing is easier to recognise: doorways look like faces when enlarged.
 _FACE_SMALL, _FACE_LARGE, _FACE_HUGE = 0.25, 0.4, 0.5  # huge: over a quarter of the picture's height
+_FACE_LEAST = 0.05  # what `Below` can go down to
+_TALLEST_FACE = (
+    0.15  # of the part given by `Below`: 45 cm of 3 m, where weak large hits are doors and windows
+)
 _LARGE = 48  # pixels of the picture
 _PLATE_SCORES = ((48, 0.05), (100, 0.1), (math.inf, 0.25))  # up to this width, at least this score
 _LARGEST, _LARGEST_PLATE = 80, 160  # pixels at the scale searched
@@ -143,21 +147,35 @@ def prepare() -> None:
             _session(name)
 
 
+class Below(NamedTuple):
+    """A flat picture's part from a row down to its lower edge, where people pass and less certainty is enough."""
+
+    row: int  # of the picture as covered, so after `width`
+    score: float = 0.1  # 0.05 to 1; elsewhere a small face needs 0.25, a large one 0.4 to 0.5
+
+
 def blur(
-    picture: Picture, *, panorama: bool | None = None, careful: bool = False, width: int | None = None
+    picture: Picture,
+    *,
+    panorama: bool | None = None,
+    careful: bool = False,
+    width: int | None = None,
+    below: Below | None = None,
 ) -> Blurred:
     """The picture with every detected face and number plate covered.
 
     `panorama` says that it is a full 360 x 180 degree picture; left out, any picture exactly twice as wide as high
     and at least 2000 pixels wide is taken for one. `careful` also covers the heads of people whose face was not
     found, for one more large model and about four times the time. `width` is how many pixels across are enough: a
-    larger JPEG file is then opened at a half or a quarter of its size.
+    larger JPEG file is then opened at a half or a quarter of its size. `below` covers more in the lower part of a
+    flat picture, such as the first 3 m of a front: whatever reaches its row, has its score as a face
+    and is no taller than 0.15 of that part.
     """
     start = time.perf_counter()
     if isinstance(picture, Image.Image):
         image, icc = _open(picture)
         with _one_at_a_time:
-            return _blurred(image, icc, panorama, careful, start)
+            return _blurred(image, icc, panorama, careful, start, below)
     try:
         with Image.open(picture) as f:
             icc = f.info.get("icc_profile")
@@ -165,20 +183,27 @@ def blur(
     except (OSError, ValueError, SyntaxError, Image.DecompressionBombError) as e:
         raise AgentMapError(f"cannot read {Path(picture).name}: {e}") from e
     with shared_picture(picture, width, room=room) as opened, _one_at_a_time:
-        return _blurred(np.array(opened), icc, panorama, careful, start)
+        return _blurred(np.array(opened), icc, panorama, careful, start, below)
 
 
 def _blurred(
-    image: np.ndarray, icc: bytes | None, panorama: bool | None, careful: bool, start: float
+    image: np.ndarray,
+    icc: bytes | None,
+    panorama: bool | None,
+    careful: bool,
+    start: float,
+    below: Below | None = None,
 ) -> Blurred:
     height, width = image.shape[:2]
     if panorama is None:
         panorama = width >= 2000 and abs(width - 2 * height) <= 2
     out = image.copy()
+    if panorama and below:
+        raise AgentMapError("`below` is for flat pictures")
     if panorama:
         faces, plates = _panorama(image, out, careful)
     else:
-        found_faces, found_plates = _detect(image, careful)
+        found_faces, found_plates = _detect(image, careful, below)
         for box in found_faces:
             _cover(image, out, box, 3)
         for box in found_plates:
@@ -203,6 +228,7 @@ def blur_file(
     panorama: bool | None = None,
     careful: bool = False,
     width: int | None = None,
+    below: Below | None = None,
 ) -> Blurred:
     """`blur()` from file to file; the two may be the same. The target appears complete and covered, or not at all.
 
@@ -213,7 +239,7 @@ def blur_file(
     kind = formats.get(target.suffix.lower())
     if kind is None:
         raise AgentMapError(f"cannot write {target.name}: use .jpg, .png or .webp")
-    result = blur(source, panorama=panorama, careful=careful, width=width)
+    result = blur(source, panorama=panorama, careful=careful, width=width, below=below)
     part = target.with_name(f".{uuid.uuid4().hex}{target.suffix}")  # holds covered pixels only
     try:
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -289,16 +315,17 @@ def _check(name: str, path: Path, expected: str) -> None:
         raise AgentMapError(f"the model for {name} is not the expected file; it was deleted")
 
 
-def _detect(image: np.ndarray, careful: bool) -> tuple[list[_Box], list[_Box]]:
+def _detect(image: np.ndarray, careful: bool, below: Below | None = None) -> tuple[list[_Box], list[_Box]]:
     """Padded boxes to cover: faces and heads, plates."""
-    found = _faces(image)
+    found = _faces(image, below)
     faces = [_padded(b, _PAD_FACE) for b in found]
     if careful:
-        faces += _heads(_people(image), found)
+        # A weak hit beside someone, let in by `below`, must not take the cover from their head.
+        faces += _heads(_people(image), [f for f in found if f.score >= _usual(f, image.shape[0])])
     return faces, [_padded(b, _PAD_PLATE) for b in _plates(image)]
 
 
-def _faces(image: np.ndarray) -> list[_Box]:
+def _faces(image: np.ndarray, below: Below | None = None) -> list[_Box]:
     """Faces at three scales: half size for large ones, full size, and enlarged up to twice for small ones."""
     long = max(image.shape[:2])
     scales = {min(0.5, 640 / long), 1.0, min(2.0, max(1.0, 2560 / long))}
@@ -311,10 +338,19 @@ def _faces(image: np.ndarray) -> list[_Box]:
             tall = box.bottom - box.top
             if scale > smallest and tall * scale > _LARGEST:
                 continue
-            huge = tall > max(_LARGE, 0.25 * image.shape[0])
-            if box.score >= (_FACE_HUGE if huge else _FACE_LARGE if tall > _LARGE else _FACE_SMALL):
+            enough = _usual(box, image.shape[0])
+            if below and box.bottom > below.row and tall <= _TALLEST_FACE * (image.shape[0] - below.row):
+                enough = min(enough, below.score)
+            if box.score >= enough:
                 boxes.append(box)
     return _distinct(boxes)
+
+
+def _usual(box: _Box, height: int) -> float:
+    """The score a face of this size needs in a picture of this height."""
+    tall = box.bottom - box.top
+    huge = tall > max(_LARGE, 0.25 * height)
+    return _FACE_HUGE if huge else _FACE_LARGE if tall > _LARGE else _FACE_SMALL
 
 
 def _yunet(image: np.ndarray, scale: float) -> list[_Box]:
@@ -325,13 +361,15 @@ def _yunet(image: np.ndarray, scale: float) -> list[_Box]:
     boxes = []
     for top in _starts(scaled.shape[0], _FACE_TILE, 2 * _LARGEST):
         for left in _starts(scaled.shape[1], _FACE_TILE, 2 * _LARGEST):
-            for x0, y0, x1, y1, score in _faces_in(scaled[top : top + _FACE_TILE, left : left + _FACE_TILE]):
+            part = scaled[top : top + _FACE_TILE, left : left + _FACE_TILE]
+            for x0, y0, x1, y1, score in _faces_in(part):
                 places = (x0 + left, y0 + top, x1 + left, y1 + top)
                 boxes.append(_Box(*(v / scale for v in places), score))
     return boxes
 
 
 def _faces_in(part: np.ndarray) -> list[_Box]:
+    """Whatever has at least the lowest score anyone may ask for; `_faces` chooses."""
     height, width = (math.ceil(n / 32) * 32 for n in part.shape[:2])
     pixels = np.full((1, 3, height, width), 114, np.float32)
     pixels[0, :, : part.shape[0], : part.shape[1]] = part[:, :, ::-1].transpose(2, 0, 1)
@@ -343,7 +381,7 @@ def _faces_in(part: np.ndarray) -> list[_Box]:
     for stride in (8, 16, 32):
         kind, thing = (np.clip(out[f"{n}_{stride}"][0, :, 0], 0, 1) for n in ("cls", "obj"))
         score = np.sqrt(kind * thing)
-        at = np.flatnonzero(score >= _FACE_SMALL)
+        at = np.flatnonzero(score >= _FACE_LEAST)
         x, y, w, h = out[f"bbox_{stride}"][0, at].T
         x, y = (at % (width // stride) + x) * stride, (at // (width // stride) + y) * stride
         w, h = np.exp(w) * stride / 2, np.exp(h) * stride / 2

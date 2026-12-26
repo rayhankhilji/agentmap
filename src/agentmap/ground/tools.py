@@ -10,7 +10,9 @@ from pydantic import BaseModel, Field
 from agentmap.core import AgentMapError, LatLon, Workspace, tool
 
 READING = (
-    "± is one sigma, 'a to b' a 95 % range. Kinds of evidence: measured by a laser survey; observed, recorded in a map; "
+    "± is one sigma, 'a to b' a 95 % range. Kinds of evidence: measured by a laser survey (in "
+    "Lyon 1 height in 13 differed by over 3 m from another flight, mostly too high, among them "
+    "low houses in courts; ± does not cover that); observed, recorded in a map; "
     "derived, such as floors times storey height; assumed, nobody knows, judged from ground area and satellite maps "
     "of the surroundings. Scene metres: x east, y north, z up, from the centre."
 )
@@ -25,6 +27,9 @@ class SurveySummary(BaseModel):
     model_glb: str | None = Field(
         description="Terrain, buildings, streets, trees. Materials height_measured, height_recorded, "
         "height_guessed (see-through)"
+    )
+    walk_html: str | None = Field(
+        default=None, description="With photos: a page to walk through it, opens in a browser without network"
     )
     model_placed: str = Field(description="Axes of the 3D file, or why there is none")
     terrain_grid: str | None
@@ -131,14 +136,29 @@ def _tallest(s, ws, many: int = 5) -> list[str]:
     return said
 
 
+def _page(s, glb: str, ws: Workspace, size_m: float, seconds: float) -> tuple[str | None, str]:
+    """The page to walk through, or why there is none. It names coordinates, not what was typed: pages are passed on."""
+    from agentmap import walk
+
+    given = {"place": f"{s.center.lat:.5f},{s.center.lon:.5f}", "size_m": size_m, "photos": True}
+    call = {"tool": "survey_place", "arguments": given, "seconds": round(seconds)}
+    try:
+        return walk.save(s, glb, ws, call=call), ""
+    except AgentMapError as e:
+        return None, f". No page to walk through: {e}"
+
+
 @tool("survey_place", read_only=True, within_s=300)
 def survey_place(place: str, size_m: float = 500, photos: bool = False) -> SurveySummary:
     """Heights of buildings, widths of streets, terrain and trees of a place in metres, and a 3D file (.glb) of it.
 
     `place` is an address or name, 'lat,lon', or the id of a street view; the square around it is size_m wide, 20 to
     2000. Returns errors and sources; writes JSON, GeoJSON, GLB, two pictures, height grids. 15 s to 2 minutes.
-    photos=True (up to 500 m, a minute more) puts photographs on the nearest street's fronts, roofs and ground.
+    photos=True (up to 500 m, 3 to 5 minutes in all) puts photographs on the nearest street's fronts, roofs and
+    ground, and adds a page to walk through it (.html).
     """
+    import time
+
     import shapely
 
     from . import blocks
@@ -150,7 +170,7 @@ def survey_place(place: str, size_m: float = 500, photos: bool = False) -> Surve
         raise AgentMapError(
             "photos=True works up to size_m=500: survey a smaller square, or leave photos out"
         )
-    ws = Workspace()
+    ws, began, page = Workspace(), time.monotonic(), None
     s = survey(_find(place), size_m, workspace=ws)
     share_alike = s.share_alike
     try:
@@ -168,6 +188,9 @@ def survey_place(place: str, size_m: float = 500, photos: bool = False) -> Surve
             share_alike |= p.share_alike
         except AgentMapError as e:
             placed += f". Without photographs: {e}"
+        else:
+            page, why = _page(s, block_model, ws, size_m, time.monotonic() - began)
+            placed += why
     known = [b for b in s.buildings if b.height]
     errors = sorted(b.height.error for b in known)
     streets = {}
@@ -184,6 +207,7 @@ def survey_place(place: str, size_m: float = 500, photos: bool = False) -> Surve
         plan_image=plan(s, ws),
         oblique_image=oblique(s, ws),
         model_glb=block_model,
+        walk_html=page,
         model_placed=placed,
         terrain_grid=s.terrain.path if s.terrain else None,
         surface_grid=s.surface.path if s.surface else None,

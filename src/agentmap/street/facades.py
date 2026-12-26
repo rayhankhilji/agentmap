@@ -6,6 +6,7 @@ import io
 import math
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
+from functools import partial
 from itertools import pairwise
 
 import numpy as np
@@ -21,6 +22,10 @@ DEEP = 30.0  # metres from the centreline within which a wall belongs to the str
 PIECE = 16.0  # metres of wall one camera shows without smearing the ends
 FAULT = 0.5  # from here on another camera is tried
 WORST = 1.0  # from here on an empty place is better
+# Share of wall in the best two of the four lowest rows. Judged by eye: with `bare`, of 21 wrong fronts of ten random
+# streets 3 remain; 2 of their 37 good ones go, and none of 49 in Lille, Lyon and Villeurbanne. Set on these.
+WALLED = 0.4
+OPEN = 0.8  # with this much wall nothing hides it
 # How much better "lorry" has to fit than "shop front". In 98 tiles of one Paris street vans reached 0.036 and more,
 # plain shop fronts 0.032 at most. In 99 tiles of another city it found a van's side, missed three vans that were
 # half in the picture, and was wrong once.
@@ -138,6 +143,18 @@ def cameras(vp: plan.Viewpoints, place: Place, piece: Facade, most: int = 4) -> 
     return out
 
 
+def _margin(width_px: float, metres_per_pixel: float) -> float:
+    """Pixels on each side of a straightened piece that belong to its neighbours; see `plan.beside`."""
+    return max(width_px * 0.04 / 1.08, 0.6 / metres_per_pixel)
+
+
+def _own(image: Image.Image, metres_per_pixel: float) -> Image.Image:
+    """A straightened piece with no more than 4 % of its neighbours, by which it is judged."""
+    margin = _margin(image.width, metres_per_pixel)
+    spare = max(0, round(margin - (image.width - 2 * margin) * 0.04))
+    return image.crop((spare, 0, image.width - spare, image.height))
+
+
 def tiles(image: Image.Image, metres_per_pixel: float) -> list[Image.Image]:
     """The wall from 1.5 to 4.5 m above the pavement in squares: above parked cars, where a lorry would stand."""
     foot = image.height - 1.0 / metres_per_pixel  # the picture begins a metre below the pavement
@@ -240,14 +257,33 @@ def _whole_front(
     return span * s.visible * min(ends) / max(ends), shot
 
 
+BARE = "hardly any wall is seen where it should stand"
 GREEN = "trees or a hedge stand before it"
+UNSEEN = (BARE, GREEN)  # another camera pose or a view from the side does not help
 
 
 def judge(ws: Workspace, views: Sequence[View]) -> None:
-    """Note on each straightened view how much a lorry or tree hides, and whether it leans."""
-    parts, count = [], []
+    """Note on each straightened view whether it leans, shows a wall at all, and how much a lorry or tree hides."""
+    looked = seen.available()
+
+    def told(asked: Sequence[View], cells, sure: float = 0.0) -> list[tuple[View, list[str]]]:
+        """What the pieces of each of these pictures show, all asked at once."""
+        parts, ends = [], [0]
+        for v in asked:
+            with Image.open(ws.path(v.path)) as im:
+                im = _own(im, v.extra["metres_per_pixel"])
+                parts += cells(im.convert("RGB"), v.extra["metres_per_pixel"])
+            ends.append(len(parts))
+        kinds = seen.kinds(parts, sure) if parts else []
+        return [(v, kinds[a:b]) for v, (a, b) in zip(asked, pairwise(ends), strict=True)]
+
+    def rows(kinds: list[str]) -> list[float]:
+        half = len(kinds) // 2
+        return [kinds[:half].count("wall") / half, kinds[half:].count("wall") / half]
+
     for v in views:
         with Image.open(ws.path(v.path)) as im:
+            im = _own(im, v.extra["metres_per_pixel"])
             im = im.convert("RGB")
         v.extra["slant"] = slant(im)
         across = im.crop((0, im.height // 4, im.width, im.height)).transpose(Image.Transpose.ROTATE_90)
@@ -256,19 +292,56 @@ def judge(ws: Workspace, views: Sequence[View]) -> None:
         v.extra["seen_height_m"] = round((im.height - skyline(im, metre)[0]) / metre - 1, 1)
         v.extra["green"] = green(im)
         v.extra["leafy"] = leafy(im, v.extra["metres_per_pixel"])
-        new = tiles(im, v.extra["metres_per_pixel"])
-        parts += new
-        count.append(len(new))
-    if not views or not seen.available():
+    if not looked:
         return
     try:
-        kinds = seen.kinds(parts, SURE)
+        walls = {
+            v.id: (v, rows(k))
+            for v, k in told([v for v in views if fault(v)[0] < WORST], partial(rows_of, start=0.5))
+        }
+        # Shop windows and garage doors do not look like a wall; what is above them does.
+        plain = [v for v, r in walls.values() if sum(r) / 2 < 0.5]
+        for v, k in told(plain, partial(rows_of, start=4.5)):
+            walls[v.id][1].extend(rows(k))
+        for v, r in walls.values():
+            v.extra["wall"] = round(sum(sorted(r)[-2:]) / 2, 2)
+            v.extra["wall_low"] = round(sum(r[:2]) / 2, 2)
+            if v.extra["wall_low"] >= OPEN:
+                v.extra["hidden"] = 0.0
+        # Nothing of any size stands before a front that is nearly all wall.
+        rest = [v for v, _ in walls.values() if "hidden" not in v.extra and fault(v)[0] < WORST]
+        for v, k in told(rest, tiles, SURE):
+            v.extra["hidden"] = round(sum(x in ("vehicle", "tree") for x in k) / len(k), 2)
     except AgentMapError:  # the model could not be fetched
         return
-    ends = np.cumsum(count)
-    for v, a, b in zip(views, ends - count, ends, strict=True):
-        mine = kinds[a:b]
-        v.extra["hidden"] = round(sum(k in ("vehicle", "tree") for k in mine) / len(mine), 2)
+
+
+def rows_of(image: Image.Image, metres_per_pixel: float, start: float) -> list[Image.Image]:
+    """Two rows of pieces of 2 m, the lower one from `start` metres above the pavement; at most three in a row."""
+    metre = 1 / metres_per_pixel
+    n = max(2, round(image.width / metre / 2))
+    cells = []
+    for low in (start, start + 2):  # the pavement is a metre above the lower edge
+        top, bottom = (max(0, round(image.height - (h + 1) * metre)) for h in (low + 2, low))
+        for k in range(n) if n <= 3 else np.linspace(0, n - 1, 3).round().astype(int):
+            a, b = round(k * image.width / n), round((k + 1) * image.width / n)
+            cells.append(image.crop((a, top, b, max(bottom, top + 1))))
+    return cells
+
+
+def vouch(pieces: Sequence[View]) -> None:
+    """A plain piece without greenery is wall if another piece of the same front shows one."""
+    if any(not bare(v.extra) and v.extra.get("wall", 0) > WALLED for v in pieces):
+        for v in pieces:
+            if bare(v.extra) and v.extra.get("green", 0) < 0.15:
+                v.extra["wall"] = round(WALLED + 0.01, 2)
+
+
+def bare(x: dict) -> bool:
+    """Whether a picture shows hardly any wall. A high front without greenery may be plain, or all shop windows."""
+    if x.get("wall", 1) > WALLED:
+        return False
+    return not (x.get("seen_height_m", 0) >= 20 and x["wall_low"] >= 0.1 and x.get("green", 0) < 0.15)
 
 
 def green(image: Image.Image) -> float:
@@ -338,6 +411,7 @@ def slant(image: Image.Image) -> float | None:
 def _astray(x: dict) -> float:
     """How likely a picture shows the neighbour: a rough position, against the width of the front."""
     error = x.get("position_error_m") or 0
+    # Weighing 1 or 2 m against narrow fronts too doubted nearly every house of an old town (Lille: 8 fronts hung, not 42).
     return min(0.95, 1.2 * error / max(x.get("facade_width_m") or 1, 1)) if error > scale.ROUGH else 0.0
 
 
@@ -357,8 +431,9 @@ def fault(view: View) -> tuple[float, str]:
     reasons = [
         ((x.get("hidden") or 0) * 0.9, "a lorry or tree stands before it"),
         (max((x.get("leafy") or 0) * 2, 1.0 if (x.get("green") or 0) >= 0.5 else 0.0), GREEN),
+        (1.0 if bare(x) else 0.0, BARE),
         (_astray(x), "the position of the camera is too rough to tell this house from the next"),
-        (abs(x.get("slant") or 0) / 3.5, "its ledges lean, so the pose of the camera is wrong"),
+        (abs(x.get("slant") or 0) / 2.5, "its ledges lean, so the pose of the camera is wrong"),
         (abs(x.get("plumb") or 0) / 3.5, "its edges are not upright, so the pose of the camera is wrong"),
         (1.0 if x.get("seen_height_m", 9) < 2.2 else 0.0, "nothing as high as a house stands there"),
         (_doubt(x), "neither the picture nor its ledges confirm that the camera faced this wall"),
@@ -408,22 +483,27 @@ def join(
     widths: Sequence[float],
     name: str,
     apart: Sequence[int] = (),
-) -> tuple[str, bool]:
+) -> tuple[str, bool, str, tuple[float, float]]:
     """One picture of a front from its pieces, which share scale and height, with a metre of sky above.
 
-    A piece without a picture stays grey. After the pieces in `apart` a line says that the next does not fit. Returns the path, and whether the roof line is in the picture.
+    A piece without a picture stays grey. After the pieces in `apart` a line says that the next does not fit. Returns the path, whether the roof line is in the picture, the
+    path of the same picture with more of the neighbours, and how many metres more on the left and on the right.
     """
     made = [v for v in parts if v]
     scale, height = made[0].extra["metres_per_pixel"], made[0].height
-    images = []
+    images, ends = [], [0, 0]
     for k, (v, width) in enumerate(zip(parts, widths, strict=True)):
         if v is None:
             margin = 0.04 * width * ((k == 0) + (k == len(parts) - 1))
             images.append(Image.new("RGB", (round((width + margin) / scale), height), (70, 70, 70)))
             continue
         with Image.open(ws.path(v.path)) as im:
-            margin = round(im.width * 0.04 / 1.08)
+            margin = round(_margin(im.width, scale))
             left, right = 0 if k == 0 else margin, im.width - (0 if k == len(parts) - 1 else margin)
+            spare = max(
+                0, margin - round((im.width - 2 * margin) * 0.04)
+            )  # more of the neighbours than the preview shows
+            ends = [spare if k == 0 else ends[0], spare if k == len(parts) - 1 else ends[1]]
             images.append(im.convert("RGB").crop((left, 0, right, im.height)))
     whole = Image.new("RGB", (sum(i.width for i in images), height))
     x = 0
@@ -436,11 +516,16 @@ def join(
         at, half = sum(i.width for i in images[: k + 1]), max(1, round(0.06 / scale))
         whole.paste((70, 70, 70), (at - half, 0, at + half, height))
     whole = whole.crop((0, max(0, round(sky - 1 / scale)), whole.width, whole.height))
+    narrow = whole.crop((ends[0], 0, whole.width - ends[1], whole.height))
     licences = [v.provenance.license for v in made]
     credit = "; ".join(dict.fromkeys(x.attribution for x in licences if x.attribution))
     ids = ", ".join(dict.fromkeys(x.id for x in licences))
-    data = shots._jpeg(whole, made[0].camera, credit, ids, made[0].provenance.url, "straightened and joined")
-    return ws.write("street", f"{name}.jpg", data), roof
+    told = made[0].camera, credit, ids, made[0].provenance.url, "straightened and joined"
+    wide = None
+    if any(ends):
+        wide = ws.write("street", f"{name}-wide.jpg", shots._jpeg(whole, *told))
+    path = ws.write("street", f"{name}.jpg", shots._jpeg(narrow, *told))
+    return path, roof, wide or path, (round(ends[0] * scale, 3), round(ends[1] * scale, 3))
 
 
 def _evened(image: Image.Image, scale: float) -> Image.Image:
