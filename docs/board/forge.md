@@ -13,17 +13,32 @@ From facts and pictures to production-ready 3D. The agent designs, the kit makes
   clear line, the photo has none), 28 to 35 % too faint to tell or beside glass, 3 to 13 % hidden.
   Stone: texture from four panoramas, tint from four street views against the road's grey (uncertain by 5 %), courses
   0.76 m as read from the photos but evenly spaced, mouldings darker as measured (part of that may be light),
-  brightness assumed. Which windows have curtains is made up. Weak: mansard (15 to 25 cm), chimneys (up to 40 cm),
+  brightness assumed. Curtains (which window has them is made up) only with `--curtains`, marked `assumed`. Weak: mansard (15 to 25 cm), chimneys (up to 40 cm),
   shop interiors on the cafe side, courtyard and roof top assumed.
 - **Agent tool `compare_model(model.glb, views)`**: any GLB (ours, Blender's, another agent's) against `look` or
-  `collect` ids from the same workspace. It finds the true camera from the recorded one, returns each part's error in
-  cm and a sheet: photo, model, matched lines, strips. About 5 s per view.
-  On 8 street views not used for tuning (one shared a panorama with those): 7 cameras found, all right by eye, 1
-  refused (a close-up). Two views cut from one panorama and solved apart agree within 11 cm.
+  `collect` ids from the same workspace. It finds the true camera from the recorded one (also 10 degrees off) and
+  answers **agrees, contradicts or cannot tell**, with the reason: rows of a part the photo does not have, by height;
+  clear photo lines where the model is plain; a top edge standing in open sky; another camera that fits as well.
+  "agrees" takes two photos from different places. The sheet marks unsupported pieces red, missing ones magenta.
+  5 s per view, up to 20 where the camera is hard to find. The answer lists what the model's file calls assumed.
+- How it decides: each separate piece is tried up to 1.6 m aside; a right one fits best where it stands. The median
+  miss of matched lines is blind to wrong models and is no part of the verdict.
+- **Tested on proof's two houses, 26 December.** 18 wrong models: 3 "agrees", 6 "contradicts", 9 "cannot tell". Photo by
+  photo 9 of 63 speak for a wrong model (15 before), 10 against, 32 refused, 12 open. The three that pass: windows one
+  bay aside (9 of 10 columns still match), a nearly symmetric front mirrored, the whole model 8 % larger. The first two
+  are borderline: reading the panoramas at half size tipped them from "cannot tell". Right models: Lyon "agrees",
+  Amsterdam "cannot tell"; none of 7 photos blames them (2 before).
+- Own wrong models of the Louvre block (row added, row missing, windows half a bay aside), 18 sets of up to 4 photos: 0
+  "agrees", 12 "contradicts", 6 "cannot tell". Right model, 6 sets: none blamed.
+- Memory 1.25 GB at most in two runs of four views; cost 5 to 15 s per view on 4 busy cores.
+- **A stranger's building:** a fresh agent without hints rebuilt 46 rue Jean-Pierre Timbaud, Paris, in about 25 minutes,
+  1.7 MB, by its own estimate 5 to 10 cm on the front, 20 to 40 cm at the roof, blank rear. From its struggles:
+  entry text in `help(agentmap.forge)`, wrong headings searched for, `camera.solved` for cameras from recon,
+  metal/roughness pictures read when loading (materials looked black), tangents written.
 - On a drawn scene with known truth `compare` leaves 0.4 px on an identical model, and the camera comes back to 2 cm.
-- Limits: the test "is this camera certain" was set on one Paris building. It refuses the neighbouring window bay, but a
-  start 8 degrees or more off, beyond the promised 2 m and 3 degrees, passed wrongly in 2 of 5 drawn cases. An error
-  shared by the whole model is absorbed by the camera.
+- Limits: thresholds were set with the Louvre block, and partly after seeing proof's two houses; only new houses can
+  test them. A shift or scale shared by the whole model is absorbed by the camera. One forgotten row of windows on a
+  richly carved front is often only "cannot tell".
 - New, tested by file checks but not yet used on a real building: roofs, materials, exports. Exports have not been
   opened by this area in Unreal, Unity or Godot as part of the tests. USD needs `usd-core`, which the extra leaves out.
 - The comparison's light is an assumed overcast sky with a part-blue one mirrored in glass, not that day's weather.

@@ -114,6 +114,17 @@ def _keys(m: dict) -> tuple[str, ...]:
     return tuple(str(k) for k in info.get("pixels_copied_from", ()))
 
 
+def _fact(info: dict | None) -> Fact | None:
+    """How a part or material is known, as files of this kit state it."""
+    info = info or {}
+    if info.get("evidence") not in list(Evidence):
+        return None
+    error = info.get("error_m")
+    return Fact(
+        info["evidence"], tuple(map(str, info.get("sources") or ())), str(info.get("note", "")), error
+    )
+
+
 def _primitive(r: _Reader, p: dict) -> tuple[Part, dict | None] | None:
     mode = p.get("mode", 4)
     if mode not in (4, 5, 6) or "POSITION" not in p["attributes"]:
@@ -183,11 +194,21 @@ def _model(r: _Reader, d: dict, name: str, turn: float) -> Model:
             if texture is not None and min(base[:3]) < 0.999:
                 texture = texture.copy()
                 texture[..., :3] = np.round(texture[..., :3] * np.array(_srgb(base)))
+        rough, metal = pbr.get("roughnessFactor", 1.0), pbr.get("metallicFactor", 1.0)
+        orm = None
+        if "metallicRoughnessTexture" in pbr:
+            t = pbr["metallicRoughnessTexture"]["index"]
+            orm = images[t] if t in images else images.setdefault(t, r.image(t))
+            if orm is not None:  # the factors only scale the picture: green is roughness, blue metal
+                orm = orm.copy()
+                orm[..., 1], orm[..., 2] = orm[..., 1] * rough, orm[..., 2] * metal
+                rough, metal = float(orm[..., 1].mean()) / 255, float(orm[..., 2].mean()) / 255
+        about = _fact((m.get("extras") or {}).get("agentmap"))
         ior = (m.get("extensions") or {}).get("KHR_materials_ior", {}).get("ior", 1.5)
         mats[label] = Material(
-            label, _srgb(base), pbr.get("roughnessFactor", 1.0), pbr.get("metallicFactor", 1.0),
+            label, _srgb(base), rough, metal,
             base[3] if m.get("alphaMode") == "BLEND" else 1.0, _srgb(m.get("emissiveFactor", (0, 0, 0))),
-            texture, reflect=((ior - 1) / (ior + 1)) ** 2, pictures=_keys(m), cutout=m.get("alphaMode") == "MASK", two_sided=bool(m.get("doubleSided")),
+            texture, orm=orm, fact=about, reflect=((ior - 1) / (ior + 1)) ** 2, pictures=_keys(m), cutout=m.get("alphaMode") == "MASK", two_sided=bool(m.get("doubleSided")),
         )  # fmt: skip
         return label
 
@@ -208,7 +229,14 @@ def _model(r: _Reader, d: dict, name: str, turn: float) -> Model:
             raise ValueError("nodes contain each other")
         n = d["nodes"][i]
         info = (n.get("extras") or {}).get("agentmap") or {}
-        out = Node(n.get("name") or f"node_{i}", None, _matrix(n), kind=str(info.get("kind", "")), up="y")
+        out = Node(
+            n.get("name") or f"node_{i}",
+            None,
+            _matrix(n),
+            kind=str(info.get("kind", "")),
+            up="y",
+            fact=_fact(info),
+        )
         if "mesh" in n:
             g = mesh(n["mesh"])
             many = n.get("extensions", {}).get("EXT_mesh_gpu_instancing", {}).get("attributes")
