@@ -62,6 +62,10 @@ Building heights are measured where a country publishes a laser survey. Elsewher
 counts. Tested against 9,445 surveyed buildings in France, the US, Japan and New Zealand they were 3.7 m off on average,
 towers more. Each height says how it is known and how large its error may be; where nothing is known, it says so.
 
+With `photos=True`, `survey_place` also puts photographs on the 3D file and writes a page to walk through it. House fronts
+get theirs in French cities that survey their own streets, Lille for one: there 23 of 40 did. In seven places tried in Belgium,
+Germany, Poland, Italy and Hungary none could; there the measured model stays plain, and the photos lie beside it.
+
 ## Good to know
 
 - Results stay in the folder you work in, in `agentmap`, or in the hidden `.agentmap` if it is a git repository. The places you ask for go to the public archives that are searched.
