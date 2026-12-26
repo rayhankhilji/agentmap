@@ -272,29 +272,45 @@ CORE = 1.5  # square metres of roof further in that are enough to compare with
 def _rim(patch: Patch, known: np.ndarray, depth: np.ndarray) -> np.ndarray:
     """Cells where a taller neighbour reaches over the outline: a low house in a court is not as high as its walls.
 
-    Such a strip is narrow, stands well above the roof beside it, and goes on outside the outline as high. It lies
-    along one side: what is high from side to side, over the middle line of the outline too, is the house's own.
+    Such a wall stands well above the roof beside it and goes on outside the outline as high. From each point of it
+    the outline ends soon in some direction, and the opposite way leads down to the low roof. What spans the house
+    from side to side is its own tall end.
     """
-    from scipy.ndimage import binary_propagation, distance_transform_edt, grey_opening, maximum_filter
+    from scipy.ndimage import binary_propagation, grey_opening, label
 
-    none = np.zeros(known.shape, bool)
+    rim, near = np.zeros(known.shape, bool), np.ones((3, 3))
     n, core, deep = round(RIM / patch.step), known & (depth >= 0.5), known & (depth >= 1.0)
     if n < 2 or deep.sum() * patch.step**2 < CORE:
-        return none
+        return rim
+    level = np.median(patch.surface[deep])
     # What a square of that width can stand on inside the outline; where none fits, the roof further in.
     wide = grey_opening(np.where(core, patch.surface, -1e6), (n, n))
-    wide = np.where(wide > -1e5, wide, np.median(patch.surface[deep]))
-    tall = known & (patch.surface > wide + OVER)
-    middle = deep & (depth >= maximum_filter(depth, 3) - 1e-6)
-    beside = distance_transform_edt(~middle, return_distances=False, return_indices=True)
-    high = tall & (depth < RIM + 0.5) & ~tall[tuple(beside)]
-    if not high.any():
-        return none
-    outside = (
-        np.isfinite(patch.surface) & (depth == 0) & (patch.surface > np.median(patch.surface[deep]) + OVER)
-    )
-    rim = binary_propagation(outside, structure=np.ones((3, 3)), mask=outside | high) & high
-    return rim if (deep & ~rim).sum() * patch.step**2 >= CORE else none
+    tall = known & (patch.surface > np.where(wide > -1e5, wide, level) + OVER)
+    outside = np.isfinite(patch.surface) & (depth == 0) & (patch.surface > level + OVER)
+    tall &= binary_propagation(outside, structure=near, mask=outside | tall)
+    rows, cols = np.nonzero(tall)
+    if not len(rows):
+        return rim
+
+    turns = np.radians(np.arange(0, 360, 22.5))
+
+    def along(way: int, steps: int) -> tuple[np.ndarray, np.ndarray]:
+        """The cells on the way from each tall cell: by cell, step and direction."""
+        far = way * np.arange(1, steps + 1)[:, None]
+        r = np.rint(rows[:, None, None] + far * np.sin(turns)).astype(int)
+        c = np.rint(cols[:, None, None] + far * np.cos(turns)).astype(int)
+        return np.clip(r, 0, known.shape[0] - 1), np.clip(c, 0, known.shape[1] - 1)
+
+    ends = (depth[along(1, n)] == 0).any(1)
+    back = along(-1, n + 1)
+    within = np.logical_and.accumulate(depth[back] > 0, axis=1)
+    lies_beside = (ends & (within & known[back] & ~tall[back]).any(1)).any(1)
+    parts, count = label(tall, near)
+    for k in range(1, count + 1):
+        mine = parts[rows, cols] == k
+        if lies_beside[mine].mean() > 0.9:
+            rim[rows[mine], cols[mine]] = True
+    return rim if (deep & ~rim).sum() * patch.step**2 >= CORE else np.zeros(known.shape, bool)
 
 
 def _floor(patch: Patch, inside: np.ndarray) -> float:
