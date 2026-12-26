@@ -16,7 +16,7 @@ from PIL import Image
 pytestmark = pytest.mark.skipif(sys.platform != "linux", reason="peak memory is read the way Linux gives it")
 
 START = """
-import resource, sys, threading
+import sys, threading
 from pathlib import Path
 from agentmap.core import Camera, LatLon, License, Provenance, View, Workspace, picture
 picture.keep_no_spare_memory()
@@ -90,7 +90,8 @@ def panoramas(tmp_path_factory):
 def test_peak(name, panoramas):
     pytest.importorskip("cv2")
     limit, code = CASES[name]
-    end = "\nprint(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss)"
+    # Not ru_maxrss: a new process inherits that from the one that started it, here all of pytest.
+    end = "\nprint(Path('/proc/self/status').read_text().split('VmHWM:')[1].split()[0])"
     done = subprocess.run(
         [sys.executable, "-c", START + code + end, panoramas], capture_output=True, text=True
     )
