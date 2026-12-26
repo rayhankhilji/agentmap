@@ -522,6 +522,45 @@ def elevation(
     return paths
 
 
+def name_buildings(fronts: Sequence[Front], place: Place, line: np.ndarray, buildings: list) -> list[Gap]:
+    """Give each front its building and that building's height; a gap for buildings at the street without a front.
+
+    `place` has the outlines in the order of `buildings`, and `line` is the way in its metres.
+    """
+    shown = set()
+    for f in fronts:
+        h = math.radians(f.facing)
+        inward = np.array([math.sin(h), math.cos(h)])
+        n = next(
+            (n for d in (1.0, 2.0, 3.5) if (n := place.building_at(place.xy(f.at) + inward * d)) is not None),
+            None,
+        )
+        if n is None:
+            continue
+        shown.add(n)
+        f.building, height = buildings[n].id, buildings[n].height
+        if height and height.value:
+            f.height_m = round(height.value, 1)
+            error = f", ± {height.error:.1f} m" if height.error else ""
+            f.height_from = f"{height.evidence.value}: {height.method or height.provenance.source}{error}"
+    out = []
+    fine = plan.finely(line)
+    middle, long = (place.a + place.b) / 2, np.linalg.norm(place.b - place.a, axis=1)
+    for n in sorted(set(place.owner.tolist()) - shown):
+        near = [
+            (float(away.min()), i, int(away.argmin()))
+            for i in np.flatnonzero((place.owner == n) & (long > 1.5))
+            if (away := np.linalg.norm(fine - middle[i], axis=1)).min() < 9
+        ]
+        near = [x for x in near if place.clear(fine[x[2]], np.array([[*middle[x[1]], 4.0]]))[0]]
+        if near:
+            _, i, k = min(near)
+            what = f"a front of building {buildings[n].id}, near {k:.0f} m"
+            why = "its walls near the way do not face it squarely, or it stands behind another front"
+            out.append(Gap(what=what, why=why, where=place.world(middle[i])))
+    return out
+
+
 def missing(notes: Sequence[tuple[Front, str, str]]) -> list[Gap]:
     """One gap for each reason, naming every front it holds for."""
     by_reason: dict[str, list[tuple[Front, str]]] = {}
