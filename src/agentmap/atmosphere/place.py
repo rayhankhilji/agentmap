@@ -138,6 +138,7 @@ def understand(
                 (kinds == known)
                 & (light.mean(-1) > 0.05)
                 & (near < 60)
+                & (flat.max(-1) > 0.004)  # black is where nothing was recorded, not a dark street
                 & ~cv2.resize(blind.astype(np.uint8), (gw, gh), interpolation=cv2.INTER_NEAREST).astype(bool)
             )
             if m.sum() > 200:
