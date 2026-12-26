@@ -391,7 +391,7 @@ FEW_REQUESTS = (from_wikidata_query, from_geonames, from_street_map)
 _OSM_FACTS = {"height": "height", "floors": "building:levels", "start": "start_date"}
 
 
-def _same(a: Place, b: Place) -> bool:
+def same(a: Place, b: Place) -> bool:
     if a.id == b.id:
         return True
     if distance(a.position, b.position) > 150 or (
@@ -406,7 +406,7 @@ def merge(places: list[Place]) -> list[Place]:
     """Join records of the same thing from different sources, keeping every name and every source."""
     kept: list[Place] = []
     for place in places:
-        twin = next((k for k in kept if _same(k, place)), None)
+        twin = next((k for k in kept if same(k, place)), None)
         if twin is None:
             kept.append(place.model_copy(deep=True))
             continue
@@ -457,6 +457,9 @@ class Match(BaseModel):
     position: LatLon
     kind: str | None = Field(default=None, description="What it is, in the source's words")
     id: str | None = Field(default=None, description="'wikidata:Q...' where known")
+    names: list[str] = Field(
+        default_factory=list, exclude=True, description="Its other names, if the source has any"
+    )
     provenance: Provenance
 
 
@@ -684,7 +687,12 @@ def _said_kind(code: str) -> str:
 def _from_gazetteer(score: float, e) -> tuple[float, Match]:
     kind = f"{_said_kind(e.kind)}, {e.where or e.country}"
     return score, Match(
-        name=e.name, position=e.at, kind=kind, id=f"geonames:{e.id}", provenance=e.provenance()
+        name=e.name,
+        position=e.at,
+        kind=kind,
+        id=f"geonames:{e.id}",
+        names=list(e.names),
+        provenance=e.provenance(),
     )
 
 

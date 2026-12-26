@@ -57,16 +57,17 @@ def place_pictures(
     if kind == "videos" and (looking_for or shots or years):
         raise AgentMapError("looking_for, shots and years work for photos only")
     started = time.monotonic()
-    at, name, context, doubt, along = _where(place)
+    at, names, context, doubt, along = _where(place)
     wrong = [Gap(what="the right place", why=doubt, where=at)] if doubt else []
     if kind == "videos":
-        return _videos(ws, at, radius_m, name, context, limit, started, wrong)
+        return _videos(ws, at, radius_m, names[0] if names else None, context, limit, started, wrong)
     got = find_pictures(
         ws,
         at.lat,
         at.lon,
         radius_m,
-        name=name,
+        name=names[0] if names else None,
+        names=names[1:],
         along=along,
         context=context,
         looking_for=looking_for,
@@ -186,8 +187,8 @@ def footage_views(
     )
 
 
-def _where(place: str) -> tuple[LatLon, str | None, list[str], str | None, bool]:
-    """A place as coordinates, the name to look for, and the names of what it lies in, why it may be the
+def _where(place: str) -> tuple[LatLon, list[str], list[str], str | None, bool]:
+    """A place as coordinates, the names to look for, and the names of what it lies in, why it may be the
     wrong place, and whether it is a street or an area rather than one building."""
     from agentmap.street.api import locate
 
@@ -195,12 +196,14 @@ def _where(place: str) -> tuple[LatLon, str | None, list[str], str | None, bool]
     head, *rest = (part.strip() for part in place.split(","))
     name = re.sub(r"^\d+\s*(bis|ter|[a-z])?\b\s*", "", head, flags=re.I)  # "32 rue de ..." is filed by street
     if not re.search(r"[^\W\d_]{3}", name) or ":" in name:
-        return at, None, [], None, True
+        return at, [], [], None, True
     from .places import resolve
 
     found = resolve(place)  # known from a moment ago
     along = bool(re.match(r"street|address|road|rd\b|square|place or district", found.kind or "", re.I))
-    return at, name, [p for p in rest if re.search(r"[^\W\d_]{3}", p)], found.doubt, along
+    # A building goes by its own name first, however it was asked for: so two names of it are one search.
+    names = [name] if along else list(dict.fromkeys([found.name, name, *found.names]))
+    return at, names, [p for p in rest if re.search(r"[^\W\d_]{3}", p)], found.doubt, along
 
 
 def _label(view: View) -> str:
