@@ -46,7 +46,7 @@ class Look(BaseModel):
     moved_heading: float | None = Field(default=None, description="from start to end of the move")
     target_visible: bool | None = Field(
         default=None,
-        description="no mapped building between here and `toward`; trees and traffic are unknown",
+        description="False: something hides it; null: partly hidden or not checked, see `gaps`",
     )
     below_street: str | None = Field(default=None, description="if the camera seems to be in an underpass")
     camera_car: str | None = Field(default=None, description="what was done to leave it out")

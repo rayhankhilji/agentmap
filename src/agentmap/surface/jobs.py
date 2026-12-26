@@ -138,11 +138,10 @@ def lost(ws: Workspace | None = None) -> str | None:
 
 
 def _in_use() -> int:
-    """Bytes of memory this process holds now; 0 where the system does not say it in a file, as on macOS."""
-    try:
-        return int(Path("/proc/self/statm").read_text().split()[1]) * os.sysconf("SC_PAGE_SIZE")
-    except (OSError, ValueError, AttributeError):
-        return 0
+    """Bytes of memory this process holds now."""
+    import psutil
+
+    return psutil.Process().memory_info().rss
 
 
 class _Turns:
