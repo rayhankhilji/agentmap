@@ -6,19 +6,15 @@ where the lamps stand, rarely what they emit; what is missing stays None.
 
 from __future__ import annotations
 
-import hashlib
-import json
 from datetime import UTC, datetime
 
-import httpx
 from pydantic import BaseModel, Field
 
-from agentmap.core import AgentMapError, Evidence, LatLon, License, Provenance, Workspace, distance
+from agentmap.core import Evidence, LatLon, License, Provenance, distance, http
 
 ODBL = "https://opendatacommons.org/licenses/odbl/1-0/"
 PARIS = "https://opendata.paris.fr/api/explore/v2.1/catalog/datasets/eclairage-public/records"
 OVERPASS = "https://overpass-api.de/api/interpreter"
-AGENT = {"User-Agent": "agentmap/0.0 (open source)"}
 
 
 class StreetLamp(BaseModel):
@@ -43,27 +39,12 @@ def _number(value) -> float | None:
     return number if number > 0 else None
 
 
-def _get(url: str, params: dict, workspace: Workspace) -> dict:
-    key = hashlib.sha256(json.dumps([url, params], sort_keys=True).encode()).hexdigest()[:20]
-    cached = workspace.path(f"files/atmosphere/cache/lamps-{key}.json")
-    if cached.exists():
-        return json.loads(cached.read_text())
-    try:
-        answer = httpx.get(url, params=params, headers=AGENT, timeout=60, follow_redirects=True)
-        answer.raise_for_status()
-        data = answer.json()
-    except (httpx.HTTPError, ValueError) as error:
-        raise AgentMapError(f"the lamp register at {httpx.URL(url).host} did not answer: {error}") from error
-    workspace.write("atmosphere", f"cache/lamps-{key}.json", json.dumps(data).encode())
-    return data
-
-
-def _paris(place: LatLon, radius: float, workspace: Workspace) -> list[StreetLamp]:
+def _paris(place: LatLon, radius: float) -> list[StreetLamp]:
     where = f"within_distance(geo_point_2d, geom'POINT({place.lon:.6f} {place.lat:.6f})', {radius:.0f}m)"
     found: dict[tuple, StreetLamp] = {}
     start, total = 0, 1
     while start < min(total, 1000):
-        page = _get(PARIS, {"where": where, "limit": 100, "offset": start}, workspace)
+        page = http.get_json(PARIS, {"where": where, "limit": 100, "offset": start})
         total = page["total_count"]
         start += 100
         for row in page["results"]:
@@ -101,10 +82,10 @@ def _paris(place: LatLon, radius: float, workspace: Workspace) -> list[StreetLam
     return list(found.values())
 
 
-def _osm(place: LatLon, radius: float, workspace: Workspace) -> list[StreetLamp]:
+def _osm(place: LatLon, radius: float) -> list[StreetLamp]:
     around = f"{radius:.0f},{place.lat:.6f},{place.lon:.6f}"
     query = f"[out:json][timeout:25];node[highway=street_lamp](around:{around});out;"
-    data = _get(OVERPASS, {"data": query}, workspace)
+    data = http.get_json(OVERPASS, {"data": query})
     return [
         StreetLamp(
             id=f"osm-node-{n['id']}",
@@ -132,11 +113,10 @@ def _osm(place: LatLon, radius: float, workspace: Workspace) -> list[StreetLamp]
     ]
 
 
-def street_lamps(place: LatLon, radius: float = 120, workspace: Workspace | None = None) -> list[StreetLamp]:
+def street_lamps(place: LatLon, radius: float = 120) -> list[StreetLamp]:
     """Recorded street lamps within `radius` metres, nearest first. An empty list means none are recorded
     there."""
-    workspace = workspace or Workspace()
     inside_paris = 48.80 < place.lat < 48.91 and 2.22 < place.lon < 2.47
-    lamps = _paris(place, radius, workspace) if inside_paris else []
-    lamps = lamps or _osm(place, radius, workspace)
+    lamps = _paris(place, radius) if inside_paris else []
+    lamps = lamps or _osm(place, radius)
     return sorted(lamps, key=lambda lamp: distance(place, lamp.position))

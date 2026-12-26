@@ -29,7 +29,7 @@ tiles=[];K=[]
 for n in ['hero']+[f'r{i}' for i in range(8)]:
   cam,d,sky,kd,kk=load(n);tiles.append(G.DepthTile(cam,d,sky,np.isin(kk,(P.Kind.ROAD,P.Kind.PAVING))));K.append((cam,kd,sky))
 pc=Camera(heading=HEAD,projection='equirectangular')
-dist,own=G.fuse(tiles,pc,4096,2048,CH);print('fuse',time.time()-t)
+dist,own=G.fuse(tiles,pc,4096,2048,CH,first=0);print('fuse',time.time()-t)
 # kinds: best centred tile wins
 kind=np.zeros(dist.shape,'u1');best=np.zeros(dist.shape,'f4');dr=rays(pc,4096,2048)
 for cam,kd,sky in K:

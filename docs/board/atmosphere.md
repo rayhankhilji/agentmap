@@ -1,6 +1,7 @@
 # atmosphere
 
-**State: paused on 25 December 2026 at the lead's request (shared budget), everything pushed.**
+**State: working again since 26 December 2026. Order from the lead: Paris faults, then Rue Esquermoise in Lille by
+night, then the same wet; no tool until the pictures have been seen.**
 
 | part | state |
 |---|---|
@@ -11,15 +12,17 @@
 | Night (`night.py`), wet ground (`wet.py`) | written, **no picture made yet** |
 | Full panoramas, haze, dust, fog, falling rain, snow, recipes, agent tools | not started |
 
-**Faults seen in the golden hour picture:** a faint dot pattern where shadow edges cross the road, pale fringes
-around the two pedestrians, windows still reflect the old sky, no clouds.
-From the lead's review: the pedestrians are far too bright against the road and look cut out; the dotted shadow edge on
-the crossing gives the picture away first; the left facade is warm although it lies in shade, so check that this
-light really comes from the sunlit side opposite. Night only once these are fixed.
+**Paris golden hour, faults worked through on 26 December:**
+- Dotted and striped shadow edges: gone. The road shaded itself, and shadow rays stepped over thin things in step with
+  their neighbours. Now the whole stretch between two steps is tested.
+- Pedestrians: the one on the right now stands in the scene. The walking one is still a little bright: his feet are
+  just at the edge of the shade. Neither throws a readable shadow of his own.
+- Warm light on the shaded left front: right, now proved by leaving the bounce out. The sky alone gives 390, 435,
+  486 lux (red, green, blue), so bluish; with what the sunlit side opposite throws back it is 3872, 2428, 1404.
+- Left as they are: windows still reflect the old sky, a smeared patch at the upper left, no clouds. Peak memory 3.9 GB
+  at 3840 x 2160, far over the 1.5 GB a tool may take.
 
-**Next, in order:** move `weather.py` and `lamps.py` from httpx to `agentmap.core.http`; fix those faults; finish night and rainy dusk of the same view (lamps from the register, bulbs and neon
-already burning in the photo, lit windows); the same for whole panoramas so an agent can look around; recipe and
-"altered" mark; one tool, `views` in, altered views out with the same camera.
+**Next:** Lille by night, Lille wet; then whole panoramas, recipe and "altered" mark in every file, one tool.
 
 ## Interface (Python)
 ```python

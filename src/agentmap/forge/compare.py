@@ -462,7 +462,7 @@ def compare(
         )
     parts = pieces(photo, pic, cam, lines, covered)
     glass = np.isin(pic.material, np.flatnonzero(scene.rough < 0.2))
-    only, density = lacking(photo, pic, lines, covered, glass)
+    only, density, upper = lacking(photo, pic, cam, lines, covered, glass, float(scene.v[:, 2].min()))
     result = Comparison(photo, toned, lines, pic, cam, groups, colors,
                       float(np.median(np.abs(lines.offset[good]))) if good.any() else np.inf,
                       float(np.median(cm[good])) if good.any() else np.inf, float(good.mean()),
@@ -477,7 +477,13 @@ def compare(
         )
     if density > LACKING:
         said = f"the photo has clear lines where the model is plain, {density:.1f} m per square metre (magenta in the sheet)"  # fmt: skip
-        (result.against if density > 1.5 * LACKING else notes).append(said)
+        if min(density, upper) > 1.5 * LACKING:
+            result.against.append(said)
+        else:  # no objection, but no support either
+            goods = density > 1.5 * LACKING
+            notes.append(
+                said + (", mostly on the ground floor, where goods and lettering do that" if goods else "")
+            )
     above = too_high(photo, pic, cam)
     if above is not None and above > 0.6:
         result.against.append(

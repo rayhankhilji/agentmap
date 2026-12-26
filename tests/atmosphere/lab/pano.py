@@ -11,7 +11,7 @@ else:
   from transformers import AutoImageProcessor, EomtForUniversalSegmentation
   p=glob.glob(S+'hf/hub/models--tue-mps--ade20k_panoptic_eomt_large_1280/snapshots/*')[0]
   pr=AutoImageProcessor.from_pretrained(p);m=EomtForUniversalSegmentation.from_pretrained(p).eval()
-if len(sys.argv)>4: tiles={'hero':Camera(heading=57,pitch=8,hfov=90)}
+if len(sys.argv)>4: tiles={'hero':Camera(heading=57,pitch=8,hfov=90) if k=='ee0f0c46' else Camera(heading=146,pitch=10,hfov=98)}
 for n,c in tiles.items():
   f=S+f'an/{k}_{n}_{what}.npz'
   if os.path.exists(f):continue

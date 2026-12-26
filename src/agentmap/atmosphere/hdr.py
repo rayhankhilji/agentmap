@@ -73,7 +73,9 @@ def to_rgbe(rgb: np.ndarray) -> np.ndarray:
 
 def from_rgbe(rgbe: np.ndarray) -> np.ndarray:
     exponent = rgbe[..., 3:].astype(np.int32)
-    return np.where(exponent > 0, np.ldexp(rgbe[..., :3].astype(np.float32), exponent - 136), 0).astype(np.float32)
+    return np.where(exponent > 0, np.ldexp(rgbe[..., :3].astype(np.float32), exponent - 136), 0).astype(
+        np.float32
+    )
 
 
 def _pack_runs(row: np.ndarray) -> bytes:

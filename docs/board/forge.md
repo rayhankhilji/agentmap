@@ -22,18 +22,23 @@ From facts and pictures to production-ready 3D. The agent designs, the kit makes
   "agrees" takes two photos from different places. The sheet marks unsupported pieces red, missing ones magenta.
   5 s per view, up to 20 where the camera is hard to find. The answer lists what the model's file calls assumed.
 - How it decides: each separate piece is tried up to 1.6 m aside; a right one fits best where it stands. The median
-  miss of matched lines is blind to wrong models and is no part of the verdict.
-- **A street as one 3D file with its real fronts:** `forge.street.street(survey, fronts)`, no tool yet. Pictures:
+  miss of matched lines is blind to wrong models and is no part of the verdict. Extra lines object only if they are above
+  the ground floor too; goods and lettering there neither object nor allow a confirmation.
+- Proof's second test (9590f82): 0 of 26 wrong models "agrees", but 0 of 3 right ones too, one falsely contradicted for a
+  shop window. That alarm could not be repeated (no camera found with the pictures of today); a wrong model of the same house
+  that was condemned for the same reason is now "cannot tell".
+- **A street as one 3D file with its real fronts:** by `survey_place(photos=True)`. Pictures:
   `pics/forge/street_eye.jpg`, `street_close.jpg`, `street_40m.jpg`. Photographs are never stretched; pavement line, roof
   edge against the laser, and seams between neighbours are measured, and the misfit is written on each front in cm.
-  - Rue Esquermoise, Lille, 120 m: 25 of 37 fronts. Roof edge against laser: median 56 cm, 19 within 1 m, worst 1.7 m.
-    Seams that could be measured: 0 to 40 cm still doubled or missing.
+  - Rue Esquermoise, Lille, 120 m: 22 of 37 fronts, roof edge against laser 62 cm off (median). Some seams double or lose a strip.
   - **From above:** `forge.above.lay(model, survey)` puts Overhead's best open picture on roofs, streets and terrain. Lille:
     5 cm picture, roofs lean 1.1 m per 10 m of height; roof edges off 146 cm before, 89 cm after (median, each building
     searched on its own, so partly noise). Ground hidden by leaning roofs is plain. 20 MB, 0.93 GB, half a minute.
   - **In one call:** `forge.street.photographed(survey)` takes the named street nearest to the middle and writes one GLB with
-    fronts, roofs and ground; `.said()` tells how many fronts are plain and why. Lille 60 s after a kept survey, 1.25 GB, 19 MB,
-    22 of 36 fronts with Street's newer pictures (median 80 cm). Rue Mercière 2 of 24: positions known to 4 m only.
+    fronts, roofs and ground; `.said()` tells how many fronts are plain and why. As much of the
+    street inside the square as the time allows (0.9 s per metre); it says how much. Lille, 220 m square: 96 s, 1.32 GB, 19 MB;
+    300 m square without a time limit: 350 m of street, 46 of 97 fronts, 205 s, 1.40 GB, 31 MB.
+    Rue Mercière 2 of 24: positions known to 4 m only.
     Without fronts (Saint-Étienne, a field) roofs and ground still come. Agents get it by `survey_place(photos=True)`.
   - **Shifted streets:** in Rue du Taur, Toulouse, the pictures lie metres along the street (house borders run through their
     middle); 10 of 16 fail against the laser. If over a quarter fail, none is hung: Toulouse 0 of 32. Single fronts stay plain above 1.2 m, or 2.5 m where eaves explain it: Lille 22 of 37.

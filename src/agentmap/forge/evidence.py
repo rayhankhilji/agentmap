@@ -152,11 +152,17 @@ def pieces(photo, pic, cam, lines, covered, least: int = 60) -> list[Piece]:
     return out
 
 
-def lacking(photo, pic, lines, covered, glass) -> tuple[np.ndarray, float]:
+GROUND_FLOOR = 4.5  # metres above the foot of the model
+LEAST = 8.0  # square metres of wall, as seen, that have to be left to judge
+
+
+def lacking(photo, pic, cam, lines, covered, glass, foot: float) -> tuple[np.ndarray, float, float]:
     """Where the photo shows clear lines on the building and the model has none within 25 cm.
 
     Clear means as strong as the lines both agree on. Returns those pixels, and their length in metres per
-    square metre of the surface that was judged, both as the camera sees them."""
+    square metre of the surface that was judged, both as the camera sees them; first of all of it, then without the
+    ground floor that begins at the height `foot`: goods, lettering, posters and people are no part of the building.
+    The second is 0 where too little of the wall above is seen."""
     import cv2
 
     gray = cv2.GaussianBlur(cv2.cvtColor(photo, cv2.COLOR_RGB2GRAY).astype(np.float32), (0, 0), 1.0)
@@ -175,6 +181,12 @@ def lacking(photo, pic, lines, covered, glass) -> tuple[np.ndarray, float]:
     behind = np.zeros(pic.part.shape, np.uint8)
     behind[y[covered], x[covered]] = 1
     behind = cv2.dilate(behind, np.ones((25, 25), np.uint8)) > 0
+    yy, xx = np.nonzero(pic.mask)
+    up = np.zeros(pic.part.shape)
+    up[yy, xx] = cam.position[2] + pic.depth[yy, xx] * cam.rays(np.column_stack([xx, yy]) + 0.5)[:, 2] - foot
     area = pic.mask & ~glass & ~behind & (away * metres > 0.25)
     found = edge & area
-    return found, float(metres[found].sum() / max((metres[area] ** 2).sum(), 1.0))
+    above = area & (up > GROUND_FLOOR)
+    judged = float((metres[above] ** 2).sum())
+    upper = float(metres[edge & above].sum() / judged) if judged > LEAST else 0.0
+    return found, float(metres[found].sum() / max((metres[area] ** 2).sum(), 1.0)), upper
