@@ -32,6 +32,7 @@ forge = [
 ]
 atmosphere = ["numba>=0.61", "opencv-python-headless>=4.9"]
 surface = []
+walk = ["opencv-python-headless>=4.10"]
 
 [project.scripts]
 agentmap = "agentmap.surface.cli:main"
